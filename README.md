@@ -104,6 +104,10 @@ In game: Thaumaturge caps a nugget at a ninth of its ingot per aspect (rounded d
 with less the nugget would lose its ordo. The silver block has no entry: Thaumaturge raises a storage block to nine
 times its ingot, so it shows metallum 90, desiderium 45, ordo 81 (its own gold block works the same way).
 
+## Magic Bees compat (0.4.1)
+
+With Magic Bees and Forestry present, Castle Lib brings back Magic Bees' ore bee species (silver) that Magic Bees 1.0.5 drops because item tags are not bound yet when Forestry loads species. Switch: `compat.magicBeesOreSpecies` in `castlelib-common.toml`.
+
 ## Thaumaturge 1.1.1 fixes
 
 Castle Lib can carry small fixes for bugs in Thaumaturge 1.1.1. They are active only on exactly Thaumaturge 1.1.1 (a newer

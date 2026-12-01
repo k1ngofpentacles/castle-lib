@@ -15,5 +15,6 @@ public final class CastleLib {
 
     public CastleLib(IEventBus modBus, ModContainer container) {
         CastleLibFixes.init(modBus, container);
+        dev.movingcastle.castlelib.mobcast.CastRegistries.init(modBus);
     }
 }

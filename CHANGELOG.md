@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0 (2026-12-01, the mob casting API; signatures in the README)
+- Refill runs in its own flagless `CastRefillGoal` (while fighting and 600 ticks after), so a refilling mob still moves.
+  Idle mobs (no target, window over) read nothing.
+- Goal priority 1: at 2, the host cultist cleric's own ranged goal kept the cast goal from ever running.
+- Per-mob state is an unsaved attachment (`castlelib:cast_state`), not a map keyed by the mob (that leaked casters).
+- A spell's cost is analysed once per spell and tier and cached; a 0.3-vis spell costs 30 centivis, not 31.
+- A finished move no longer runs twice when the selector ticks it once more.
+- `CastKitGoal` (MOVE and LOOK, held only while a move runs): picks a move by weight and preference among those in range, with `when` true, off cooldown,
+  runnable and affordable; telegraphs, runs, fires `castlelib:move_done`, opens a `then` window. `castlelib:hurt` fires on damage.
+- `CastKits`: `attach` (kit by entity type, cached; cleared on tags update), `loadout`, `equip`, `fire`, flags, `telegraphPending`.
+  Kit mobs are attached on join; `equip` runs on first spawn only.
+- Telegraph: `TelegraphPayload` to trackers, placeholder dust particles from the casting hand (`TelegraphRenderer`).
+  Damage during a telegraph cancels the move (no run, no cost, cooldown starts).
+- Every tuning number is in `MobCastTuning` (the provisional ones marked `PROVISIONAL(L1-n)`).
+
+### Part 1
+- New registries: `castlelib:cast_move_type`, `castlelib:cast_condition_type`; datapack registries `castlelib:casting_kit` (synced)
+  and `castlelib:mob_spell` (synced, one Thaumaturge spell per file).
+- Kit data: moves, conditions (`target_within`, `target_beyond`, `self_health_below`, `ally_hurt_within`, `flag`), loadout, `then`.
+  A move with an unknown type is dropped with one warning; the kit still loads.
+- Move type `castlelib:cast` (a preset or inline spell, cast through the host).
+- Hidden vis buffer `castlelib:cast_budget` (centivis, default full), spell cost from the host's analysis, wand-rate refill.
+
 ## 0.3.3 (2026-12-01)
 - "Witcher rules" for The Silver Age (data only, every entry optional): `thesilverage:sensitive_to_silver` now holds
   `#thaumaturge:tainted`, `#thaumaturge:eldritch` and every monster-category mob of the pack (about 139 ids) except

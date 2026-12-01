@@ -141,6 +141,39 @@ Optional Java API (common code): `dev.movingcastle.castlelib.construct.EntityCel
 `parse(String)`; `dev.movingcastle.castlelib.background.ResearchBackgrounds.isRegistered(ResourceLocation)` and
 `register(ResourceLocation)`; `ResearchBackdrop` for the background maths.
 
+## Mob casting API
+
+Gives a mob a casting kit: a hidden vis budget and a list of moves (one host spell each, or your own move type) that a
+goal picks from while the mob has a target. Kits are a synced datapack registry, `data/<ns>/castlelib/casting_kit/<id>.json`:
+
+```json
+{
+  "entities": ["thaumaturge:cultist_mage"],
+  "tier": "thaumaturge:focus_1",
+  "capacity": 50,
+  "loadout": { "main": { "id": "minecraft:stick" } },
+  "preference": { "offense": 2.0 },
+  "moves": [
+    { "id": "bolt", "type": "castlelib:cast", "preset": "mymod:bolt", "weight": 3, "hand": "main",
+      "min_range": 3, "max_range": 16, "cooldown": 40, "preference": "offense",
+      "when": [ { "type": "castlelib:target_within", "distance": 12 } ],
+      "then": { "move": "bolt", "trigger": "castlelib:hurt", "window": 40 } }
+  ]
+}
+```
+
+A preset is one Thaumaturge `Spell` in `data/<ns>/castlelib/mob_spell/<id>.json`; a move may carry `"spell": {...}` inline instead.
+Moves with an unknown `type` are dropped with one warning.
+
+**Register a move type:** implement `CastMoveType<S>` (codec, `telegraphTicks`, `costCentivis`, `run`, optional `canRun` and `colour`)
+with a `MoveSpec` record, and register it in the registry `castlelib:cast_move_type` (`CastRegistries.MOVE_TYPE_KEY`, or a
+`DeferredRegister` on that key). Conditions work the same way (`castlelib:cast_condition_type`).
+
+**Attach:** kit mobs from any mod are attached automatically when they join a server level, and equipped on first spawn if both
+hands are empty. Your own mobs should call `CastKits.attach(this)` at the end of `registerGoals` and `CastKits.equip(this)` in
+`finalizeSpawn` (a second `attach` adds no second goal). `CastKits.fire(mob, trigger)` fires your own triggers; built in are
+`castlelib:hurt` and `castlelib:move_done`. All tuning numbers are in `MobCastTuning`.
+
 ## Tests
 
 The automated tests (headless GameTests) and the render harness that screenshots these hooks in a real client live in

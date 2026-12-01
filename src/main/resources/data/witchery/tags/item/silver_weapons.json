@@ -1,0 +1,6 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "#thesilverage:silver_smite_tools", "required": false}
+  ]
+}

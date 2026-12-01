@@ -31,6 +31,7 @@ public final class CastleLibFixes {
     private static final Fix[] ALL = Fix.values();
     private static final Set<String> APPLIED = Collections.synchronizedSet(new TreeSet<>());
     private static final ModConfigSpec.BooleanValue[] VALUES = new ModConfigSpec.BooleanValue[ALL.length];
+    private static final ModConfigSpec.BooleanValue HOST_CANARY;
     public static final ModConfigSpec SPEC;
     /** Defaults to true until the config loads. */
     private static final boolean[] ENABLED = {true, true, true, true};
@@ -50,6 +51,11 @@ public final class CastleLibFixes {
         VALUES[Fix.HUNGRY_NODE_SPARES_ITS_SHIP.ordinal()] = b
                 .comment("A hungry node on an airship no longer eats its own ship or warded blocks.")
                 .define("hungryNodeSparesItsShip", true);
+        b.pop();
+        b.push("canary");
+        HOST_CANARY = b
+                .comment("Check at startup that mods built for Thaumaturge find every Thaumaturge class and member they use; logs a warning naming the mod if not.")
+                .define("hostCanary", true);
         b.pop();
         SPEC = b.build();
     }
@@ -88,6 +94,11 @@ public final class CastleLibFixes {
     }
 
     private static void onSetup(FMLCommonSetupEvent event) {
+        try {
+            if (HOST_CANARY.get()) dev.movingcastle.castlelib.canary.HostCanary.start();
+        } catch (Throwable t) {
+            LOGGER.debug("[castlelib] Host canary not started", t);
+        }
         Set<String> applied = applied();
         if (!applied.isEmpty()) LOGGER.info("[castlelib] Thaumaturge fixes applied: {}", String.join(", ", applied));
     }

@@ -1,7 +1,569 @@
 {
   "replace": false,
   "values": [
-    {"id": "witchery:werewolf", "required": false},
-    {"id": "witchery:vampire", "required": false}
+    {
+      "id": "#thaumaturge:tainted",
+      "required": false
+    },
+    {
+      "id": "#thaumaturge:eldritch",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:bone_serpent",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:bone_serpent_part",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:centipede_head",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:crimson_mosquito",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:dropbear",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:farseer",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:guster",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:mimicube",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:murmur",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:murmur_head",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:rocky_roller",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:skelewag",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:soul_vulture",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:straddler",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:void_worm",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:void_worm_part",
+      "required": false
+    },
+    {
+      "id": "alexsmobs:warped_mosco",
+      "required": false
+    },
+    {
+      "id": "botania:manaseal_creeper",
+      "required": false
+    },
+    {
+      "id": "create_thaumaturgy:brass_colossus",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:badlands_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:bamboo_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:beach_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:birch_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:cave_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:dark_oak_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:desert_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:dripstone_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:hills_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:jungle_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:ocean_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:savannah_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:snowy_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:spruce_creeper",
+      "required": false
+    },
+    {
+      "id": "creeperoverhaul:swamp_creeper",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:anger_pot",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:fear_pot",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:sculk_centipede",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:sculk_leech",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:sculk_snapper",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:shattered",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:shriek_worm",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:sludge",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:sorrow_pot",
+      "required": false
+    },
+    {
+      "id": "deeperdarker:stalker",
+      "required": false
+    },
+    {
+      "id": "madmans_dreams:faceless",
+      "required": false
+    },
+    {
+      "id": "madmans_dreams:faceless_sentinel",
+      "required": false
+    },
+    {
+      "id": "madmans_dreams:first_dreamer",
+      "required": false
+    },
+    {
+      "id": "madmans_dreams:scaled_devourer",
+      "required": false
+    },
+    {
+      "id": "madmans_dreams:whisperer",
+      "required": false
+    },
+    {
+      "id": "minecraft:blaze",
+      "required": false
+    },
+    {
+      "id": "minecraft:breeze",
+      "required": false
+    },
+    {
+      "id": "minecraft:cave_spider",
+      "required": false
+    },
+    {
+      "id": "minecraft:creaking",
+      "required": false
+    },
+    {
+      "id": "minecraft:creeper",
+      "required": false
+    },
+    {
+      "id": "minecraft:elder_guardian",
+      "required": false
+    },
+    {
+      "id": "minecraft:ender_dragon",
+      "required": false
+    },
+    {
+      "id": "minecraft:enderman",
+      "required": false
+    },
+    {
+      "id": "minecraft:endermite",
+      "required": false
+    },
+    {
+      "id": "minecraft:ghast",
+      "required": false
+    },
+    {
+      "id": "minecraft:giant",
+      "required": false
+    },
+    {
+      "id": "minecraft:guardian",
+      "required": false
+    },
+    {
+      "id": "minecraft:hoglin",
+      "required": false
+    },
+    {
+      "id": "minecraft:magma_cube",
+      "required": false
+    },
+    {
+      "id": "minecraft:piglin",
+      "required": false
+    },
+    {
+      "id": "minecraft:piglin_brute",
+      "required": false
+    },
+    {
+      "id": "minecraft:ravager",
+      "required": false
+    },
+    {
+      "id": "minecraft:shulker",
+      "required": false
+    },
+    {
+      "id": "minecraft:silverfish",
+      "required": false
+    },
+    {
+      "id": "minecraft:slime",
+      "required": false
+    },
+    {
+      "id": "minecraft:spider",
+      "required": false
+    },
+    {
+      "id": "minecraft:sulfur_cube",
+      "required": false
+    },
+    {
+      "id": "minecraft:vex",
+      "required": false
+    },
+    {
+      "id": "minecraft:warden",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_animaris",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_corrodis",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_cruoris",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_doloris",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_fervidis",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_glaciaris",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_ignis",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_pestis",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_rancoris",
+      "required": false
+    },
+    {
+      "id": "neovitae:daemonium_voraxis",
+      "required": false
+    },
+    {
+      "id": "neovitae:slime_vitae",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:eldritch_crab",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:eldritch_golem",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:eldritch_hierophant",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:eldritch_warden",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:firebat",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:mind_spider",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_chicken",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_cow",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_crawler",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_creeper",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_pig",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_seed",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_seed_prime",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_sheep",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_spider",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_spore",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_spore_swarmer",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_swarm",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taintacle",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taintacle_giant",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taintacle_small",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:thaumic_slime",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:wisp",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:alive_limb",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:brightest_one",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:chort",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:dissolved",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:overanimated",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:quicksilver_elemental",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:vengeful_golem",
+      "required": false
+    },
+    {
+      "id": "thaumichorizons:meat_slime",
+      "required": false
+    },
+    {
+      "id": "thaumichorizons:med_slime",
+      "required": false
+    },
+    {
+      "id": "thaumichorizons:mercurial_slime",
+      "required": false
+    },
+    {
+      "id": "thaumichorizons:volt_slime",
+      "required": false
+    },
+    {
+      "id": "witchery:banshee",
+      "required": false
+    },
+    {
+      "id": "witchery:death",
+      "required": false
+    },
+    {
+      "id": "witchery:demon",
+      "required": false
+    },
+    {
+      "id": "witchery:elle",
+      "required": false
+    },
+    {
+      "id": "witchery:ent",
+      "required": false
+    },
+    {
+      "id": "witchery:gulg",
+      "required": false
+    },
+    {
+      "id": "witchery:horned_huntsman",
+      "required": false
+    },
+    {
+      "id": "witchery:imp",
+      "required": false
+    },
+    {
+      "id": "witchery:insanity",
+      "required": false
+    },
+    {
+      "id": "witchery:leonard",
+      "required": false
+    },
+    {
+      "id": "witchery:lilith",
+      "required": false
+    },
+    {
+      "id": "witchery:mirror_demon",
+      "required": false
+    },
+    {
+      "id": "witchery:mog",
+      "required": false
+    },
+    {
+      "id": "witchery:nightmare",
+      "required": false
+    },
+    {
+      "id": "witchery:parasitic_louse",
+      "required": false
+    },
+    {
+      "id": "witchery:poltergeist",
+      "required": false
+    },
+    {
+      "id": "witchery:spectre",
+      "required": false
+    },
+    {
+      "id": "witchery:vampire",
+      "required": false
+    },
+    {
+      "id": "witchery:werewolf",
+      "required": false
+    },
+    {
+      "id": "yungscavebiomes:ice_cube",
+      "required": false
+    },
+    {
+      "id": "yungscavebiomes:sand_snapper",
+      "required": false
+    }
   ]
 }

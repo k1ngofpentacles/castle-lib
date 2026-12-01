@@ -1,0 +1,188 @@
+id	category	health	silver	undead	tainted	eldritch	raider	humanlike	class
+minecraft:blaze	monster	20.0							net.minecraft.world.entity.monster.Blaze
+minecraft:bogged	monster	16.0	Y	Y					net.minecraft.world.entity.monster.Bogged
+minecraft:breeze	monster	30.0							net.minecraft.world.entity.monster.breeze.Breeze
+minecraft:cave_spider	monster	12.0							net.minecraft.world.entity.monster.CaveSpider
+minecraft:creeper	monster	20.0							net.minecraft.world.entity.monster.Creeper
+minecraft:drowned	monster	20.0	Y	Y					net.minecraft.world.entity.monster.Drowned
+minecraft:elder_guardian	monster	80.0							net.minecraft.world.entity.monster.ElderGuardian
+minecraft:ender_dragon	monster	200.0							net.minecraft.world.entity.boss.enderdragon.EnderDragon
+minecraft:enderman	monster	40.0							net.minecraft.world.entity.monster.EnderMan
+minecraft:endermite	monster	8.0							net.minecraft.world.entity.monster.Endermite
+minecraft:evoker	monster	24.0					Y	illager,name:illager	net.minecraft.world.entity.monster.Evoker
+minecraft:ghast	monster	10.0							net.minecraft.world.entity.monster.Ghast
+minecraft:giant	monster	100.0							net.minecraft.world.entity.monster.Giant
+minecraft:guardian	monster	30.0							net.minecraft.world.entity.monster.Guardian
+minecraft:hoglin	monster	40.0							net.minecraft.world.entity.monster.hoglin.Hoglin
+minecraft:husk	monster	20.0	Y	Y					net.minecraft.world.entity.monster.Husk
+minecraft:illusioner	monster	32.0					Y	illager,name:illager	net.minecraft.world.entity.monster.Illusioner
+minecraft:magma_cube	monster	20.0							net.minecraft.world.entity.monster.MagmaCube
+minecraft:phantom	monster	20.0	Y	Y					net.minecraft.world.entity.monster.Phantom
+minecraft:piglin	monster	16.0							net.minecraft.world.entity.monster.piglin.Piglin
+minecraft:piglin_brute	monster	50.0							net.minecraft.world.entity.monster.piglin.PiglinBrute
+minecraft:pillager	monster	24.0					Y	illager,name:illager,name:pillager	net.minecraft.world.entity.monster.Pillager
+minecraft:ravager	monster	100.0					Y		net.minecraft.world.entity.monster.Ravager
+minecraft:shulker	monster	30.0							net.minecraft.world.entity.monster.Shulker
+minecraft:silverfish	monster	8.0							net.minecraft.world.entity.monster.Silverfish
+minecraft:skeleton	monster	20.0	Y	Y					net.minecraft.world.entity.monster.Skeleton
+minecraft:slime	monster	20.0							net.minecraft.world.entity.monster.Slime
+minecraft:spider	monster	16.0							net.minecraft.world.entity.monster.Spider
+minecraft:stray	monster	20.0	Y	Y					net.minecraft.world.entity.monster.Stray
+minecraft:vex	monster	14.0							net.minecraft.world.entity.monster.Vex
+minecraft:vindicator	monster	24.0					Y	illager,name:illager	net.minecraft.world.entity.monster.Vindicator
+minecraft:warden	monster	500.0							net.minecraft.world.entity.monster.warden.Warden
+minecraft:witch	monster	26.0					Y	witch,name:witch	net.minecraft.world.entity.monster.Witch
+minecraft:wither	monster	300.0	Y	Y					net.minecraft.world.entity.boss.wither.WitherBoss
+minecraft:wither_skeleton	monster	20.0	Y	Y					net.minecraft.world.entity.monster.WitherSkeleton
+minecraft:zoglin	monster	40.0	Y	Y					net.minecraft.world.entity.monster.Zoglin
+minecraft:zombie	monster	20.0	Y	Y					net.minecraft.world.entity.monster.Zombie
+minecraft:zombie_horse	monster	25.0	Y	Y					net.minecraft.world.entity.animal.horse.ZombieHorse
+minecraft:zombie_villager	monster	20.0	Y	Y				name:villager,name:illager	net.minecraft.world.entity.monster.ZombieVillager
+minecraft:zombified_piglin	monster	20.0	Y	Y					net.minecraft.world.entity.monster.ZombifiedPiglin
+yungscavebiomes:sand_snapper	monster	20.0							com.yungnickyoung.minecraft.yungscavebiomes.entity.sand_snapper.SandSnapperEntity
+yungscavebiomes:ice_cube	monster	32.0							com.yungnickyoung.minecraft.yungscavebiomes.entity.ice_cube.IceCubeEntity
+minecraft:creaking	monster	1.0							com.blackgear.vanillabackport.common.level.entities.mob.monster.creaking.Creaking
+minecraft:parched	monster	16.0	Y	Y					com.blackgear.vanillabackport.common.level.entities.mob.monster.skeleton.Parched
+minecraft:camel_husk	monster	32.0	Y	Y					com.blackgear.vanillabackport.common.level.entities.mob.animal.camel.CamelHusk
+minecraft:zombie_nautilus	monster	15.0	Y	Y					com.blackgear.vanillabackport.common.level.entities.mob.animal.nautilus.ZombieNautilus
+minecraft:sulfur_cube	monster	20.0							com.blackgear.vanillabackport.common.level.entities.mob.monster.sulfur_cube.SulfurCube
+neovitae:daemonium_ignis	monster	60.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumIgnisEntity
+neovitae:daemonium_corrodis	monster	100.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumCorrodisEntity
+neovitae:daemonium_cruoris	monster	30.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumCruorisEntity
+neovitae:daemonium_glaciaris	monster	250.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumGlaciarisEntity
+neovitae:daemonium_pestis	monster	30.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumPestisEntity
+neovitae:daemonium_voraxis	monster	60.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumVoraxisEntity
+neovitae:daemonium_doloris	monster	200.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumDolorisEntity
+neovitae:daemonium_fervidis	monster	150.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumFervidisEntity
+neovitae:daemonium_animaris	monster	30.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumAnimarisEntity
+neovitae:daemonium_rancoris	monster	45.0							com.breakinblocks.neovitae.common.entity.mob.DaemoniumRancorisEntity
+neovitae:slime_vitae	monster	20.0							com.breakinblocks.neovitae.common.entity.mob.SlimeVitaeEntity
+alexsmobs:bone_serpent	monster	25.0							com.github.alexthe666.alexsmobs.entity.EntityBoneSerpent
+alexsmobs:bone_serpent_part	monster	10.0							com.github.alexthe666.alexsmobs.entity.EntityBoneSerpentPart
+alexsmobs:crimson_mosquito	monster	10.0							com.github.alexthe666.alexsmobs.entity.EntityCrimsonMosquito
+alexsmobs:centipede_head	monster	35.0							com.github.alexthe666.alexsmobs.entity.EntityCentipedeHead
+alexsmobs:mimicube	monster	30.0							com.github.alexthe666.alexsmobs.entity.EntityMimicube
+alexsmobs:soul_vulture	monster	12.0							com.github.alexthe666.alexsmobs.entity.EntitySoulVulture
+alexsmobs:guster	monster	16.0							com.github.alexthe666.alexsmobs.entity.EntityGuster
+alexsmobs:warped_mosco	monster	100.0							com.github.alexthe666.alexsmobs.entity.EntityWarpedMosco
+alexsmobs:straddler	monster	28.0							com.github.alexthe666.alexsmobs.entity.EntityStraddler
+alexsmobs:dropbear	monster	22.0							com.github.alexthe666.alexsmobs.entity.EntityDropBear
+alexsmobs:void_worm	monster	160.0							com.github.alexthe666.alexsmobs.entity.EntityVoidWorm
+alexsmobs:void_worm_part	monster	30.0							com.github.alexthe666.alexsmobs.entity.EntityVoidWormPart
+alexsmobs:rocky_roller	monster	10.0							com.github.alexthe666.alexsmobs.entity.EntityRockyRoller
+alexsmobs:skelewag	monster	20.0							com.github.alexthe666.alexsmobs.entity.EntitySkelewag
+alexsmobs:farseer	monster	70.0							com.github.alexthe666.alexsmobs.entity.EntityFarseer
+alexsmobs:murmur	monster	30.0							com.github.alexthe666.alexsmobs.entity.EntityMurmur
+alexsmobs:murmur_head	monster	30.0							com.github.alexthe666.alexsmobs.entity.EntityMurmurHead
+deeperdarker:anger_pot	monster	40.0							com.kyanite.deeperdarker.content.entities.OvercastPot
+deeperdarker:fear_pot	monster	30.0							com.kyanite.deeperdarker.content.entities.OvercastPot
+deeperdarker:sorrow_pot	monster	20.0							com.kyanite.deeperdarker.content.entities.OvercastPot
+deeperdarker:sculk_centipede	monster	20.0							com.kyanite.deeperdarker.content.entities.SculkCentipede
+deeperdarker:sculk_leech	monster	4.0							com.kyanite.deeperdarker.content.entities.SculkLeech
+deeperdarker:sculk_snapper	monster	12.0							com.kyanite.deeperdarker.content.entities.SculkSnapper
+deeperdarker:shattered	monster	50.0							com.kyanite.deeperdarker.content.entities.Shattered
+deeperdarker:shriek_worm	monster	100.0							com.kyanite.deeperdarker.content.entities.ShriekWorm
+deeperdarker:sludge	monster	16.0							com.kyanite.deeperdarker.content.entities.Sludge
+deeperdarker:stalker	monster	200.0							com.kyanite.deeperdarker.content.entities.Stalker
+creeperoverhaul:jungle_creeper	monster	20.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+creeperoverhaul:bamboo_creeper	monster	20.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.NeutralCreeper
+creeperoverhaul:desert_creeper	monster	20.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+creeperoverhaul:badlands_creeper	monster	30.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+creeperoverhaul:hills_creeper	monster	30.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.NeutralCreeper
+creeperoverhaul:savannah_creeper	monster	25.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.NeutralCreeper
+creeperoverhaul:swamp_creeper	monster	20.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+creeperoverhaul:dripstone_creeper	monster	12.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+creeperoverhaul:cave_creeper	monster	25.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+creeperoverhaul:dark_oak_creeper	monster	20.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+creeperoverhaul:spruce_creeper	monster	20.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+creeperoverhaul:beach_creeper	monster	15.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+creeperoverhaul:snowy_creeper	monster	20.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.NeutralCreeper
+creeperoverhaul:ocean_creeper	monster	16.0							tech.thatgravyboat.creeperoverhaul.common.entity.custom.PufferfishCreeper
+creeperoverhaul:birch_creeper	monster	20.0							tech.thatgravyboat.creeperoverhaul.common.entity.base.BaseCreeper
+thaumaturge:brainy_zombie	monster	25.0	Y	Y					com.leclowndu93150.thaumaturge.content.entity.EntityBrainyZombie
+thaumaturge:brainy_drowned	monster	25.0	Y	Y					com.leclowndu93150.thaumaturge.content.entity.EntityBrainyDrowned
+thaumaturge:brainy_husk	monster	25.0	Y	Y					com.leclowndu93150.thaumaturge.content.entity.EntityBrainyHusk
+thaumaturge:giant_brainy_zombie	monster	60.0	Y	Y					com.leclowndu93150.thaumaturge.content.entity.EntityGiantBrainyZombie
+thaumaturge:mind_spider	monster	1.0				Y			com.leclowndu93150.thaumaturge.content.entity.EntityMindSpider
+thaumaturge:firebat	monster	5.0							com.leclowndu93150.thaumaturge.content.entity.EntityFireBat
+thaumaturge:wisp	monster	22.0							com.leclowndu93150.thaumaturge.content.entity.WispEntity
+thaumaturge:thaumic_slime	monster	1.0			Y				com.leclowndu93150.thaumaturge.content.entity.ThaumicSlime
+thaumaturge:taint_crawler	monster	8.0			Y				com.leclowndu93150.thaumaturge.content.entity.EntityTaintCrawler
+thaumaturge:taint_seed	monster	75.0			Y				com.leclowndu93150.thaumaturge.content.entity.EntityTaintSeed
+thaumaturge:taint_seed_prime	monster	150.0			Y				com.leclowndu93150.thaumaturge.content.entity.EntityTaintSeedPrime
+thaumaturge:taint_swarm	monster	30.0			Y				com.leclowndu93150.thaumaturge.content.entity.EntityTaintSwarm
+thaumaturge:taintacle	monster	50.0			Y				com.leclowndu93150.thaumaturge.content.entity.EntityTaintacle
+thaumaturge:taintacle_small	monster	5.0			Y				com.leclowndu93150.thaumaturge.content.entity.EntityTaintacleSmall
+thaumaturge:taint_spore	monster	10.0			Y				com.leclowndu93150.thaumaturge.content.taint.entity.EntityTaintSpore
+thaumaturge:taint_spore_swarmer	monster	75.0			Y				com.leclowndu93150.thaumaturge.content.taint.entity.EntityTaintSporeSwarmer
+thaumaturge:taint_spider	monster	16.0							net.minecraft.world.entity.monster.Spider
+thaumaturge:taint_creeper	monster	20.0							net.minecraft.world.entity.monster.Creeper
+thaumaturge:taint_cow	monster	10.0							net.minecraft.world.entity.animal.Cow
+thaumaturge:taint_pig	monster	10.0							net.minecraft.world.entity.animal.Pig
+thaumaturge:taint_chicken	monster	4.0							net.minecraft.world.entity.animal.Chicken
+thaumaturge:taint_sheep	monster	8.0							net.minecraft.world.entity.animal.Sheep
+thaumaturge:taint_villager	monster	20.0						npc,villager,name:villager,name:illager	net.minecraft.world.entity.npc.Villager
+thaumaturge:pech	monster	30.0							com.leclowndu93150.thaumaturge.content.entity.EntityPech
+thaumaturge:eldritch_crab	monster	20.0				Y			com.leclowndu93150.thaumaturge.content.entity.EntityEldritchCrab
+thaumaturge:inhabited_zombie	monster	30.0	Y	Y		Y			com.leclowndu93150.thaumaturge.content.entity.EntityInhabitedZombie
+thaumaturge:eldritch_guardian	monster	50.0	Y	Y		Y			com.leclowndu93150.thaumaturge.content.entity.EntityEldritchGuardian
+thaumaturge:cultist_knight	monster	30.0						name:cultist,name:knight	com.leclowndu93150.thaumaturge.content.entity.EntityCultistKnight
+thaumaturge:cultist_cleric	monster	24.0						name:cultist	com.leclowndu93150.thaumaturge.content.entity.EntityCultistCleric
+thaumaturge:cultist_ranger	monster	30.0						name:cultist	com.leclowndu93150.thaumaturge.content.entity.ranger.EntityCultistRanger
+thaumaturge:cultist_ranger_captain	monster	60.0						name:cultist	com.leclowndu93150.thaumaturge.content.entity.ranger.EntityCultistRangerCaptain
+thaumaturge:cultist_leader	monster	150.0						name:cultist	com.leclowndu93150.thaumaturge.content.entity.boss.EntityCultistLeader
+thaumaturge:cultist_portal_greater	monster	500.0						name:cultist	com.leclowndu93150.thaumaturge.content.entity.boss.EntityCultistPortalGreater
+thaumaturge:eldritch_golem	monster	400.0				Y			com.leclowndu93150.thaumaturge.content.entity.boss.EntityEldritchGolem
+thaumaturge:eldritch_warden	monster	400.0				Y			com.leclowndu93150.thaumaturge.content.entity.boss.EntityEldritchWarden
+thaumaturge:taintacle_giant	monster	175.0			Y	Y			com.leclowndu93150.thaumaturge.content.entity.boss.EntityTaintacleGiant
+thaumaturge:cultist_portal_lesser	monster	100.0						name:cultist	com.leclowndu93150.thaumaturge.content.entity.EntityCultistPortalLesser
+thaumaturge:eldritch_hierophant	monster	480.0				Y			com.leclowndu93150.thaumaturge.content.entity.boss.hierophant.EntityEldritchHierophant
+botania:doppleganger	monster	320.0							velrondevs.botania.common.entity.GaiaGuardianEntity
+botania:manaseal_creeper	monster	20.0							velrondevs.botania.module.botaniaextras.entity.ManasealCreeperEntity
+create_thaumaturgy:brass_colossus	monster	500.0							dev.createthaumaturgy.colossus.BrassColossus
+madmans_dreams:faceless_sentinel	monster	90.0							com.larik.madmansdreams.content.mob.FacelessSentinel
+madmans_dreams:scaled_devourer	monster	70.0							com.larik.madmansdreams.content.mob.ScaledDevourer
+madmans_dreams:whisperer	monster	45.0							com.larik.madmansdreams.content.mob.Whisperer
+madmans_dreams:first_dreamer	monster	700.0							com.larik.madmansdreams.abyss.FirstDreamer
+madmans_dreams:faceless	monster	1000.0							com.larik.madmansdreams.finale.TheFaceless
+witchery:baba_yaga	monster	64.0							dev.sterner.witchery.content.entity.BabaYagaEntity
+witchery:ent	monster	50.0							dev.sterner.witchery.content.entity.EntEntity
+witchery:leonard	monster	500.0							dev.sterner.witchery.content.entity.LeonardEntity
+witchery:imp	monster	20.0							dev.sterner.witchery.content.entity.ImpEntity
+witchery:demon	monster	100.0							dev.sterner.witchery.content.entity.DemonEntity
+witchery:poltergeist	monster	40.0							dev.sterner.witchery.content.entity.PoltergeistEntity
+witchery:banshee	monster	40.0							dev.sterner.witchery.content.entity.BansheeEntity
+witchery:spectre	monster	40.0							dev.sterner.witchery.content.entity.SpectreEntity
+witchery:parasitic_louse	monster	8.0							dev.sterner.witchery.content.entity.ParasiticLouseEntity
+witchery:nightmare	monster	100.0							dev.sterner.witchery.content.entity.NightmareEntity
+witchery:werewolf	monster	40.0	Y						dev.sterner.witchery.content.entity.WerewolfEntity
+witchery:lilith	monster	200.0							dev.sterner.witchery.content.entity.LilithEntity
+witchery:elle	monster	20.0							dev.sterner.witchery.content.entity.ElleEntity
+witchery:vampire	monster	30.0	Y						dev.sterner.witchery.content.entity.VampireEntity
+witchery:insanity	monster	1.0							dev.sterner.witchery.content.entity.InsanityEntity
+witchery:death	monster	1000.0							dev.sterner.witchery.content.entity.DeathEntity
+witchery:horned_huntsman	monster	150.0							dev.sterner.witchery.content.entity.HornedHuntsmanEntity
+witchery:mirror_demon	monster	60.0							dev.sterner.witchery.content.entity.MirrorDemonEntity
+witchery:hunter	monster	24.0						name:hunter	dev.sterner.witchery.content.entity.HunterEntity
+witchery:mog	monster	400.0							dev.sterner.witchery.content.entity.MogEntity
+witchery:gulg	monster	400.0							dev.sterner.witchery.content.entity.GulgEntity
+thaumichorizons:meat_slime	monster	20.0							dev.movingcastle.thaumichorizons.planar.entity.MeatSlime
+thaumichorizons:mercurial_slime	monster	20.0							dev.movingcastle.thaumichorizons.planar.entity.MercurialSlime
+thaumichorizons:volt_slime	monster	20.0							dev.movingcastle.thaumichorizons.planar.entity.VoltSlime
+thaumichorizons:med_slime	monster	20.0							dev.movingcastle.thaumichorizons.planar.entity.MedSlime
+thaumicconcilium:crimson_paladin	monster	60.0						name:cultist	dev.movingcastle.thaumicconcilium.entity.mob.CrimsonPaladin
+thaumicconcilium:samurai	monster	50.0							dev.movingcastle.thaumicconcilium.entity.mob.Samurai
+thaumicconcilium:dissolved	monster	60.0							dev.movingcastle.thaumicconcilium.entity.mob.Dissolved
+thaumicconcilium:crimson_archer	monster	25.0						name:cultist	dev.movingcastle.thaumicconcilium.entity.mob.CrimsonArcher
+thaumicconcilium:crimson_ranger	monster	30.0						name:cultist	dev.movingcastle.thaumicconcilium.entity.mob.CrimsonRanger
+thaumicconcilium:lesser_crimson_portal	monster	500.0							dev.movingcastle.thaumicconcilium.entity.mob.LesserCrimsonPortal
+thaumicconcilium:crimson_pontifex	monster	150.0						name:cultist	dev.movingcastle.thaumicconcilium.entity.mob.CrimsonPontifex
+thaumicconcilium:quicksilver_elemental	monster	30.0							dev.movingcastle.thaumicconcilium.entity.mob.QuicksilverElemental
+thaumicconcilium:mad_thaumaturge	monster	20.0							dev.movingcastle.thaumicconcilium.entity.mob.MadThaumaturge
+thaumicconcilium:vengeful_golem	monster	20.0							dev.movingcastle.thaumicconcilium.entity.mob.VengefulGolem
+thaumicconcilium:overanimated	monster	20.0							dev.movingcastle.thaumicconcilium.entity.mob.Overanimated
+thaumicconcilium:alive_limb	monster	20.0							dev.movingcastle.thaumicconcilium.entity.mob.AliveLimb
+thaumicconcilium:brightest_one	monster	15.0							dev.movingcastle.thaumicconcilium.entity.mob.BrightestOne
+thaumicconcilium:chort	monster	25.0							dev.movingcastle.thaumicconcilium.entity.mob.Chort
+thaumicconcilium:sloppy_alchemist	monster	25.0							dev.movingcastle.thaumicconcilium.entity.mob.SloppyAlchemist
+thaumicconcilium:burned_witch	monster	30.0						name:witch	dev.movingcastle.thaumicconcilium.entity.mob.BurnedWitch

@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.movingcastle.castlelib.mixin.client",
+  "plugin": "dev.movingcastle.castlelib.mixin.CastleLibMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["EntryDetailScreenMixin", "ResearchConstructCategoryMixin", "RecipeDisplayWidgetMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

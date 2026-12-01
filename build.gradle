@@ -1,0 +1,51 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.136'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = "${mod_id}-${mod_version}-neoforge-${minecraft_version}"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client { client() }
+        server { server() }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    // Thaumaturge (All Rights Reserved): compile against it, never shade or commit it. Drop the jar into libs/.
+    compileOnly fileTree(dir: 'libs', include: '*.jar')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+    options.compilerArgs << '-proc:none'
+}
+
+jar {
+    from('LICENSE') { rename { "LICENSE_${mod_id}" } }
+    from('CREDITS.md') { rename { "CREDITS_${mod_id}.md" } }
+    manifest {
+        attributes([
+                'Implementation-Title'  : 'Castle Lib',
+                'Implementation-Version': mod_version,
+                'Implementation-Vendor' : 'k1ngofpentacles',
+        ])
+    }
+}

@@ -1,0 +1,15 @@
+package dev.movingcastle.castlelib;
+
+import net.neoforged.fml.common.Mod;
+
+/**
+ * Castle Lib: shared hooks for Thaumaturge add-ons. Nothing is registered on the server; the creature-cell parser
+ * ({@code construct.EntityCellSpec}) is common code, everything that draws lives under {@code client}.
+ */
+@Mod(CastleLib.MODID)
+public final class CastleLib {
+    public static final String MODID = "castlelib";
+
+    public CastleLib() {
+    }
+}

@@ -84,6 +84,13 @@ Three additive tag files, data only, every foreign entry optional: `witchery:sil
 gets the silver arrow entity; `thesilverage:sensitive_to_silver` gets `witchery:werewolf` and `witchery:vampire`. They have
 no effect unless both mods are present.
 
+"Witcher rules" (0.3.3): silver hurts monsters, steel is for humans. `thesilverage:sensitive_to_silver` also gets
+`#thaumaturge:tainted`, `#thaumaturge:eldritch` and about 139 monster ids from the pack's mods, all optional. Human and
+human-like beings (illagers, witch, cultists, crimson order, samurai, pech, witch hunter, Baba Yaga, Guardian of Gaia)
+are listed in `#castlelib:not_silver_sensitive` and left out. Balance note: silver floors keep tagged monsters from
+spawning on them and monsters route around them, so with the whole pack tagged a silver floor is a cheap mob-proof floor.
+The tags are generated: `python -I tools/gen_silver_tag.py` after a new monster census.
+
 Thaumaturge aspects for The Silver Age's silver (a data map, values only, by the `c:` tags):
 
 | Tag | Aspects |

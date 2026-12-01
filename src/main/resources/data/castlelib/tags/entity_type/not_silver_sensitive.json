@@ -1,0 +1,109 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "botania:doppleganger",
+      "required": false
+    },
+    {
+      "id": "minecraft:evoker",
+      "required": false
+    },
+    {
+      "id": "minecraft:illusioner",
+      "required": false
+    },
+    {
+      "id": "minecraft:pillager",
+      "required": false
+    },
+    {
+      "id": "minecraft:vindicator",
+      "required": false
+    },
+    {
+      "id": "minecraft:witch",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:cultist_cleric",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:cultist_knight",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:cultist_leader",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:cultist_portal_greater",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:cultist_portal_lesser",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:cultist_ranger",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:cultist_ranger_captain",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:pech",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:taint_villager",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:burned_witch",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:crimson_archer",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:crimson_paladin",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:crimson_pontifex",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:crimson_ranger",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:lesser_crimson_portal",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:mad_thaumaturge",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:samurai",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:sloppy_alchemist",
+      "required": false
+    },
+    {
+      "id": "witchery:baba_yaga",
+      "required": false
+    },
+    {
+      "id": "witchery:hunter",
+      "required": false
+    }
+  ]
+}

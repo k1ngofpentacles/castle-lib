@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.3 (2026-12-01)
+- "Witcher rules" for The Silver Age (data only, every entry optional): `thesilverage:sensitive_to_silver` now holds
+  `#thaumaturge:tainted`, `#thaumaturge:eldritch` and every monster-category mob of the pack (about 139 ids) except
+  human or human-like beings, which are listed in the new `castlelib:not_silver_sensitive` ("steel for humans"):
+  - vanilla: evoker, illusioner, pillager, vindicator, witch (ravager and zombie villager stay sensitive);
+  - Thaumaturge: the five cultists, both cultist portals, taint villager, pech;
+  - Thaumic Concilium: crimson paladin, archer, ranger, pontifex, lesser crimson portal, samurai, mad thaumaturge,
+    sloppy alchemist, burned witch;
+  - Witchery: hunter, Baba Yaga; Botania: Guardian of Gaia.
+- Balance: silver weapons add 1 damage and silver armour thorns hit almost every hostile mob; silver floors keep monsters
+  from spawning on them and monsters route around them.
+- Regenerate with `tools/gen_silver_tag.py` after a new census (`tools/data/monster-census.tsv`).
+
 ## 0.3.2 (2026-12-01)
 - Host canary: once at startup, warns (one line per mod) if a mod built for Thaumaturge uses a Thaumaturge class or member
   that Thaumaturge does not have. Background thread, logs only. Switch `canary.hostCanary` in `castlelib-common.toml`. In this pack it finds one real

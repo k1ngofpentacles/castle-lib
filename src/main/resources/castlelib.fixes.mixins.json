@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.movingcastle.castlelib.mixin.fixes",
+  "plugin": "dev.movingcastle.castlelib.mixin.CastleLibMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["NodeHungerOwnShipMixin", "AmuletWholeVisMixin", "StabilizedNodeNoDecayMixin", "GolemPressExactItemsMixin", "GolemPressItemMatchMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

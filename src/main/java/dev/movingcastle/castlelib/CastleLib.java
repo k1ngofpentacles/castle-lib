@@ -1,5 +1,8 @@
 package dev.movingcastle.castlelib;
 
+import dev.movingcastle.castlelib.fixes.CastleLibFixes;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 
 /**
@@ -10,6 +13,7 @@ import net.neoforged.fml.common.Mod;
 public final class CastleLib {
     public static final String MODID = "castlelib";
 
-    public CastleLib() {
+    public CastleLib(IEventBus modBus, ModContainer container) {
+        CastleLibFixes.init(modBus, container);
     }
 }

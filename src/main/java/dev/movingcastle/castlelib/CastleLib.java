@@ -16,6 +16,7 @@ public final class CastleLib {
     public CastleLib(IEventBus modBus, ModContainer container) {
         CastleLibFixes.init(modBus, container);
         dev.movingcastle.castlelib.mobcast.CastRegistries.init(modBus);
+        dev.movingcastle.castlelib.content.ElectrumContent.init(modBus);
         var mods = net.neoforged.fml.ModList.get();
         if (mods.isLoaded("magicbees") && mods.isLoaded("forestry")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(dev.movingcastle.castlelib.compat.MagicBeesOreSpecies.class);

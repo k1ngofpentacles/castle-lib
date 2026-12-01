@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 (2026-12-01, electrum)
+- Electrum: an alloy of gold and silver, with an ingot, a nugget and a block (vanilla iron textures with one pale-gold tint). It wakes Forestry's electrum smelter recipes and Magic Bees' electrum bee, and Create can mix it (heated, gold ingot + silver ingot -> 2 electrum ingots). Craft 9 nuggets <-> ingot, 9 ingots <-> block.
+- Tags `c:ingots/electrum`, `c:nuggets/electrum`, `c:storage_blocks/electrum`; Thaumaturge aspects for ingot (metallum 10, desiderium 7, ordo 4) and nugget (metallum 1); the block's come from the host (nine times the ingot).
+
 ## 0.4.1 (2026-12-01, Magic Bees compat)
 - Magic Bees' silver bee is back when a silver mod is present. Magic Bees 1.0.5 drops its ore bees while Forestry loads species, before the item tags are bound; once tags are bound, castlelib re-applies the species and rebuilds the mutations (only when something is missing; switch `compat.magicBeesOreSpecies` in castlelib-common.toml).
 

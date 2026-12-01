@@ -32,6 +32,7 @@ public final class CastleLibFixes {
     private static final Set<String> APPLIED = Collections.synchronizedSet(new TreeSet<>());
     private static final ModConfigSpec.BooleanValue[] VALUES = new ModConfigSpec.BooleanValue[ALL.length];
     private static final ModConfigSpec.BooleanValue HOST_CANARY;
+    private static final ModConfigSpec.BooleanValue MAGIC_BEES_ORE;
     public static final ModConfigSpec SPEC;
     /** Defaults to true until the config loads. */
     private static final boolean[] ENABLED = {true, true, true, true};
@@ -57,7 +58,21 @@ public final class CastleLibFixes {
                 .comment("Check at startup that mods built for Thaumaturge find every Thaumaturge class and member they use; logs a warning naming the mod if not.")
                 .define("hostCanary", true);
         b.pop();
+        b.push("compat");
+        MAGIC_BEES_ORE = b
+                .comment("Bring back Magic Bees' ore bee species (silver) that Magic Bees drops because tags are not bound yet when Forestry loads species.")
+                .define("magicBeesOreSpecies", true);
+        b.pop();
         SPEC = b.build();
+    }
+
+    /** Whether the Magic Bees ore species compat is on (true before the config loads). */
+    public static boolean magicBeesOreSpecies() {
+        try {
+            return MAGIC_BEES_ORE.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
     }
 
     private CastleLibFixes() {

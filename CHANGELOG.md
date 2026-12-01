@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1 (2026-12-01, Magic Bees compat)
+- Magic Bees' silver bee is back when a silver mod is present. Magic Bees 1.0.5 drops its ore bees while Forestry loads species, before the item tags are bound; once tags are bound, castlelib re-applies the species and rebuilds the mutations (only when something is missing; switch `compat.magicBeesOreSpecies` in castlelib-common.toml).
+
 ## 0.4.0 (2026-12-01, the mob casting API; signatures in the README)
 - Refill runs in its own flagless `CastRefillGoal` (while fighting and 600 ticks after), so a refilling mob still moves.
   Idle mobs (no target, window over) read nothing.

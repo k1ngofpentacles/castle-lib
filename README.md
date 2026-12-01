@@ -77,6 +77,12 @@ If an add-on still carries its own copy of the same fix, the two compose: whiche
 same, and nothing is drawn twice. If a Thaumaturge update changes the methods this hooks, listed tabs fall back to
 Thaumaturge's tiling and the log says so once; the game keeps running.
 
+## Thaumaturge 1.1.1 fixes
+
+Castle Lib can carry small fixes for bugs in Thaumaturge 1.1.1. They are active only on exactly Thaumaturge 1.1.1 (a newer
+version is assumed fixed upstream), never stop the game if the target changed, and each has one switch in
+`config/castlelib-common.toml`, section `fixes`. Fixes so far: the golem press takes only the exact items asked for (`golemPressExactItems`); a hungry node on an airship spares its own ship (`hungryNodeSparesItsShip`); the vis amulet no longer drains aura into a wand with under one whole vis of room (`amuletWholeVisRecharge`); a node on an advanced stabilizer no longer decays (`stabilizedNodesDoNotDecay`).
+
 ## Using it from an add-on
 
 Both features are data only. Declare Castle Lib as a required dependency in your `META-INF/neoforge.mods.toml`

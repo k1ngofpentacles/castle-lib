@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (2026-12-01)
+- Frame for Thaumaturge 1.1.1 bug fixes: own optional mixin config `castlelib.fixes.mixins.json`, applied only on
+  Thaumaturge 1.1.1; `castlelib-common.toml` with one switch per planned fix.
+- Fix: a hungry node on an airship no longer eats blocks of its own ship (switch `hungryNodeSparesItsShip`).
+- Fix: the vis amulet no longer drains aura into a wand with under one whole vis of room (switch `amuletWholeVisRecharge`).
+- Fix: the golem press takes only the exact items a golem asks for, not tools that share a tag (switch `golemPressExactItems`).
+- Fix: a node on an advanced stabilizer no longer decays when drained (switch `stabilizedNodesDoNotDecay`).
+- Needs in-game testing (headless GameTests cover the logic): a hungry node on a moving Aeronautics ship; the vis
+  amulet worn with a nearly full wand over a few minutes; a golem press build with tools in the inventory; a drained
+  node on an advanced stabilizer over a long wait. No QA quests (bug fixes, by the QA book rule).
+
 ## 0.2.0 (2026-11-30)
 - Research tab backgrounds: a mod lists textures in `assets/<any>/castlelib/research_backgrounds.json`
   (`{"textures": ["ns:textures/back.png"]}`); those tabs show one clamped window of the texture (the Thaumcraft 4 way)

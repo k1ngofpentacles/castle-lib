@@ -1,6 +1,9 @@
 package dev.movingcastle.castlelib.mixin;
 
+import dev.movingcastle.castlelib.fixes.CastleLibFixes;
 import net.neoforged.fml.loading.LoadingModList;
+import net.neoforged.fml.loading.moddiscovery.ModFileInfo;
+import net.neoforged.neoforgespi.language.IModInfo;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
@@ -35,6 +38,10 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
     private static final String BG_DRAW = "castlelib$one_copy";
     private static final String BG_PROPERTY = "castlelib.backgroundHookApplied";
     private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
+    /** The only Thaumaturge version the fixes in {@code mixin.fixes} are written for. */
+    public static final String FIXES_FOR = "1.1.1";
+    private static final String FIXES_PACKAGE = "dev.movingcastle.castlelib.mixin.fixes.";
+    private static Boolean fixesActive;
 
     /** True once the draw hook's call is present in the transformed {@code RecipeDisplayWidget}. */
     public static boolean drawHookApplied() {
@@ -60,7 +67,34 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.equals(JEI_MIXIN)) {
             return LoadingModList.get().getModFileById("jei") != null;
         }
+        if (mixinClassName.startsWith(FIXES_PACKAGE)) {
+            return fixesActive();
+        }
         return true;
+    }
+
+    /** True only when Thaumaturge is exactly {@link #FIXES_FOR}; read once, logged once. */
+    private static synchronized boolean fixesActive() {
+        if (fixesActive == null) {
+            String found = null;
+            try {
+                ModFileInfo file = LoadingModList.get().getModFileById("thaumaturge");
+                if (file != null) {
+                    for (IModInfo mod : file.getMods()) {
+                        if (mod.getModId().equals("thaumaturge")) {
+                            found = mod.getVersion().toString();
+                            break;
+                        }
+                    }
+                }
+            } catch (RuntimeException e) {
+                found = null;
+            }
+            fixesActive = FIXES_FOR.equals(found);
+            if (fixesActive) LOGGER.info("[castlelib] Thaumaturge {} fixes: active", FIXES_FOR);
+            else LOGGER.info("[castlelib] Thaumaturge fixes off: found {}, written for {}", found, FIXES_FOR);
+        }
+        return fixesActive;
     }
 
     @Override
@@ -78,6 +112,10 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName.startsWith(FIXES_PACKAGE)) {
+            CastleLibFixes.markApplied(mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1));
+            return;
+        }
         if (targetClassName.equals(THAUMONOMICON_BROWSER_SCREEN)) {
             boolean store = false;
             boolean draw = false;

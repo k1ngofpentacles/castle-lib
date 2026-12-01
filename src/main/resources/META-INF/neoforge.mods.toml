@@ -39,6 +39,10 @@ side = "BOTH"
 [[mixins]]
 config = "castlelib.client.mixins.json"
 
+# Thaumaturge 1.1.1 bug fixes (common side; the plugin applies them only on exactly 1.1.1).
+[[mixins]]
+config = "castlelib.fixes.mixins.json"
+
 # Shared research tab background (client only; own optional config so a host rename never stops the game).
 [[mixins]]
 config = "castlelib.background.mixins.json"

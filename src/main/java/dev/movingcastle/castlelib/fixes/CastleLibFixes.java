@@ -1,0 +1,94 @@
+package dev.movingcastle.castlelib.fixes;
+
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Collections;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Player switches for the Thaumaturge 1.1.1 fixes ({@code config/castlelib-common.toml}, section {@code fixes}) and the
+ * record of which fix mixins applied. Fix mixins call {@link #on(Fix)}; it reads static booleans refreshed when the config
+ * loads or reloads, never the config itself.
+ */
+public final class CastleLibFixes {
+    /** The fixes; the field order is the config order. */
+    public enum Fix {
+        GOLEM_PRESS_EXACT_ITEMS,
+        AMULET_WHOLE_VIS_RECHARGE,
+        STABILIZED_NODES_DO_NOT_DECAY,
+        HUNGRY_NODE_SPARES_ITS_SHIP
+    }
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
+    private static final Fix[] ALL = Fix.values();
+    private static final Set<String> APPLIED = Collections.synchronizedSet(new TreeSet<>());
+    private static final ModConfigSpec.BooleanValue[] VALUES = new ModConfigSpec.BooleanValue[ALL.length];
+    public static final ModConfigSpec SPEC;
+    /** Defaults to true until the config loads. */
+    private static final boolean[] ENABLED = {true, true, true, true};
+
+    static {
+        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+        b.push("fixes");
+        VALUES[Fix.GOLEM_PRESS_EXACT_ITEMS.ordinal()] = b
+                .comment("The golem press takes only the exact items a golem needs (Thaumaturge 1.1.1 could take tools that share a tag).")
+                .define("golemPressExactItems", true);
+        VALUES[Fix.AMULET_WHOLE_VIS_RECHARGE.ordinal()] = b
+                .comment("An amulet recharge no longer drains aura and gives nothing back.")
+                .define("amuletWholeVisRecharge", true);
+        VALUES[Fix.STABILIZED_NODES_DO_NOT_DECAY.ordinal()] = b
+                .comment("Drained nodes on an advanced stabilizer no longer decay to nothing.")
+                .define("stabilizedNodesDoNotDecay", true);
+        VALUES[Fix.HUNGRY_NODE_SPARES_ITS_SHIP.ordinal()] = b
+                .comment("A hungry node on an airship no longer eats its own ship or warded blocks.")
+                .define("hungryNodeSparesItsShip", true);
+        b.pop();
+        SPEC = b.build();
+    }
+
+    private CastleLibFixes() {
+    }
+
+    /** Whether the player has this fix switched on (true before the config loads). */
+    public static boolean on(Fix fix) {
+        return ENABLED[fix.ordinal()];
+    }
+
+    /** Simple class names of the fix mixins that applied; empty when Thaumaturge is not 1.1.1. */
+    public static Set<String> applied() {
+        synchronized (APPLIED) {
+            return Collections.unmodifiableSet(new TreeSet<>(APPLIED));
+        }
+    }
+
+    /** Called by the mixin plugin after a fix mixin applied. */
+    public static void markApplied(String simpleName) {
+        APPLIED.add(simpleName);
+    }
+
+    /** Registers the config and its listeners; call from the mod constructor. */
+    public static void init(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.COMMON, SPEC);
+        modBus.addListener(CastleLibFixes::onConfig);
+        modBus.addListener(CastleLibFixes::onSetup);
+    }
+
+    private static void onConfig(ModConfigEvent event) {
+        if (event.getConfig().getSpec() != SPEC) return;
+        if (!(event instanceof ModConfigEvent.Loading) && !(event instanceof ModConfigEvent.Reloading)) return;
+        for (int i = 0; i < ALL.length; i++) ENABLED[i] = VALUES[i].get();
+    }
+
+    private static void onSetup(FMLCommonSetupEvent event) {
+        Set<String> applied = applied();
+        if (!applied.isEmpty()) LOGGER.info("[castlelib] Thaumaturge fixes applied: {}", String.join(", ", applied));
+    }
+}

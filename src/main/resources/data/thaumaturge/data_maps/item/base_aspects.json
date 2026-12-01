@@ -1,0 +1,25 @@
+{
+  "values": {
+    "#c:ingots/silver": [
+      { "aspect": "thaumaturge:metallum", "amount": 10 },
+      { "aspect": "thaumaturge:desiderium", "amount": 5 },
+      { "aspect": "thaumaturge:ordo", "amount": 9 }
+    ],
+    "#c:nuggets/silver": [
+      { "aspect": "thaumaturge:metallum", "amount": 1 },
+      { "aspect": "thaumaturge:ordo", "amount": 1 }
+    ],
+    "#c:ores/silver": [
+      { "aspect": "thaumaturge:terra", "amount": 5 },
+      { "aspect": "thaumaturge:metallum", "amount": 10 },
+      { "aspect": "thaumaturge:desiderium", "amount": 5 },
+      { "aspect": "thaumaturge:ordo", "amount": 9 }
+    ],
+    "#c:raw_materials/silver": [
+      { "aspect": "thaumaturge:metallum", "amount": 10 },
+      { "aspect": "thaumaturge:desiderium", "amount": 5 },
+      { "aspect": "thaumaturge:ordo", "amount": 9 },
+      { "aspect": "thaumaturge:terra", "amount": 2 }
+    ]
+  }
+}

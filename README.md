@@ -77,11 +77,42 @@ If an add-on still carries its own copy of the same fix, the two compose: whiche
 same, and nothing is drawn twice. If a Thaumaturge update changes the methods this hooks, listed tabs fall back to
 Thaumaturge's tiling and the log says so once; the game keeps running.
 
+## Silver (The Silver Age and Witchery)
+
+Three additive tag files, data only, every foreign entry optional: `witchery:silver_weapons` gets
+`#thesilverage:silver_smite_tools` (silver sword, axe, pickaxe, shovel, hoe, knife, spear); `witchery:silver_damage_entities`
+gets the silver arrow entity; `thesilverage:sensitive_to_silver` gets `witchery:werewolf` and `witchery:vampire`. They have
+no effect unless both mods are present.
+
+Thaumaturge aspects for The Silver Age's silver (a data map, values only, by the `c:` tags):
+
+| Tag | Aspects |
+|---|---|
+| `#c:ingots/silver` | metallum 10, desiderium 5, ordo 9 |
+| `#c:nuggets/silver` | metallum 1, ordo 1 |
+| `#c:ores/silver` (both ores) | terra 5, metallum 10, desiderium 5, ordo 9 |
+| `#c:raw_materials/silver` | metallum 10, desiderium 5, ordo 9, terra 2 |
+
+In game: Thaumaturge caps a nugget at a ninth of its ingot per aspect (rounded down), which is why the ingot has ordo 9:
+with less the nugget would lose its ordo. The silver block has no entry: Thaumaturge raises a storage block to nine
+times its ingot, so it shows metallum 90, desiderium 45, ordo 81 (its own gold block works the same way).
+
 ## Thaumaturge 1.1.1 fixes
 
 Castle Lib can carry small fixes for bugs in Thaumaturge 1.1.1. They are active only on exactly Thaumaturge 1.1.1 (a newer
 version is assumed fixed upstream), never stop the game if the target changed, and each has one switch in
 `config/castlelib-common.toml`, section `fixes`. Fixes so far: the golem press takes only the exact items asked for (`golemPressExactItems`); a hungry node on an airship spares its own ship (`hungryNodeSparesItsShip`); the vis amulet no longer drains aura into a wand with under one whole vis of room (`amuletWholeVisRecharge`); a node on an advanced stabilizer no longer decays (`stabilizedNodesDoNotDecay`).
+
+## Host canary
+
+At startup Castle Lib checks every loaded mod that depends on Thaumaturge: it reads that mod's class files (without loading
+them) and looks up each Thaumaturge class, method and field they use in Thaumaturge's own class files. If something is gone
+(a renamed or removed class or method after a Thaumaturge update), one warning names the mod, so you know before it crashes:
+
+`[castlelib] Host canary: <mod> <version> uses <n> Thaumaturge class(es)/member(s) that Thaumaturge <version> does not have, so parts of it may crash: <first 8>, and <k> more`
+
+It runs once on a background thread, only logs, and never stops the game. Switch: `canary.hostCanary` in
+`config/castlelib-common.toml` (default true).
 
 ## Using it from an add-on
 

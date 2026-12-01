@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "witchery:werewolf", "required": false},
+    {"id": "witchery:vampire", "required": false}
+  ]
+}

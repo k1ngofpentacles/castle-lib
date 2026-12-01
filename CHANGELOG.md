@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.2 (2026-12-01)
+- Host canary: once at startup, warns (one line per mod) if a mod built for Thaumaturge uses a Thaumaturge class or member
+  that Thaumaturge does not have. Background thread, logs only. Switch `canary.hostCanary` in `castlelib-common.toml`. In this pack it finds one real
+  mismatch: Thaumaturge Tinker 1.1.3's data generation calls four old tag-provider constructors (harmless in a game).
+
+## 0.3.1 (2026-12-01)
+- Silver Age x Witchery (data only): The Silver Age's silver tools count as Witchery silver weapons, its silver arrow as a
+  silver projectile, and Witchery's werewolf and vampire are sensitive to silver for The Silver Age's own bonuses.
+  No effect unless both mods are present.
+- Thaumaturge aspects for The Silver Age's silver: ingot metallum 10, desiderium 5, ordo 9; nugget metallum 1, ordo 1; ore and raw like the ingot plus terra. The block is left to Thaumaturge, which raises it to nine ingots (metallum 90, desiderium 45, ordo 81).
+
 ## 0.3.0 (2026-12-01)
 - Frame for Thaumaturge 1.1.1 bug fixes: own optional mixin config `castlelib.fixes.mixins.json`, applied only on
   Thaumaturge 1.1.1; `castlelib-common.toml` with one switch per planned fix.

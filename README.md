@@ -53,3 +53,19 @@ block map), and the preview's bounds ignore a creature's height.
 
 Version 0.1.1: the creature-cell hook (0.1.0 was never released). Client mixins into Thaumaturge's research book and JEI category; nothing is
 registered on the server. Publishing: GitHub first, CurseForge with the first add-on that requires it.
+
+## Research tab backgrounds
+
+The host draws every tab background as a wrapping 256 px tile, which shows art that is not seamless as a quilt. A mod can
+opt a texture in with a client resource file, read from every namespace and every resource pack on each resource reload:
+
+```
+assets/<anything>/castlelib/research_backgrounds.json
+{ "textures": ["mymod:textures/researchback.png"] }
+```
+
+Entries are full texture paths, exactly as the category's `background` field. Files from all packs are merged. A bad file
+or bad id is skipped with one warning. Registered tabs show one window of the texture that pans across it as the map
+moves (the Thaumcraft 4 way); overlays and host tabs are untouched. A resource pack can opt in any tab. It composes with a
+per-mod copy of the same hook: whichever runs first draws, the pixels are identical, nothing is drawn twice.
+If the host changes the hooked methods, tabs fall back to host tiling and one warning is logged.

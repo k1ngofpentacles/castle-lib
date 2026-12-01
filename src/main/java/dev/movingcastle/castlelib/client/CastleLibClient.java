@@ -28,6 +28,16 @@ public final class CastleLibClient {
                 } catch (Throwable t) {
                     LOGGER.warn("[castlelib] could not load {} to check the draw hook", CastleLibMixinPlugin.RECIPE_DISPLAY_WIDGET, t);
                 }
+                try {
+                    Class.forName(CastleLibMixinPlugin.THAUMONOMICON_BROWSER_SCREEN, false, CastleLibClient.class.getClassLoader());
+                } catch (Throwable t) {
+                    LOGGER.warn("[castlelib] could not load {} to check the background hook", CastleLibMixinPlugin.THAUMONOMICON_BROWSER_SCREEN, t);
+                }
+                if (CastleLibMixinPlugin.backgroundHookApplied()) {
+                    LOGGER.info("[castlelib] research backgrounds: hook applied");
+                } else {
+                    LOGGER.warn("[castlelib] research backgrounds: hook missing (Thaumaturge changed renderBackgroundLayers/blitLegacyBackground); registered tabs fall back to host tiling");
+                }
                 if (CastleLibMixinPlugin.drawHookApplied()) {
                     LOGGER.info("[castlelib] creature cells: draw hook applied");
                 } else {

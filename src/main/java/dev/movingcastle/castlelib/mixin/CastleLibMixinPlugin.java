@@ -29,11 +29,21 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
     /** Name of the draw handler in {@code RecipeDisplayWidgetMixin}; keep in step. */
     private static final String HOOK_HANDLER = "castlelib$drawCreatures";
     private static final String PROPERTY = "castlelib.drawHookApplied";
+    public static final String THAUMONOMICON_BROWSER_SCREEN = "com.leclowndu93150.thaumaturge.client.screen.research.ThaumonomiconBrowserScreen";
+    /** Handler names in {@code ResearchBackgroundMixin}; keep in step. */
+    private static final String BG_STORE = "castlelib$store";
+    private static final String BG_DRAW = "castlelib$one_copy";
+    private static final String BG_PROPERTY = "castlelib.backgroundHookApplied";
     private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
 
     /** True once the draw hook's call is present in the transformed {@code RecipeDisplayWidget}. */
     public static boolean drawHookApplied() {
         return Boolean.getBoolean(PROPERTY);
+    }
+
+    /** True once both research background handlers' calls are present in the transformed {@code ThaumonomiconBrowserScreen}. */
+    public static boolean backgroundHookApplied() {
+        return Boolean.getBoolean(BG_PROPERTY);
     }
 
     @Override
@@ -68,6 +78,20 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (targetClassName.equals(THAUMONOMICON_BROWSER_SCREEN)) {
+            boolean store = false;
+            boolean draw = false;
+            for (MethodNode method : targetClass.methods) {
+                for (AbstractInsnNode insn : method.instructions) {
+                    if (insn instanceof MethodInsnNode call) {
+                        if (call.name.contains(BG_STORE)) store = true;
+                        if (call.name.contains(BG_DRAW)) draw = true;
+                    }
+                }
+            }
+            if (store && draw) System.setProperty(BG_PROPERTY, "true");
+            return;
+        }
         if (!targetClassName.equals(RECIPE_DISPLAY_WIDGET)) return;
         boolean found = false;
         for (MethodNode method : targetClass.methods) {

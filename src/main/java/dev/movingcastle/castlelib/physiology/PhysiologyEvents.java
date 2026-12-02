@@ -185,9 +185,14 @@ public final class PhysiologyEvents {
     public static void onStartTracking(PlayerEvent.StartTracking event) {
         if (event.getTarget() instanceof ServerPlayer target && event.getEntity() instanceof ServerPlayer watcher
                 && Physiology.applies(target) && Physiology.syncs(watcher)) {
-            int last = target.getData(Body.BODY).lastBand;
+            BodyData d = target.getData(Body.BODY);
+            int last = d.lastBand;
             if (last > 0) {
                 PacketDistributor.sendToPlayer(watcher, new BodyBandPayload(target.getId(), (byte) last));
+            }
+            if (d.lastConsume > 0) {
+                PacketDistributor.sendToPlayer(watcher,
+                        new ConsumeBandPayload(target.getId(), (byte) d.lastConsume, d.lastConsumeUntil));
             }
         }
     }

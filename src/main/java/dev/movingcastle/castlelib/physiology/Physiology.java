@@ -36,6 +36,7 @@ public final class Physiology {
         Body.ATTACHMENTS.register(modBus);
         BodyStats.init(modBus);
         modBus.addListener(BodyBandPayload::register);
+        modBus.addListener(ConsumeBandPayload::register);
         modBus.addListener(Physiology::onCommonSetup);
     }
 
@@ -86,12 +87,12 @@ public final class Physiology {
             CombatHooks.setWindowScale(e -> {
                 BodyView v = view(e);
                 return v == null ? 1.0 : BodyMath.windowScale(v.eff(), v.crash())
-                        * BodyModifiers.value((ServerPlayer) e, BodyStats.BLOCK_WINDOW);
+                        * BodyModifiers.value((ServerPlayer) e, BodyStats.BLOCK_WINDOW) * BodyAlcohol.windowScale(v.bac());
             });
             CombatHooks.setIframeScale(e -> {
                 BodyView v = view(e);
                 return v == null ? 1.0 : BodyMath.iframeScale(v.eff())
-                        * BodyModifiers.value((ServerPlayer) e, BodyStats.DODGE_IFRAMES);
+                        * BodyModifiers.value((ServerPlayer) e, BodyStats.DODGE_IFRAMES) * BodyAlcohol.iframeScale(v.bac());
             });
             CombatHooks.setCooldownScale(e -> {
                 BodyView v = view(e);
@@ -113,7 +114,7 @@ public final class Physiology {
             });
             CombatHooks.setMeleeDamageScale(e -> {
                 BodyView v = view(e);
-                return v == null ? 1.0 : BodyMath.meleeDamageScale(v.eff(), v.coreSteps());
+                return v == null ? 1.0 : BodyMath.meleeDamageScale(v.eff(), v.coreSteps()) * BodyAlcohol.swingScale(v.bac());
             });
             CombatHooks.setDrawTimeScale(e -> {
                 BodyView v = view(e);

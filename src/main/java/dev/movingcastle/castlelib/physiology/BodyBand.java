@@ -20,6 +20,8 @@ public final class BodyBand {
     public static final int BAND_MASK = 0x07;
     public static final int COLD = 0x08;
     public static final int HOT = 0x10;
+    /** Part 2d: the crash's tremor runs (cleared early by {@code clear_tremor}: Rosehip Syrup treats the symptom). */
+    public static final int TREMOR = 0x20;
 
     private static volatile int localId = Integer.MIN_VALUE;
     private static volatile byte local = FRESH;
@@ -39,6 +41,10 @@ public final class BodyBand {
 
     public static boolean hot(byte b) {
         return (b & HOT) != 0;
+    }
+
+    public static boolean tremor(byte b) {
+        return (b & TREMOR) != 0;
     }
 
     /** One byte from a band and the two flags. */

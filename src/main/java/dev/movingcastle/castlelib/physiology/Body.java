@@ -5,6 +5,8 @@ import static dev.movingcastle.castlelib.physiology.PhysiologyTuning.*;
 import java.util.function.Supplier;
 
 import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.physiology.restore.Restoratives;
+import dev.movingcastle.castlelib.physiology.restore.TimedStat;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.food.FoodData;
@@ -74,13 +76,19 @@ public final class Body {
 
     /**
      * The adrenaline mask of §3.2 rule 5: 1, or 0 under the mask ceiling (§5.2 rule 6, part 2b: past 12 min masked in a
-     * rolling 40 min, 0 until 5 min unmasked). Part 2d (Spent Nerve, ×0.5 while lees ≥ 0.3) changes it in this one method.
+     * rolling 40 min, 0 until 5 min unmasked), then Spent Nerve (§7.2a, part 2d): ×0.5 while the Lees, brought to now, are
+     * at or over 0.3. The ceiling's 0 stays 0.
      */
     public static double mask(ServerPlayer player) {
         if (!Physiology.applies(player)) {
             return 1.0;
         }
-        return maskCeiling(data(player), realNow(player)) ? 0.0 : 1.0;
+        BodyData d = data(player);
+        if (maskCeiling(d, realNow(player))) {
+            return 0.0;
+        }
+        double lees = BodyMath.decay(d.lees, Math.max(0, gameNow(player) - d.stampGame), LEES_AWAKE_HALF_GAME_TICKS);
+        return lees >= SPENT_NERVE_LEES ? SPENT_NERVE_MASK : 1.0;
     }
 
     /** Start of the running masked interval, or UNSET when none runs (no armed episode, or the mask is off). */
@@ -160,18 +168,35 @@ public final class Body {
 
     /** The values as of now: reserve, adrenaline, strain, glycogen, fatigue, lees (no write). */
     static double[] advanced(BodyData d, long nowReal, long nowGame, Env env) {
-        double dR = Math.max(0, nowReal - d.stampReal);
         double dG = Math.max(0, nowGame - d.stampGame);
-        double adrenaline = BodyMath.decay(d.adrenaline, dR, ADRENALINE_HALF_TICKS);
-        double strain = BodyMath.decay(d.strain, dR, STRAIN_HALF_TICKS);
+        // the real-time clocks run through the timed restorative modifiers (part 2d; plain elapsed ticks without one)
+        double adrenaline = BodyMath.decay(d.adrenaline,
+                d.timed.scaledTicks(TimedStat.ADRENALINE_FALL, d.stampReal, nowReal), ADRENALINE_HALF_TICKS);
+        double strain = BodyMath.decay(d.strain, d.timed.scaledTicks(TimedStat.STRAIN_CLEAR, d.stampReal, nowReal),
+                STRAIN_HALF_TICKS);
         double lees = BodyMath.decay(d.lees, dG, LEES_AWAKE_HALF_GAME_TICKS);
         double glycogen = BodyMath.glycogenRefill(d.glycogen, dG, env.food);
         double fatigue = Math.min(1.0, d.fatigue + BodyMath.awakeFatigue(d.stampGame, Math.max(d.stampGame, nowGame),
-                d.awakeSince));
+                d.awakeSince) + (borrowDue(d, nowReal) ? d.borrowDebt : 0.0));
         double cap = BodyMath.cap(glycogen, fatigue);
         double half = BodyMath.refillHalf(d.strain, env.steps, env.water, d.fatigue);
-        double reserve = BodyMath.refill(d.reserve, cap, dR, half);
+        double reserve = BodyMath.refill(d.reserve, cap,
+                d.timed.scaledTicks(TimedStat.RESERVE_REFILL, d.stampReal, nowReal), half);
         return new double[] {reserve, adrenaline, strain, glycogen, fatigue, lees};
+    }
+
+    /** Whether borrowed fatigue is owed back by {@code now} (part 2d). */
+    static boolean borrowDue(BodyData d, long now) {
+        return d.borrowDebt > 0 && now >= d.borrowUntil;
+    }
+
+    /** The tick the stored adrenaline falls under the crash threshold, through the adrenaline-fall modifiers. */
+    static long crashDue(BodyData d) {
+        if (d.adrenaline <= CRASH_THRESHOLD) {
+            return d.stampReal;
+        }
+        double effective = ADRENALINE_HALF_TICKS * Math.log(d.adrenaline / CRASH_THRESHOLD) / Math.log(2.0);
+        return d.timed.reachAt(TimedStat.ADRENALINE_FALL, d.stampReal, effective);
     }
 
     private static BodyView view(ServerPlayer player, BodyData d, double[] v, long now, Env env) {
@@ -179,7 +204,7 @@ public final class Body {
         double mask = mask(player);
         double eff = BodyMath.eff(v[0], v[1], mask, crash);
         boolean fight = d.combatUntil > now;
-        byte band = band(eff, v[1], v[4], crash, fight, env.steps);
+        byte band = band(eff, v[1], v[4], crash, fight, env.steps, crash && d.tremorUntil > now);
         return new BodyView(v[0], v[1], v[2], v[3], v[4], v[5], mask, eff, crash, d.crashUntil, fight, env.steps,
                 env.water, band);
     }
@@ -201,6 +226,13 @@ public final class Body {
         return BodyBand.pack(b, coreSteps < 0, coreSteps > 0);
     }
 
+    /** The §6.1 band with the crash tremor flag (part 2d). */
+    public static byte band(double eff, double adrenaline, double fatigue, boolean crash, boolean fight, int coreSteps,
+                            boolean tremor) {
+        byte b = band(eff, adrenaline, fatigue, crash, fight, coreSteps);
+        return tremor ? (byte) (b | BodyBand.TREMOR) : b;
+    }
+
     // ---- writes ----
 
     /** Brings the stored values to now and stamps them (the start of every write). */
@@ -214,8 +246,12 @@ public final class Body {
         d.glycogen = v[3];
         d.fatigue = v[4];
         d.lees = v[5];
+        if (borrowDue(d, now)) {
+            d.borrowDebt = 0.0; // returned into fatigue by advanced()
+        }
         d.stampReal = Math.max(d.stampReal, now);
         d.stampGame = Math.max(d.stampGame, game);
+        d.timed.prune(d.stampReal);
     }
 
     /**
@@ -344,7 +380,7 @@ public final class Body {
      */
     static void crashCheck(ServerPlayer player, BodyData d, long now) {
         if (d.episode.armed()) {
-            long due = BodyMath.crashDue(d.adrenaline, d.stampReal);
+            long due = crashDue(d);
             if (due <= now) {
                 land(player, d, due, now);
                 Physiology.afterWrite(player);
@@ -352,6 +388,7 @@ public final class Body {
         }
         if (d.crashUntil > 0 && d.crashUntil <= now) {
             d.crashUntil = 0;
+            d.tremorUntil = 0;
             NeoForge.EVENT_BUS.post(new CrashEvent.End(player));
             Physiology.afterWrite(player);
         }
@@ -371,7 +408,9 @@ public final class Body {
             double heat = env.steps > 0 ? 1.0 + WATER_HEAT_PER_STEP * env.steps : 1.0;
             Physiology.environment().addWaterExhaustion(player, (float) (fightStrain * WATER_EXHAUSTION_PER_STRAIN * heat));
         }
-        d.glycogen = Math.max(0.0, d.glycogen - d.episode.work * GLYCOGEN_PER_WORK);
+        d.glycogen = Math.max(0.0, d.glycogen - d.episode.work * GLYCOGEN_PER_WORK
+                * d.timed.multiplier(TimedStat.GLYCOGEN_BURN, due));
+        d.tremorUntil = d.crashUntil;
         d.fatigue = Math.min(1.0, d.fatigue + d.episode.surges * FATIGUE_PER_SURGE
                 + masked / 1200.0 * FATIGUE_PER_MASKED_MINUTE);
         d.episode.clear();
@@ -379,16 +418,19 @@ public final class Body {
         if (d.crashUntil <= now) {
             // landed late (offline, asleep): it is already over
             d.crashUntil = 0;
+            d.tremorUntil = 0;
             NeoForge.EVENT_BUS.post(new CrashEvent.End(player));
         }
     }
 
-    /** Bed: the overworld day time (§7.2b). */
-    static void toBed(ServerPlayer player) {
+    /** Bed: the overworld day time (§7.2b) and the bed position (Sleep Quality reads it at waking; not saved). */
+    static void toBed(ServerPlayer player, net.minecraft.core.BlockPos pos) {
         if (!Physiology.applies(player)) {
             return;
         }
-        data(player).bedDayTime = player.server.overworld().getDayTime();
+        BodyData d = data(player);
+        d.bedDayTime = player.server.overworld().getDayTime();
+        d.bedPos = pos == null ? null : pos.immutable();
     }
 
     /**
@@ -418,6 +460,20 @@ public final class Body {
     /** The asleep rates over {@code hours} on stored values (pure; tests call it). */
     static void sleep(BodyData d, double hours, double quality, Env env) {
         double ticks = hours * 1000.0;
+        long shift = (long) ticks;
+        // part 2d: the night passes for the restorative stamps too (real ticks: moved back by the night); borrowed fatigue
+        // due during the night returns before the night clears it
+        d.timed.shift(-shift);
+        if (d.stampReal != BodyData.UNSET) {
+            d.timed.prune(d.stampReal);
+        }
+        if (d.borrowDebt > 0) {
+            d.borrowUntil -= shift;
+            if (d.stampReal == BodyData.UNSET || d.borrowUntil <= d.stampReal) {
+                d.fatigue = Math.min(1.0, d.fatigue + d.borrowDebt);
+                d.borrowDebt = 0.0;
+            }
+        }
         d.fatigue = BodyMath.sleepFatigue(d.fatigue, hours, quality);
         d.lees = BodyMath.sleepLees(d.lees, hours, quality);
         double half = BodyMath.refillHalf(d.strain, env.steps, env.water, d.fatigue);
@@ -426,11 +482,22 @@ public final class Body {
         d.glycogen = BodyMath.glycogenRefill(d.glycogen, ticks, env.food);
         d.reserve = BodyMath.refill(d.reserve, BodyMath.cap(d.glycogen, d.fatigue), ticks, half);
         // a running crash passes the night too; an armed episode whose adrenaline fell under the threshold lands at waking
-        long shift = (long) ticks;
         if (d.crashUntil > 0) {
             d.crashUntil = Math.max(1, d.crashUntil - shift);
         }
+        if (d.tremorUntil > 0) {
+            d.tremorUntil = Math.max(1, d.tremorUntil - shift);
+        }
         d.combatUntil = 0;
+    }
+
+    /**
+     * Applies the restorative row {@code id} (an {@code id} row of {@code castlelib/restoratives}) at full efficacy: the
+     * entry point for areas and rites other mods own (the Ordo aura, the spa). Returns false when no such row exists or
+     * physiology does not apply. No Lees, no brew fatigue (brews use {@code Restoratives.useRestorative}).
+     */
+    public static boolean applyTimed(ServerPlayer player, net.minecraft.resources.ResourceLocation id) {
+        return Restoratives.apply(player, id);
     }
 
     /** After a death (Clone, LOWEST, after NeoForge copied the attachment): only the soul stays. */
@@ -480,6 +547,13 @@ public final class Body {
             if (d.maskOffUntil != BodyData.UNSET) {
                 d.maskOffUntil += shift;
             }
+            if (d.tremorUntil > 0) {
+                d.tremorUntil += shift;
+            }
+            if (d.borrowDebt > 0) {
+                d.borrowUntil += shift;
+            }
+            d.timed.shift(shift);
         }
         Physiology.afterWrite(player);
     }
@@ -513,7 +587,10 @@ public final class Body {
         long now = realNow(player);
         long due = Long.MAX_VALUE;
         if (d.episode.armed()) {
-            due = Math.min(due, BodyMath.crashDue(d.adrenaline, d.stampReal));
+            due = Math.min(due, crashDue(d));
+        }
+        if (d.borrowDebt > 0) {
+            due = Math.min(due, d.borrowUntil);
         }
         if (d.crashUntil > 0) {
             due = Math.min(due, d.crashUntil);
@@ -527,7 +604,7 @@ public final class Body {
         }
         int band = BodyBand.band(v.band());
         if (band == BodyBand.SURGE && v.adrenaline() > BAND_SURGE) {
-            due = Math.min(due, now + (long) Math.ceil(ADRENALINE_HALF_TICKS
+            due = Math.min(due, d.timed.reachAt(TimedStat.ADRENALINE_FALL, now, ADRENALINE_HALF_TICKS
                     * Math.log(v.adrenaline() / BAND_SURGE) / Math.log(2.0)));
         }
         if (band == BodyBand.SPENT || band == BodyBand.WORN) {
@@ -537,7 +614,7 @@ public final class Body {
             double t = BodyMath.refillTicksTo(v.reserve(), target, cap,
                     BodyMath.refillHalf(v.strain(), env.steps, env.water, v.fatigue()));
             if (t >= 0) {
-                due = Math.min(due, now + (long) Math.ceil(t) + 1);
+                due = Math.min(due, d.timed.reachAt(TimedStat.RESERVE_REFILL, now, t) + 1);
             }
         }
         return due == Long.MAX_VALUE ? -1 : Math.max(due, now);

@@ -98,6 +98,28 @@ public final class PhysiologyTuning {
     public static final double SLEEP_FULL_HOURS = 8.0;
     /** PROVISIONAL(physiology-sleep-lees-half): Lees half-time asleep, game hours (§7.2b: 12). */
     public static final double SLEEP_LEES_HALF_HOURS = 12.0;
+    /**
+     * PROVISIONAL(sleep-bonus-cap): the most a Sleep Quality night score can multiply the asleep rates (USER SQ-1
+     * 2026-12-02: score / 6 above 6, capped; 1.25 is reached at score 7.5).
+     */
+    public static final double SLEEP_BONUS_CAP = 1.25;
+    /** Sleep Quality's score at which the multiplier is 1 (USER SQ-1: its own "good sleep" line, {@code isGoodSleep} = score >= 6). */
+    public static final double SLEEP_QUALITY_NEUTRAL_SCORE = 6.0;
+    /** The multiplier of the worst night (USER SQ-1: 0.5 at score 0 and below). */
+    public static final double SLEEP_QUALITY_FLOOR = 0.5;
+
+    // ---- restoratives and the Lees (§7.2, §7.2a; part 2d) ----
+    /** PROVISIONAL(physiology-brew-fatigue): fatigue every brew adds (§7.2a: +0.05). */
+    public static final double BREW_FATIGUE = 0.05;
+    /**
+     * PROVISIONAL(physiology-lees-refuse): the Lees at which the body refuses a brew (§7.2a: "at lees 1.0"). Read after the
+     * lazy decay, so at exactly 1.0 the refusal lasts only until the Lees first decay (under a second of game time).
+     */
+    public static final double LEES_REFUSE_AT = 1.0;
+    /** PROVISIONAL(physiology-spent-nerve-lees): Spent Nerve holds while the Lees are at or over this (§7.2a, USER desk card 1: 0.3). */
+    public static final double SPENT_NERVE_LEES = 0.3;
+    /** PROVISIONAL(physiology-spent-nerve-mask): the adrenaline mask under Spent Nerve (§7.2a, USER desk card 1: x0.5). */
+    public static final double SPENT_NERVE_MASK = 0.5;
 
     // ---- combat multipliers (§3.3, §6.3) ----
     /** PROVISIONAL(physiology-cold-power): melee and poise x (1 - this x cold steps) (§6.3: 0.03 per Homeostatic step). */

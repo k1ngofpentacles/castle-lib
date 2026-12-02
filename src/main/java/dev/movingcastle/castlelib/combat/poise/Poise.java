@@ -167,8 +167,11 @@ public final class Poise {
             e.chain = 0;
             e.lastTier = null;
         }
-        e.chainUntil = now + rules.chainReset();
-        if (tier == HitTier.TICK || now < e.staggerUntil || now < e.immuneUntil) {
+        if (tier != HitTier.TICK) {
+            // P6-T (USER 2026-12-01, decisions 6292789): only stun-capable hits refresh the chain reset; a beam alone lets it lapse.
+            e.chainUntil = now + rules.chainReset();
+        }
+        if (tier == HitTier.TICK ||now < e.staggerUntil || now < e.immuneUntil) {
             return 0;
         }
         if (tier == HitTier.BREAK && e.lastTier == HitTier.BREAK && !rules.breakAfterBreakStuns()) {

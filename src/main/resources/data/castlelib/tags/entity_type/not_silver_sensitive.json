@@ -70,6 +70,14 @@
       "required": false
     },
     {
+      "id": "thaumicconcilium:crimson_bard",
+      "required": false
+    },
+    {
+      "id": "thaumicconcilium:crimson_bulwark",
+      "required": false
+    },
+    {
       "id": "thaumicconcilium:crimson_paladin",
       "required": false
     },

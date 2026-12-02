@@ -37,6 +37,8 @@ public final class ElectrumContent {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener(ElectrumContent::onTabs);
+        // lq-21: the Otherside silver ores ride the content init, so CastleLib.java stays untouched.
+        SilverOreContent.init(modBus);
     }
 
     private static void onTabs(BuildCreativeModeTabContentsEvent event) {

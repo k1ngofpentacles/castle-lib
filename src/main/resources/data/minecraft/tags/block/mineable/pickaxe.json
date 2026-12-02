@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "castlelib:electrum_block"
+    "castlelib:electrum_block",
+    "castlelib:sculk_stone_silver_ore",
+    "castlelib:gloomslate_silver_ore"
   ]
 }

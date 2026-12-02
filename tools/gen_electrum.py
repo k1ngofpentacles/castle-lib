@@ -129,3 +129,7 @@ with open(ap, "w", newline="\n") as f:
     json.dump(data, f, indent=2)
     f.write("\n")
 print("electrum generated;", avg("ingot"), avg("nugget"))
+
+# en_us.json was rewritten whole above: rerun the silver-ore generator so its keys (merged) come back (lq-21).
+import runpy
+runpy.run_path(os.path.join(HERE, "gen_silver_ore.py"), run_name="__main__")

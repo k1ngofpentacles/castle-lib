@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "castlelib:block/sculk_stone_silver_ore"
+    }
+  }
+}

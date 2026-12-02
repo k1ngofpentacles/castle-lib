@@ -6,7 +6,9 @@ import java.util.List;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import dev.movingcastle.castlelib.physiology.restore.StoredTimed;
+import com.mojang.serialization.MapCodec;
+
+import dev.movingcastle.castlelib.physiology.modifier.ModifierStore;
 import net.minecraft.core.BlockPos;
 
 /**
@@ -69,8 +71,13 @@ public final class BodyData {
     double borrowDebt = 0.0;
     /** Part 2d: server tick the borrowed fatigue returns. */
     long borrowUntil = 0;
-    /** Part 2d: the {@code timed} restorative modifiers (body: reset at death). */
-    final StoredTimed timed = new StoredTimed();
+    /**
+     * Step 3: the body-modifier sources (codec key {@code modifiers}); part 2d's {@code timed} restoratives are timed BODY
+     * sources here. Soul sources copy through death, body sources reset.
+     */
+    final ModifierStore modifiers = new ModifierStore();
+    /** Step 3: overworld game tick this body was born (first join, each respawn); UNSET = never stamped. */
+    long bodyBorn = UNSET;
 
     /** Not saved: the last band byte sent, -1 = none yet. */
     int lastBand = -1;
@@ -129,22 +136,22 @@ public final class BodyData {
     }
 
     /** The restorative state (part 2d), nested for the same 16-field limit. */
-    record Restore(long tremorUntil, double borrowDebt, long borrowUntil, List<StoredTimed.Entry> timed) {
+    record Restore(long tremorUntil, double borrowDebt, long borrowUntil) {
         static Restore of(BodyData d) {
-            return new Restore(d.tremorUntil, d.borrowDebt, d.borrowUntil, List.copyOf(d.timed.entries()));
+            return new Restore(d.tremorUntil, d.borrowDebt, d.borrowUntil);
         }
 
-        static final Restore EMPTY = new Restore(0L, 0.0, 0L, List.of());
+        static final Restore EMPTY = new Restore(0L, 0.0, 0L);
 
         static final Codec<Restore> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.LONG.optionalFieldOf("tremor_until", 0L).forGetter(Restore::tremorUntil),
                 Codec.DOUBLE.optionalFieldOf("borrow_debt", 0.0).forGetter(Restore::borrowDebt),
-                Codec.LONG.optionalFieldOf("borrow_until", 0L).forGetter(Restore::borrowUntil),
-                StoredTimed.Entry.CODEC.listOf().lenientOptionalFieldOf("timed", List.of()).forGetter(Restore::timed)
+                Codec.LONG.optionalFieldOf("borrow_until", 0L).forGetter(Restore::borrowUntil)
         ).apply(i, Restore::new));
     }
 
-    public static final Codec<BodyData> CODEC = RecordCodecBuilder.create(i -> i.group(
+    /** The 16 core fields (a record codec's limit) as one map codec; {@link #CODEC} adds step 3's keys beside them. */
+    private static final MapCodec<BodyData> CORE = RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.DOUBLE.optionalFieldOf("reserve", 1.0).forGetter(d -> d.reserve),
             Codec.DOUBLE.optionalFieldOf("adrenaline", 0.0).forGetter(d -> d.adrenaline),
             Codec.DOUBLE.optionalFieldOf("strain", 0.0).forGetter(d -> d.strain),
@@ -189,7 +196,17 @@ public final class BodyData {
         d.tremorUntil = restore.tremorUntil();
         d.borrowDebt = restore.borrowDebt();
         d.borrowUntil = restore.borrowUntil();
-        d.timed.entries().addAll(restore.timed());
+        return d;
+    }));
+
+    /** The body codec: {@link #CORE} plus step 3's {@code modifiers} and {@code body_born} at the top level. */
+    public static final Codec<BodyData> CODEC = RecordCodecBuilder.create(i -> i.group(
+            CORE.forGetter(d -> d),
+            ModifierStore.CODEC.lenientOptionalFieldOf("modifiers", new ModifierStore()).forGetter(d -> d.modifiers),
+            Codec.LONG.optionalFieldOf("body_born", UNSET).forGetter(d -> d.bodyBorn)
+    ).apply(i, (d, modifiers, born) -> {
+        d.modifiers.copyFrom(modifiers);
+        d.bodyBorn = born;
         return d;
     }));
 
@@ -202,6 +219,9 @@ public final class BodyData {
         d.stampReal = old.stampReal;
         d.stampGame = old.stampGame;
         d.awakeSince = old.awakeSince;
+        // step 3: soul-scoped modifier sources copy through death, body-scoped (and timed) ones reset
+        d.modifiers.copySoulFrom(old.modifiers);
+        d.bodyBorn = old.bodyBorn;
         for (String field : SOUL_FIELDS) {
             switch (field) {
                 case "strain" -> d.strain = old.strain;
@@ -252,7 +272,8 @@ public final class BodyData {
         tremorUntil = from.tremorUntil;
         borrowDebt = from.borrowDebt;
         borrowUntil = from.borrowUntil;
-        timed.copyFrom(from.timed);
+        modifiers.copyFrom(from.modifiers);
+        bodyBorn = from.bodyBorn;
         lastBand = -1;
         bedPos = null;
     }

@@ -1,0 +1,8 @@
+{
+  "side": "cost",
+  "combine": "sum",
+  "direction": "up",
+  "neutral": 0.0,
+  "floor": 0.0,
+  "ceiling": 0.5
+}

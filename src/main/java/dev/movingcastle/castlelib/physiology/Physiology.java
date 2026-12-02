@@ -6,6 +6,8 @@ import dev.movingcastle.castlelib.combat.CombatHookEvents;
 import dev.movingcastle.castlelib.combat.CombatHooks;
 import dev.movingcastle.castlelib.combat.poise.PoiseData;
 import dev.movingcastle.castlelib.fixes.CastleLibFixes;
+import dev.movingcastle.castlelib.physiology.modifier.BodyModifiers;
+import dev.movingcastle.castlelib.physiology.modifier.BodyStats;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -32,6 +34,7 @@ public final class Physiology {
 
     public static void init(IEventBus modBus) {
         Body.ATTACHMENTS.register(modBus);
+        BodyStats.init(modBus);
         modBus.addListener(BodyBandPayload::register);
         modBus.addListener(Physiology::onCommonSetup);
     }
@@ -82,11 +85,13 @@ public final class Physiology {
         event.enqueueWork(() -> {
             CombatHooks.setWindowScale(e -> {
                 BodyView v = view(e);
-                return v == null ? 1.0 : BodyMath.windowScale(v.eff(), v.crash());
+                return v == null ? 1.0 : BodyMath.windowScale(v.eff(), v.crash())
+                        * BodyModifiers.value((ServerPlayer) e, BodyStats.BLOCK_WINDOW);
             });
             CombatHooks.setIframeScale(e -> {
                 BodyView v = view(e);
-                return v == null ? 1.0 : BodyMath.iframeScale(v.eff());
+                return v == null ? 1.0 : BodyMath.iframeScale(v.eff())
+                        * BodyModifiers.value((ServerPlayer) e, BodyStats.DODGE_IFRAMES);
             });
             CombatHooks.setCooldownScale(e -> {
                 BodyView v = view(e);
@@ -95,7 +100,8 @@ public final class Physiology {
             CombatHooks.setPoiseMax(e -> {
                 double base = PoiseData.maxFor(e);
                 BodyView v = e instanceof Player ? view(e) : null;
-                return v == null ? base : base * BodyMath.poiseMaxScale(v.glycogen(), v.coreSteps());
+                return v == null ? base : base * BodyMath.poiseMaxScale(v.glycogen(), v.coreSteps())
+                        * BodyModifiers.value((ServerPlayer) e, BodyStats.POISE);
             });
             CombatHooks.setPoiseRegainScale(e -> {
                 BodyView v = view(e);

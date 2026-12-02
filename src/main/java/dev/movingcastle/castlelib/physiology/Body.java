@@ -5,8 +5,10 @@ import static dev.movingcastle.castlelib.physiology.PhysiologyTuning.*;
 import java.util.function.Supplier;
 
 import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.physiology.modifier.BodyStats;
+import dev.movingcastle.castlelib.physiology.modifier.ModifierStore;
 import dev.movingcastle.castlelib.physiology.restore.Restoratives;
-import dev.movingcastle.castlelib.physiology.restore.TimedStat;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.food.FoodData;
@@ -53,7 +55,77 @@ public final class Body {
         if (d.awakeSince == BodyData.UNSET) {
             d.awakeSince = gameNow(p);
         }
+        BodyStats.table(p.server);
         return d;
+    }
+
+    // ---- body modifiers (step 3) ----
+
+    /** The player's modifier store (for {@code BodyModifiers}; no write, no allocation). */
+    public static ModifierStore modifiers(ServerPlayer player) {
+        return player.getData(BODY).modifiers;
+    }
+
+    /** Brings the body to now and stamps it before a modifier change (so the change applies from this tick on). */
+    public static void settle(ServerPlayer player) {
+        if (!Physiology.applies(player)) {
+            return;
+        }
+        BodyData d = data(player);
+        crashCheck(player, d, realNow(player));
+        commit(player, d, Env.of(player));
+    }
+
+    /** After a modifier change: band sync, attack speed, the due clock. */
+    public static void changed(ServerPlayer player) {
+        Physiology.afterWrite(player);
+    }
+
+    /**
+     * The overworld game tick this body was born: stamped at the first join and at every respawn after a death
+     * ({@code body_born}; horizons §5, "a new husk takes no Fitting for its first 10 min"). {@code Long.MIN_VALUE} when never
+     * stamped (born long ago).
+     */
+    public static long bodyBorn(ServerPlayer player) {
+        return player.getData(BODY).bodyBorn;
+    }
+
+    /** Stat {@code stat}'s compiled value now, {@code neutral} without a table or stat. */
+    static double stat(BodyData d, ResourceLocation stat, long now, double neutral) {
+        BodyStats.Table t = BodyStats.current();
+        int i = t == null ? -1 : t.index(stat);
+        return i < 0 ? neutral : d.modifiers.value(t, i, now);
+    }
+
+    /** Stat {@code stat}'s value at tick {@code tick} (any tick: the crash landing dated in the past). */
+    static double statAt(BodyData d, ResourceLocation stat, long tick, double neutral) {
+        BodyStats.Table t = BodyStats.current();
+        int i = t == null ? -1 : t.index(stat);
+        return i < 0 ? neutral : d.modifiers.at(t, i, tick);
+    }
+
+    /** A rate stat's clock between two ticks (plain elapsed ticks without a table or stat). */
+    static double scaled(BodyData d, ResourceLocation stat, long from, long to) {
+        BodyStats.Table t = BodyStats.current();
+        int i = t == null ? -1 : t.index(stat);
+        return i < 0 ? Math.max(0, to - from) : d.modifiers.scaledTicks(t, i, from, to);
+    }
+
+    /** The inverse of {@link #scaled}: the first tick the clock reaches {@code effective} from {@code from}. */
+    static long reach(BodyData d, ResourceLocation stat, long from, double effective) {
+        BodyStats.Table t = BodyStats.current();
+        int i = t == null ? -1 : t.index(stat);
+        return i < 0 ? from + (long) Math.ceil(Math.max(0.0, effective)) : d.modifiers.reachAt(t, i, from, effective);
+    }
+
+    /** The mask ceiling in ticks (§5.2 rule 6) x the {@code mask_ceiling} stat. */
+    static long maskCeilingTicks(BodyData d, long now) {
+        return Math.round(MASK_CEILING_TICKS * stat(d, BodyStats.MASK_CEILING, now, 1.0));
+    }
+
+    /** The reserve cap (§3.2 rule 3) x the {@code reserve_cap} stat at {@code at}. */
+    static double cap(BodyData d, double glycogen, double fatigue, long at) {
+        return BodyMath.cap(glycogen, fatigue) * statAt(d, BodyStats.RESERVE_CAP, at, 1.0);
     }
 
     // ---- reads ----
@@ -139,11 +211,12 @@ public final class Body {
             return true;
         }
         long total = maskedBetween(d, now - MASK_WINDOW_TICKS, now, now);
-        if (total < MASK_CEILING_TICKS) {
+        long ceiling = maskCeilingTicks(d, now);
+        if (total < ceiling) {
             return false;
         }
         long open = openMaskStart(d, now);
-        long trip = open == BodyData.UNSET ? now : Math.max(open, now - (total - MASK_CEILING_TICKS));
+        long trip = open == BodyData.UNSET ? now : Math.max(open, now - (total - ceiling));
         closeMask(d, trip, now);
         d.maskOffUntil = trip + MASK_REST_TICKS;
         if (d.maskOffUntil <= now) {
@@ -163,25 +236,25 @@ public final class Body {
             return -1;
         }
         long total = maskedBetween(d, now - MASK_WINDOW_TICKS, now, now);
-        return now + Math.max(0, MASK_CEILING_TICKS - total);
+        return now + Math.max(0, maskCeilingTicks(d, now) - total);
     }
 
     /** The values as of now: reserve, adrenaline, strain, glycogen, fatigue, lees (no write). */
     static double[] advanced(BodyData d, long nowReal, long nowGame, Env env) {
         double dG = Math.max(0, nowGame - d.stampGame);
-        // the real-time clocks run through the timed restorative modifiers (part 2d; plain elapsed ticks without one)
+        // the real-time clocks run through the body-modifier rate stats (step 3; plain elapsed ticks with no source)
         double adrenaline = BodyMath.decay(d.adrenaline,
-                d.timed.scaledTicks(TimedStat.ADRENALINE_FALL, d.stampReal, nowReal), ADRENALINE_HALF_TICKS);
-        double strain = BodyMath.decay(d.strain, d.timed.scaledTicks(TimedStat.STRAIN_CLEAR, d.stampReal, nowReal),
+                scaled(d, BodyStats.ADRENALINE_FALL, d.stampReal, nowReal), ADRENALINE_HALF_TICKS);
+        double strain = BodyMath.decay(d.strain, scaled(d, BodyStats.STRAIN_CLEARING, d.stampReal, nowReal),
                 STRAIN_HALF_TICKS);
         double lees = BodyMath.decay(d.lees, dG, LEES_AWAKE_HALF_GAME_TICKS);
         double glycogen = BodyMath.glycogenRefill(d.glycogen, dG, env.food);
         double fatigue = Math.min(1.0, d.fatigue + BodyMath.awakeFatigue(d.stampGame, Math.max(d.stampGame, nowGame),
                 d.awakeSince) + (borrowDue(d, nowReal) ? d.borrowDebt : 0.0));
-        double cap = BodyMath.cap(glycogen, fatigue);
+        double cap = cap(d, glycogen, fatigue, nowReal);
         double half = BodyMath.refillHalf(d.strain, env.steps, env.water, d.fatigue);
         double reserve = BodyMath.refill(d.reserve, cap,
-                d.timed.scaledTicks(TimedStat.RESERVE_REFILL, d.stampReal, nowReal), half);
+                scaled(d, BodyStats.RESERVE_REFILL, d.stampReal, nowReal), half);
         return new double[] {reserve, adrenaline, strain, glycogen, fatigue, lees};
     }
 
@@ -196,7 +269,7 @@ public final class Body {
             return d.stampReal;
         }
         double effective = ADRENALINE_HALF_TICKS * Math.log(d.adrenaline / CRASH_THRESHOLD) / Math.log(2.0);
-        return d.timed.reachAt(TimedStat.ADRENALINE_FALL, d.stampReal, effective);
+        return reach(d, BodyStats.ADRENALINE_FALL, d.stampReal, effective);
     }
 
     private static BodyView view(ServerPlayer player, BodyData d, double[] v, long now, Env env) {
@@ -251,7 +324,7 @@ public final class Body {
         }
         d.stampReal = Math.max(d.stampReal, now);
         d.stampGame = Math.max(d.stampGame, game);
-        d.timed.prune(d.stampReal);
+        d.modifiers.prune(d.stampReal);
     }
 
     /**
@@ -275,7 +348,7 @@ public final class Body {
         if (d.reserve >= total) {
             d.reserve -= total;
         } else {
-            double spill = (total - d.reserve) * share;
+            double spill = (total - d.reserve) * share * stat(d, BodyStats.STRAIN_PER_ACTION, now, 1.0);
             d.reserve = 0.0;
             d.strain += spill;
             if (d.episode.armed()) {
@@ -332,7 +405,15 @@ public final class Body {
      * Posts {@link SurgeEvent}.
      */
     public static void surge(ServerPlayer player, double amount) {
-        surge(player, amount, 0.0);
+        surge(player, amount * peakScale(player), 0.0);
+    }
+
+    /** The {@code adrenaline_peak} stat now (a cost makes every surge smaller; 1 with no source). */
+    static double peakScale(ServerPlayer player) {
+        if (!Physiology.applies(player)) {
+            return 1.0;
+        }
+        return stat(data(player), BodyStats.ADRENALINE_PEAK, realNow(player), 1.0);
     }
 
     /**
@@ -400,7 +481,7 @@ public final class Body {
         // the masked minutes of this episode as the mask ceiling recorded them (time under the ceiling is not masked)
         long masked = maskedBetween(d, d.episode.start, due, now);
         closeMask(d, due, now);
-        long until = due + BodyMath.crashLength(masked);
+        long until = due + Math.round(BodyMath.crashLength(masked) * statAt(d, BodyStats.CRASH_LENGTH, due, 1.0));
         d.crashUntil = Math.max(d.crashUntil, until);
         double fightStrain = d.episode.strain;
         if (fightStrain > 0) {
@@ -409,7 +490,7 @@ public final class Body {
             Physiology.environment().addWaterExhaustion(player, (float) (fightStrain * WATER_EXHAUSTION_PER_STRAIN * heat));
         }
         d.glycogen = Math.max(0.0, d.glycogen - d.episode.work * GLYCOGEN_PER_WORK
-                * d.timed.multiplier(TimedStat.GLYCOGEN_BURN, due));
+                * statAt(d, BodyStats.GLYCOGEN_BURN, due, 1.0));
         d.tremorUntil = d.crashUntil;
         d.fatigue = Math.min(1.0, d.fatigue + d.episode.surges * FATIGUE_PER_SURGE
                 + masked / 1200.0 * FATIGUE_PER_MASKED_MINUTE);
@@ -463,9 +544,9 @@ public final class Body {
         long shift = (long) ticks;
         // part 2d: the night passes for the restorative stamps too (real ticks: moved back by the night); borrowed fatigue
         // due during the night returns before the night clears it
-        d.timed.shift(-shift);
+        d.modifiers.shiftTimed(-shift);
         if (d.stampReal != BodyData.UNSET) {
-            d.timed.prune(d.stampReal);
+            d.modifiers.prune(d.stampReal);
         }
         if (d.borrowDebt > 0) {
             d.borrowUntil -= shift;
@@ -474,13 +555,15 @@ public final class Body {
                 d.borrowDebt = 0.0;
             }
         }
-        d.fatigue = BodyMath.sleepFatigue(d.fatigue, hours, quality);
+        // step 3: sleep clears fatigue only down to the fatigue floor (a sum stat, 0 with no source)
+        long at = d.stampReal == BodyData.UNSET ? Long.MIN_VALUE : d.stampReal;
+        d.fatigue = BodyMath.sleepFatigue(d.fatigue, hours, quality, statAt(d, BodyStats.FATIGUE_FLOOR, at, 0.0));
         d.lees = BodyMath.sleepLees(d.lees, hours, quality);
         double half = BodyMath.refillHalf(d.strain, env.steps, env.water, d.fatigue);
         d.adrenaline = BodyMath.decay(d.adrenaline, ticks, ADRENALINE_HALF_TICKS);
         d.strain = BodyMath.decay(d.strain, ticks, STRAIN_HALF_TICKS);
         d.glycogen = BodyMath.glycogenRefill(d.glycogen, ticks, env.food);
-        d.reserve = BodyMath.refill(d.reserve, BodyMath.cap(d.glycogen, d.fatigue), ticks, half);
+        d.reserve = BodyMath.refill(d.reserve, cap(d, d.glycogen, d.fatigue, at), ticks, half);
         // a running crash passes the night too; an armed episode whose adrenaline fell under the threshold lands at waking
         if (d.crashUntil > 0) {
             d.crashUntil = Math.max(1, d.crashUntil - shift);
@@ -506,7 +589,9 @@ public final class Body {
         if (old.stampReal != BodyData.UNSET && Physiology.applies(original)) {
             commit(original, old, Env.of(original));
         }
-        fresh.getData(BODY).copyFrom(BodyData.afterDeath(old));
+        BodyData born = BodyData.afterDeath(old);
+        born.bodyBorn = gameNow(fresh);
+        fresh.getData(BODY).copyFrom(born);
     }
 
     /** Logout: values to now, so the rebase at login pauses the real-time clocks while away. */
@@ -524,10 +609,14 @@ public final class Body {
      * not run the real-time clocks; the game clock runs as the world did). Then the band is sent and the clock armed.
      */
     static void login(ServerPlayer player) {
+        BodyData d = player.getData(BODY);
+        if (d.bodyBorn == BodyData.UNSET) {
+            // first join: the first body is born now (body_born, step 3)
+            d.bodyBorn = gameNow(player);
+        }
         if (!Physiology.applies(player)) {
             return;
         }
-        BodyData d = player.getData(BODY);
         d.lastBand = -1;
         if (d.stampReal != BodyData.UNSET) {
             long shift = realNow(player) - d.stampReal;
@@ -553,7 +642,7 @@ public final class Body {
             if (d.borrowDebt > 0) {
                 d.borrowUntil += shift;
             }
-            d.timed.shift(shift);
+            d.modifiers.shiftTimed(shift);
         }
         Physiology.afterWrite(player);
     }
@@ -604,17 +693,20 @@ public final class Body {
         }
         int band = BodyBand.band(v.band());
         if (band == BodyBand.SURGE && v.adrenaline() > BAND_SURGE) {
-            due = Math.min(due, d.timed.reachAt(TimedStat.ADRENALINE_FALL, now, ADRENALINE_HALF_TICKS
+            due = Math.min(due, reach(d, BodyStats.ADRENALINE_FALL, now, ADRENALINE_HALF_TICKS
                     * Math.log(v.adrenaline() / BAND_SURGE) / Math.log(2.0)));
         }
         if (band == BodyBand.SPENT || band == BodyBand.WORN) {
             double target = band == BodyBand.SPENT ? BAND_SPENT : BAND_WORN;
             Env env = Env.of(player);
-            double cap = BodyMath.cap(v.glycogen(), v.fatigue());
+            double cap = cap(d, v.glycogen(), v.fatigue(), now);
             double t = BodyMath.refillTicksTo(v.reserve(), target, cap,
                     BodyMath.refillHalf(v.strain(), env.steps, env.water, v.fatigue()));
             if (t >= 0) {
-                due = Math.min(due, d.timed.reachAt(TimedStat.RESERVE_REFILL, now, t) + 1);
+                long reached = reach(d, BodyStats.RESERVE_REFILL, now, t);
+                if (reached != Long.MAX_VALUE) {
+                    due = Math.min(due, reached + 1);
+                }
             }
         }
         return due == Long.MAX_VALUE ? -1 : Math.max(due, now);

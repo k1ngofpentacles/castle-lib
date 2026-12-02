@@ -247,7 +247,9 @@ public final class Respike {
             return 0.0;
         }
         int n = d.surges.size();
-        double gain = size(intensity, n);
+        // step 3: the adrenaline_peak stat (a cost makes the peak smaller) scales the size before the caps, so the rolling
+        // cap counts what was actually gained
+        double gain = size(intensity, n) * Body.peakScale(player);
         double a = Body.read(player).adrenaline();
         boolean respike = !Double.isNaN(f.onset);
         if (respike) {

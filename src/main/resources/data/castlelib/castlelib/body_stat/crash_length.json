@@ -1,0 +1,8 @@
+{
+  "side": "gain",
+  "combine": "product",
+  "direction": "down",
+  "neutral": 1.0,
+  "floor": 0.5,
+  "ceiling": 1.0
+}

@@ -241,7 +241,8 @@ public final class Restoratives {
         try {
             switch (verb) {
                 case "timed" -> {
-                    TimedStat stat = TimedStat.byKey(o.get("stat").getAsString());
+                    net.minecraft.resources.ResourceLocation stat = dev.movingcastle.castlelib.physiology.modifier.BodyStats
+                            .parseId(o.get("stat").getAsString());
                     double m = o.get("multiplier").getAsDouble();
                     long ticks = o.get("ticks").getAsLong();
                     if (stat == null) {

@@ -128,7 +128,7 @@ public final class AeroPortalsCommands {
         if (tracking instanceof ServerSubLevel sub && !sub.isRemoved()) {
             Vec3 dstWorld = chooseLandingForSub(srcLevel, dstLevel, sub, dest);
             source.sendSuccess(() -> Component.literal(
-                    "AeroPortals: teleporting your airship and you to " + dstKey.location()
+                    "Castle Lib portals: teleporting your airship and you to " + dstKey.location()
                             + " at " + formatVec(dstWorld)), true);
             PortalTeleport.teleportToDimension(srcLevel, sub, dstLevel, dstWorld,
                     true, "command:" + dest.dimensionPart());
@@ -138,7 +138,7 @@ public final class AeroPortalsCommands {
         Vec3 dstPos = chooseLandingForPlayer(srcLevel, dstLevel, player, dest);
         ResourceKey<Level> dstKeyFinal = dstKey;
         source.sendSuccess(() -> Component.literal(
-                "AeroPortals: teleporting you to " + dstKeyFinal.location()
+                "Castle Lib portals: teleporting you to " + dstKeyFinal.location()
                         + " at " + formatVec(dstPos) + " (no airship detected)"), true);
         player.teleportTo(dstLevel, dstPos.x, dstPos.y, dstPos.z,
                 Set.<RelativeMovement>of(), player.getYRot(), player.getXRot());
@@ -231,7 +231,7 @@ public final class AeroPortalsCommands {
     }
 
     private static int listMethods(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("AeroPortals travel methods (server config: travel_methods.disabled)")
+        source.sendSuccess(() -> Component.literal("Castle Lib portal travel methods (server config: travel_methods.disabled)")
                 .withStyle(ChatFormatting.AQUA), false);
 
         for (AeroPortalType type : AeroPortalsApi.portalTypes()) {

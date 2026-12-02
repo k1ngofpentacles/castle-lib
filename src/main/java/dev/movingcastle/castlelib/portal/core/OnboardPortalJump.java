@@ -63,7 +63,7 @@ public final class OnboardPortalJump {
             if (portalPos == null) {
                 State removed = states.remove(id);
                 if (removed != null && !removed.spent) {
-                    messageRiders(level, sub, "AeroPortals: onboard portal lost - jump aborted.");
+                    messageRiders(level, sub, "Castle Lib portals: onboard portal lost - jump aborted.");
                 }
                 continue;
             }
@@ -75,7 +75,7 @@ public final class OnboardPortalJump {
                 state.lastSeenTick = now;
                 states.put(id, state);
                 long seconds = Math.max(1, (state.jumpAtTick - now) / 20);
-                messageRiders(level, sub, "AeroPortals: onboard portal charged - jumping in about " + seconds
+                messageRiders(level, sub, "Castle Lib portals: onboard portal charged - jumping in about " + seconds
                         + "s. Break or extinguish the portal to stay.");
                 continue;
             }

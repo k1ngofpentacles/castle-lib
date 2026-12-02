@@ -202,6 +202,16 @@ public final class RigDebug {
         return firstPerson && overrides;
     }
 
+    /** Rig lq-47: the arm angle overrides set, in {@link RigPose#firstPersonShoulder()}'s bit layout. */
+    static int armRotMask() {
+        int m = 0;
+        for (int c = 0; c < 3; c++) {
+            if (rotSet[RIGHT_ARM * 3 + c]) m |= 1 << c;
+            if (rotSet[LEFT_ARM * 3 + c]) m |= 1 << (3 + c);
+        }
+        return m;
+    }
+
     /** Rig P2: the first-person hand pass ({@link RigPose}); true when the overrides were applied. */
     public static boolean onFirstPerson(HumanoidModel<?> model, LivingEntity entity) {
         if (!firstPersonActive() || entity != Minecraft.getInstance().player) return false;

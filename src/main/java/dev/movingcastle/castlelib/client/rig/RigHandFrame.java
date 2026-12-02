@@ -28,8 +28,23 @@ public final class RigHandFrame {
      */
     public boolean compose(RigChain chain, float[] hinges, float slimShiftPx, float xRot, float yRot, float zRot,
                            Matrix4f out) {
-        if (chain == null || hinges == null || RigMath.isStraight(chain, hinges)) return false;
-        RigMath.farFrame(chain, chain.hingeCount(), hinges, m16, work);
+        if (chain == null) return false;
+        return composeSegment(chain, hinges, chain.hingeCount(), slimShiftPx, xRot, yRot, zRot, out);
+    }
+
+    /**
+     * Rig lq-47: {@link #compose} for the frame of chain segment {@code segment} (0 = root, 1 = the forearm of an arm,
+     * {@code hingeCount()} = the hand), same space and conventions: only the hinges root-side of that segment act, so
+     * {@code composeSegment(.., 2, ..)} = {@code composeSegment(.., 1, ..)} x the wrist hinge's transform (also in block
+     * units, conjugated by the same slim shift). Returns false (and leaves {@code out} alone) when those hinges are all
+     * straight. {@code segment} above {@code hingeCount()} is taken as {@code hingeCount()}.
+     */
+    public boolean composeSegment(RigChain chain, float[] hinges, int segment, float slimShiftPx, float xRot, float yRot,
+                                  float zRot, Matrix4f out) {
+        if (chain == null || hinges == null || segment <= 0) return false;
+        int n = Math.min(segment, chain.hingeCount());
+        if (straight(hinges, n)) return false;
+        RigMath.farFrame(chain, n, hinges, m16, work);
         out.set(m16);
         // px to block units: the part draws px / 16, so the frame's translation scales by 1 / 16
         out.m30(out.m30() / 16F).m31(out.m31() / 16F).m32(out.m32() / 16F);
@@ -39,6 +54,22 @@ public final class RigHandFrame {
             out.translate(g.x, g.y, g.z).translateLocal(-g.x, -g.y, -g.z);
         }
         return true;
+    }
+
+    private static boolean straight(float[] hinges, int n) {
+        for (int i = 0; i < 3 * n && i < hinges.length; i++) {
+            if (Math.abs(hinges[i]) >= RigMath.EPSILON) return false;
+        }
+        return true;
+    }
+
+    /** {@link #composeSegment} into a column-major float[16] (tests; reflection-friendly). */
+    public boolean composeSegment(RigChain chain, float[] hinges, int segment, float slimShiftPx, float xRot, float yRot,
+                                  float zRot, float[] out16) {
+        Matrix4f m = new Matrix4f();
+        boolean bent = composeSegment(chain, hinges, segment, slimShiftPx, xRot, yRot, zRot, m);
+        m.get(out16);
+        return bent;
     }
 
     /** {@link #compose} into a column-major float[16] (tests; reflection-friendly). */

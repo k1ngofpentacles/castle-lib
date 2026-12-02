@@ -10,3 +10,4 @@
   (`client/rig/RigCube`, `RigQuadNormals`) is adapted from `BendableCuboid.compile` and `Quad.render`/`getDirection`.
 - Code: k1ngofpentacles (MIT). The background maths was first written by the same author for the Gadomancy port and is
   relicensed here under MIT.
+- Homeostatic (MIT, Wendall Cada): drink, fluid, biome-category and cave-tag data in Homeostatic's formats; the optional climate bridge calls our fork (forks/homeostatic, branch castle).

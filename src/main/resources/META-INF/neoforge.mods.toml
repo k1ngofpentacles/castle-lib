@@ -35,6 +35,13 @@ versionRange = "[1.1.0,1.2)"
 ordering = "AFTER"
 side = "BOTH"
 
+[[dependencies.castlelib]]
+modId = "homeostatic"
+type = "optional"
+versionRange = "[2.12.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
 # Creature cells in research constructs (client only; the parser in construct/ is common code).
 [[mixins]]
 config = "castlelib.client.mixins.json"

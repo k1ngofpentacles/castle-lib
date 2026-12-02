@@ -1,0 +1,8 @@
+{
+  "items": ["minecraft:mace", "#c:tools/mace"],
+  "priority": 0,
+  "damage": 1.0,
+  "poise_damage": 20.0,
+  "windows": {"perfect_block_ticks": 3},
+  "kind": "mace"
+}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 (2026-12-01, Homeostatic on ships)
+Nothing below has been checked in game yet.
+
+- Homeostatic compat: with Homeostatic (castle fork, castle.3 or later) and Sable loaded, a ship cabin shelters the player, ship heaters warm them, and the ship's speed adds wind to the wind chill.
+
 ## 0.7.0 (2026-12-01, Otherside silver, Homeostatic data, rig hooks)
 Nothing below has been checked in game yet.
 

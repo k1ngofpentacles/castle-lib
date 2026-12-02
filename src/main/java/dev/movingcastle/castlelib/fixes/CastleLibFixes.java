@@ -24,7 +24,8 @@ public final class CastleLibFixes {
         GOLEM_PRESS_EXACT_ITEMS,
         AMULET_WHOLE_VIS_RECHARGE,
         STABILIZED_NODES_DO_NOT_DECAY,
-        HUNGRY_NODE_SPARES_ITS_SHIP
+        HUNGRY_NODE_SPARES_ITS_SHIP,
+        RIFT_RESPECTS_WARDS
     }
 
     private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
@@ -38,7 +39,7 @@ public final class CastleLibFixes {
     private static volatile boolean PHYSIOLOGY = true;
     public static final ModConfigSpec SPEC;
     /** Defaults to true until the config loads. */
-    private static final boolean[] ENABLED = {true, true, true, true};
+    private static final boolean[] ENABLED = {true, true, true, true, true};
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -55,6 +56,9 @@ public final class CastleLibFixes {
         VALUES[Fix.HUNGRY_NODE_SPARES_ITS_SHIP.ordinal()] = b
                 .comment("A hungry node on an airship no longer eats its own ship or warded blocks.")
                 .define("hungryNodeSparesItsShip", true);
+        VALUES[Fix.RIFT_RESPECTS_WARDS.ordinal()] = b
+                .comment("A flux rift no longer erases warded blocks.")
+                .define("riftRespectsWards", true);
         b.pop();
         b.push("canary");
         HOST_CANARY = b

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6.2 (2026-12-02, rig: self-collision keeps the waist bend; demo pack)
+- When a held item would pass through the head or body, the arm now gives way (elbow first, then shoulder) and the waist
+  bend stays. Before, the whole pose straightened.
+
 ## 0.7.6.1 (2026-12-02, rig: bone chain part 2; demo pack)
 - For mod authors: `RigLayers.register(layer, skeleton)` bends a mob's model along the bones of a skeleton file, and
   `RigBones.set(part, hinge, bendX, bendZ, twist)` poses them (degrees, clamped to the file's ranges). Nothing uses it yet;

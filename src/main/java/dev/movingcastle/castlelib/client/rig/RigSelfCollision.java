@@ -207,6 +207,185 @@ public final class RigSelfCollision {
         return lo;
     }
 
+    // ---- lq-107: staged solve, the clamp gives up only the arm (elbow first, then shoulder), keeps the waist ----
+
+    public static final int STAGE_POSED = 0, STAGE_HINGES = 1, STAGE_SHOULDER = 2, STAGE_WHOLE = 3;
+    private final int[] stage = new int[2];
+    private final float[] stageS = {1F, 1F};
+    private float wholeS = 1F;
+    private final boolean[] armHit = new boolean[2];
+    private int stage3Count;
+    private final int[] cStage = new int[CACHE];
+    private final float[] cRight = new float[CACHE], cLeft = new float[CACHE], cWhole = new float[CACHE];
+
+    /** How many staged solves fell back to the whole blend (stage 3) so far (debug counter). */
+    public int stage3Count() {
+        return stage3Count;
+    }
+
+    /** 0 = right arm, 1 = left, from a pair's first element name. */
+    private static int armOf(int name) {
+        return name == N_ITEM || name == N_ARM || name == N_ARM + 1 || name == N_ARM + 2 ? 0 : 1;
+    }
+
+    /** Writes {@code arm}'s 12 channels into {@code out} for the stage and scalar (the rest of {@code out} untouched). */
+    private static void composeArm(float[] vanilla, float[] posed, int arm, int st, float s, float[] out) {
+        int o = (arm == 0 ? RIGHT : LEFT) * PART;
+        for (int c = 0; c < PART; c++) {
+            int i = o + c;
+            boolean hinge = c >= 6;
+            float v;
+            if (st == STAGE_POSED) v = posed[i];
+            else if (st == STAGE_HINGES) v = hinge ? vanilla[i] + s * (posed[i] - vanilla[i]) : posed[i];
+            else v = hinge ? vanilla[i] : vanilla[i] + s * (posed[i] - vanilla[i]);
+            out[i] = v;
+        }
+    }
+
+    /** Rebuilds a staged result into {@code out}. */
+    public static void compose(float[] vanilla, float[] posed, int stR, float sR, int stL, float sL, float whole, float[] out) {
+        if (stR == STAGE_WHOLE || stL == STAGE_WHOLE) {
+            blend(vanilla, posed, whole, out);
+            return;
+        }
+        System.arraycopy(posed, 0, out, 0, STATE);
+        if (stR != STAGE_POSED) composeArm(vanilla, posed, 0, stR, sR, out);
+        if (stL != STAGE_POSED) composeArm(vanilla, posed, 1, stL, sL, out);
+    }
+
+    private boolean armOver(Shape sh, float[] arr, int arm, int n) {
+        System.arraycopy(arr, 0, state, 0, STATE);
+        depthsOfState(sh, depth);
+        for (int i = 0; i < n; i++) {
+            if (armOf(pairs[i] >> 4 & 15) == arm && depth[i] > allowed(base[i])) return true;
+        }
+        return false;
+    }
+
+    private boolean anyOver(Shape sh, float[] arr, int n) {
+        System.arraycopy(arr, 0, state, 0, STATE);
+        depthsOfState(sh, depth);
+        for (int i = 0; i < n; i++) if (depth[i] > allowed(base[i])) return true;
+        return false;
+    }
+
+    /**
+     * The staged clamp (lq-107): fills {@code out} (head and body stay posed). Per arm with a pair over: stage 1 blends
+     * its hinges, stage 2 (hinges at vanilla) its shoulder; if the arm at vanilla still hits, or any pair is still over
+     * after both arms, stage 3 = {@link #solve}'s whole blend. Result in {@link #stageOf}, {@link #scaleOf}.
+     */
+    public void solveStaged(Shape sh, float[] vanilla, float[] posed, float[] out) {
+        limit = -1;
+        stage[0] = stage[1] = STAGE_POSED;
+        stageS[0] = stageS[1] = 1F;
+        wholeS = 1F;
+        System.arraycopy(posed, 0, out, 0, STATE);
+        boolean differs = false;
+        for (int i = 0; i < STATE && !differs; i++) differs = vanilla[i] != posed[i];
+        if (!differs) return;
+        int n = depths(sh, vanilla, posed, 0F, base);
+        if (n == 0) return;
+        int first = over(sh, vanilla, posed, 1F, n);
+        if (first < 0) return;
+        limit = pairs[first];
+        armHit[0] = armHit[1] = false;
+        for (int i = 0; i < n; i++) {
+            if (depth[i] > allowed(base[i])) armHit[armOf(pairs[i] >> 4 & 15)] = true;
+        }
+        boolean fallback = false;
+        for (int a = 0; a < 2 && !fallback; a++) {
+            if (!armHit[a]) continue;
+            int st = STAGE_HINGES;
+            composeArm(vanilla, posed, a, st, 0F, out);
+            if (armOver(sh, out, a, n)) {
+                st = STAGE_SHOULDER;
+                composeArm(vanilla, posed, a, st, 0F, out);
+                if (armOver(sh, out, a, n)) {
+                    fallback = true;
+                    break;
+                }
+            }
+            float lo = 0F, hi = 1F;
+            for (int i = 0; i < STEPS; i++) {
+                float mid = (lo + hi) * 0.5F;
+                composeArm(vanilla, posed, a, st, mid, out);
+                if (armOver(sh, out, a, n)) hi = mid;
+                else lo = mid;
+            }
+            composeArm(vanilla, posed, a, st, lo, out);
+            stage[a] = st;
+            stageS[a] = lo;
+        }
+        if (!fallback && anyOver(sh, out, n)) fallback = true;
+        if (fallback) {
+            stage3Count++;
+            wholeS = solve(sh, vanilla, posed);
+            blend(vanilla, posed, wholeS, out);
+            stage[0] = stage[1] = STAGE_WHOLE;
+        }
+    }
+
+    public int stageOf(int arm) {
+        return stage[arm];
+    }
+
+    public float scaleOf(int arm) {
+        return stage[arm] == STAGE_WHOLE ? wholeS : stageS[arm];
+    }
+
+    private float reportScale() {
+        if (stage[0] == STAGE_WHOLE) return wholeS;
+        float s = 1F;
+        for (int a = 0; a < 2; a++) if (stage[a] != STAGE_POSED) s = Math.min(s, stageS[a]);
+        return s;
+    }
+
+    /** {@link #solveStaged}, cached by (entity id, hash); the cache keeps stage and scalar per arm. Returns the report scale. */
+    public float solveStagedCached(int entityId, int hash, Shape sh, float[] vanilla, float[] posed, float[] out) {
+        int free = 0;
+        long oldest = Long.MAX_VALUE;
+        for (int i = 0; i < CACHE; i++) {
+            if (ids[i] == entityId) {
+                used[i] = ++clock;
+                if (hashes[i] == hash) {
+                    compose(vanilla, posed, cStage[i] & 3, cRight[i], cStage[i] >> 2, cLeft[i], cWhole[i], out);
+                    return scales[i];
+                }
+                free = i;
+                oldest = Long.MIN_VALUE;
+                break;
+            }
+            if (used[i] < oldest) {
+                oldest = used[i];
+                free = i;
+            }
+        }
+        misses++;
+        solveStaged(sh, vanilla, posed, out);
+        ids[free] = entityId;
+        hashes[free] = hash;
+        scales[free] = reportScale();
+        cStage[free] = stage[0] | stage[1] << 2;
+        cRight[free] = stageS[0];
+        cLeft[free] = stageS[1];
+        cWhole[free] = wholeS;
+        limits[free] = limitingPair();
+        used[free] = ++clock;
+        return scales[free];
+    }
+
+    /** The stage of {@code entityId}'s last staged result: "" when posed, "whole", or e.g. {@code "R1 L2"} (1 hinges, 2 shoulder). */
+    public String lastStage(int entityId) {
+        for (int i = 0; i < CACHE; i++) {
+            if (ids[i] != entityId) continue;
+            int r = cStage[i] & 3, l = cStage[i] >> 2;
+            if (r == STAGE_WHOLE) return "whole";
+            if (r == 0 && l == 0) return "";
+            return (r != 0 ? "R" + r : "") + (r != 0 && l != 0 ? " " : "") + (l != 0 ? "L" + l : "");
+        }
+        return "";
+    }
+
     /**
      * Debug (fix 2): the held items' boxes in the model root frame (px, {@link RigObb} layout, 12 floats each) at blend
      * {@code s}, the waist follow applied, as {@code {right, left}}; an empty hand gives an empty array. Allocates.
@@ -253,6 +432,11 @@ public final class RigSelfCollision {
     /** Fills {@code out} with the depth of every tested pair at blend s; returns the pair count (same order each call). */
     private int depths(Shape sh, float[] vanilla, float[] posed, float s, float[] out) {
         blend(vanilla, posed, s, state);
+        return depthsOfState(sh, out);
+    }
+
+    /** {@link #depths} for the state already in {@link #state}. */
+    private int depthsOfState(Shape sh, float[] out) {
         // rig P3: head and arms ride the bent waist (as RigPose.followWaist)
         int b = BODY * PART;
         boolean bent = sh.bodyChain != null && follow.frame(sh.bodyChain, hingesOf(b), state[b], state[b + 1],

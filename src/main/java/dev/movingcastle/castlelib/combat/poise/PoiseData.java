@@ -52,24 +52,77 @@ public final class PoiseData {
      * {@code castlelib:castlelib/poise/rules.json}; later files in id order override single keys). The default is the
      * built behaviour: melee blocked only. PROVISIONAL(C-4): the council's rule replaces the data, not the code.
      */
-    public record StaggerRules(boolean blockMelee, boolean blockUse, boolean blockProjectileLaunch) {
-        public static final StaggerRules DEFAULT = new StaggerRules(true, false, false);
+    public record StaggerRules(boolean blockMelee, boolean blockUse, boolean blockProjectileLaunch,
+                               // council C-4 (docs/scouting/castle-research/council/st-result.md), one switch per rule
+                               boolean closePerfectBlock, boolean dropDraw, boolean resetCharge,
+                               boolean channelBurstEnabled, double channelBurst,
+                               boolean fizzleEnabled, double fizzleChance, boolean cancelCharged,
+                               boolean strayEnabled, double strayDegrees,
+                               boolean throwSpreadEnabled, double throwSpreadDegrees,
+                               boolean blockedItemsEnabled, boolean costlyItemsEnabled,
+                               boolean blockNewDraw,
+                               boolean eatDrinkEnabled, int eatDrinkExtraTicks,
+                               boolean graceEnabled, int graceTicks) {
+        /** Share of the spell's vis cost paid to hold a channel at stagger start (GUESS, council). */
+        public static final double CHANNEL_BURST = 0.15;
+        /** PROVISIONAL(S-3): fizzle chance of an instant cast while staggered (user kept 25 %, 2026-12-01). */
+        public static final double FIZZLE_CHANCE = 0.25;
+        /** Beam stray at fire while staggered, degrees (GUESS, council). */
+        public static final double STRAY_DEGREES = 12.0;
+        /** Throwable spread while staggered, degrees (GUESS, council; S-1: ender pearls too). */
+        public static final double THROW_SPREAD_DEGREES = 10.0;
+        /** PROVISIONAL(S-4): extra use ticks for eating and drinking started while staggered. */
+        public static final int EAT_DRINK_EXTRA_TICKS = 20;
+        /** PROVISIONAL(S-2): post-stagger grace, a stand-in until the hitstun council (see StaggerGrace). */
+        public static final int GRACE_TICKS = 40;
+
+        public static final StaggerRules DEFAULT = new StaggerRules(true, false, false,
+                true, true, true, true, CHANNEL_BURST, true, FIZZLE_CHANCE, true, true, STRAY_DEGREES,
+                true, THROW_SPREAD_DEGREES, true, true, true, true, EAT_DRINK_EXTRA_TICKS, true, GRACE_TICKS);
 
         StaggerRules merge(JsonObject o) {
             return new StaggerRules(flag(o, "block_melee", blockMelee), flag(o, "block_use", blockUse),
-                    flag(o, "block_projectile_launch", blockProjectileLaunch));
+                    flag(o, "block_projectile_launch", blockProjectileLaunch),
+                    flag(o, "close_perfect_block", closePerfectBlock), flag(o, "drop_draw", dropDraw),
+                    flag(o, "reset_charge", resetCharge),
+                    flag(o, "channel_burst_enabled", channelBurstEnabled), num(o, "channel_burst", channelBurst),
+                    flag(o, "fizzle_enabled", fizzleEnabled), num(o, "fizzle_chance", fizzleChance),
+                    flag(o, "cancel_charged", cancelCharged),
+                    flag(o, "stray_enabled", strayEnabled), num(o, "stray_degrees", strayDegrees),
+                    flag(o, "throw_spread_enabled", throwSpreadEnabled), num(o, "throw_spread_degrees", throwSpreadDegrees),
+                    flag(o, "blocked_items_enabled", blockedItemsEnabled), flag(o, "costly_items_enabled", costlyItemsEnabled),
+                    flag(o, "block_new_draw", blockNewDraw),
+                    flag(o, "eat_drink_enabled", eatDrinkEnabled), (int) num(o, "eat_drink_extra_ticks", eatDrinkExtraTicks),
+                    flag(o, "grace_enabled", graceEnabled), (int) num(o, "grace_ticks", graceTicks));
         }
 
         private static boolean flag(JsonObject o, String key, boolean fallback) {
             return o.has(key) ? o.get(key).getAsBoolean() : fallback;
         }
+
+        private static double num(JsonObject o, String key, double fallback) {
+            return o.has(key) ? o.get(key).getAsDouble() : fallback;
+        }
+    }
+
+    /** Optional per-entry {@code "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}} (card S-6, first option). */
+    public record StaggerResist(double poiseMult, double graceMult) {
+        public static final StaggerResist NONE = new StaggerResist(1.0, 1.0);
+    }
+
+    private record Resolved(double max, StaggerResist resist) {
     }
 
     private static volatile StaggerRules rules = StaggerRules.DEFAULT;
     private static volatile Map<ResourceLocation, Double> byId = Map.of();
     private static volatile List<TagEntry> byTag = List.of();
+    private static volatile Map<ResourceLocation, StaggerResist> resistById = Map.of();
+    private static volatile List<ResistTag> resistByTag = List.of();
     /** Server thread only. */
-    private static final Map<EntityType<?>, Double> CACHE = new IdentityHashMap<>();
+    private static final Map<EntityType<?>, Resolved> CACHE = new IdentityHashMap<>();
+
+    private record ResistTag(TagKey<EntityType<?>> tag, StaggerResist resist) {
+    }
 
     private PoiseData() {
     }
@@ -82,16 +135,41 @@ public final class PoiseData {
         return maxFor(e.getType());
     }
 
+    /** Data or size max, times the entry's {@code stagger_resist.poise_mult} (S-6). */
     public static double maxFor(EntityType<?> type) {
+        return resolved(type).max();
+    }
+
+    /** The {@code stagger_resist} of an entity ({@link StaggerResist#NONE} for players and unnamed mobs). */
+    public static StaggerResist resistFor(LivingEntity e) {
+        return e instanceof Player ? StaggerResist.NONE : resolved(e.getType()).resist();
+    }
+
+    private static Resolved resolved(EntityType<?> type) {
         synchronized (CACHE) {
-            Double cached = CACHE.get(type);
+            Resolved cached = CACHE.get(type);
             if (cached != null) {
                 return cached;
             }
-            double v = resolve(type);
+            StaggerResist resist = resistLookup(type);
+            Resolved v = new Resolved(resolve(type) * resist.poiseMult(), resist);
             CACHE.put(type, v);
             return v;
         }
+    }
+
+    /** An exact id wins over a tag; among tags the first in load order. */
+    private static StaggerResist resistLookup(EntityType<?> type) {
+        StaggerResist r = resistById.get(EntityType.getKey(type));
+        if (r != null) {
+            return r;
+        }
+        for (ResistTag t : resistByTag) {
+            if (type.is(t.tag())) {
+                return t.resist();
+            }
+        }
+        return StaggerResist.NONE;
     }
 
     /** The stagger rules from data (the default until the first reload). */
@@ -145,12 +223,23 @@ public final class PoiseData {
         clearCache();
     }
 
-    /** Parses one file's JSON into the two maps; bad entries are skipped with one WARN each. */
-    static void parse(JsonElement json, ResourceLocation source, Map<ResourceLocation, Double> ids, List<TagEntry> tags,
-                      StaggerRules[] rulesOut) {
+    /** What one reload collects. */
+    static final class Collected {
+        final Map<ResourceLocation, Double> ids = new HashMap<>();
+        final List<TagEntry> tags = new ArrayList<>();
+        final Map<ResourceLocation, StaggerResist> resistIds = new HashMap<>();
+        final List<ResistTag> resistTags = new ArrayList<>();
+        StaggerRules rules = StaggerRules.DEFAULT;
+    }
+
+    /**
+     * Parses one file's JSON; bad entries are skipped with one WARN each. An entry is {@code {"entity": id | "#tag"}} with
+     * {@code "max"}, {@code "stagger_resist"} or both (an entry without {@code max} keeps the data or size max).
+     */
+    static void parse(JsonElement json, ResourceLocation source, Collected out) {
         if (json.isJsonArray()) {
             for (JsonElement e : json.getAsJsonArray()) {
-                parse(e, source, ids, tags, rulesOut);
+                parse(e, source, out);
             }
             return;
         }
@@ -161,7 +250,7 @@ public final class PoiseData {
         JsonObject o = json.getAsJsonObject();
         if (o.has("stagger")) {
             try {
-                rulesOut[0] = rulesOut[0].merge(o.getAsJsonObject("stagger"));
+                out.rules = out.rules.merge(o.getAsJsonObject("stagger"));
             } catch (RuntimeException ex) {
                 LOG.warn("poise {}: bad stagger block {} ({})", source, o, ex.toString());
             }
@@ -171,17 +260,48 @@ public final class PoiseData {
         }
         try {
             String entity = o.get("entity").getAsString();
-            double max = o.get("max").getAsDouble();
-            if (!(max > 0.0)) {
-                LOG.warn("poise {}: max must be positive in {}", source, o);
+            if (!o.has("max") && !o.has("stagger_resist")) {
+                LOG.warn("poise {}: entry has neither max nor stagger_resist: {}", source, o);
                 return;
+            }
+            StaggerResist resist = null;
+            if (o.has("stagger_resist")) {
+                JsonObject r = o.getAsJsonObject("stagger_resist");
+                double pm = r.has("poise_mult") ? r.get("poise_mult").getAsDouble() : 1.0;
+                double gm = r.has("grace_mult") ? r.get("grace_mult").getAsDouble() : 1.0;
+                if (!(pm > 0.0) || !(gm >= 0.0)) {
+                    LOG.warn("poise {}: stagger_resist needs poise_mult > 0 and grace_mult >= 0 in {}", source, o);
+                    return;
+                }
+                resist = new StaggerResist(pm, gm);
+            }
+            Double max = null;
+            if (o.has("max")) {
+                max = o.get("max").getAsDouble();
+                if (!(max > 0.0)) {
+                    LOG.warn("poise {}: max must be positive in {}", source, o);
+                    return;
+                }
             }
             if (entity.startsWith("#")) {
                 TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.parse(entity.substring(1)));
-                tags.removeIf(t -> t.tag().equals(tag));
-                tags.add(new TagEntry(tag, max));
+                if (max != null) {
+                    double m = max;
+                    out.tags.removeIf(t -> t.tag().equals(tag));
+                    out.tags.add(new TagEntry(tag, m));
+                }
+                if (resist != null) {
+                    out.resistTags.removeIf(t -> t.tag().equals(tag));
+                    out.resistTags.add(new ResistTag(tag, resist));
+                }
             } else {
-                ids.put(ResourceLocation.parse(entity), max);
+                ResourceLocation id = ResourceLocation.parse(entity);
+                if (max != null) {
+                    out.ids.put(id, max);
+                }
+                if (resist != null) {
+                    out.resistIds.put(id, resist);
+                }
             }
         } catch (RuntimeException ex) {
             LOG.warn("poise {}: bad entry {} ({})", source, o, ex.toString());
@@ -195,15 +315,16 @@ public final class PoiseData {
 
         @Override
         protected void apply(Map<ResourceLocation, JsonElement> map, ResourceManager rm, ProfilerFiller profiler) {
-            Map<ResourceLocation, Double> ids = new HashMap<>();
-            List<TagEntry> tags = new ArrayList<>();
-            StaggerRules[] r = {StaggerRules.DEFAULT};
-            map.keySet().stream().sorted().forEach(file -> parse(map.get(file), file, ids, tags, r));
-            byId = Map.copyOf(ids);
-            byTag = List.copyOf(tags);
-            rules = r[0];
+            Collected c = new Collected();
+            map.keySet().stream().sorted().forEach(file -> parse(map.get(file), file, c));
+            byId = Map.copyOf(c.ids);
+            byTag = List.copyOf(c.tags);
+            resistById = Map.copyOf(c.resistIds);
+            resistByTag = List.copyOf(c.resistTags);
+            rules = c.rules;
             clearCache();
-            LOG.debug("poise data: {} ids, {} tags from {} files", ids.size(), tags.size(), map.size());
+            LOG.debug("poise data: {} ids, {} tags, {} resist entries from {} files", c.ids.size(), c.tags.size(),
+                    c.resistIds.size() + c.resistTags.size(), map.size());
         }
     }
 }

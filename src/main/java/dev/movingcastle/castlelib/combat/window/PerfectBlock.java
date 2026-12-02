@@ -59,7 +59,10 @@ public final class PerfectBlock {
     @SubscribeEvent
     public static void useStart(LivingEntityUseItemEvent.Start event) {
         LivingEntity entity = event.getEntity();
-        if (!entity.level().isClientSide && event.getItem().canPerformAction(ItemAbilities.SHIELD_BLOCK)) {
+        if (!entity.level().isClientSide && event.getItem().canPerformAction(ItemAbilities.SHIELD_BLOCK)
+                && !(dev.movingcastle.castlelib.combat.poise.PoiseData.staggerRules().closePerfectBlock()
+                        && dev.movingcastle.castlelib.combat.poise.Poise.isStaggered(entity))) {
+            // stagger rule close_perfect_block (council C-4): a raise while staggered is a plain block only
             CombatWindows.open(entity, KIND, BLOCK_DELAY_TICKS, perfectBlockTicks(entity));
         }
     }

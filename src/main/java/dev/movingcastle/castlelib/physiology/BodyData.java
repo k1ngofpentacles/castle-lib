@@ -84,6 +84,8 @@ public final class BodyData {
     final BloodState blood = new BloodState();
     /** Part 2c2: the gut infection and its immunity (codec key {@code infection}; BODY scope, reset at death). */
     final InfectionState infection = new InfectionState();
+    /** Part 2c3: the stimulant fatigue mask (codec key {@code stimulant}; BODY scope, reset at death). */
+    final StimulantState stimulant = new StimulantState();
 
     /** Not saved: the last band byte sent, -1 = none yet. */
     int lastBand = -1;
@@ -216,13 +218,15 @@ public final class BodyData {
             Codec.LONG.optionalFieldOf("body_born", UNSET).forGetter(d -> d.bodyBorn),
             AlcoholState.CODEC.lenientOptionalFieldOf("alcohol", new AlcoholState()).forGetter(d -> d.alcohol),
             BloodState.CODEC.lenientOptionalFieldOf("blood", new BloodState()).forGetter(d -> d.blood),
-            InfectionState.CODEC.lenientOptionalFieldOf("infection", new InfectionState()).forGetter(d -> d.infection)
-    ).apply(i, (d, modifiers, born, alcohol, blood, infection) -> {
+            InfectionState.CODEC.lenientOptionalFieldOf("infection", new InfectionState()).forGetter(d -> d.infection),
+            StimulantState.CODEC.lenientOptionalFieldOf("stimulant", new StimulantState()).forGetter(d -> d.stimulant)
+    ).apply(i, (d, modifiers, born, alcohol, blood, infection, stimulant) -> {
         d.modifiers.copyFrom(modifiers);
         d.bodyBorn = born;
         d.alcohol.copyFrom(alcohol);
         d.blood.copyFrom(blood);
         d.infection.copyFrom(infection);
+        d.stimulant.copyFrom(stimulant);
         return d;
     }));
 
@@ -293,6 +297,7 @@ public final class BodyData {
         alcohol.copyFrom(from.alcohol);
         blood.copyFrom(from.blood);
         infection.copyFrom(from.infection);
+        stimulant.copyFrom(from.stimulant);
         lastBand = -1;
         lastConsume = -1;
         lastConsumeUntil = -1;

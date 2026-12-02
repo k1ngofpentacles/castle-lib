@@ -1,0 +1,10 @@
+[
+  {
+    "stimulant_effects": [
+      "minecraft:speed",
+      "minecraft:haste",
+      "minecraft:strength",
+      "minecraft:jump_boost"
+    ]
+  }
+]

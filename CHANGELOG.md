@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.5.3 (2026-12-02, physiology: magic brews; demo pack)
+Nothing below has been checked in game yet. Every number is provisional.
+
+- Stimulant drinks (any drink that gives Speed, Haste, Strength or Jump Boost, and Witchery's Last Stand) hide your
+  tiredness while the effect lasts; it all comes back when it wears off, and a night's sleep clears less of it meanwhile.
+- Every Witchery brew you drink is a small rite and leaves you a little more tired; Botania's brews cost the body nothing.
+- Each swig of Mana in a Bottle may also jolt the body: a burst of energy, a sapped reserve, an adrenaline rush that
+  crashes later, or nothing.
+- For other mods: `castlelib/magic_costs` rows for every magic kind; consumable rows gain `mana_jolt` and a
+  `stimulant_effects` list.
+
 ## 0.7.5.2 (2026-12-02, physiology: drink and blood; demo pack)
 Nothing below has been checked in game yet. Every number is provisional.
 

@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "witchery"
+    }
+  ],
+  "rows": [
+    {
+      "item": "witchery:brew_of_sleeping"
+    },
+    {
+      "item": "witchery:brew_of_last_stand",
+      "stimulant": true
+    },
+    {
+      "item": "witchery:brew_of_the_depths"
+    },
+    {
+      "item": "witchery:brew_of_the_grotesque"
+    }
+  ]
+}

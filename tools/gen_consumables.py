@@ -61,6 +61,18 @@ BLOOD = [
 ]
 write(f"{FOLDER}/witchery.json", conditioned("witchery", BLOOD))
 
+# --- wine (part 2c4, §9.9; user B2x-B2z) ---
+# One swig is one glass (a bottle gives 4): 14 g ethanol (150 mL at 12 %), fortified 24 g (150 mL at 20 %). Wine pays no
+# witchcraft cost (magic_kind none, the items are in our namespace so the default would be none anyway), vanilla food 0.
+# PROVISIONAL(physiology-consumption-wine_glass): 14 g; PROVISIONAL(physiology-consumption-fortified_glass): 24 g.
+WINE_G = 14
+FORTIFIED_G = 24
+WINE = [
+    {"item": f"{M}:wine_bottle", "ethanol_g": WINE_G, "magic_kind": "none", "food": 0},
+    {"item": f"{M}:fortified_wine_bottle", "ethanol_g": FORTIFIED_G, "magic_kind": "none", "food": 0},
+]
+write(f"{FOLDER}/wine.json", WINE)
+
 # --- the Purge Draught (part 2c2, §9.4.1a) ---
 # Its price as data: a witchcraft brew (the magic_costs row below) and 1 hunger (food -1). The item charges it only when it
 # took effect (drunk while not ill it does nothing and is not used up).

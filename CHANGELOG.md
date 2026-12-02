@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.5.4 (2026-12-02, physiology: wine; demo pack)
+Nothing below has been checked in game yet. Every number is provisional.
+
+- Wine and fortified wine: new fluids with buckets, and a Bottle of Wine and a Bottle of Fortified Wine, each four
+  glasses. Wine ferments in Forestry's Fermenter from fruit juice with sugar, sweet berries, cherries, plums, Forestry
+  Additions berries or (with Witchery) rowan berries; fortified wine is wine with Forestry ethanol in a Create mixer; a
+  Create spout fills the bottles. A glass of wine is one standard drink, a glass of fortified wine nearly two.
+
 ## 0.7.5.3 (2026-12-02, physiology: magic brews; demo pack)
 Nothing below has been checked in game yet. Every number is provisional.
 

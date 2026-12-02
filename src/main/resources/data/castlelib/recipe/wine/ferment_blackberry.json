@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "forestry"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "forestryadditions"
+    }
+  ],
+  "type": "forestry:fermenter",
+  "id": "castlelib:wine/ferment_blackberry",
+  "resource": {
+    "item": "forestryadditions:blackberry"
+  },
+  "fermentationValue": 500,
+  "modifier": 1.0,
+  "fluidResource": {
+    "amount": 1,
+    "id": "forestry:fruit_juice"
+  },
+  "output": "castlelib:wine"
+}

@@ -9,5 +9,14 @@
   "castlelib.physiology.steeped": "The body will take no more steeping.",
   "item.castlelib.purge_draught": "Purge Draught",
   "castlelib.physiology.retch": "Your stomach heaves; you cannot drink more.",
-  "castlelib.physiology.vomit": "You retch up what you drank."
+  "castlelib.physiology.vomit": "You retch up what you drank.",
+  "item.castlelib.wine_bottle.swigs": "Glasses left: %s/%s",
+  "item.castlelib.wine_bottle": "Bottle of Wine",
+  "item.castlelib.wine_bucket": "Bucket of Wine",
+  "block.castlelib.wine": "Wine",
+  "fluid_type.castlelib.wine": "Wine",
+  "item.castlelib.fortified_wine_bottle": "Bottle of Fortified Wine",
+  "item.castlelib.fortified_wine_bucket": "Bucket of Fortified Wine",
+  "block.castlelib.fortified_wine": "Fortified Wine",
+  "fluid_type.castlelib.fortified_wine": "Fortified Wine"
 }

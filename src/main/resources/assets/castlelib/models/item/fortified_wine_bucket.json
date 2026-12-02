@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "castlelib:fortified_wine",
+  "loader": "neoforge:fluid_container"
+}

@@ -89,6 +89,8 @@ SCALED = {
     "witchery:brew_of_the_grotesque": (1, 0.3),
     "botania:brew_vial": (1, 0.3),              # per swig
     "botania:brew_flask": (1, 0.3),             # per swig
+    "castlelib:wine_bottle": (1, 0.3),          # PROVISIONAL(physiology-consumption-wine-water) per swig (a glass, ~150 mL; our own item, agreed with the Homeostatic lane)
+    "castlelib:fortified_wine_bottle": (1, 0.3),
 }
 SCALED_FLUIDS = {
     "forestry:short_mead": (3, 0.5),            # weak mead ~330 mL at 4 %; physiology's diuresis takes ~0.25 back

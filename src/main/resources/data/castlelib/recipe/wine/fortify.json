@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "forestry"
+    }
+  ],
+  "type": "create:mixing",
+  "ingredients": [
+    {
+      "type": "neoforge:single",
+      "amount": 750,
+      "fluid": "castlelib:wine"
+    },
+    {
+      "type": "neoforge:single",
+      "amount": 250,
+      "fluid": "forestry:ethanol"
+    }
+  ],
+  "results": [
+    {
+      "amount": 1000,
+      "id": "castlelib:fortified_wine"
+    }
+  ]
+}

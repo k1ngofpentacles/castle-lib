@@ -8,6 +8,10 @@
   hinge maths and split cube (`rig/math/RigMath`, `RigMesh`) are adapted from its `BendUtil`, `BendableCuboid` and `Quad`;
   changed by k1ngofpentacles (hinge chains, bend direction, twist; each file's header says what). The hinged cube's draw
   (`client/rig/RigCube`, `RigQuadNormals`) is adapted from `BendableCuboid.compile` and `Quad.render`/`getDirection`.
+- **AeroPortals** by breakinblocks (MIT, Copyright (c) 2026 breakinblocks, commit 11d05a3, licence text in `NOTICE`): the ship
+  portal crossing (`portal/` package) is adapted from it. Changes by k1ngofpentacles: repackaged, renamed ids
+  (`castlelib:portal/<path>`) and commands (`/castlelib portals`), compat for absent mods removed, subscribers registered
+  from a guard.
 - Code: k1ngofpentacles (MIT). The background maths was first written by the same author for the Gadomancy port and is
   relicensed here under MIT.
 - Homeostatic (MIT, Wendall Cada): drink, fluid, biome-category and cave-tag data in Homeostatic's formats; the optional climate bridge calls our fork (forks/homeostatic, branch castle).

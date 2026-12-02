@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.7.0 (2026-12-02, portals: AeroPortals fork, part 1; demo pack)
+- Castle Lib now carries a fork of AeroPortals (MIT, commit 11d05a3) so airships (Sable sub-levels) can pass through
+  portals. It loads only when Sable is present. Command `/castlelib portals`, config `castlelib-portals-server.toml`.
+  Behaviour is unchanged from upstream in this part; compat for mods not in the pack is removed.
+
 ## 0.7.6.3 (2026-12-02, rig: bone chain part 3; demo pack)
 - For mod authors: `RigBonePoseEvent` lets other code pose a skeleton mob's bones (hit reactions, spells); it fires only
   while a listener or source is active. Skeleton mobs get a 32-entry mesh cache per part (16 thrashed with 24+ bending

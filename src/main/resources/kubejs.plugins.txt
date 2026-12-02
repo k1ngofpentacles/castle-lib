@@ -1,0 +1,1 @@
+dev.movingcastle.castlelib.portal.compat.kubejs.AeroPortalsKubePlugin sable

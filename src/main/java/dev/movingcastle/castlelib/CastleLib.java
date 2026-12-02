@@ -23,5 +23,10 @@ public final class CastleLib {
         if (mods.isLoaded("magicbees") && mods.isLoaded("forestry")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(dev.movingcastle.castlelib.compat.MagicBeesOreSpecies.class);
         }
+        // Ship portal crossing (portal/, adapted from AeroPortals): every class there may name Sable, so none is reached
+        // without it. This class names no Sable type.
+        if (mods.isLoaded("sable")) {
+            dev.movingcastle.castlelib.portal.PortalBootstrap.init(modBus, container);
+        }
     }
 }

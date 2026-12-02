@@ -50,3 +50,7 @@ config = "castlelib.rig.mixins.json"
 # Shared research tab background (client only; own optional config so a host rename never stops the game).
 [[mixins]]
 config = "castlelib.background.mixins.json"
+
+# Combat gaps no event covers (common side, optional config): a perfect block keeps the shield up against an axe.
+[[mixins]]
+config = "castlelib.combat.mixins.json"

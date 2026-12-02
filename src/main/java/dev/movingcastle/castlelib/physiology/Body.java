@@ -1,0 +1,444 @@
+package dev.movingcastle.castlelib.physiology;
+
+import static dev.movingcastle.castlelib.physiology.PhysiologyTuning.*;
+
+import java.util.function.Supplier;
+
+import dev.movingcastle.castlelib.CastleLib;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.food.FoodData;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+/**
+ * The player body (design: docs/design/castle-lib-physiology.md §3; build note "Step 2: the body"). Nothing ticks: every
+ * value is a closed-form curve from the stamps, brought to now when read (§3.4). Writes happen only at an action, a hit, a
+ * surge, sleep, death, login/logout and the crash check. Server thread only.
+ */
+public final class Body {
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, CastleLib.MODID);
+
+    /** {@code castlelib:body}, saved; copied through death, then reset to the soul fields ({@link BodyData#afterDeath}). */
+    public static final Supplier<AttachmentType<BodyData>> BODY = ATTACHMENTS.register("body",
+            () -> AttachmentType.builder(BodyData::new).serialize(BodyData.CODEC).copyOnDeath().build());
+
+    private Body() {
+    }
+
+    // ---- clocks ----
+
+    static long realNow(ServerPlayer p) {
+        return p.server.getTickCount();
+    }
+
+    static long gameNow(ServerPlayer p) {
+        return p.server.overworld().getGameTime();
+    }
+
+    static BodyData data(ServerPlayer p) {
+        BodyData d = p.getData(BODY);
+        if (d.stampReal == BodyData.UNSET) {
+            d.stampReal = realNow(p);
+        }
+        if (d.stampGame == BodyData.UNSET) {
+            d.stampGame = gameNow(p);
+        }
+        if (d.awakeSince == BodyData.UNSET) {
+            d.awakeSince = gameNow(p);
+        }
+        return d;
+    }
+
+    // ---- reads ----
+
+    /**
+     * The body brought to now. Writes nothing, except the crash check: a crash that came due since the last write lands
+     * here (and one that ran out ends here). Neutral ({@link BodyView#FRESH}) when physiology does not apply to the player.
+     */
+    public static BodyView read(ServerPlayer player) {
+        if (!Physiology.applies(player)) {
+            return BodyView.FRESH;
+        }
+        BodyData d = data(player);
+        long now = realNow(player);
+        crashCheck(player, d, now);
+        Env env = Env.of(player);
+        double[] v = advanced(d, now, gameNow(player), env);
+        return view(player, d, v, now, env);
+    }
+
+    /**
+     * The adrenaline mask of §3.2 rule 5: 1 here. Parts 2b (the 12-in-40 ceiling) and 2d (Spent Nerve, ×0.5 while lees ≥
+     * 0.3) change it, in this one method.
+     */
+    public static double mask(ServerPlayer player) {
+        return 1.0;
+    }
+
+    /** The values as of now: reserve, adrenaline, strain, glycogen, fatigue, lees (no write). */
+    static double[] advanced(BodyData d, long nowReal, long nowGame, Env env) {
+        double dR = Math.max(0, nowReal - d.stampReal);
+        double dG = Math.max(0, nowGame - d.stampGame);
+        double adrenaline = BodyMath.decay(d.adrenaline, dR, ADRENALINE_HALF_TICKS);
+        double strain = BodyMath.decay(d.strain, dR, STRAIN_HALF_TICKS);
+        double lees = BodyMath.decay(d.lees, dG, LEES_AWAKE_HALF_GAME_TICKS);
+        double glycogen = BodyMath.glycogenRefill(d.glycogen, dG, env.food);
+        double fatigue = Math.min(1.0, d.fatigue + BodyMath.awakeFatigue(d.stampGame, Math.max(d.stampGame, nowGame),
+                d.awakeSince));
+        double cap = BodyMath.cap(glycogen, fatigue);
+        double half = BodyMath.refillHalf(d.strain, env.steps, env.water, d.fatigue);
+        double reserve = BodyMath.refill(d.reserve, cap, dR, half);
+        return new double[] {reserve, adrenaline, strain, glycogen, fatigue, lees};
+    }
+
+    private static BodyView view(ServerPlayer player, BodyData d, double[] v, long now, Env env) {
+        boolean crash = d.crashUntil > now;
+        double mask = mask(player);
+        double eff = BodyMath.eff(v[0], v[1], mask, crash);
+        boolean fight = d.combatUntil > now;
+        byte band = band(eff, v[1], v[4], crash, fight, env.steps);
+        return new BodyView(v[0], v[1], v[2], v[3], v[4], v[5], mask, eff, crash, d.crashUntil, fight, env.steps,
+                env.water, band);
+    }
+
+    /** The §6.1 band, first match wins. */
+    public static byte band(double eff, double adrenaline, double fatigue, boolean crash, boolean fight, int coreSteps) {
+        int b;
+        if (crash) {
+            b = BodyBand.CRASH;
+        } else if (adrenaline >= BAND_SURGE && fight) {
+            b = BodyBand.SURGE;
+        } else if (eff < BAND_SPENT) {
+            b = BodyBand.SPENT;
+        } else if (eff < BAND_WORN || fatigue >= BAND_WORN_FATIGUE) {
+            b = BodyBand.WORN;
+        } else {
+            b = BodyBand.FRESH;
+        }
+        return BodyBand.pack(b, coreSteps < 0, coreSteps > 0);
+    }
+
+    // ---- writes ----
+
+    /** Brings the stored values to now and stamps them (the start of every write). */
+    static void commit(ServerPlayer player, BodyData d, Env env) {
+        long now = realNow(player);
+        long game = gameNow(player);
+        double[] v = advanced(d, now, game, env);
+        d.reserve = v[0];
+        d.adrenaline = v[1];
+        d.strain = v[2];
+        d.glycogen = v[3];
+        d.fatigue = v[4];
+        d.lees = v[5];
+        d.stampReal = Math.max(d.stampReal, now);
+        d.stampGame = Math.max(d.stampGame, game);
+    }
+
+    /**
+     * Effort (§3.2 rule 2): spends {@code cost} of reserve (x the low-water factor), plus the sprint since the last action
+     * while the fight is on. What the reserve cannot cover goes to strain x {@code strainShare}.
+     */
+    public static void spend(ServerPlayer player, double cost, double strainShare) {
+        if (!Physiology.applies(player) || cost <= 0) {
+            return;
+        }
+        BodyData d = data(player);
+        long now = realNow(player);
+        crashCheck(player, d, now);
+        Env env = Env.of(player);
+        commit(player, d, env);
+        double total = cost + sprintCharge(player, d, now);
+        if (env.water < LOW_WATER) {
+            total *= COST_LOW_WATER;
+        }
+        double share = Math.max(0.0, strainShare);
+        if (d.reserve >= total) {
+            d.reserve -= total;
+        } else {
+            double spill = (total - d.reserve) * share;
+            d.reserve = 0.0;
+            d.strain += spill;
+            if (d.episode.armed()) {
+                d.episode.strain += spill;
+            }
+        }
+        if (d.episode.armed()) {
+            d.episode.work += total;
+        }
+        after(player, d, env);
+    }
+
+    /** Sprint cm since the last charge, as reserve, while the fight is on; restarts the count otherwise. */
+    private static double sprintCharge(ServerPlayer player, BodyData d, long now) {
+        long cm = sprintStat(player);
+        if (d.combatUntil <= now || cm < 0) {
+            d.sprintCm = -1;
+            return 0.0;
+        }
+        double charge = d.sprintCm >= 0 && cm > d.sprintCm ? (cm - d.sprintCm) / 100.0 * COST_SPRINT_PER_BLOCK : 0.0;
+        d.sprintCm = cm;
+        return charge;
+    }
+
+    private static long sprintStat(ServerPlayer player) {
+        try {
+            return player.getStats().getValue(Stats.CUSTOM.get(Stats.SPRINT_ONE_CM));
+        } catch (RuntimeException e) {
+            return -1;
+        }
+    }
+
+    /** The fight is on for {@link PhysiologyTuning#FIGHT_TICKS} from now (a hit taken or dealt against a living hostile). */
+    public static void markFight(ServerPlayer player) {
+        if (!Physiology.applies(player)) {
+            return;
+        }
+        BodyData d = data(player);
+        long now = realNow(player);
+        crashCheck(player, d, now);
+        Env env = Env.of(player);
+        commit(player, d, env);
+        if (d.combatUntil <= now) {
+            d.sprintCm = sprintStat(player);
+        }
+        d.combatUntil = now + FIGHT_TICKS;
+        after(player, d, env);
+    }
+
+    /**
+     * A surge (§3.2 rule 4, minimal: the threat rules are part 2b): adrenaline rises by {@code amount} at once (the 2-3 s
+     * onset modelled as instant), at most to 1. Arms the episode the crash will close when it rose to the crash threshold.
+     * Posts {@link SurgeEvent}.
+     */
+    public static void surge(ServerPlayer player, double amount) {
+        if (!Physiology.applies(player) || amount <= 0) {
+            return;
+        }
+        BodyData d = data(player);
+        long now = realNow(player);
+        crashCheck(player, d, now);
+        Env env = Env.of(player);
+        commit(player, d, env);
+        d.adrenaline = Math.min(1.0, d.adrenaline + amount);
+        if (!d.episode.armed() && d.adrenaline > CRASH_THRESHOLD) {
+            d.episode.clear();
+            d.episode.start = now;
+        }
+        if (d.episode.armed()) {
+            d.episode.surges++;
+        }
+        NeoForge.EVENT_BUS.post(new SurgeEvent(player, amount));
+        after(player, d, env);
+    }
+
+    /**
+     * The crash check (§3.2 rule 6): an armed episode whose adrenaline has fallen under the threshold lands its debt, dated
+     * at the tick it fell; a running crash past its end ends. Posts {@link CrashEvent}s.
+     */
+    static void crashCheck(ServerPlayer player, BodyData d, long now) {
+        if (d.episode.armed()) {
+            long due = BodyMath.crashDue(d.adrenaline, d.stampReal);
+            if (due <= now) {
+                land(player, d, due, now);
+                Physiology.afterWrite(player);
+            }
+        }
+        if (d.crashUntil > 0 && d.crashUntil <= now) {
+            d.crashUntil = 0;
+            NeoForge.EVENT_BUS.post(new CrashEvent.End(player));
+            Physiology.afterWrite(player);
+        }
+    }
+
+    private static void land(ServerPlayer player, BodyData d, long due, long now) {
+        Env env = Env.of(player);
+        commit(player, d, env);
+        long masked = Math.max(0, due - d.episode.start);
+        long until = due + BodyMath.crashLength(masked);
+        d.crashUntil = Math.max(d.crashUntil, until);
+        double fightStrain = d.episode.strain;
+        if (fightStrain > 0) {
+            player.causeFoodExhaustion((float) (fightStrain * FOOD_EXHAUSTION_PER_STRAIN));
+            double heat = env.steps > 0 ? 1.0 + WATER_HEAT_PER_STEP * env.steps : 1.0;
+            Physiology.environment().addWaterExhaustion(player, (float) (fightStrain * WATER_EXHAUSTION_PER_STRAIN * heat));
+        }
+        d.glycogen = Math.max(0.0, d.glycogen - d.episode.work * GLYCOGEN_PER_WORK);
+        d.fatigue = Math.min(1.0, d.fatigue + d.episode.surges * FATIGUE_PER_SURGE
+                + masked / 1200.0 * FATIGUE_PER_MASKED_MINUTE);
+        d.episode.clear();
+        NeoForge.EVENT_BUS.post(new CrashEvent.Start(player, d.crashUntil));
+        if (d.crashUntil <= now) {
+            // landed late (offline, asleep): it is already over
+            d.crashUntil = 0;
+            NeoForge.EVENT_BUS.post(new CrashEvent.End(player));
+        }
+    }
+
+    /** Bed: the overworld day time (§7.2b). */
+    static void toBed(ServerPlayer player) {
+        if (!Physiology.applies(player)) {
+            return;
+        }
+        data(player).bedDayTime = player.server.overworld().getDayTime();
+    }
+
+    /**
+     * Waking (§7.2b): reads the hours once; fatigue clears {@code min(1, hours / 8)} of itself, the Lees decay at the asleep
+     * half-time, and every other value passes the hours (reserve and glycogen refill, adrenaline and strain decay).
+     */
+    static void wake(ServerPlayer player, double quality) {
+        if (!Physiology.applies(player)) {
+            return;
+        }
+        BodyData d = data(player);
+        if (d.bedDayTime < 0) {
+            return;
+        }
+        double hours = Math.max(0, player.server.overworld().getDayTime() - d.bedDayTime) / 1000.0;
+        d.bedDayTime = -1;
+        long now = realNow(player);
+        crashCheck(player, d, now);
+        Env env = Env.of(player);
+        commit(player, d, env);
+        sleep(d, hours, quality, env);
+        d.awakeSince = gameNow(player);
+        crashCheck(player, d, now);
+        after(player, d, env);
+    }
+
+    /** The asleep rates over {@code hours} on stored values (pure; tests call it). */
+    static void sleep(BodyData d, double hours, double quality, Env env) {
+        double ticks = hours * 1000.0;
+        d.fatigue = BodyMath.sleepFatigue(d.fatigue, hours, quality);
+        d.lees = BodyMath.sleepLees(d.lees, hours, quality);
+        double half = BodyMath.refillHalf(d.strain, env.steps, env.water, d.fatigue);
+        d.adrenaline = BodyMath.decay(d.adrenaline, ticks, ADRENALINE_HALF_TICKS);
+        d.strain = BodyMath.decay(d.strain, ticks, STRAIN_HALF_TICKS);
+        d.glycogen = BodyMath.glycogenRefill(d.glycogen, ticks, env.food);
+        d.reserve = BodyMath.refill(d.reserve, BodyMath.cap(d.glycogen, d.fatigue), ticks, half);
+        // a running crash passes the night too; an armed episode whose adrenaline fell under the threshold lands at waking
+        long shift = (long) ticks;
+        if (d.crashUntil > 0) {
+            d.crashUntil = Math.max(1, d.crashUntil - shift);
+        }
+        d.combatUntil = 0;
+    }
+
+    /** After a death (Clone, LOWEST, after NeoForge copied the attachment): only the soul stays. */
+    static void afterDeath(ServerPlayer original, ServerPlayer fresh) {
+        BodyData old = original.getData(BODY);
+        if (old.stampReal != BodyData.UNSET && Physiology.applies(original)) {
+            commit(original, old, Env.of(original));
+        }
+        fresh.getData(BODY).copyFrom(BodyData.afterDeath(old));
+    }
+
+    /** Logout: values to now, so the rebase at login pauses the real-time clocks while away. */
+    static void logout(ServerPlayer player) {
+        if (!Physiology.applies(player)) {
+            return;
+        }
+        BodyData d = data(player);
+        crashCheck(player, d, realNow(player));
+        commit(player, d, Env.of(player));
+    }
+
+    /**
+     * Login: real-time stamps are server ticks, which restart with the server, so they are shifted to now (time away does
+     * not run the real-time clocks; the game clock runs as the world did). Then the band is sent and the clock armed.
+     */
+    static void login(ServerPlayer player) {
+        if (!Physiology.applies(player)) {
+            return;
+        }
+        BodyData d = player.getData(BODY);
+        d.lastBand = -1;
+        if (d.stampReal != BodyData.UNSET) {
+            long shift = realNow(player) - d.stampReal;
+            d.stampReal += shift;
+            if (d.crashUntil > 0) {
+                d.crashUntil += shift;
+            }
+            if (d.combatUntil > 0) {
+                d.combatUntil += shift;
+            }
+            if (d.episode.armed()) {
+                d.episode.start += shift;
+            }
+            d.surges.replaceAll(t -> t + shift);
+            d.maskLog.replaceAll(t -> t + shift);
+        }
+        Physiology.afterWrite(player);
+    }
+
+    /** End of a write: band sync on change, the attack-speed refresh, the due clock. */
+    private static void after(ServerPlayer player, BodyData d, Env env) {
+        Physiology.afterWrite(player);
+    }
+
+    /** Sends the band when it changed; returns the view used. */
+    static BodyView sync(ServerPlayer player) {
+        BodyView v = read(player);
+        BodyData d = data(player);
+        int band = v.band() & 0xFF;
+        int last = d.lastBand < 0 ? BodyBand.FRESH : d.lastBand;
+        if (band != last || d.lastBand < 0 && band != BodyBand.FRESH) {
+            d.lastBand = band;
+            if (Physiology.syncs(player)) {
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                        new BodyBandPayload(player.getId(), v.band()));
+            }
+        } else if (d.lastBand < 0) {
+            d.lastBand = band;
+        }
+        return v;
+    }
+
+    /** The next server tick something can change on its own (crash due or end, fight end, band crossing), or -1. */
+    static long nextDue(ServerPlayer player, BodyView v) {
+        BodyData d = data(player);
+        long now = realNow(player);
+        long due = Long.MAX_VALUE;
+        if (d.episode.armed()) {
+            due = Math.min(due, BodyMath.crashDue(d.adrenaline, d.stampReal));
+        }
+        if (d.crashUntil > 0) {
+            due = Math.min(due, d.crashUntil);
+        }
+        if (d.combatUntil > now) {
+            due = Math.min(due, d.combatUntil);
+        }
+        int band = BodyBand.band(v.band());
+        if (band == BodyBand.SURGE && v.adrenaline() > BAND_SURGE) {
+            due = Math.min(due, now + (long) Math.ceil(ADRENALINE_HALF_TICKS
+                    * Math.log(v.adrenaline() / BAND_SURGE) / Math.log(2.0)));
+        }
+        if (band == BodyBand.SPENT || band == BodyBand.WORN) {
+            double target = band == BodyBand.SPENT ? BAND_SPENT : BAND_WORN;
+            Env env = Env.of(player);
+            double cap = BodyMath.cap(v.glycogen(), v.fatigue());
+            double t = BodyMath.refillTicksTo(v.reserve(), target, cap,
+                    BodyMath.refillHalf(v.strain(), env.steps, env.water, v.fatigue()));
+            if (t >= 0) {
+                due = Math.min(due, now + (long) Math.ceil(t) + 1);
+            }
+        }
+        return due == Long.MAX_VALUE ? -1 : Math.max(due, now);
+    }
+
+    /** The environment as read once per write: core steps, water, food share. */
+    record Env(int steps, double water, double food) {
+        static Env of(ServerPlayer player) {
+            BodyEnvironment e = Physiology.environment();
+            FoodData food = player.getFoodData();
+            double share = food.getSaturationLevel() > 0 ? 1.0 : food.getFoodLevel() / 20.0;
+            return new Env(e.coreSteps(player), e.water(player), share);
+        }
+    }
+}

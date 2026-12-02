@@ -62,6 +62,9 @@ write(f"assets/{M}/lang/en_us.json", {
     "item.castlelib.electrum_ingot": "Electrum Ingot",
     "item.castlelib.electrum_nugget": "Electrum Nugget",
     "block.castlelib.electrum_block": "Block of Electrum",
+    # combat P4 dodge (the module's only lang file is written here)
+    "key.categories.castlelib": "Castle Lib",
+    "key.castlelib.dodge": "Dodge",
 })
 
 # loot

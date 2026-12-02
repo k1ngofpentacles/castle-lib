@@ -65,6 +65,20 @@ public final class CombatWindows {
         return expiresAt;
     }
 
+    /**
+     * Opens (or re-opens) {@code kind} for exactly {@code ticks} (at least 1), NOT scaled by {@link CombatHooks#windowScale}:
+     * for windows the caller has already scaled by another hook (the dodge's i-frames by {@code iframeScale}).
+     */
+    public static long openExact(LivingEntity entity, ResourceLocation kind, int ticks) {
+        if (entity.level().isClientSide) {
+            return -1L;
+        }
+        long now = entity.level().getGameTime();
+        long expiresAt = now + Math.max(1, ticks);
+        OPEN.computeIfAbsent(entity.getUUID(), id -> new HashMap<>(4)).put(kind, new Window(now, expiresAt));
+        return expiresAt;
+    }
+
     /** Whether the window is open now (an entry that ran out is dropped here). */
     public static boolean isOpen(LivingEntity entity, ResourceLocation kind) {
         return live(entity, kind) != null;

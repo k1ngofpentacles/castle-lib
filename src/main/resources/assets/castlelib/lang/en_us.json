@@ -1,5 +1,7 @@
 {
   "item.castlelib.electrum_ingot": "Electrum Ingot",
   "item.castlelib.electrum_nugget": "Electrum Nugget",
-  "block.castlelib.electrum_block": "Block of Electrum"
+  "block.castlelib.electrum_block": "Block of Electrum",
+  "key.categories.castlelib": "Castle Lib",
+  "key.castlelib.dodge": "Dodge"
 }

@@ -1,0 +1,144 @@
+package dev.movingcastle.castlelib.combat.dodge.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.combat.dodge.Dodge;
+import dev.movingcastle.castlelib.combat.dodge.DodgeRequest;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * Dodge, client half (docs/design/castle-lib-combat.md section 5, card C-3): the key (default Left Alt) and, when the client
+ * config says so, a double tap of a movement key. On a dodge the local player gets a horizontal impulse along the input
+ * direction (backwards when there is none) plus a small hop, then {@link DodgeRequest} goes to the server. No roll look, no
+ * camera change, no particles (USER via the chief). The tick handler only polls input and returns at once when nothing was
+ * pressed.
+ */
+public final class DodgeClient {
+    public static final KeyMapping DODGE_KEY = new KeyMapping("key.castlelib.dodge", KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "key.categories.castlelib");
+
+    /** Local input directions of the movement keys: x = left impulse, z = forward impulse (forward, back, left, right). */
+    private static final float[][] TAP_DIRS = {{0F, 1F}, {0F, -1F}, {1F, 0F}, {-1F, 0F}};
+    private static final boolean[] WAS_DOWN = new boolean[4];
+    private static final long[] LAST_PRESS = {Long.MIN_VALUE / 2, Long.MIN_VALUE / 2, Long.MIN_VALUE / 2, Long.MIN_VALUE / 2};
+
+    /** Client copy of the cooldown: the first client game tick the next dodge may start. */
+    private static long readyAt = Long.MIN_VALUE;
+
+    private DodgeClient() {
+    }
+
+    @EventBusSubscriber(modid = CastleLib.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+    public static final class ModBus {
+        private ModBus() {
+        }
+
+        @SubscribeEvent
+        public static void onKeys(RegisterKeyMappingsEvent event) {
+            event.register(DODGE_KEY);
+        }
+    }
+
+    @EventBusSubscriber(modid = CastleLib.MODID, value = Dist.CLIENT)
+    public static final class GameBus {
+        private GameBus() {
+        }
+
+        @SubscribeEvent
+        public static void onTick(ClientTickEvent.Post event) {
+            boolean pressed = false;
+            while (DODGE_KEY.consumeClick()) {
+                pressed = true;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer player = mc.player;
+            if (player == null) {
+                return;
+            }
+            float[] tap = DodgeClientConfig.doubleTap() ? pollTaps(mc, player.tickCount) : null;
+            if (!pressed && tap == null) {
+                return;
+            }
+            float left;
+            float forward;
+            if (tap != null) {
+                left = tap[0];
+                forward = tap[1];
+            } else {
+                left = player.input.leftImpulse;
+                forward = player.input.forwardImpulse;
+            }
+            tryDodge(player, left, forward);
+        }
+
+        @SubscribeEvent
+        public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+            readyAt = Long.MIN_VALUE;
+        }
+    }
+
+    /** Rising edges of the four movement keys; returns the local direction of a second press within the window. */
+    private static float[] pollTaps(Minecraft mc, long now) {
+        KeyMapping[] keys = {mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight};
+        int window = DodgeClientConfig.doubleTapTicks();
+        float[] hit = null;
+        for (int i = 0; i < 4; i++) {
+            boolean down = keys[i].isDown();
+            if (down && !WAS_DOWN[i]) {
+                if (now - LAST_PRESS[i] <= window) {
+                    hit = TAP_DIRS[i];
+                    LAST_PRESS[i] = Long.MIN_VALUE / 2;   // a third tap starts a new pair
+                } else {
+                    LAST_PRESS[i] = now;
+                }
+            }
+            WAS_DOWN[i] = down;
+        }
+        return hit;
+    }
+
+    private static void tryDodge(LocalPlayer player, float left, float forward) {
+        if (player.isSpectator() || player.isPassenger() || !(player.onGround() || player.isInWater())) {
+            return;
+        }
+        if (player.isUsingItem() && player.getUseItem().getUseAnimation() == UseAnim.BLOCK) {
+            return;   // shield up
+        }
+        long now = player.level().getGameTime();
+        if (now < readyAt) {
+            return;
+        }
+        float len = Mth.sqrt(left * left + forward * forward);
+        if (len < 1.0E-4F) {
+            left = 0F;
+            forward = -1F;   // no input: backwards
+            len = 1F;
+        }
+        left /= len;
+        forward /= len;
+        // local (left, forward) to world, as vanilla Entity.getInputVector
+        float yaw = player.getYRot() * Mth.DEG_TO_RAD;
+        float sin = Mth.sin(yaw);
+        float cos = Mth.cos(yaw);
+        float dx = left * cos - forward * sin;
+        float dz = forward * cos + left * sin;
+        Vec3 v = player.getDeltaMovement();
+        player.setDeltaMovement(v.x + dx * Dodge.DODGE_SPEED, Math.max(v.y, 0.0) + Dodge.DODGE_HOP, v.z + dz * Dodge.DODGE_SPEED);
+        readyAt = now + Dodge.cooldownTicks(player);
+        PacketDistributor.sendToServer(new DodgeRequest(dx, dz));
+    }
+}

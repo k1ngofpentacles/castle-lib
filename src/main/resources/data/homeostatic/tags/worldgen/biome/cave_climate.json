@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "yungscavebiomes:frosted_caves",
+      "required": false
+    },
+    {
+      "id": "yungscavebiomes:lost_caves",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:magical_forest_caves",
+      "required": false
+    }
+  ]
+}

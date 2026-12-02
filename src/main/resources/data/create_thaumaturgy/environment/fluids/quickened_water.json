@@ -1,0 +1,8 @@
+{
+  "amount": 3,
+  "effect_chance": 0.0,
+  "effect_duration": 0,
+  "effect_potency": 0,
+  "fluid": "create_thaumaturgy:quickened_water",
+  "saturation": 0.7
+}

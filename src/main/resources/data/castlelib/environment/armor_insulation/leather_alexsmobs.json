@@ -1,0 +1,16 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "alexsmobs"
+    }
+  ],
+  "items": [
+    "alexsmobs:falconry_hood",
+    "alexsmobs:crocodile_chestplate"
+  ],
+  "cold": 4.0,
+  "heat": 2.0,
+  "sun": 0.0,
+  "evaporation": 0.7
+}

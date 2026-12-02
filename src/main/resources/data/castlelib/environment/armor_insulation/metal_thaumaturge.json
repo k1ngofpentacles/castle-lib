@@ -1,0 +1,33 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturge"
+    }
+  ],
+  "items": [
+    "thaumaturge:crimson_plate_helm",
+    "thaumaturge:crimson_plate_chest",
+    "thaumaturge:crimson_plate_legs",
+    "thaumaturge:crimson_captain_helm",
+    "thaumaturge:crimson_captain_chest",
+    "thaumaturge:crimson_praetor_helm",
+    "thaumaturge:crimson_praetor_chest",
+    "thaumaturge:crimson_praetor_legs",
+    "thaumaturge:fortress_helm",
+    "thaumaturge:fortress_chest",
+    "thaumaturge:fortress_legs",
+    "thaumaturge:thaumium_helm",
+    "thaumaturge:thaumium_chest",
+    "thaumaturge:thaumium_legs",
+    "thaumaturge:thaumium_boots",
+    "thaumaturge:void_helm",
+    "thaumaturge:void_chest",
+    "thaumaturge:void_legs",
+    "thaumaturge:void_boots"
+  ],
+  "cold": 3.0,
+  "heat": 3.0,
+  "sun": -5.0,
+  "evaporation": 0.8
+}

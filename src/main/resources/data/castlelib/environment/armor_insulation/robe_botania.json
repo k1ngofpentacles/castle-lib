@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "botania"
+    }
+  ],
+  "items": [
+    "botania:manaweave_helmet",
+    "botania:manaweave_chestplate",
+    "botania:manaweave_leggings",
+    "botania:manaweave_boots",
+    "botania:cosmetic_puffy_scarf",
+    "botania:balance_cloak",
+    "botania:holy_cloak",
+    "botania:invisibility_cloak",
+    "botania:unholy_cloak"
+  ],
+  "cold": 2.0,
+  "heat": 5.0,
+  "sun": 0.0,
+  "evaporation": 1.0
+}

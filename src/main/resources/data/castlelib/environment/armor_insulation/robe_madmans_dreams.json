@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "madmans_dreams"
+    }
+  ],
+  "items": [
+    "madmans_dreams:dreamer_robes",
+    "madmans_dreams:dreamer_hood",
+    "madmans_dreams:fallen_hood",
+    "madmans_dreams:dreamer_mantle",
+    "madmans_dreams:dreamer_boots"
+  ],
+  "cold": 2.0,
+  "heat": 5.0,
+  "sun": 0.0,
+  "evaporation": 1.0
+}

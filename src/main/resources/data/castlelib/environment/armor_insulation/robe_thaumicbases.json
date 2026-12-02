@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumicbases"
+    }
+  ],
+  "items": [
+    "thaumicbases:bloody_robe"
+  ],
+  "cold": 2.0,
+  "heat": 5.0,
+  "sun": 0.0,
+  "evaporation": 1.0
+}

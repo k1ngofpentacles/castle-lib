@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturgetinker"
+    }
+  ],
+  "items": [
+    "thaumaturgetinker:ichorcloth_helm",
+    "thaumaturgetinker:ichorcloth_helm_gem",
+    "thaumaturgetinker:ichorcloth_chest",
+    "thaumaturgetinker:ichorcloth_chest_gem",
+    "thaumaturgetinker:ichorcloth_legs",
+    "thaumaturgetinker:ichorcloth_legs_gem",
+    "thaumaturgetinker:ichorcloth_boots",
+    "thaumaturgetinker:ichorcloth_boots_gem"
+  ],
+  "cold": 2.0,
+  "heat": 5.0,
+  "sun": 0.0,
+  "evaporation": 1.0
+}

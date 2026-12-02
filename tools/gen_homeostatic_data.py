@@ -272,7 +272,14 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "home
     UNREGISTERED = {line.strip() for line in _f if line.strip()}
 
 
+# The mod that registers a namespace's items, where it differs from the namespace (copper armour is Vanilla Backport's).
+ARMOR_NS_MOD = {"minecraft": "vanillabackport"}
+
+
 def armor_insulation():
+    """One file per group and mod (<group>_<mod>.json), each gated with neoforge:mod_loaded, so a pack without that mod
+    loads nothing from it and the static datapack check stays clean (modularity, chief 2026-12-02). NeoForge's
+    SimpleJsonResourceReloadListener drops a file whose conditions fail before the Homeostatic loader sees it."""
     for group, ids in ARMOR_GROUPS.items():
         ids = [i for i in ids if i not in UNREGISTERED]
         ARMOR_GROUPS[group] = ids
@@ -280,9 +287,14 @@ def armor_insulation():
             continue
         cold, heat, sun, evap = ARMOR_VALUES[group]
         assert len(ids) == len(set(ids)), group
-        write_json("castlelib/environment/armor_insulation/" + group + ".json",
-                   {"items": ids, "cold": cold, "heat": heat, "sun": sun,
-                    "evaporation": evap}, sort=False)
+        by_ns = {}
+        for i in ids:
+            by_ns.setdefault(i.split(":", 1)[0], []).append(i)
+        for ns, ns_ids in sorted(by_ns.items()):
+            mod = ARMOR_NS_MOD.get(ns, ns)
+            write_json("castlelib/environment/armor_insulation/" + group + "_" + mod + ".json",
+                       {"neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": mod}],
+                        "items": ns_ids, "cold": cold, "heat": heat, "sun": sun, "evaporation": evap}, sort=False)
     every = [i for ids in ARMOR_GROUPS.values() for i in ids]
     assert len(every) == len(set(every)), "an id is in two groups"
 
@@ -298,7 +310,26 @@ def waterproof_tag():
                {"replace": False, "values": [{"id": i, "required": False} for i in WATERPROOF]}, sort=False)
 
 
+# PROVISIONAL(effect-values): Q8b, 2026-12-01. One file per source mod; only effects whose code was read and plainly heats
+# or chills the wearer's body. Read and NOT mapped (notes docs/agents/notes/homeostatic-q8b-notes.md): fire_imbued (ignites
+# the targets the wearer hits), water_imbued (turns lava near the wearer to obsidian), yungscavebiomes:frost (instant effect,
+# adds freeze ticks, never held), lava_vision, firefuse (explodes at the end), breath_of_the_nautilus, comfort (regeneration).
+# minecraft:fire_resistance gets no entry (USER).
+EFFECT_MODIFIERS = {
+    # thaumaturge SunScornedEffect: ignites the holder in bright sky light (igniteForSeconds(4)), heals in the dark.
+    "thaumaturge": {"effects": ["thaumaturge:sun_scorned"], "felt": 5, "water": 0},
+}
+
+
+def effect_modifiers():
+    for mod, entry in EFFECT_MODIFIERS.items():
+        write_json("castlelib/environment/effect_modifiers/" + mod + ".json",
+                   {"neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": mod}],
+                    "effects": entry["effects"], "felt": entry["felt"], "water": entry["water"]}, sort=False)
+
+
 def main():
+    effect_modifiers()
     drinkables()
     modded_fluids()
     biome_categories()

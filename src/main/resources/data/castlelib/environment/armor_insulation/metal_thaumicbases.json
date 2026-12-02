@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumicbases"
+    }
+  ],
+  "items": [
+    "thaumicbases:thauminite_helmet",
+    "thaumicbases:thauminite_chestplate",
+    "thaumicbases:thauminite_leggings",
+    "thaumicbases:thauminite_boots"
+  ],
+  "cold": 3.0,
+  "heat": 3.0,
+  "sun": -5.0,
+  "evaporation": 0.8
+}

@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "witchery"
+    }
+  ],
+  "items": [
+    "witchery:baba_yagas_hat",
+    "witchery:death_hood",
+    "witchery:top_hat",
+    "witchery:witches_hat",
+    "witchery:death_robe",
+    "witchery:dress_coat",
+    "witchery:witches_robes",
+    "witchery:witches_slippers",
+    "witchery:trousers"
+  ],
+  "cold": 2.0,
+  "heat": 5.0,
+  "sun": 0.0,
+  "evaporation": 1.0
+}

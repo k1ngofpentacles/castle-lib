@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "madmans_dreams"
+    }
+  ],
+  "items": [
+    "madmans_dreams:renegade_helm",
+    "madmans_dreams:renegade_cuirass",
+    "madmans_dreams:renegade_tassets",
+    "madmans_dreams:renegade_sabatons"
+  ],
+  "cold": 3.0,
+  "heat": 3.0,
+  "sun": -5.0,
+  "evaporation": 0.8
+}

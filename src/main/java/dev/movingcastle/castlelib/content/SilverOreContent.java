@@ -19,7 +19,9 @@ import net.neoforged.neoforge.common.util.DeferredSoundType;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.Item;
 
 /**
  * Silver ore on the Otherside (lq-21, user 2026-12-01): sculk-stone and gloomslate silver ore. Both drop The Silver Age's
@@ -33,25 +35,39 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * ({@code ConstantInt.of(0)} in its {@code ModBlocks.class}).
  */
 public final class SilverOreContent {
-    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(CastleLib.MODID);
-    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(CastleLib.MODID);
-
     /** Deeper Darker's sculk stone sound events by id, resolved when played; vanilla stone sounds when it is absent. */
     private static final SoundType SCULK_STONE_SOUND = new DeferredSoundType(1.0F, 1.0F,
             dd("block.sculk_stone.break", SoundEvents.STONE_BREAK), dd("block.sculk_stone.step", SoundEvents.STONE_STEP),
             dd("block.sculk_stone.place", SoundEvents.STONE_PLACE), dd("block.sculk_stone.hit", SoundEvents.STONE_HIT),
             dd("block.sculk_stone.fall", SoundEvents.STONE_FALL));
 
-    public static final DeferredBlock<DropExperienceBlock> SCULK_STONE_SILVER_ORE = BLOCKS.register("sculk_stone_silver_ore",
-            () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.ofFullCopy(Blocks.STONE)
-                    .sound(SCULK_STONE_SOUND).mapColor(MapColor.COLOR_CYAN).requiresCorrectToolForDrops()));
-    public static final DeferredBlock<DropExperienceBlock> GLOOMSLATE_SILVER_ORE = BLOCKS.register("gloomslate_silver_ore",
-            () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE)
-                    .strength(2.5F, 4.5F).mapColor(MapColor.TERRACOTTA_BROWN).requiresCorrectToolForDrops()));
-    public static final DeferredItem<BlockItem> SCULK_STONE_SILVER_ORE_ITEM = ITEMS.registerSimpleBlockItem(SCULK_STONE_SILVER_ORE);
-    public static final DeferredItem<BlockItem> GLOOMSLATE_SILVER_ORE_ITEM = ITEMS.registerSimpleBlockItem(GLOOMSLATE_SILVER_ORE);
+    // Split S1b: holders only; the entries are registered from the first RegisterEvent when SILVER_ORES is requested.
+    public static final DeferredBlock<DropExperienceBlock> SCULK_STONE_SILVER_ORE = DeferredBlock.createBlock(id("sculk_stone_silver_ore"));
+    public static final DeferredBlock<DropExperienceBlock> GLOOMSLATE_SILVER_ORE = DeferredBlock.createBlock(id("gloomslate_silver_ore"));
+    public static final DeferredItem<BlockItem> SCULK_STONE_SILVER_ORE_ITEM = DeferredItem.createItem(id("sculk_stone_silver_ore"));
+    public static final DeferredItem<BlockItem> GLOOMSLATE_SILVER_ORE_ITEM = DeferredItem.createItem(id("gloomslate_silver_ore"));
 
     private SilverOreContent() {
+    }
+
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, path);
+    }
+
+    /** Called from the registry event handler of {@code CastleLibFeatures} when silver ores are enabled. */
+    public static void register(RegisterEvent event) {
+        event.register(Registries.BLOCK, helper -> {
+            helper.register(id("sculk_stone_silver_ore"), new DropExperienceBlock(ConstantInt.of(0),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.STONE).sound(SCULK_STONE_SOUND)
+                            .mapColor(MapColor.COLOR_CYAN).requiresCorrectToolForDrops()));
+            helper.register(id("gloomslate_silver_ore"), new DropExperienceBlock(ConstantInt.of(0),
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE).strength(2.5F, 4.5F)
+                            .mapColor(MapColor.TERRACOTTA_BROWN).requiresCorrectToolForDrops()));
+        });
+        event.register(Registries.ITEM, helper -> {
+            helper.register(id("sculk_stone_silver_ore"), new BlockItem(SCULK_STONE_SILVER_ORE.get(), new Item.Properties()));
+            helper.register(id("gloomslate_silver_ore"), new BlockItem(GLOOMSLATE_SILVER_ORE.get(), new Item.Properties()));
+        });
     }
 
     private static Supplier<SoundEvent> dd(String path, SoundEvent fallback) {
@@ -59,13 +75,15 @@ public final class SilverOreContent {
         return () -> BuiltInRegistries.SOUND_EVENT.getOptional(id).orElse(fallback);
     }
 
-    public static void init(IEventBus modBus) {
-        BLOCKS.register(modBus);
-        ITEMS.register(modBus);
+    /** Always-on, one-shot listener: it adds nothing unless silver ores are enabled. */
+    public static void initTabs(IEventBus modBus) {
         modBus.addListener(SilverOreContent::onTabs);
     }
 
     private static void onTabs(BuildCreativeModeTabContentsEvent event) {
+        if (!dev.movingcastle.castlelib.feature.CastleLibFeatures.enabled(dev.movingcastle.castlelib.feature.Feature.SILVER_ORES)) {
+            return;
+        }
         // Without Deeper Darker the ores never generate and their base texture is missing: keep them out of the tab (lq-21 triage).
         if (event.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS && net.neoforged.fml.ModList.get().isLoaded("deeperdarker")) {
             event.accept(SCULK_STONE_SILVER_ORE_ITEM);

@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "castlelib:electrum_block"
+    {
+      "id": "castlelib:electrum_block",
+      "required": false
+    }
   ]
 }

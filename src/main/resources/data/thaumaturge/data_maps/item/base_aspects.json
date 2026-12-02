@@ -60,61 +60,93 @@
         "amount": 2
       }
     ],
-    "#c:ingots/electrum": [
-      {
-        "aspect": "thaumaturge:desiderium",
-        "amount": 7
-      },
-      {
-        "aspect": "thaumaturge:metallum",
-        "amount": 10
-      },
-      {
-        "aspect": "thaumaturge:ordo",
-        "amount": 4
-      }
-    ],
-    "#c:nuggets/electrum": [
-      {
-        "aspect": "thaumaturge:metallum",
-        "amount": 1
-      }
-    ],
-    "castlelib:sculk_stone_silver_ore": [
-      {
-        "aspect": "thaumaturge:terra",
-        "amount": 5
-      },
-      {
-        "aspect": "thaumaturge:metallum",
-        "amount": 10
-      },
-      {
-        "aspect": "thaumaturge:desiderium",
-        "amount": 5
-      },
-      {
-        "aspect": "thaumaturge:ordo",
-        "amount": 9
-      }
-    ],
-    "castlelib:gloomslate_silver_ore": [
-      {
-        "aspect": "thaumaturge:terra",
-        "amount": 5
-      },
-      {
-        "aspect": "thaumaturge:metallum",
-        "amount": 10
-      },
-      {
-        "aspect": "thaumaturge:desiderium",
-        "amount": 5
-      },
-      {
-        "aspect": "thaumaturge:ordo",
-        "amount": 9
-      }
-    ]
+    "#c:ingots/electrum": {
+      "neoforge:conditions": [
+        {
+          "type": "castlelib:feature",
+          "feature": "electrum"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:desiderium",
+          "amount": 7
+        },
+        {
+          "aspect": "thaumaturge:metallum",
+          "amount": 10
+        },
+        {
+          "aspect": "thaumaturge:ordo",
+          "amount": 4
+        }
+      ]
+    },
+    "#c:nuggets/electrum": {
+      "neoforge:conditions": [
+        {
+          "type": "castlelib:feature",
+          "feature": "electrum"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:metallum",
+          "amount": 1
+        }
+      ]
+    },
+    "castlelib:sculk_stone_silver_ore": {
+      "neoforge:conditions": [
+        {
+          "type": "castlelib:feature",
+          "feature": "silver_ores"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:terra",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:metallum",
+          "amount": 10
+        },
+        {
+          "aspect": "thaumaturge:desiderium",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:ordo",
+          "amount": 9
+        }
+      ]
+    },
+    "castlelib:gloomslate_silver_ore": {
+      "neoforge:conditions": [
+        {
+          "type": "castlelib:feature",
+          "feature": "silver_ores"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:terra",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:metallum",
+          "amount": 10
+        },
+        {
+          "aspect": "thaumaturge:desiderium",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:ordo",
+          "amount": 9
+        }
+      ]
+    }
   }
 }

@@ -17,7 +17,11 @@ public final class CastleLib {
         CastleLibFixes.init(modBus, container);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, dev.movingcastle.castlelib.combat.dodge.client.DodgeClientConfig.SPEC);
         dev.movingcastle.castlelib.mobcast.CastRegistries.init(modBus);
-        dev.movingcastle.castlelib.content.ElectrumContent.init(modBus);
+        // Split S1b: electrum, silver ores and combat windows load only when a dependent calls CastleLibFeatures.require.
+        dev.movingcastle.castlelib.feature.CastleLibFeatures.init(modBus);
+        // Physic and Wine leave later (always on until then); they used to ride ElectrumContent.init.
+        dev.movingcastle.castlelib.content.PhysicContent.init(modBus);
+        dev.movingcastle.castlelib.content.WineContent.init(modBus);
         dev.movingcastle.castlelib.physiology.Physiology.init(modBus);
         var mods = net.neoforged.fml.ModList.get();
         if (mods.isLoaded("magicbees") && mods.isLoaded("forestry")) {

@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "castlelib:electrum_ingot"
+    {
+      "id": "castlelib:electrum_ingot",
+      "required": false
+    }
   ]
 }

@@ -1,8 +1,17 @@
 {
   "replace": false,
   "values": [
-    "castlelib:electrum_block",
-    "castlelib:sculk_stone_silver_ore",
-    "castlelib:gloomslate_silver_ore"
+    {
+      "id": "castlelib:electrum_block",
+      "required": false
+    },
+    {
+      "id": "castlelib:sculk_stone_silver_ore",
+      "required": false
+    },
+    {
+      "id": "castlelib:gloomslate_silver_ore",
+      "required": false
+    }
   ]
 }

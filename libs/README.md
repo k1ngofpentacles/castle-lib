@@ -12,3 +12,7 @@ For the ship portal crossing (`portal/`), from the demo pack's `mods` folder:
 - Sable (`sable-neoforge-1.21.1-2.0.6.jar`, `sable-companion-common-1.21.1-1.6.0.jar`) is already listed by use elsewhere.
 
 No other jar is needed: the JEI category is targeted by class name, so JEI is not on the compile path.
+
+For the shared helpers (`shared/botania`, `shared/neovitae`), from `mods/thaumic-concilium/libs/`:
+- `Botania-Revived-1.21.1-2.0.4-NeoForge.jar` (Botania License, compile-only).
+- `neovitae-1.21.1-1.1.54.jar` (Neo Vitae, MIT, compile-only).

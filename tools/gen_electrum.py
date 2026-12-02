@@ -26,8 +26,18 @@ def write(rel, obj):
         f.write("\n")
 
 
+def feature(name):
+    """The split S1b data condition: the feature is requested by a dependent (castlelib:feature)."""
+    return {"type": f"{M}:feature", "feature": name}
+
+
+def optional(values):
+    """Tag entries that name our feature-gated ids are optional (the id may not be registered); #tag refs stay strings."""
+    return [v if v.startswith("#") else {"id": v, "required": False} for v in values]
+
+
 def tag(rel, values):
-    write(rel, {"replace": False, "values": values})
+    write(rel, {"replace": False, "values": optional(values)})
 
 
 # The look switch. "sprites": our own drawn textures (tools/gen_electrum_sprites.py), no tintindex.
@@ -69,6 +79,7 @@ write(f"assets/{M}/lang/en_us.json", {
 
 # loot
 write(f"data/{M}/loot_table/blocks/electrum_block.json", {
+    "neoforge:conditions": [feature("electrum")],
     "type": "minecraft:block",
     "pools": [{"rolls": 1.0, "bonus_rolls": 0.0,
                "conditions": [{"condition": "minecraft:survives_explosion"}],
@@ -92,11 +103,13 @@ tag("data/minecraft/tags/block/beacon_base_blocks.json", [BLK])
 
 # recipes
 def shapeless(ing, count, result, rcount):
-    return {"type": "minecraft:crafting_shapeless", "category": "misc",
+    return {"neoforge:conditions": [feature("electrum")],
+            "type": "minecraft:crafting_shapeless", "category": "misc",
             "ingredients": [{"item": ing}] * count, "result": {"id": result, "count": rcount}}
 
 def shaped9(ing, result):
-    return {"type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["###", "###", "###"],
+    return {"neoforge:conditions": [feature("electrum")],
+            "type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["###", "###", "###"],
             "key": {"#": {"item": ing}}, "result": {"id": result, "count": 1}}
 
 write(f"data/{M}/recipe/electrum_ingot_from_nuggets.json", shaped9(NUG, ING))
@@ -104,7 +117,7 @@ write(f"data/{M}/recipe/electrum_nuggets_from_ingot.json", shapeless(ING, 1, NUG
 write(f"data/{M}/recipe/electrum_block_from_ingots.json", shaped9(ING, BLK))
 write(f"data/{M}/recipe/electrum_ingots_from_block.json", shapeless(BLK, 1, ING, 9))
 write(f"data/{M}/recipe/mixing/electrum_ingot.json", {
-    "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "create"}],
+    "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "create"}, feature("electrum")],
     "type": "create:mixing",
     "heat_requirement": "heated",
     "ingredients": [{"tag": "c:ingots/gold"}, {"tag": "c:ingots/silver"}],
@@ -123,8 +136,9 @@ def avg(kind):
 ap = os.path.join(RES, "data", "thaumaturge", "data_maps", "item", "base_aspects.json")
 with open(ap) as f:
     data = json.load(f)
-data["values"]["#c:ingots/electrum"] = avg("ingot")
-data["values"]["#c:nuggets/electrum"] = avg("nugget")
+# split S1b: per-entry condition (a data map entry may be {"neoforge:conditions": [...], "value": ...})
+data["values"]["#c:ingots/electrum"] = {"neoforge:conditions": [feature("electrum")], "value": avg("ingot")}
+data["values"]["#c:nuggets/electrum"] = {"neoforge:conditions": [feature("electrum")], "value": avg("nugget")}
 with open(ap, "w", newline="\n") as f:
     json.dump(data, f, indent=2)
     f.write("\n")

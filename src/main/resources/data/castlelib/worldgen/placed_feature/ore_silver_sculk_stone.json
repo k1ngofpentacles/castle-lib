@@ -3,6 +3,10 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "deeperdarker"
+    },
+    {
+      "type": "castlelib:feature",
+      "feature": "silver_ores"
     }
   ],
   "feature": "castlelib:ore_silver_sculk_stone",

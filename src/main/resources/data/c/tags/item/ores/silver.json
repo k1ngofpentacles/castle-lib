@@ -1,7 +1,13 @@
 {
   "replace": false,
   "values": [
-    "castlelib:sculk_stone_silver_ore",
-    "castlelib:gloomslate_silver_ore"
+    {
+      "id": "castlelib:sculk_stone_silver_ore",
+      "required": false
+    },
+    {
+      "id": "castlelib:gloomslate_silver_ore",
+      "required": false
+    }
   ]
 }

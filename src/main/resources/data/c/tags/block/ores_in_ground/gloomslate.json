@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "castlelib:gloomslate_silver_ore"
+    {
+      "id": "castlelib:gloomslate_silver_ore",
+      "required": false
+    }
   ]
 }

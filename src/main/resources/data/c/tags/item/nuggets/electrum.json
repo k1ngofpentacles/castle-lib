@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "castlelib:electrum_nugget"
+    {
+      "id": "castlelib:electrum_nugget",
+      "required": false
+    }
   ]
 }

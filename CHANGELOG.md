@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.8.1 (2026-12-02, split S1: shared helpers in, opt-in features; demo pack)
+- Shared helpers moved in from the ports (`castlelib.shared`): the claw target API (Gadomancy, LGPL), the add-on aspect
+  pack helper (Gadomancy, LGPL), the Botania mana helper (Forbidden Magic and Concilium ports, MIT) and the Neo Vitae LP
+  helper (Forbidden Magic port, MIT). The ports switch to them in their own steps.
+- Combat windows, electrum and silver ores now load only when a mod asks for them
+  (`CastleLibFeatures.require(...)` from its constructor; data files use the `castlelib:feature` condition). Electrum and
+  silver ores are for Interstice. Until Concilium and Horizons ask for combat windows themselves, Castle Lib turns them
+  on when either is loaded.
+- Without Interstice, electrum and the silver ores are gone (no save migration before launch).
+
 ## 0.7.7.2 (2026-12-02, portals part 2: AeroPortals GameTests; demo pack)
 - Portal and `/castlelib portals` command messages now read "Castle Lib portals" instead of "AeroPortals"; the arrival chunk ticket is named through
   the `castlelib:portal/` ids. The 66 upstream portal GameTests run in the pack-test (batches `castlelib_portal_`).

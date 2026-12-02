@@ -3,6 +3,10 @@
     {
       "type": "neoforge:mod_loaded",
       "modid": "create"
+    },
+    {
+      "type": "castlelib:feature",
+      "feature": "electrum"
     }
   ],
   "type": "create:mixing",

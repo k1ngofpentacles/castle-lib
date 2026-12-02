@@ -22,7 +22,7 @@ public final class BodyRestore {
     }
 
     /**
-     * A brew (§7.2a): refused at Lees >= 1.0 (the action-bar line, false); otherwise the verbs at efficacy
+     * A brew (§7.2a): refused when {@code lees + load > 1} (USER L-1; the action-bar line, false, nothing changes); otherwise the verbs at efficacy
      * {@code clamp01(share) x (1 - lees)}, then the Lees + {@code load} (cap 1) and fatigue + 0.05; true. True with no
      * effect when physiology does not apply (off, or a machine's fake player): nothing refuses then.
      */
@@ -35,7 +35,9 @@ public final class BodyRestore {
         Body.crashCheck(player, d, now);
         Body.Env env = Body.Env.of(player);
         Body.commit(player, d, env);
-        if (d.lees >= LEES_REFUSE_AT) {
+        // USER(L-1): refused when the load would take the Lees past their capacity (was: refused only at Lees >= 1.0);
+        // a refused brew changes nothing (no efficacy, no load, no fatigue)
+        if (d.lees + Math.max(0.0, load) > LEES_CAPACITY + 1e-9) {
             player.displayClientMessage(Component.translatable(STEEPED_KEY), true);
             return false;
         }

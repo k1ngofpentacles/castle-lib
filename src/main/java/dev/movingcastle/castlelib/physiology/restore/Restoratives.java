@@ -66,8 +66,8 @@ public final class Restoratives {
 
     /**
      * The one brew verb (§7.2a): the row {@code kind} (an {@code id} row) at efficacy {@code share x (1 - lees)}, then the Lees
-     * + {@code load} (cap 1) and fatigue + 0.05. At Lees 1.0 the body refuses ("The body will take no more steeping.", action
-     * bar). Returns whether the body took it; true when physiology does not apply to the player (nothing refuses a brew
+     * + {@code load} (cap 1) and fatigue + 0.05. When {@code lees + load > 1} the body refuses (USER L-1; "The body will take
+     * no more steeping.", action bar; nothing changes). Returns whether the body took it; true when physiology does not apply to the player (nothing refuses a brew
      * then). An unknown kind is one WARN and false.
      */
     public static boolean useRestorative(ServerPlayer player, ResourceLocation kind, double share, double load) {

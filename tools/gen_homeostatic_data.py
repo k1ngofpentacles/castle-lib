@@ -192,7 +192,7 @@ def four(ns, stem):
     return [ns + ":" + stem + "_" + s for s in SLOTS]
 
 
-# USER Q6 design A (2026-12-01): per piece, in F. Values {cold, heat, sun}; evaporation is PROVISIONAL(evaporation), read by
+# USER Q6 design A (2026-12-01): per piece, in F. Values {cold, heat, sun}; evaporation is USER(evaporation, 2026-12-01), read by
 # the fork from castle.6 on (older forks ignore the field). Item ids only; an id from an absent mod is skipped by the loader.
 ARMOR_VALUES = {
     "fur": (7.0, 0.0, 0.0, 0.4),

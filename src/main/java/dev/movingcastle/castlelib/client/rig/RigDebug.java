@@ -30,8 +30,9 @@ import java.util.List;
  * {@code setupAnim} (players and mobs) into {@code <game dir>/logs/castlelib-rig-dump.jsonl} (appended; buffered,
  * flushed every second, closed when the dump is switched off or on logout). Format: {@code tools/rig/README.md}.</li>
  * </ul>
- * Idle cost: the mixins read {@link #isActive()} (one volatile boolean) and return. The first-person hand pass
- * ({@code PlayerRenderer.renderHand} calls {@code setupAnim} with all-zero arguments) is skipped by both switches.
+ * Idle cost: the render hook reads {@link #isActive()} (one volatile boolean) and returns. Since rig P2 both switches
+ * run from {@link RigPose}'s hook after {@code setupAnim} in {@code LivingEntityRenderer.render} (final mob arms), after
+ * the {@link RigPoseEvent}. The first-person hand pass is skipped unless {@link #firstPerson(boolean)} is on.
  * Client thread only.
  */
 public final class RigDebug {
@@ -46,6 +47,7 @@ public final class RigDebug {
 
     private static volatile boolean active;
     private static boolean overrides;
+    private static volatile boolean firstPerson;
     private static final float[] rot = new float[N * 3];
     private static final boolean[] rotSet = new boolean[N * 3];
     private static final float[] shift = new float[N];
@@ -188,16 +190,34 @@ public final class RigDebug {
     }
 
     /**
-     * Called from the setupAnim RETURN mixins once {@link #isActive()} is true. {@code player} is true for a PlayerModel
-     * (the caller re-copies the overlays after this returns true).
+     * Rig P2: the overrides also pose the local player's first-person hand pass (harness option {@code first_person}).
+     * Off by default: debug overrides are third-person only.
+     */
+    public static void firstPerson(boolean on) {
+        firstPerson = on;
+    }
+
+    /** True while overrides are set and {@link #firstPerson(boolean)} is on. */
+    public static boolean firstPersonActive() {
+        return firstPerson && overrides;
+    }
+
+    /** Rig P2: the first-person hand pass ({@link RigPose}); true when the overrides were applied. */
+    public static boolean onFirstPerson(HumanoidModel<?> model, LivingEntity entity) {
+        if (!firstPersonActive() || entity != Minecraft.getInstance().player) return false;
+        apply(model);
+        return true;
+    }
+
+    /**
+     * Called by {@link RigPose} after {@code setupAnim} in {@code LivingEntityRenderer.render} (rig P2: after the
+     * subclass arms of zombies and skeletons, so the dump sees the final pose; the {@link RigPoseEvent} has fired before
+     * this, so the overrides win) once {@link #isActive()} is true. {@code player} is true for a PlayerModel (the caller
+     * re-copies the overlays after this returns true).
      *
      * @return true when overrides were applied to this model
      */
-    public static boolean onSetupAnim(HumanoidModel<?> model, LivingEntity entity, float limbSwing, float limbSwingAmount,
-                                      float ageInTicks, float netHeadYaw, float headPitch, boolean player, boolean slim) {
-        if (limbSwing == 0F && limbSwingAmount == 0F && ageInTicks == 0F && netHeadYaw == 0F && headPitch == 0F) {
-            return false; // first-person hand pass
-        }
+    public static boolean onRender(HumanoidModel<?> model, LivingEntity entity, boolean player, boolean slim) {
         boolean posed = false;
         if (overrides && entity == Minecraft.getInstance().player) {
             apply(model);

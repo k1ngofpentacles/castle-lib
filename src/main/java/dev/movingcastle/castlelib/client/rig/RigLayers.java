@@ -28,7 +28,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Rig P1: the opt-in layer registry and the bake. A layer registered with {@link #register(ModelLayerLocation)} (client
  * setup, before layers bake) has the single cube of each of {@link RigChains#PARTS} replaced by a {@link RigCube} when
  * {@code EntityModelSet.bakeLayer} bakes it ({@code EntityModelSetRigMixin}); every other layer and part stays vanilla.
- * Castle Lib registers {@code minecraft:player} and {@code player_slim}. With the Bendable Cuboids mod loaded nothing is
+ * Castle Lib registers {@code minecraft:player} and {@code player_slim}, and (rig P2) the four player armour layers
+ * (inner and outer, wide and slim). With the Bendable Cuboids mod loaded nothing is
  * baked and no hinge is pushed (card E2, one INFO line).
  */
 public final class RigLayers {
@@ -142,6 +143,18 @@ public final class RigLayers {
         ((RigPart) (Object) m.rightPants).castlelib$copyHinges((RigPart) (Object) m.rightLeg);
         ((RigPart) (Object) m.leftPants).castlelib$copyHinges((RigPart) (Object) m.leftLeg);
         ((RigPart) (Object) m.jacket).castlelib$copyHinges((RigPart) (Object) m.body);
+    }
+
+    /**
+     * Rig P2, RETURN of {@code HumanoidModel.copyPropertiesTo}: the target (an armour model) takes the source's hinges
+     * where vanilla copies the angles (body, arms, legs; the head has no chain). Idle: five null checks.
+     */
+    public static void copyHinges(HumanoidModel<?> from, HumanoidModel<?> to) {
+        ((RigPart) (Object) to.body).castlelib$copyHinges((RigPart) (Object) from.body);
+        ((RigPart) (Object) to.rightArm).castlelib$copyHinges((RigPart) (Object) from.rightArm);
+        ((RigPart) (Object) to.leftArm).castlelib$copyHinges((RigPart) (Object) from.leftArm);
+        ((RigPart) (Object) to.rightLeg).castlelib$copyHinges((RigPart) (Object) from.rightLeg);
+        ((RigPart) (Object) to.leftLeg).castlelib$copyHinges((RigPart) (Object) from.leftLeg);
     }
 
     /** Writes a table's stored hinges for base part {@code p} ({@link RigHingeTable#PARTS} index) to the model part. */

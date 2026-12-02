@@ -20,8 +20,14 @@ import org.joml.Vector3f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import dev.movingcastle.castlelib.rig.RigSkeleton;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -36,6 +42,7 @@ public final class RigLayers {
     private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
     public static final String BENDABLE_CUBOIDS = "bendable_cuboids";
     private static final Set<ModelLayerLocation> LAYERS = ConcurrentHashMap.newKeySet();
+    private static final Map<ModelLayerLocation, ResourceLocation> SKELETON_LAYERS = new ConcurrentHashMap<>();
     private static volatile RigJoints joints;
 
     private RigLayers() {
@@ -46,8 +53,103 @@ public final class RigLayers {
         LAYERS.add(layer);
     }
 
+    /**
+     * Bone chain part 2 (lq-73): opts a non-humanoid layer in with a skeleton ({@code assets/<ns>/rig/skeletons/..json},
+     * id {@code <ns>:<path>}). At bake each skeleton bone with exactly one cube gets a hinged cube; the humanoid part
+     * list is not used for this layer. Posed through {@link RigBones}. Self-collision and armour copying stay off.
+     */
+    public static void register(ModelLayerLocation layer, ResourceLocation skeleton) {
+        SKELETON_LAYERS.put(layer, skeleton);
+    }
+
     public static boolean isRegistered(ModelLayerLocation layer) {
-        return LAYERS.contains(layer);
+        return LAYERS.contains(layer) || SKELETON_LAYERS.containsKey(layer);
+    }
+
+    /** What a baked skeleton layer keeps: the skeleton and the part of each chained bone (for {@link RigBones#clear}). */
+    record Binding(RigSkeleton skeleton, ModelPart[] parts) {
+    }
+
+    /** Weak keys: a rebaked root (every resource reload) frees its entry. */
+    private static final Map<ModelPart, Binding> ROOTS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ModelPart, RigSkeleton.Bone> BONES = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final boolean[] WARNED_MISSING = {false};
+
+    static Binding binding(ModelPart root) {
+        return ROOTS.get(root);
+    }
+
+    static RigSkeleton.Bone bone(ModelPart part) {
+        return BONES.get(part);
+    }
+
+    /** The skeleton a baked root was built with, or null (not a skeleton layer). */
+    public static RigSkeleton skeletonOf(ModelPart root) {
+        Binding b = ROOTS.get(root);
+        return b == null ? null : b.skeleton();
+    }
+
+    private static ModelPart walk(ModelPart root, String path) {
+        ModelPart p = root;
+        for (String s : path.split("/")) {
+            if (!p.hasChild(s)) return null;
+            p = p.getChild(s);
+        }
+        return p;
+    }
+
+    private static PartDefinition walk(PartDefinition root, String path) {
+        PartDefinition p = root;
+        for (String s : path.split("/")) {
+            p = p.getChild(s);
+            if (p == null) return null;
+        }
+        return p;
+    }
+
+    private static ModelPart bakeSkeleton(ModelLayerLocation layer, ResourceLocation id, LayerDefinition definition, ModelPart root) {
+        RigSkeleton skeleton = RigSkeletonReloader.get(id);
+        if (skeleton == null) {
+            if (!WARNED_MISSING[0]) {
+                WARNED_MISSING[0] = true;
+                LOGGER.warn("[castlelib] rig: layer {} skeleton {} is not loaded; baked rigid (one WARN)", layer, id);
+            }
+            return root;
+        }
+        LayerDefinitionAccessor la = (LayerDefinitionAccessor) definition;
+        MaterialDefinitionAccessor mat = (MaterialDefinitionAccessor) (Object) la.castlelib$material();
+        PartDefinition rootDef = la.castlelib$mesh().getRoot();
+        Map<String, RigChain> plan = RigSkeletonBake.plan(layer.toString(), skeleton, new RigSkeletonBake.Source() {
+            @Override
+            public int cubeCount(String path) {
+                PartDefinition pd = walk(rootDef, path);
+                ModelPart part = walk(root, path);
+                if (pd == null || part == null) return -1;
+                int a = ((PartDefinitionAccessor) pd).castlelib$cubes().size();
+                int b = ((ModelPartAccessor) (Object) part).castlelib$cubes().size();
+                return a == b ? a : -1;
+            }
+
+            @Override
+            public float[] extent(String path) {
+                CubeDefinitionAccessor c = (CubeDefinitionAccessor) (Object) ((PartDefinitionAccessor) walk(rootDef, path)).castlelib$cubes().get(0);
+                Vector3f o = c.castlelib$origin(), d = c.castlelib$dimensions();
+                return new float[]{o.x(), o.y(), o.z(), o.x() + d.x(), o.y() + d.y(), o.z() + d.z()};
+            }
+        });
+        ModelPart[] parts = new ModelPart[plan.size()];
+        int i = 0;
+        for (Map.Entry<String, RigChain> e : plan.entrySet()) {
+            ModelPart part = walk(root, e.getKey());
+            CubeDefinition def = ((PartDefinitionAccessor) walk(rootDef, e.getKey())).castlelib$cubes().get(0);
+            ((ModelPartAccessor) (Object) part).castlelib$setCubes(List.of(
+                    cubeWith(part, e.getValue(), def, mat.castlelib$xTexSize(), mat.castlelib$yTexSize())));
+            BONES.put(part, skeleton.bone(e.getKey()));
+            parts[i++] = part;
+        }
+        ROOTS.put(root, new Binding(skeleton, parts));
+        LOGGER.debug("[castlelib] rig: layer {} baked {} skeleton bone(s)", layer, parts.length);
+        return root;
     }
 
     /** False when the Bendable Cuboids mod is loaded (no baking, no hinge push). */
@@ -79,7 +181,17 @@ public final class RigLayers {
 
     /** Called from the bakeLayer wrap with vanilla's baked root: replaces the chained cubes for registered layers. */
     public static ModelPart bake(ModelLayerLocation layer, LayerDefinition definition, ModelPart root) {
-        if (!LAYERS.contains(layer) || !active()) return root;
+        if (!active()) return root;
+        ResourceLocation skeletonId = SKELETON_LAYERS.get(layer);
+        if (skeletonId != null) {
+            try {
+                return bakeSkeleton(layer, skeletonId, definition, root);
+            } catch (RuntimeException e) {
+                LOGGER.warn("[castlelib] rig: layer {} left vanilla ({})", layer, e.toString());
+                return root;
+            }
+        }
+        if (!LAYERS.contains(layer)) return root;
         try {
             LayerDefinitionAccessor la = (LayerDefinitionAccessor) definition;
             MaterialDefinitionAccessor mat = (MaterialDefinitionAccessor) (Object) la.castlelib$material();
@@ -119,6 +231,12 @@ public final class RigLayers {
             return null;
         }
         if (chain == null) return null;
+        return cubeWith(part, chain, def, texW, texH);
+    }
+
+    private static RigCube cubeWith(ModelPart part, RigChain chain, CubeDefinition def, int texW, int texH) {
+        CubeDefinitionAccessor c = (CubeDefinitionAccessor) (Object) def;
+        Vector3f o = c.castlelib$origin(), d = c.castlelib$dimensions();
         CubeDeformationAccessor g = (CubeDeformationAccessor) c.castlelib$grow();
         // as vanilla CubeDefinition.bake: int texture origin, texture size times the cube's texScale
         return new RigCube((RigPart) (Object) part, chain, (int) c.castlelib$texCoord().u(), (int) c.castlelib$texCoord().v(),

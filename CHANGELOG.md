@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.6.1 (2026-12-02, rig: bone chain part 2; demo pack)
+- For mod authors: `RigLayers.register(layer, skeleton)` bends a mob's model along the bones of a skeleton file, and
+  `RigBones.set(part, hinge, bendX, bendZ, twist)` poses them (degrees, clamped to the file's ranges). Nothing uses it yet;
+  players see no change.
+
 ## 0.7.6.0 (2026-12-02, rig: bone chain part 1; demo pack)
 - For mod authors: the bending rig reads skeleton files (`assets/<ns>/rig/skeletons/*.json`, mob forge's format in
   ModelPart space) and a chain may hold up to six hinges (was two). Nothing uses it yet; players see no change.

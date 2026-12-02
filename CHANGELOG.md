@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.5 (2026-12-02, physiology: the body)
+Nothing below has been checked in game yet. Every number is provisional. Switch: `physiology.enabled` in
+`castlelib-common.toml` (default on; off leaves combat exactly as before).
+
+- A hidden body for every player: a fighting reserve that swings, dodges and blocks spend and calm refills; strain when
+  it runs dry (paid later as hunger, thirst and fatigue); glycogen and fatigue on the game clock. A drained body attacks
+  and recovers slower, hits softer, draws bows slower, and its dodge and block windows narrow. Damage taken is never changed.
+- Adrenaline surges when a dangerous foe engages you, stronger with more foes, low health, or an ambush or hit from out of
+  sight; repeated surges shrink; it masks the drained reserve until it falls away and the debt lands as a crash.
+- Sleep clears fatigue by the hours actually slept; with Sleep Quality installed, a well-built bedroom recovers faster.
+- Restoratives: honey and cake slices refill sugar stores, Rosehip Syrup calms a crash's tremor; brews add the Lees
+  (each brew works less while they are high; a brew that would not fit is refused) and, past a point, Spent Nerve.
+- With Homeostatic: body heat, cold and thirst feed the body (core temperature, water).
+- For other mods: `SurgeEvent`, `CrashEvent`, `Respike.bossPhase`, `Body.applyTimed`, `useRestorative`, `BodyEnvironment`,
+  and the body band sent to clients (`BodyBandEvent`) for poses and sounds later.
+
 ## 0.7.4 (2026-12-02, Homeostatic data per mod)
 Nothing below has been checked in game yet. (0.7.3.1 was a demo-only rebuild of the same change.)
 

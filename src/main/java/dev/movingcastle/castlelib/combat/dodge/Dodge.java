@@ -2,8 +2,13 @@ package dev.movingcastle.castlelib.combat.dodge;
 
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.combat.CombatHooks;
+import dev.movingcastle.castlelib.combat.hitstun.HitstunRules;
 import dev.movingcastle.castlelib.combat.poise.Poise;
+import dev.movingcastle.castlelib.combat.poise.PoiseData;
+import dev.movingcastle.castlelib.combat.stagger.StaggerNetwork;
 import dev.movingcastle.castlelib.combat.window.CombatWindows;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -39,6 +44,8 @@ public final class Dodge {
 
     /** Player UUID -> the first game tick the next dodge is allowed. */
     private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
+    /** Entity UUID -> opening tick of the dodge window that already gave a perfect dodge (one per window). */
+    private static final Map<UUID, Long> PERFECT = new HashMap<>();
 
     private Dodge() {
     }
@@ -83,7 +90,8 @@ public final class Dodge {
      */
     public static boolean handle(Player player, double dx, double dz) {
         if (player == null || player.level().isClientSide || !player.isAlive() || player.isDeadOrDying()
-                || player.isSpectator() || player.isPassenger() || onCooldown(player) || Poise.isStaggered(player)) {
+                || player.isSpectator() || player.isPassenger() || onCooldown(player) || Poise.isStaggered(player)
+                || stunnedBeyondSlack(player)) {
             return false;
         }
         Vec3 dir = direction(player, dx, dz);
@@ -112,21 +120,64 @@ public final class Dodge {
                 && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 
+    /**
+     * In hitstun with more than {@code dodge_stun_slack} ticks left (H-3: no tech out of hitstun; the client buffers the
+     * roll and sends it on the tick the stun ends, so the slack only covers clock and latency drift).
+     */
+    static boolean stunnedBeyondSlack(LivingEntity entity) {
+        long until = Poise.stunnedUntil(entity);
+        return until != Long.MIN_VALUE
+                && entity.level().getGameTime() < until - PoiseData.hitstunRules().dodgeStunSlack();
+    }
+
+    /**
+     * Inside the i-frames, damage with an entity source is cancelled. A negated hit clears the victim's hitstun chain; one
+     * negated in the first {@code perfect_dodge_ticks} (+ {@code perfect_dodge_slack}) ticks of the window is a perfect
+     * dodge: the cooldown is cut to {@code perfect_dodge_cooldown} ticks from now (never lengthened), the client told,
+     * {@link PerfectDodgeEvent} posted once per dodge.
+     */
     @SubscribeEvent
     public static void onIncoming(LivingIncomingDamageEvent event) {
         LivingEntity e = event.getEntity();
-        if (!e.level().isClientSide && dodges(event.getSource()) && CombatWindows.isOpen(e, CombatWindows.DODGE)) {
-            event.setCanceled(true);
+        if (e.level().isClientSide || !dodges(event.getSource()) || !CombatWindows.isOpen(e, CombatWindows.DODGE)) {
+            return;
         }
+        event.setCanceled(true);
+        Poise.clearChain(e);
+        HitstunRules rules = PoiseData.hitstunRules();
+        long now = e.level().getGameTime();
+        long opened = CombatWindows.openedAt(e, CombatWindows.DODGE);
+        long elapsed = now - opened;
+        if (opened < 0 || elapsed >= (long) rules.perfectDodgeTicks() + rules.perfectDodgeSlack()) {
+            return;
+        }
+        Long done = PERFECT.get(e.getUUID());
+        if (done != null && done == opened) {
+            return; // one perfect dodge per window
+        }
+        PERFECT.put(e.getUUID(), opened);
+        long ready = now + Math.max(0, rules.perfectDodgeCooldown());
+        Long until = COOLDOWN.get(e.getUUID());
+        if (until == null || ready < until) {
+            COOLDOWN.put(e.getUUID(), ready);
+        }
+        if (e instanceof ServerPlayer player && player.connection != null) {
+            PacketDistributor.sendToPlayer(player, new StaggerNetwork.HitstunPayload(Long.MIN_VALUE, ready));
+        }
+        DamageSource source = event.getSource();
+        NeoForge.EVENT_BUS.post(new PerfectDodgeEvent(e, source.getEntity() != null ? source.getEntity()
+                : source.getDirectEntity(), (int) elapsed));
     }
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         clearCooldown(event.getEntity());
+        PERFECT.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         COOLDOWN.clear();
+        PERFECT.clear();
     }
 }

@@ -4,5 +4,7 @@
   "damage": 1.0,
   "poise_damage": 20.0,
   "windows": {"perfect_block_ticks": 3},
-  "kind": "mace"
+  "kind": "mace",
+  "tier": "heavy",
+  "tiers": {"smash": "break"}
 }

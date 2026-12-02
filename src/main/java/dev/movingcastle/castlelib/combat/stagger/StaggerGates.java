@@ -66,6 +66,9 @@ public final class StaggerGates {
     private static volatile int clientEntityId = -1;
     private static volatile long clientUntil = Long.MIN_VALUE;
     private static volatile WeakReference<Level> clientLevel = new WeakReference<>(null);
+    // client side: the local player's hitstun end and a dodge-ready tick after a perfect dodge (castlelib:hitstun)
+    private static volatile long clientStunUntil = Long.MIN_VALUE;
+    private static volatile long clientDodgeReadyAt = Long.MIN_VALUE;
 
     private StaggerGates() {
     }
@@ -91,6 +94,35 @@ public final class StaggerGates {
             return isStaggered(entity) ? clientUntil : Long.MIN_VALUE;
         }
         return Poise.staggeredUntil(entity);
+    }
+
+    /** True while the entity is in hitstun: the server's poise entry, or on a client the synced tick of the local player. */
+    public static boolean isStunned(LivingEntity entity) {
+        return stunnedUntil(entity) != Long.MIN_VALUE;
+    }
+
+    /** The first game tick the entity is no longer in hitstun, or {@link Long#MIN_VALUE} when it is not stunned. */
+    public static long stunnedUntil(LivingEntity entity) {
+        if (entity.level().isClientSide()) {
+            return entity.getId() == clientEntityId && entity.level() == clientLevel.get()
+                    && entity.level().getGameTime() < clientStunUntil ? clientStunUntil : Long.MIN_VALUE;
+        }
+        return Poise.stunnedUntil(entity);
+    }
+
+    /** Stunned or staggered: the one check for "may not start a melee, a dodge or a new use" (hitstun council). */
+    public static boolean isLocked(LivingEntity entity) {
+        return isStunned(entity) || isStaggered(entity);
+    }
+
+    /**
+     * Client: a dodge-ready tick the server sent after a perfect dodge, or {@link Long#MIN_VALUE}; reading it clears it.
+     * Read by the dodge client.
+     */
+    public static long takeClientDodgeReadyAt() {
+        long v = clientDodgeReadyAt;
+        clientDodgeReadyAt = Long.MIN_VALUE;
+        return v;
     }
 
     /**
@@ -131,9 +163,27 @@ public final class StaggerGates {
 
     /** Payload handler (client): the local player is staggered until {@code until}. */
     static void setClientStagger(Player player, long until) {
+        if (player.getId() != clientEntityId || player.level() != clientLevel.get()) {
+            clientStunUntil = Long.MIN_VALUE;
+        }
         clientLevel = new WeakReference<>(player.level());
         clientEntityId = player.getId();
         clientUntil = until;
+    }
+
+    /** Payload handler (client): hitstun end and/or a new dodge-ready tick ({@link Long#MIN_VALUE} = unchanged). */
+    static void setClientHitstun(Player player, long stunUntil, long dodgeReadyAt) {
+        if (player.getId() != clientEntityId || player.level() != clientLevel.get()) {
+            clientUntil = Long.MIN_VALUE; // a new player or level: the old stagger bit belongs to someone else
+        }
+        clientLevel = new WeakReference<>(player.level());
+        clientEntityId = player.getId();
+        if (stunUntil != Long.MIN_VALUE) {
+            clientStunUntil = stunUntil;
+        }
+        if (dodgeReadyAt != Long.MIN_VALUE) {
+            clientDodgeReadyAt = dodgeReadyAt;
+        }
     }
 
     /** Rodrigues rotation of {@code v} about the unit {@code axis}. */
@@ -171,6 +221,11 @@ public final class StaggerGates {
         }
         UseAnim anim = stack.getUseAnimation();
         return anim == UseAnim.BOW || anim == UseAnim.CROSSBOW || anim == UseAnim.SPEAR;
+    }
+
+    /** A shield raise (use animation BLOCK): allowed in hitstun. */
+    static boolean isShield(ItemStack stack) {
+        return !stack.isEmpty() && stack.getUseAnimation() == UseAnim.BLOCK;
     }
 
     private static boolean chargedCaster(ItemStack stack) {
@@ -212,11 +267,15 @@ public final class StaggerGates {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onUseStart(LivingEntityUseItemEvent.Start event) {
         LivingEntity entity = event.getEntity();
+        ItemStack stack = event.getItem();
+        if (isStunned(entity) && !isShield(stack)) {
+            event.setCanceled(true); // hitstun: no new use; a plain shield block holds
+            return;
+        }
         if (!isStaggered(entity)) {
             return;
         }
         PoiseData.StaggerRules rules = PoiseData.staggerRules();
-        ItemStack stack = event.getItem();
         if (rules.blockedItemsEnabled() && stack.is(BLOCKED_ITEMS)) {
             event.setCanceled(true);
             return;
@@ -245,11 +304,15 @@ public final class StaggerGates {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         Player player = event.getEntity();
+        ItemStack stack = event.getItemStack();
+        if (isStunned(player) && !isShield(stack)) {
+            event.setCanceled(true); // hitstun: no new use (both sides: the client reads the synced tick)
+            return;
+        }
         if (!isStaggered(player)) {
             return;
         }
         PoiseData.StaggerRules rules = PoiseData.staggerRules();
-        ItemStack stack = event.getItemStack();
         if (rules.blockedItemsEnabled() && stack.is(BLOCKED_ITEMS)) {
             event.setCanceled(true);
             return;

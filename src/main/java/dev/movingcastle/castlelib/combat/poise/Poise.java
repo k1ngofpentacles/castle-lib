@@ -11,8 +11,16 @@ import javax.annotation.Nullable;
 
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.combat.CombatHooks;
+import dev.movingcastle.castlelib.combat.hitstun.HitTier;
+import dev.movingcastle.castlelib.combat.hitstun.HitTiers;
+import dev.movingcastle.castlelib.combat.hitstun.HitstunEvent;
+import dev.movingcastle.castlelib.combat.hitstun.HitstunRules;
 import dev.movingcastle.castlelib.combat.stagger.StaggerGrace;
+import dev.movingcastle.castlelib.combat.stagger.StaggerNetwork;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -80,8 +88,16 @@ public final class Poise {
         double value;
         long lastHit;
         long staggerUntil = Long.MIN_VALUE;
-        /** No new stagger before this tick (card S-2, {@link StaggerGrace}). */
-        long graceUntil = Long.MIN_VALUE;
+        /** No hitstun before this tick: the flinch-only immunity after a stagger (H-4, {@link StaggerGrace}). */
+        long immuneUntil = Long.MIN_VALUE;
+        /** Hitstun: the first tick the entity is no longer stunned. */
+        long stunUntil = Long.MIN_VALUE;
+        /** Hitstun chain step n (per victim) and the tick it resets (30 after the last hit taken, H-2). */
+        int chain;
+        long chainUntil = Long.MIN_VALUE;
+        /** Tier of the last stun-tier hit in the chain (H-6: heavy after heavy, break after break). */
+        @Nullable
+        HitTier lastTier;
 
         Entry(double max, long now) {
             this.max = max;
@@ -105,12 +121,7 @@ public final class Poise {
             return;
         }
         long now = target.level().getGameTime();
-        Entry e = live(target, now);
-        if (e == null) {
-            sweep(now);
-            e = new Entry(CombatHooks.poiseMax(target), now);
-            ENTRIES.put(target.getUUID(), e);
-        }
+        Entry e = entry(target, now);
         if (NO_POISE_DAMAGE_WHILE_STAGGERED && now < e.staggerUntil) {
             e.lastHit = now;
             return;
@@ -118,13 +129,101 @@ public final class Poise {
         e.value = valueAt(target, e, now) - amount;
         e.lastHit = now;
         if (e.value <= 0.0) {
-            int ticks = StaggerGrace.staggerTicks(target, now, e.graceUntil);
-            if (ticks > 0) {
-                stagger(target, attacker, e, now, ticks);
-            } else {
-                // inside the grace: poise drains but floors at 0 and cannot stagger until the grace ends
-                e.value = 0.0;
-            }
+            stagger(target, attacker, e, now, StaggerGrace.staggerTicks(target));
+        }
+    }
+
+    /**
+     * A landed hit of {@code tier}: {@code amount} poise damage ({@link #hit}), then the hitstun ({@link #stun}).
+     * Returns the stun ticks set (0: braced, immune, staggered, tick tier, or break after break).
+     */
+    public static int landHit(LivingEntity target, double amount, @Nullable LivingEntity attacker, HitTier tier) {
+        if (target == null || target.level().isClientSide() || !target.isAlive()) {
+            return 0;
+        }
+        hit(target, amount, attacker);
+        return stun(target, attacker, tier);
+    }
+
+    /**
+     * Hitstun for a hit of {@code tier} (hitstun council, answers H-1..H-6): stun = round(base x stun_resist x
+     * regression^n), n the victim's chain step; below {@code braced_below} the hit is braced (no stun). The chain resets
+     * {@code chain_reset} ticks after the last hit taken, on stagger, on a negating dodge and on death. Heavy after heavy
+     * skips {@code heavy_after_heavy_extra} steps (the chain counts n+2); break after break is poise only; the tick tier
+     * never stuns and never advances n. No stun while staggered or inside the post-stagger immunity. Returns the ticks set.
+     */
+    public static int stun(LivingEntity target, @Nullable LivingEntity attacker, HitTier tier) {
+        if (target == null || tier == null || target.level().isClientSide() || !target.isAlive()) {
+            return 0;
+        }
+        HitstunRules rules = PoiseData.hitstunRules();
+        if (!rules.enabled()) {
+            return 0;
+        }
+        long now = target.level().getGameTime();
+        Entry e = entry(target, now);
+        e.lastHit = Math.max(e.lastHit, now);
+        if (now >= e.chainUntil) {
+            e.chain = 0;
+            e.lastTier = null;
+        }
+        e.chainUntil = now + rules.chainReset();
+        if (tier == HitTier.TICK || now < e.staggerUntil || now < e.immuneUntil) {
+            return 0;
+        }
+        if (tier == HitTier.BREAK && e.lastTier == HitTier.BREAK && !rules.breakAfterBreakStuns()) {
+            return 0;
+        }
+        int n = e.chain;
+        if (tier == HitTier.HEAVY && e.lastTier == HitTier.HEAVY) {
+            n += Math.max(0, rules.heavyAfterHeavyExtra());
+        }
+        int ticks = rules.stunTicks(rules.base(tier) * PoiseData.resistFor(target).stunMult(), n);
+        e.chain = n + 1;
+        e.lastTier = tier;
+        if (ticks <= 0) {
+            return 0; // braced: damage and poise landed, no stun
+        }
+        e.stunUntil = Math.max(e.stunUntil, now + ticks);
+        NeoForge.EVENT_BUS.post(new HitstunEvent(target, attacker, tier, ticks, n));
+        if (target instanceof ServerPlayer player && player.connection != null) {
+            PacketDistributor.sendToPlayer(player, new StaggerNetwork.HitstunPayload(e.stunUntil, Long.MIN_VALUE));
+        }
+        return ticks;
+    }
+
+    /** The first tick the entity is no longer stunned, or {@link Long#MIN_VALUE} when it is not stunned. */
+    public static long stunnedUntil(LivingEntity entity) {
+        if (ENTRIES.isEmpty()) {
+            return Long.MIN_VALUE;
+        }
+        long now = entity.level().getGameTime();
+        Entry e = live(entity, now);
+        return e != null && now < e.stunUntil ? e.stunUntil : Long.MIN_VALUE;
+    }
+
+    /** True while the entity is in hitstun (server). */
+    public static boolean isStunned(LivingEntity entity) {
+        return stunnedUntil(entity) != Long.MIN_VALUE;
+    }
+
+    /** The victim's chain step n now (0 with no entry or after the reset gap). */
+    public static int chain(LivingEntity entity) {
+        if (ENTRIES.isEmpty()) {
+            return 0;
+        }
+        long now = entity.level().getGameTime();
+        Entry e = live(entity, now);
+        return e == null || now >= e.chainUntil ? 0 : e.chain;
+    }
+
+    /** Clears the victim's chain (a dodge negated a hit; a perfect dodge). */
+    public static void clearChain(LivingEntity entity) {
+        Entry e = ENTRIES.isEmpty() ? null : live(entity, entity.level().getGameTime());
+        if (e != null) {
+            e.chain = 0;
+            e.lastTier = null;
+            e.chainUntil = Long.MIN_VALUE;
         }
     }
 
@@ -135,10 +234,10 @@ public final class Poise {
         return e != null && now < e.staggerUntil ? e.staggerUntil : Long.MIN_VALUE;
     }
 
-    /** The first tick a new stagger may start again (grace end), or {@link Long#MIN_VALUE} with no entry. */
-    public static long graceUntil(LivingEntity entity) {
+    /** The first tick hitstun may land again after a stagger (immunity end), or {@link Long#MIN_VALUE} with no entry. */
+    public static long immuneUntil(LivingEntity entity) {
         Entry e = live(entity, entity.level().getGameTime());
-        return e == null ? Long.MIN_VALUE : e.graceUntil;
+        return e == null ? Long.MIN_VALUE : e.immuneUntil;
     }
 
     /** Current poise (lazy regain applied); the maximum for an entity with no entry. Never allocates. */
@@ -181,6 +280,16 @@ public final class Poise {
         return e;
     }
 
+    private static Entry entry(LivingEntity target, long now) {
+        Entry e = live(target, now);
+        if (e == null) {
+            sweep(now);
+            e = new Entry(CombatHooks.poiseMax(target), now);
+            ENTRIES.put(target.getUUID(), e);
+        }
+        return e;
+    }
+
     private static double valueAt(LivingEntity entity, Entry e, long now) {
         long idle = now - e.lastHit - REGAIN_DELAY;
         if (idle <= 0 || e.value >= e.max) {
@@ -201,7 +310,12 @@ public final class Poise {
     private static void stagger(LivingEntity target, @Nullable LivingEntity attacker, Entry e, long now, int ticks) {
         e.value = e.max;
         e.staggerUntil = now + ticks;
-        e.graceUntil = StaggerGrace.graceUntil(target, e.staggerUntil);
+        e.immuneUntil = StaggerGrace.immuneUntil(target, e.staggerUntil);
+        // the stagger replaces any hitstun and resets the chain (H-2)
+        e.stunUntil = Long.MIN_VALUE;
+        e.chain = 0;
+        e.lastTier = null;
+        e.chainUntil = Long.MIN_VALUE;
         AttributeInstance speed = target.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
             speed.addOrUpdateTransientModifier(new AttributeModifier(STAGGER_MODIFIER, STAGGER_SPEED,
@@ -252,15 +366,15 @@ public final class Poise {
 
     // ------------------------------------------------------------------ events
 
-    /** A staggered entity deals no melee damage (rule {@code block_melee}, default on). */
+    /** A stunned entity deals no melee damage; nor does a staggered one (rule {@code block_melee}, default on). */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onIncoming(LivingIncomingDamageEvent event) {
         DamageSource source = event.getSource();
         if (event.getEntity().level().isClientSide() || ENTRIES.isEmpty() || !isMelee(source)
-                || !PoiseData.staggerRules().blockMelee()) {
+                || !(source.getEntity() instanceof LivingEntity attacker)) {
             return;
         }
-        if (source.getEntity() instanceof LivingEntity attacker && isStaggered(attacker)) {
+        if (isStunned(attacker) || (PoiseData.staggerRules().blockMelee() && isStaggered(attacker))) {
             event.setCanceled(true);
         }
     }
@@ -295,7 +409,12 @@ public final class Poise {
         }
     }
 
-    /** A landed melee or projectile hit from a living attacker costs the target poise. */
+    /**
+     * A landed melee, projectile or (traced) spell hit from a living attacker costs the target poise and may stun it.
+     * Poise damage = the weapon's poise x the source share (projectiles {@link #PROJECTILE_SHARE}) x the tier's share x
+     * the share of the hit vanilla actually dealt: inside the post-hit invulnerability a stronger hit deals only the
+     * difference ({@code LivingEntity.hurt}, NeoForge 21.1.265 :1162-1171), so its poise is scaled the same way.
+     */
     @SubscribeEvent
     public static void onDamagePost(LivingDamageEvent.Post event) {
         LivingEntity target = event.getEntity();
@@ -304,20 +423,35 @@ public final class Poise {
             return;
         }
         // A fully blocked hit (shield or perfect block) still reaches actuallyHurt and this event with 0 damage left
-        // and the blocked share recorded: it costs the defender no poise.
+        // and the blocked share recorded: it costs the defender no poise and no stun.
         if (event.getBlockedDamage() > 0.0F && event.getNewDamage() <= 0.0F) {
             return;
         }
-        double share;
-        if (isMelee(source)) {
-            share = 1.0;
-        } else if (isProjectile(source)) {
-            share = PROJECTILE_SHARE;
-        } else {
+        HitstunRules rules = PoiseData.hitstunRules();
+        boolean melee = isMelee(source);
+        boolean projectile = !melee && isProjectile(source);
+        // damage before the invulnerability step: what is left plus every reduction taken after it
+        double afterInvul = event.getNewDamage();
+        for (DamageContainer.Reduction r : DamageContainer.Reduction.values()) {
+            if (r != DamageContainer.Reduction.INVULNERABILITY) {
+                afterInvul += event.getReduction(r);
+            }
+        }
+        double invul = event.getReduction(DamageContainer.Reduction.INVULNERABILITY);
+        double raw = afterInvul + invul;
+        if (!melee && !projectile && !HitTiers.isSpellHit(attacker, source)) {
             return;
         }
-        double amount = CombatHooks.poiseDamage(attacker, attacker.getMainHandItem()) * share;
-        hit(target, amount, attacker);
+        HitTiers.Hit tierHit = HitTiers.resolve(attacker, source, raw, projectile, rules);
+        double share = projectile ? PROJECTILE_SHARE : 1.0;
+        double tierShare = rules.share(tierHit.tier());
+        if (rules.shareRelativeToMoveset() && melee && tierHit.movesetNormal() != null) {
+            double normal = rules.share(tierHit.movesetNormal());
+            tierShare = normal > 0.0 ? tierShare / normal : tierShare;
+        }
+        double dealt = raw > 0.0 && invul > 0.0 ? Math.max(0.0, afterInvul) / raw : 1.0;
+        double amount = CombatHooks.poiseDamage(attacker, attacker.getMainHandItem()) * share * tierShare * dealt;
+        landHit(target, amount, attacker, tierHit.tier());
     }
 
     @SubscribeEvent

@@ -71,7 +71,7 @@ public final class PhysiologyEvents {
             return;
         }
         if (hostile(event.getTarget())) {
-            Body.markFight(player);
+            Respike.engage(player, event.getTarget(), Respike.Kind.DEALT);
         }
         ItemStack stack = player.getMainHandItem();
         Body.spend(player, swingCost(stack), strainShare(stack));
@@ -93,23 +93,22 @@ public final class PhysiologyEvents {
         if (!event.getBlocked() || !(event.getEntity() instanceof ServerPlayer player) || !Physiology.applies(player)) {
             return;
         }
-        if (hostile(event.getDamageSource().getEntity())) {
-            Body.markFight(player);
-        }
+        // the fight and the surge: Respike.onShieldBlock
         Body.spend(player, COST_BLOCK, 1.0);
     }
 
-    /** Hits taken from or dealt to a living hostile (any damage, projectiles included) keep the fight on. */
+    /**
+     * Damage the player deals to a qualified threat by other means than a swing (projectiles, spells) is a threat event
+     * (part 2b: the fight is the threat set's; hits taken are {@link Respike#onIncomingDamage}).
+     */
     @SubscribeEvent
     public static void onDamagePost(LivingDamageEvent.Post event) {
         LivingEntity target = event.getEntity();
         Entity source = event.getSource().getEntity();
-        if (target instanceof ServerPlayer player && hostile(source) && Physiology.applies(player)) {
-            Body.markFight(player);
-        } else if (source instanceof ServerPlayer player && hostile(target) && Physiology.applies(player)
+        if (source instanceof ServerPlayer player && hostile(target) && Physiology.applies(player)
                 && event.getSource().getDirectEntity() != player) {
-            // a direct swing already marked the fight in onAttack
-            Body.markFight(player);
+            // a direct swing already counted in onAttack
+            Respike.engage(player, target, Respike.Kind.DEALT);
         }
     }
 
@@ -168,6 +167,7 @@ public final class PhysiologyEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             Body.logout(player);
             BodyClock.drop(player.getUUID());
+            ThreatSet.forget(player.getUUID());
         }
     }
 

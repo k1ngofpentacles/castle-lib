@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "botania"
+    }
+  ],
+  "rows": [
+    {
+      "item": "botania:brew_vial"
+    },
+    {
+      "item": "botania:brew_flask"
+    },
+    {
+      "item": "botania:mana_bottle",
+      "mana_jolt": true
+    }
+  ]
+}

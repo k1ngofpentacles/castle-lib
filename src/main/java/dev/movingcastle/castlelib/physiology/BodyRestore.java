@@ -81,7 +81,7 @@ public final class BodyRestore {
                 }
                 case RestoreVerb.Refill r -> {
                     if (r.what() == RestoreVerb.Pool.RESERVE) {
-                        double cap = Body.cap(d, d.glycogen, d.fatigue, now);
+                        double cap = Body.cap(d, d.glycogen, BodyStimulant.shown(d.stimulant, d.fatigue, now), now);
                         d.reserve = Math.max(d.reserve, Math.min(cap, d.reserve + r.amount() * e));
                     } else {
                         d.glycogen = Math.min(1.0, d.glycogen + r.amount() * e);

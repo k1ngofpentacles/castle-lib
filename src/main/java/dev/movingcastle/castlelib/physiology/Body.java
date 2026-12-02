@@ -258,9 +258,11 @@ public final class Body {
         boolean hangover = BodyAlcohol.hangover(d.alcohol, nowGame);
         // part 2c2: while ill, the fever reads +0.15 fatigue (unless Rosehip soothes it) and the reserve refills x0.7 (§9.4.1)
         double floor = (hangover ? HANGOVER_FATIGUE : 0.0) + BodyBlood.feverFatigue(d.infection, nowGame);
-        double fatigueRead = Math.min(1.0, fatigue + floor);
+        // part 2c3 (§9.5): under a stimulant mask penalties read fatigue as at the mask's start (the stored value runs on)
+        double fatigueRead = Math.min(1.0, BodyStimulant.shown(d.stimulant, fatigue, nowReal) + floor);
         double cap = cap(d, glycogen, fatigueRead, nowReal);
-        double half = BodyMath.refillHalf(d.strain, env.steps, env.water, Math.min(1.0, d.fatigue + floor));
+        double half = BodyMath.refillHalf(d.strain, env.steps, env.water,
+                Math.min(1.0, BodyStimulant.shown(d.stimulant, d.fatigue, nowReal) + floor));
         double reserve = BodyMath.refill(d.reserve, cap,
                 scaled(d, BodyStats.RESERVE_REFILL, d.stampReal, nowReal) * (hangover ? HANGOVER_REFILL_SCALE : 1.0)
                         * BodyBlood.refillScale(d.infection, nowGame),
@@ -291,7 +293,9 @@ public final class Body {
         double eff = BodyAlcohol.analgesic(BodyMath.eff(v[0], v[1], mask, crash), bac);
         // part 2c2 (§9.4.1): the fever's floor adds to the hangover's
         double floor = (hangover ? HANGOVER_FATIGUE : 0.0) + BodyBlood.feverFatigue(d.infection, game);
-        double fatigue = floor > 0 ? Math.min(1.0, v[4] + floor) : v[4];
+        // part 2c3 (§9.5): the stimulant mask shows fatigue as at its start
+        double shown = BodyStimulant.shown(d.stimulant, v[4], now);
+        double fatigue = floor > 0 ? Math.min(1.0, shown + floor) : shown;
         boolean fight = d.combatUntil > now;
         byte band = band(eff, v[1], fatigue, crash, fight, env.steps, crash && d.tremorUntil > now);
         return new BodyView(v[0], v[1], v[2], v[3], fatigue, v[5], mask, eff, crash, d.crashUntil, fight,
@@ -589,10 +593,13 @@ public final class Body {
         boolean drunk = d.alcohol.active();
         long from = d.stampGame != BodyData.UNSET ? d.stampGame : d.alcohol.ethStamp;
         double drunkTicks = drunk ? Math.min(ticks, BodyAlcohol.drunkTicks(d.alcohol, from, from + shift)) : 0.0;
-        d.fatigue = BodyMath.sleepFatigue(d.fatigue, hours, quality * (drunk ? ALCOHOL_SLEEP_FATIGUE_SCALE : 1.0),
-                statAt(d, BodyStats.FATIGUE_FLOOR, at, 0.0));
+        // part 2c3 (§9.5): a night begun under a stimulant mask clears fatigue at x0.8 (both scales apply when both hold)
+        d.fatigue = BodyMath.sleepFatigue(d.fatigue, hours, quality * (drunk ? ALCOHOL_SLEEP_FATIGUE_SCALE : 1.0)
+                        * BodyStimulant.sleepScale(d, at), statAt(d, BodyStats.FATIGUE_FLOOR, at, 0.0));
+        BodyStimulant.shiftNight(d, shift, at);
         d.lees = BodyMath.sleepLees(d.lees, hours, quality);
-        double half = BodyMath.refillHalf(d.strain, env.steps, env.water, d.fatigue);
+        double shownFatigue = BodyStimulant.shown(d.stimulant, d.fatigue, at);
+        double half = BodyMath.refillHalf(d.strain, env.steps, env.water, shownFatigue);
         d.adrenaline = BodyMath.decay(d.adrenaline, ticks, ADRENALINE_HALF_TICKS);
         d.strain = BodyMath.decay(d.strain, ticks, STRAIN_HALF_TICKS);
         d.glycogen = BodyMath.glycogenRefill(BodyMath.glycogenRefill(d.glycogen, drunkTicks, 0.0), ticks - drunkTicks,
@@ -601,7 +608,7 @@ public final class Body {
         // part 2c2 (§9.4.1): a night while ill moves the illness's end 0.5 h earlier per hour slept; the night passes for
         // the infection's stamps and the blood gut load
         BodyBlood.shiftNight(d, shift);
-        d.reserve = BodyMath.refill(d.reserve, cap(d, d.glycogen, d.fatigue, at), ticks, half);
+        d.reserve = BodyMath.refill(d.reserve, cap(d, d.glycogen, shownFatigue, at), ticks, half);
         // a running crash passes the night too; an armed episode whose adrenaline fell under the threshold lands at waking
         if (d.crashUntil > 0) {
             d.crashUntil = Math.max(1, d.crashUntil - shift);
@@ -681,6 +688,9 @@ public final class Body {
             if (d.borrowDebt > 0) {
                 d.borrowUntil += shift;
             }
+            if (d.stimulant.until > 0) {
+                d.stimulant.until += shift;
+            }
             d.modifiers.shiftTimed(shift);
         }
         Physiology.afterWrite(player);
@@ -733,6 +743,10 @@ public final class Body {
         }
         if (d.borrowDebt > 0) {
             due = Math.min(due, d.borrowUntil);
+        }
+        // part 2c3: the stimulant mask's end (fatigue shows again: the band may change)
+        if (d.stimulant.active(now)) {
+            due = Math.min(due, d.stimulant.until);
         }
         if (d.crashUntil > 0) {
             due = Math.min(due, d.crashUntil);

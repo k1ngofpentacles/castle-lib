@@ -71,6 +71,47 @@ write(f"{FOLDER}/purge_draught.json", PURGE)
 # The witchcraft price (§7.1 row: fatigue 0.05). PROVISIONAL(physiology-consumption-witchcraft_fatigue): 0.05.
 write(f"data/{M}/{M}/magic_costs/witchcraft.json", [{"kind": "witchcraft", "fatigue": 0.05}])
 
+# --- magic brews (part 2c3, §9.5, §9.5.1) ---
+# Every drunk brew pays its kind's §7.1 row once (Consumables.drinkMagic). Read literally: only witchcraft and
+# thaumaturgy charge per drink. Mana costs the body nothing; alchemy has no §7.1 cost; the eldritch pay through their warp;
+# blood pays per heart given (no such drink yet). The empty rows exist so every kind resolves.
+# PROVISIONAL(physiology-consumption-thaumaturgy_fatigue): 0.02 (§9.5.1 GUESS, the mind-work rate for one short use).
+KIND_COSTS = {
+    "mana": {},
+    "thaumaturgy": {"fatigue": 0.02},
+    "alchemy": {},
+    "eldritch": {},
+    "blood": {},
+}
+for kind, cost in KIND_COSTS.items():
+    write(f"data/{M}/{M}/magic_costs/{kind}.json", [dict({"kind": kind}, **cost)])
+
+# Stimulant effects (§9.5: an effect that speeds or strengthens): a drink that applies one masks fatigue for the effect's
+# length. Vanilla ids here; optional mods' in conditioned files.
+write(f"{FOLDER}/stimulants.json", [{"stimulant_effects": [
+    "minecraft:speed", "minecraft:haste", "minecraft:strength", "minecraft:jump_boost"]}])
+# Witchery's Last Stand (§9.5 names it): effect id witchery:last_stand (javap of witchery-0.5.42, WitcheryMobEffects).
+write(f"{FOLDER}/stimulants_witchery.json", conditioned("witchery", [{"stimulant_effects": ["witchery:last_stand"]}]))
+
+# Botania (mana kind by namespace): the brew vial and flask (their brew's effects decide the stimulant mask) and Mana in
+# a Bottle (its extra body roll from the bottle's own seed, mana_jolt).
+BOTANIA = [
+    {"item": "botania:brew_vial"},
+    {"item": "botania:brew_flask"},
+    {"item": "botania:mana_bottle", "mana_jolt": True},
+]
+write(f"{FOLDER}/botania.json", conditioned("botania", BOTANIA))
+
+# Witchery's four drunk brews (scout: BrewItem subclasses with UseAnim.DRINK), witchcraft by namespace. Only Last Stand is a
+# stimulant (§9.5). The thrown brews (ThrowableBrewItem) are not drunk and get no row.
+WITCHERY_BREWS = [
+    {"item": "witchery:brew_of_sleeping"},
+    {"item": "witchery:brew_of_last_stand", "stimulant": True},
+    {"item": "witchery:brew_of_the_depths"},
+    {"item": "witchery:brew_of_the_grotesque"},
+]
+write(f"{FOLDER}/witchery_brews.json", conditioned("witchery", WITCHERY_BREWS))
+
 # Cooked blood (a later black pudding): its blood rolls no infection. Ships empty.
 write(f"data/{M}/tags/item/cooked_blood.json", {"replace": False, "values": []})
 
@@ -102,5 +143,5 @@ merge(f"assets/{M}/lang/en_us.json", {
     # §9.3: vomiting on a fast rise past 0.15
     "castlelib.physiology.vomit": "You retch up what you drank.",
 })
-print("consumables generated: 3 files, %d rows; witchcraft cost, cooked_blood tag, purge recipe and model"
-      % (len(SHORT_MEAD) + len(BLOOD) + len(PURGE)))
+print("consumables generated: 7 files, %d rows; 6 kind costs, cooked_blood tag, purge recipe and model"
+      % (len(SHORT_MEAD) + len(BLOOD) + len(PURGE) + len(BOTANIA) + len(WITCHERY_BREWS) + 2))

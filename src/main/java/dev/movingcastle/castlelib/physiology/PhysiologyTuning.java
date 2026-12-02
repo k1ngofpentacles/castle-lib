@@ -311,6 +311,21 @@ public final class PhysiologyTuning {
     /** PROVISIONAL(physiology-infection-sleep): game ticks the illness's end moves earlier per game tick slept while ill (§9.4.1: 0.5 h an hour). */
     public static final double INFECTION_SLEEP_SHORTEN = 0.5;
 
+    // ---- magic brews and mana (§9.5, §9.5.1, part 2c3) ----
+    /** PROVISIONAL(physiology-consumption-stimulant-sleep): a night begun while masked clears fatigue at x this (§9.5: 0.8). */
+    public static final double STIMULANT_SLEEP_FATIGUE_SCALE = 0.8;
+    /**
+     * PROVISIONAL(physiology-consumption-stimulant-length): mask length, server ticks, of a {@code stimulant: true} row whose
+     * drink applied no timed effect (lane pick: 900, Witchery's Last Stand drunk).
+     */
+    public static final int STIMULANT_FALLBACK_TICKS = 900;
+    /** PROVISIONAL(physiology-consumption-mana-jolt-reserve): reserve a Mana in a Bottle refill or drain jolt moves (§9.5: GUESS). */
+    public static final double MANA_JOLT_RESERVE = 0.3;
+    /** PROVISIONAL(physiology-consumption-mana-jolt-surge): adrenaline of a Mana in a Bottle surge jolt (§9.5: GUESS; over the crash threshold, so a crash lands later). */
+    public static final double MANA_JOLT_SURGE = 0.35;
+    /** Botania's Mana in a Bottle effect table length ({@code BottledManaItem.EFFECT_ACTIONS}, 15): the bottle's own draw. */
+    public static final int BOTANIA_MANA_BOTTLE_ACTIONS = 15;
+
     // ---- the due queue (§3.4, mechanical) ----
     /** The due queue is polled once a second while it holds a player. */
     public static final int POLL_TICKS = 20;

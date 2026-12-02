@@ -13,7 +13,9 @@ import java.util.List;
 public final class RigHingeTable {
     /** Base parts, the vanilla PlayerModel names joints.json uses. */
     public static final String[] PARTS = {"head", "body", "right_arm", "left_arm", "right_leg", "left_leg"};
-    public static final int MAX_HINGES = 2;
+    public static final int MAX_HINGES = 6;
+    /** Hinges the humanoid parts use (elbow and wrist): the layout of the pose snapshot and the hinge push. */
+    public static final int BASE_HINGES = 2;
 
     private final float[] hinge = new float[PARTS.length * MAX_HINGES * 3];
     private final boolean[] set = new boolean[PARTS.length];
@@ -74,9 +76,9 @@ public final class RigHingeTable {
         return set[part];
     }
 
-    /** Copies the part's {@code MAX_HINGES * 3} values (root-out triples) into {@code out}: what the hinge write pushes. */
+    /** Copies the part's root-out triples into {@code out}, as many as fit (the hinge write pushes the first {@link #BASE_HINGES}). */
     public void hinges(int part, float[] out) {
-        System.arraycopy(hinge, part * MAX_HINGES * 3, out, 0, MAX_HINGES * 3);
+        System.arraycopy(hinge, part * MAX_HINGES * 3, out, 0, Math.min(out.length, MAX_HINGES * 3));
     }
 
     public void clear() {

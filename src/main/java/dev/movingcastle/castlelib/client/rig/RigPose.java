@@ -185,7 +185,7 @@ public final class RigPose {
         p.zRot = in[o + 5];
         RigPart rp = (RigPart) (Object) p;
         if (rp.castlelib$hinges() != null) {
-            for (int i = 0; i < RigHingeTable.MAX_HINGES; i++) {
+            for (int i = 0; i < RigHingeTable.BASE_HINGES; i++) {
                 rp.castlelib$setHinge(i, in[o + 6 + 3 * i], in[o + 7 + 3 * i], in[o + 8 + 3 * i]);
             }
         }

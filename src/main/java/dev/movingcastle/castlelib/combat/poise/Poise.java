@@ -11,6 +11,7 @@ import javax.annotation.Nullable;
 
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.combat.CombatHooks;
+import dev.movingcastle.castlelib.combat.stagger.StaggerGrace;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -79,6 +80,8 @@ public final class Poise {
         double value;
         long lastHit;
         long staggerUntil = Long.MIN_VALUE;
+        /** No new stagger before this tick (card S-2, {@link StaggerGrace}). */
+        long graceUntil = Long.MIN_VALUE;
 
         Entry(double max, long now) {
             this.max = max;
@@ -115,8 +118,27 @@ public final class Poise {
         e.value = valueAt(target, e, now) - amount;
         e.lastHit = now;
         if (e.value <= 0.0) {
-            stagger(target, attacker, e, now);
+            int ticks = StaggerGrace.staggerTicks(target, now, e.graceUntil);
+            if (ticks > 0) {
+                stagger(target, attacker, e, now, ticks);
+            } else {
+                // inside the grace: poise drains but floors at 0 and cannot stagger until the grace ends
+                e.value = 0.0;
+            }
         }
+    }
+
+    /** The first tick the entity is no longer staggered, or {@link Long#MIN_VALUE} when it is not staggered. */
+    public static long staggeredUntil(LivingEntity entity) {
+        long now = entity.level().getGameTime();
+        Entry e = live(entity, now);
+        return e != null && now < e.staggerUntil ? e.staggerUntil : Long.MIN_VALUE;
+    }
+
+    /** The first tick a new stagger may start again (grace end), or {@link Long#MIN_VALUE} with no entry. */
+    public static long graceUntil(LivingEntity entity) {
+        Entry e = live(entity, entity.level().getGameTime());
+        return e == null ? Long.MIN_VALUE : e.graceUntil;
     }
 
     /** Current poise (lazy regain applied); the maximum for an entity with no entry. Never allocates. */
@@ -176,14 +198,15 @@ public final class Poise {
         ENTRIES.values().removeIf(e -> now - e.lastHit >= DROP_AFTER);
     }
 
-    private static void stagger(LivingEntity target, @Nullable LivingEntity attacker, Entry e, long now) {
+    private static void stagger(LivingEntity target, @Nullable LivingEntity attacker, Entry e, long now, int ticks) {
         e.value = e.max;
-        e.staggerUntil = now + STAGGER_TICKS;
+        e.staggerUntil = now + ticks;
+        e.graceUntil = StaggerGrace.graceUntil(target, e.staggerUntil);
         AttributeInstance speed = target.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
             speed.addOrUpdateTransientModifier(new AttributeModifier(STAGGER_MODIFIER, STAGGER_SPEED,
                     AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-            StaggerClock.schedule(target, now + STAGGER_TICKS);
+            StaggerClock.schedule(target, now + ticks);
         }
         if (attacker != null) {
             target.knockback(STAGGER_KNOCKBACK, attacker.getX() - target.getX(), attacker.getZ() - target.getZ());
@@ -192,7 +215,7 @@ public final class Poise {
         if (target instanceof Player player) {
             player.resetAttackStrengthTicker();
         }
-        NeoForge.EVENT_BUS.post(new StaggerEvent(target, attacker, STAGGER_TICKS));
+        NeoForge.EVENT_BUS.post(new StaggerEvent(target, attacker, ticks));
     }
 
     private static void clearModifier(LivingEntity entity) {

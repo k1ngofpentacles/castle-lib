@@ -1,3 +1,26 @@
 {
-  "stagger": {"block_melee": true, "block_use": false, "block_projectile_launch": false}
+  "stagger": {
+    "block_melee": true,
+    "block_use": false,
+    "block_projectile_launch": false,
+    "close_perfect_block": true,
+    "drop_draw": true,
+    "reset_charge": true,
+    "channel_burst_enabled": true,
+    "channel_burst": 0.15,
+    "fizzle_enabled": true,
+    "fizzle_chance": 0.25,
+    "cancel_charged": true,
+    "stray_enabled": true,
+    "stray_degrees": 12.0,
+    "throw_spread_enabled": true,
+    "throw_spread_degrees": 10.0,
+    "blocked_items_enabled": true,
+    "costly_items_enabled": true,
+    "block_new_draw": true,
+    "eat_drink_enabled": true,
+    "eat_drink_extra_ticks": 20,
+    "grace_enabled": true,
+    "grace_ticks": 40
+  }
 }

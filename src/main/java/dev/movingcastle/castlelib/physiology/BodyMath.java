@@ -83,6 +83,21 @@ public final class BodyMath {
         return fatigue * (1.0 - share);
     }
 
+    /**
+     * Fatigue after sleeping down to {@code floor} (step 3, the {@code fatigue_floor} stat; horizons §3.1 "sleep clears
+     * fatigue only down to the floor"): the part over the floor clears as {@link #sleepFatigue(double, double, double)}; at or
+     * under the floor nothing clears. Floor 0 is the plain curve.
+     */
+    public static double sleepFatigue(double fatigue, double hours, double quality, double floor) {
+        if (floor <= 0) {
+            return sleepFatigue(fatigue, hours, quality);
+        }
+        if (fatigue <= floor) {
+            return fatigue;
+        }
+        return floor + sleepFatigue(fatigue - floor, hours, quality);
+    }
+
     /** Lees after sleeping {@code hours} (§7.2b: asleep half-time 12 game hours, times the quality). */
     public static double sleepLees(double lees, double hours, double quality) {
         return decay(lees, Math.max(0.0, hours) * quality, SLEEP_LEES_HALF_HOURS);

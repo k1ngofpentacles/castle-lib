@@ -4,6 +4,8 @@ import static dev.movingcastle.castlelib.physiology.PhysiologyTuning.*;
 
 import java.util.List;
 
+import dev.movingcastle.castlelib.physiology.modifier.ModifierRow;
+import dev.movingcastle.castlelib.physiology.modifier.RowAtDegree;
 import dev.movingcastle.castlelib.physiology.restore.RestoreVerb;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -72,12 +74,14 @@ public final class BodyRestore {
             switch (verb) {
                 case RestoreVerb.Timed t -> {
                     if (e > 0) {
-                        d.timed.add(t.stat(), 1.0 + (t.multiplier() - 1.0) * e, now, now + t.ticks());
+                        // step 3: a timed BODY source, the row at degree = efficacy (1 + (m - 1) e, as 2d)
+                        d.modifiers.putTimed(List.of(new RowAtDegree(new ModifierRow(t.stat(), t.multiplier()), e)),
+                                now, now + t.ticks());
                     }
                 }
                 case RestoreVerb.Refill r -> {
                     if (r.what() == RestoreVerb.Pool.RESERVE) {
-                        double cap = BodyMath.cap(d.glycogen, d.fatigue);
+                        double cap = Body.cap(d, d.glycogen, d.fatigue, now);
                         d.reserve = Math.max(d.reserve, Math.min(cap, d.reserve + r.amount() * e));
                     } else {
                         d.glycogen = Math.min(1.0, d.glycogen + r.amount() * e);

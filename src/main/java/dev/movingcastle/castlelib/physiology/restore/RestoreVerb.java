@@ -7,8 +7,13 @@ package dev.movingcastle.castlelib.physiology.restore;
  * in full.
  */
 public sealed interface RestoreVerb {
-    /** {@code timed {stat, multiplier, ticks}}: the stat's clock runs ×{@code 1 + (multiplier - 1) x efficacy} for ticks. */
-    record Timed(TimedStat stat, double multiplier, long ticks) implements RestoreVerb {
+    /**
+     * {@code timed {stat, multiplier, ticks}}: a timed body-modifier source (step 3, scope body) holding the row
+     * {@code {stat, full: multiplier}} at degree = efficacy, so the stat reads ×{@code 1 + (multiplier - 1) x efficacy} for
+     * ticks, under the stat's one ceiling with every other source. {@code stat} is a {@code castlelib:body_stat} id (a bare
+     * path means {@code castlelib:}).
+     */
+    record Timed(net.minecraft.resources.ResourceLocation stat, double multiplier, long ticks) implements RestoreVerb {
     }
 
     /** What {@code refill} fills. */

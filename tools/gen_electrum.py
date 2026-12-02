@@ -135,3 +135,5 @@ import runpy
 runpy.run_path(os.path.join(HERE, "gen_silver_ore.py"), run_name="__main__")
 # the restoratives' refusal line (physiology part 2d) is merged the same way
 runpy.run_path(os.path.join(HERE, "gen_restoratives.py"), run_name="__main__")
+# the built-in body stats (physiology step 3, castlelib:body_stat)
+runpy.run_path(os.path.join(HERE, "gen_body_stats.py"), run_name="__main__")

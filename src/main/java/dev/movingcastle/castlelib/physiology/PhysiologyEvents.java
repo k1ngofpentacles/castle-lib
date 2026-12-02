@@ -195,5 +195,6 @@ public final class PhysiologyEvents {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         BodyClock.clear();
+        dev.movingcastle.castlelib.physiology.modifier.BodyStats.clear();
     }
 }

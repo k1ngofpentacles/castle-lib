@@ -225,6 +225,13 @@ public final class MovesetEvents {
                     .flatMap(Moveset::poiseDamage)
                     .map(Double::doubleValue)
                     .orElseGet(() -> CombatHooks.defaultPoiseDamage(attacker, stack)));
+            // Part 1's perfect block reads the main-hand moveset's window, else its own default.
+            java.util.function.ToIntFunction<net.minecraft.world.entity.LivingEntity> fallback =
+                    dev.movingcastle.castlelib.combat.window.PerfectBlock.perfectBlockTicksHook();
+            dev.movingcastle.castlelib.combat.window.PerfectBlock.setPerfectBlockTicks(e -> {
+                int t = Movesets.perfectBlockTicks(e);
+                return t >= 0 ? t : fallback.applyAsInt(e);
+            });
         }
     }
 }

@@ -1,0 +1,17 @@
+[
+  {
+    "item": "forestry:can",
+    "fluid": "forestry:short_mead",
+    "ethanol_g": 10
+  },
+  {
+    "item": "forestry:wax_capsule",
+    "fluid": "forestry:short_mead",
+    "ethanol_g": 10
+  },
+  {
+    "item": "forestry:refractory_capsule",
+    "fluid": "forestry:short_mead",
+    "ethanol_g": 10
+  }
+]

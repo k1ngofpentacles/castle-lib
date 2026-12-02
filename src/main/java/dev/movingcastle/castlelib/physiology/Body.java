@@ -142,8 +142,9 @@ public final class Body {
         long now = realNow(player);
         crashCheck(player, d, now);
         Env env = Env.of(player);
-        double[] v = advanced(d, now, gameNow(player), env);
-        return view(player, d, v, now, env);
+        long game = gameNow(player);
+        double[] v = advanced(d, now, game, env);
+        return view(player, d, v, now, game, env);
     }
 
     /**
@@ -248,13 +249,20 @@ public final class Body {
         double strain = BodyMath.decay(d.strain, scaled(d, BodyStats.STRAIN_CLEARING, d.stampReal, nowReal),
                 STRAIN_HALF_TICKS);
         double lees = BodyMath.decay(d.lees, dG, LEES_AWAKE_HALF_GAME_TICKS);
-        double glycogen = BodyMath.glycogenRefill(d.glycogen, dG, env.food);
+        // part 2c1: while the BAC is above 0, food refills glycogen at the starving rate (§9.3)
+        double drunk = Math.min(dG, BodyAlcohol.drunkTicks(d.alcohol, d.stampGame, nowGame));
+        double glycogen = BodyMath.glycogenRefill(BodyMath.glycogenRefill(d.glycogen, drunk, 0.0), dG - drunk, env.food);
         double fatigue = Math.min(1.0, d.fatigue + BodyMath.awakeFatigue(d.stampGame, Math.max(d.stampGame, nowGame),
                 d.awakeSince) + (borrowDue(d, nowReal) ? d.borrowDebt : 0.0));
-        double cap = cap(d, glycogen, fatigue, nowReal);
-        double half = BodyMath.refillHalf(d.strain, env.steps, env.water, d.fatigue);
+        // part 2c1: the hangover: fatigue reads +0.1 (a floor, never stored) and the reserve refills x0.8 (§9.3)
+        boolean hangover = BodyAlcohol.hangover(d.alcohol, nowGame);
+        double fatigueRead = hangover ? Math.min(1.0, fatigue + HANGOVER_FATIGUE) : fatigue;
+        double cap = cap(d, glycogen, fatigueRead, nowReal);
+        double half = BodyMath.refillHalf(d.strain, env.steps, env.water,
+                hangover ? Math.min(1.0, d.fatigue + HANGOVER_FATIGUE) : d.fatigue);
         double reserve = BodyMath.refill(d.reserve, cap,
-                scaled(d, BodyStats.RESERVE_REFILL, d.stampReal, nowReal), half);
+                scaled(d, BodyStats.RESERVE_REFILL, d.stampReal, nowReal) * (hangover ? HANGOVER_REFILL_SCALE : 1.0),
+                half);
         return new double[] {reserve, adrenaline, strain, glycogen, fatigue, lees};
     }
 
@@ -272,14 +280,18 @@ public final class Body {
         return reach(d, BodyStats.ADRENALINE_FALL, d.stampReal, effective);
     }
 
-    private static BodyView view(ServerPlayer player, BodyData d, double[] v, long now, Env env) {
+    private static BodyView view(ServerPlayer player, BodyData d, double[] v, long now, long game, Env env) {
         boolean crash = d.crashUntil > now;
         double mask = mask(player);
-        double eff = BodyMath.eff(v[0], v[1], mask, crash);
+        // part 2c1 (§9.3): the analgesic mask (max with adrenaline's), the hangover's fatigue floor, the colder cold read
+        double bac = BodyAlcohol.bacAt(d.alcohol, game);
+        boolean hangover = BodyAlcohol.hangover(d.alcohol, game);
+        double eff = BodyAlcohol.analgesic(BodyMath.eff(v[0], v[1], mask, crash), bac);
+        double fatigue = hangover ? Math.min(1.0, v[4] + HANGOVER_FATIGUE) : v[4];
         boolean fight = d.combatUntil > now;
-        byte band = band(eff, v[1], v[4], crash, fight, env.steps, crash && d.tremorUntil > now);
-        return new BodyView(v[0], v[1], v[2], v[3], v[4], v[5], mask, eff, crash, d.crashUntil, fight, env.steps,
-                env.water, band);
+        byte band = band(eff, v[1], fatigue, crash, fight, env.steps, crash && d.tremorUntil > now);
+        return new BodyView(v[0], v[1], v[2], v[3], fatigue, v[5], mask, eff, crash, d.crashUntil, fight,
+                BodyAlcohol.coldSteps(env.steps, bac), env.water, band, bac, hangover);
     }
 
     /** The §6.1 band, first match wins. */
@@ -325,6 +337,9 @@ public final class Body {
         d.stampReal = Math.max(d.stampReal, now);
         d.stampGame = Math.max(d.stampGame, game);
         d.modifiers.prune(d.stampReal);
+        // part 2c1: the alcohol curve re-bases to now and pays the diuresis of what it absorbed (a no-op when sober)
+        // (every write ends in Physiology.afterWrite, which syncs whatever changed)
+        BodyAlcohol.settle(player, d, game, true);
     }
 
     /**
@@ -460,6 +475,10 @@ public final class Body {
      * at the tick it fell; a running crash past its end ends. Posts {@link CrashEvent}s.
      */
     static void crashCheck(ServerPlayer player, BodyData d, long now) {
+        // part 2c1: alcohol's lazy events (vomiting, the hangover's start and end) settle at the same read points
+        if (BodyAlcohol.settle(player, d, gameNow(player), false)) {
+            Physiology.afterWrite(player);
+        }
         if (d.episode.armed()) {
             long due = crashDue(d);
             if (due <= now) {
@@ -557,12 +576,20 @@ public final class Body {
         }
         // step 3: sleep clears fatigue only down to the fatigue floor (a sum stat, 0 with no source)
         long at = d.stampReal == BodyData.UNSET ? Long.MIN_VALUE : d.stampReal;
-        d.fatigue = BodyMath.sleepFatigue(d.fatigue, hours, quality, statAt(d, BodyStats.FATIGUE_FLOOR, at, 0.0));
+        // part 2c1 (§9.3): a night begun with BAC > 0 clears fatigue at x0.7 of the asleep rate; glycogen refills at the
+        // starving rate while the BAC is above 0; then the night passes for the curve and the hangover
+        boolean drunk = d.alcohol.active();
+        long from = d.stampGame != BodyData.UNSET ? d.stampGame : d.alcohol.ethStamp;
+        double drunkTicks = drunk ? Math.min(ticks, BodyAlcohol.drunkTicks(d.alcohol, from, from + shift)) : 0.0;
+        d.fatigue = BodyMath.sleepFatigue(d.fatigue, hours, quality * (drunk ? ALCOHOL_SLEEP_FATIGUE_SCALE : 1.0),
+                statAt(d, BodyStats.FATIGUE_FLOOR, at, 0.0));
         d.lees = BodyMath.sleepLees(d.lees, hours, quality);
         double half = BodyMath.refillHalf(d.strain, env.steps, env.water, d.fatigue);
         d.adrenaline = BodyMath.decay(d.adrenaline, ticks, ADRENALINE_HALF_TICKS);
         d.strain = BodyMath.decay(d.strain, ticks, STRAIN_HALF_TICKS);
-        d.glycogen = BodyMath.glycogenRefill(d.glycogen, ticks, env.food);
+        d.glycogen = BodyMath.glycogenRefill(BodyMath.glycogenRefill(d.glycogen, drunkTicks, 0.0), ticks - drunkTicks,
+                env.food);
+        BodyAlcohol.shiftNight(d.alcohol, shift);
         d.reserve = BodyMath.refill(d.reserve, cap(d, d.glycogen, d.fatigue, at), ticks, half);
         // a running crash passes the night too; an armed episode whose adrenaline fell under the threshold lands at waking
         if (d.crashUntil > 0) {
@@ -618,6 +645,7 @@ public final class Body {
             return;
         }
         d.lastBand = -1;
+        d.lastConsume = -1;
         if (d.stampReal != BodyData.UNSET) {
             long shift = realNow(player) - d.stampReal;
             d.stampReal += shift;
@@ -667,6 +695,16 @@ public final class Body {
         } else if (d.lastBand < 0) {
             d.lastBand = band;
         }
+        // part 2c1: the consumption band, on change only (and once after login or respawn), with its expected end
+        int consume = BodyAlcohol.consumeByte(v.bac(), v.hangover());
+        if (consume != d.lastConsume) {
+            d.lastConsume = consume;
+            d.lastConsumeUntil = BodyAlcohol.bandEnd(d.alcohol, gameNow(player));
+            if (Physiology.syncs(player)) {
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                        new ConsumeBandPayload(player.getId(), (byte) consume, d.lastConsumeUntil));
+            }
+        }
         return v;
     }
 
@@ -690,6 +728,13 @@ public final class Body {
         long trip = maskTripDue(d, now);
         if (trip >= 0) {
             due = Math.min(due, trip);
+        }
+        // part 2c1: alcohol's next change (vomiting, a band crossing, the zero and the hangover's start, its end), game
+        // clock read as server ticks from now
+        long game = gameNow(player);
+        long alcohol = BodyAlcohol.nextDueGame(d.alcohol, game);
+        if (alcohol >= 0) {
+            due = Math.min(due, now + Math.max(0, alcohol - game));
         }
         int band = BodyBand.band(v.band());
         if (band == BodyBand.SURGE && v.adrenaline() > BAND_SURGE) {

@@ -78,9 +78,15 @@ public final class BodyData {
     final ModifierStore modifiers = new ModifierStore();
     /** Step 3: overworld game tick this body was born (first join, each respawn); UNSET = never stamped. */
     long bodyBorn = UNSET;
+    /** Part 2c1: the alcohol curve and the hangover (codec key {@code alcohol}; BODY scope, reset at death). */
+    final AlcoholState alcohol = new AlcoholState();
 
     /** Not saved: the last band byte sent, -1 = none yet. */
     int lastBand = -1;
+    /** Not saved: the last consumption band byte sent (part 2c1), -1 = none yet. */
+    int lastConsume = -1;
+    /** Not saved: the game tick the last sent consumption band was expected to end, -1 = unknown. */
+    long lastConsumeUntil = -1;
     /** Not saved: the bed position written at bed (Sleep Quality reads it at waking), null = none. */
     BlockPos bedPos;
 
@@ -203,10 +209,12 @@ public final class BodyData {
     public static final Codec<BodyData> CODEC = RecordCodecBuilder.create(i -> i.group(
             CORE.forGetter(d -> d),
             ModifierStore.CODEC.lenientOptionalFieldOf("modifiers", new ModifierStore()).forGetter(d -> d.modifiers),
-            Codec.LONG.optionalFieldOf("body_born", UNSET).forGetter(d -> d.bodyBorn)
-    ).apply(i, (d, modifiers, born) -> {
+            Codec.LONG.optionalFieldOf("body_born", UNSET).forGetter(d -> d.bodyBorn),
+            AlcoholState.CODEC.lenientOptionalFieldOf("alcohol", new AlcoholState()).forGetter(d -> d.alcohol)
+    ).apply(i, (d, modifiers, born, alcohol) -> {
         d.modifiers.copyFrom(modifiers);
         d.bodyBorn = born;
+        d.alcohol.copyFrom(alcohol);
         return d;
     }));
 
@@ -274,7 +282,10 @@ public final class BodyData {
         borrowUntil = from.borrowUntil;
         modifiers.copyFrom(from.modifiers);
         bodyBorn = from.bodyBorn;
+        alcohol.copyFrom(from.alcohol);
         lastBand = -1;
+        lastConsume = -1;
+        lastConsumeUntil = -1;
         bedPos = null;
     }
 }

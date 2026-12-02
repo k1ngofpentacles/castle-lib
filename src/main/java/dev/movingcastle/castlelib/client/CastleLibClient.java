@@ -62,6 +62,7 @@ public final class CastleLibClient {
         public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
             ConstructEntities.clearCaches();
             dev.movingcastle.castlelib.physiology.BodyBand.clear();
+            dev.movingcastle.castlelib.physiology.ConsumeBand.clear();
         }
     }
 }

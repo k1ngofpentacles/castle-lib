@@ -195,6 +195,72 @@ public final class PhysiologyTuning {
     /** The threat read runs every this many ticks while a fight is on (§5.2 rule 9: 2 Hz). */
     public static final int THREAT_READ_TICKS = 10;
 
+    // ---- alcohol (§9.3; part 2c1). Game clock: 1000 game ticks a game hour, 24000 a game day ----
+    /** PROVISIONAL(physiology-consumption-body-mass): the one player body, grams (§9.3: 70 kg). */
+    public static final double ALCOHOL_BODY_G = 70_000.0;
+    /** PROVISIONAL(physiology-consumption-widmark-r): Widmark's r (§9.3: 0.62, the men's and women's midpoint). */
+    public static final double ALCOHOL_WIDMARK_R = 0.62;
+    /**
+     * PROVISIONAL(physiology-consumption-absorption): absorption half-time, game ticks (lane pick: 150 = 9 game minutes,
+     * fasted; with zero-order elimination the peak time grows with the dose: one drink peaks at about 30 min, three at
+     * about 45 min, five at about 50 min, inside §9.3's 30-60 min fasted band).
+     */
+    public static final double ALCOHOL_ABS_HALF_GAME_TICKS = 150.0;
+    /** PROVISIONAL(physiology-consumption-fed-saturation): vanilla saturation at or over this at drinking is "high" (lane pick). */
+    public static final double ALCOHOL_FED_SATURATION = 10.0;
+    /** PROVISIONAL(physiology-consumption-fed-half): the absorption half-time x this when fed (§9.3: doubled). */
+    public static final double ALCOHOL_FED_HALF_SCALE = 2.0;
+    /** PROVISIONAL(physiology-consumption-elimination): zero-order elimination, g/dL per game tick (§9.3: 0.015 per game hour). */
+    public static final double ALCOHOL_ELIM_PER_GAME_TICK = 0.015 / 1000.0;
+    /** PROVISIONAL(physiology-consumption-band-1): analgesic mask and the colder cold read (§9.3: 0.02). */
+    public static final double BAC_BAND_ANALGESIC = 0.02;
+    /** PROVISIONAL(physiology-consumption-band-2): block and bash window x0.9 (§9.3: 0.05). */
+    public static final double BAC_BAND_JUDGMENT = 0.05;
+    /** PROVISIONAL(physiology-consumption-band-3): dodge i-frames and swing damage (§9.3: 0.08). */
+    public static final double BAC_BAND_COORDINATION = 0.08;
+    /** PROVISIONAL(physiology-consumption-band-4): vomiting possible (§9.3: 0.15). */
+    public static final double BAC_BAND_BALANCE = 0.15;
+    /** PROVISIONAL(physiology-consumption-refuse): a drink whose peak would pass this is refused (§9.3: 0.25). */
+    public static final double BAC_REFUSE = 0.25;
+    /** PROVISIONAL(physiology-consumption-analgesic): penalties read max(reserve, this) at band 1 (§9.3: 0.15). */
+    public static final double ALCOHOL_ANALGESIC_FLOOR = 0.15;
+    /** PROVISIONAL(physiology-consumption-window): block and bash window x this at band 2 (§9.3: 0.9). */
+    public static final double ALCOHOL_WINDOW_SCALE = 0.9;
+    /** PROVISIONAL(physiology-consumption-iframes): dodge i-frames x this at band 3 (§9.3: 0.85). */
+    public static final double ALCOHOL_IFRAME_SCALE = 0.85;
+    /** PROVISIONAL(physiology-consumption-swing): swing damage x this at band 3 (§9.3: 0.95). */
+    public static final double ALCOHOL_SWING_SCALE = 0.95;
+    /** PROVISIONAL(physiology-consumption-vomit-rise): vomiting when the BAC rose this inside {@link #ALCOHOL_VOMIT_WINDOW_GAME_TICKS} (§9.3: 0.10). */
+    public static final double ALCOHOL_VOMIT_RISE = 0.10;
+    /** PROVISIONAL(physiology-consumption-vomit-window): the rise window, game ticks (§9.3: a game hour). */
+    public static final long ALCOHOL_VOMIT_WINDOW_GAME_TICKS = 1000;
+    /** PROVISIONAL(physiology-consumption-vomit-food): food points lost (§9.3: 2). */
+    public static final int ALCOHOL_VOMIT_FOOD = 2;
+    /** PROVISIONAL(physiology-consumption-vomit-water): Homeostatic water points lost (§9.3: 1). */
+    public static final double ALCOHOL_VOMIT_WATER_POINTS = 1.0;
+    /** PROVISIONAL(physiology-consumption-diuresis): urine per gram of ethanol, mL (§9.3: 10). */
+    public static final double DIURESIS_ML_PER_G = 10.0;
+    /** PROVISIONAL(physiology-consumption-water-point): mL per Homeostatic water point (§9.3: 0.42 L). */
+    public static final double WATER_POINT_ML = 420.0;
+    /** Homeostatic's exhaustion per water point ({@code WaterInfo.update}: 4.0; scout 2c §1). */
+    public static final double WATER_EXHAUSTION_PER_POINT = 4.0;
+    /** PROVISIONAL(physiology-consumption-diuresis-dry): diuresis is skipped while water is under this (§9.3: a quarter). */
+    public static final double DIURESIS_DRY_WATER = 0.25;
+    /** PROVISIONAL(physiology-consumption-hangover-peak): a peak at or over this leaves a hangover (§9.3: 0.05). */
+    public static final double HANGOVER_MIN_PEAK = 0.05;
+    /** PROVISIONAL(physiology-consumption-hangover-length): the hangover lasts peak / this game days (§9.3: 0.15). */
+    public static final double HANGOVER_PEAK_PER_DAY = 0.15;
+    /** PROVISIONAL(physiology-consumption-hangover-max): at most this many game days (§9.3: 1). */
+    public static final double HANGOVER_MAX_DAYS = 1.0;
+    /** Game ticks in a game day. */
+    public static final long GAME_DAY_TICKS = 24000;
+    /** PROVISIONAL(physiology-consumption-hangover-refill): reserve refill x this during a hangover (§9.3: 0.8). */
+    public static final double HANGOVER_REFILL_SCALE = 0.8;
+    /** PROVISIONAL(physiology-consumption-hangover-fatigue): fatigue reads + this during a hangover (§9.3: 0.1, a floor). */
+    public static final double HANGOVER_FATIGUE = 0.1;
+    /** PROVISIONAL(physiology-consumption-sleep): a night begun with BAC > 0 clears fatigue at x this (§9.3: 0.7). */
+    public static final double ALCOHOL_SLEEP_FATIGUE_SCALE = 0.7;
+
     // ---- the due queue (§3.4, mechanical) ----
     /** The due queue is polled once a second while it holds a player. */
     public static final int POLL_TICKS = 20;

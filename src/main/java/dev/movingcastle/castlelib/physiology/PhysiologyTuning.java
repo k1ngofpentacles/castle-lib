@@ -261,6 +261,56 @@ public final class PhysiologyTuning {
     /** PROVISIONAL(physiology-consumption-sleep): a night begun with BAC > 0 clears fatigue at x this (§9.3: 0.7). */
     public static final double ALCOHOL_SLEEP_FATIGUE_SCALE = 0.7;
 
+    // ---- blood (§9.4, part 2c2) ----
+    /** PROVISIONAL(physiology-consumption-blood-food): mL of swallowed blood worth one food point (§9.4: a 150 mL glass = 1). */
+    public static final double BLOOD_ML_PER_FOOD = 150.0;
+    /** PROVISIONAL(physiology-consumption-blood-saturation): saturation per {@link #BLOOD_ML_PER_FOOD} mL (§9.4: 0.3). */
+    public static final double BLOOD_SATURATION_PER_FOOD = 0.3;
+    /** PROVISIONAL(physiology-consumption-blood-gastric-half): the gut load's gastric half-time, game ticks (§9.4: one game hour). */
+    public static final double BLOOD_GUT_HALF_GAME_TICKS = 1000.0;
+    /** PROVISIONAL(physiology-consumption-blood-nausea-ml): the gut load past which the stomach turns, mL (§9.4: 300). */
+    public static final double BLOOD_NAUSEA_ML = 300.0;
+    /** PROVISIONAL(physiology-consumption-blood-nausea-ticks): vanilla Nausea length past the line (§9.4: 10 s). */
+    public static final int BLOOD_NAUSEA_TICKS = 200;
+    /** PROVISIONAL(physiology-consumption-blood-vomit): chance to vomit past the line (§9.4: 50 %). */
+    public static final double BLOOD_VOMIT_CHANCE = 0.5;
+    /** PROVISIONAL(physiology-consumption-blood-vomit-food): food points a vomit loses (§9.4: 2). */
+    public static final int BLOOD_VOMIT_FOOD = 2;
+    /** PROVISIONAL(physiology-consumption-blood-vomit-water): water points a vomit loses (§9.4: 1). */
+    public static final double BLOOD_VOMIT_WATER_POINTS = 1.0;
+
+    // ---- infection from raw blood (§9.4.1, part 2c2) ----
+    /** PROVISIONAL(physiology-infection-onset-min): earliest onset after the drink, game ticks (§9.4.1: 12 game hours). */
+    public static final long INFECTION_ONSET_MIN_GAME_TICKS = 12_000;
+    /** PROVISIONAL(physiology-infection-onset-max): latest onset after the drink, game ticks (§9.4.1: 96 game hours). */
+    public static final long INFECTION_ONSET_MAX_GAME_TICKS = 96_000;
+    /** PROVISIONAL(physiology-infection-length-min): shortest illness, game ticks (§9.4.1: 4 game days). */
+    public static final long INFECTION_LENGTH_MIN_GAME_TICKS = 4 * 24_000;
+    /** PROVISIONAL(physiology-infection-length-max): longest illness, game ticks (§9.4.1: 7 game days). */
+    public static final long INFECTION_LENGTH_MAX_GAME_TICKS = 7 * 24_000;
+    /** PROVISIONAL(physiology-infection-immunity): no second roll for this long after recovery or a cure (§9.4.1: 3 game days). */
+    public static final long INFECTION_IMMUNE_GAME_TICKS = 3 * 24_000;
+    /** PROVISIONAL(physiology-infection-drain): diarrhoea, water points per game hour of illness (§9.4.1: 0.25). */
+    public static final double INFECTION_DRAIN_POINTS_PER_HOUR = 0.25;
+    /** Mechanical: the drain is paid in batches of at least this many game ticks of illness (one write per batch, not per read). */
+    public static final long INFECTION_DRAIN_BATCH_GAME_TICKS = 100;
+    /** PROVISIONAL(physiology-infection-fever-floor): fatigue reads + this while ill (§9.4.1: 0.15, a floor like the hangover's). */
+    public static final double INFECTION_FEVER_FATIGUE = 0.15;
+    /** PROVISIONAL(physiology-infection-refill): reserve refill x this while ill (§9.4.1: 0.7). */
+    public static final double INFECTION_REFILL_SCALE = 0.7;
+    /** PROVISIONAL(physiology-infection-cramps-per-day): seeded cramp bouts per game day (§9.4.1: two). */
+    public static final int INFECTION_CRAMPS_PER_DAY = 2;
+    /** PROVISIONAL(physiology-infection-cramp-window): a bout fires at a read within this many game ticks of its time (§9.4.1: a game hour). */
+    public static final long INFECTION_CRAMP_WINDOW_GAME_TICKS = 1000;
+    /** PROVISIONAL(physiology-infection-cramp-nausea): vanilla Nausea length of a cramp bout (§9.4.1: 6 s). */
+    public static final int INFECTION_CRAMP_NAUSEA_TICKS = 120;
+    /** PROVISIONAL(physiology-infection-cramp-vomit): chance a cramp bout vomits (§9.4.1: 25 %). */
+    public static final double INFECTION_CRAMP_VOMIT_CHANCE = 0.25;
+    /** PROVISIONAL(physiology-infection-food): food exhaustion x this while ill (§9.4.1: 1.2). */
+    public static final double INFECTION_FOOD_EXHAUSTION_SCALE = 1.2;
+    /** PROVISIONAL(physiology-infection-sleep): game ticks the illness's end moves earlier per game tick slept while ill (§9.4.1: 0.5 h an hour). */
+    public static final double INFECTION_SLEEP_SHORTEN = 0.5;
+
     // ---- the due queue (§3.4, mechanical) ----
     /** The due queue is polled once a second while it holds a player. */
     public static final int POLL_TICKS = 20;

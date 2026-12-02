@@ -18,6 +18,7 @@ import com.google.gson.JsonObject;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.physiology.BodyRestore;
 import dev.movingcastle.castlelib.physiology.Physiology;
+import dev.movingcastle.castlelib.physiology.consume.ConditionalRows;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -287,6 +288,13 @@ public final class Restoratives {
                 }
                 case "lees_load" -> into.add(new RestoreVerb.LeesLoad(nonNegative(o, "amount")));
                 case "fatigue" -> into.add(new RestoreVerb.Fatigue(nonNegative(o, "amount")));
+                case "soothe_infection" -> {
+                    double days = nonNegative(o, "days");
+                    if (!(days > 0)) {
+                        return "soothe_infection: days must be positive";
+                    }
+                    into.add(new RestoreVerb.SootheInfection(days));
+                }
                 default -> {
                     return "unknown verb " + verb;
                 }
@@ -313,7 +321,16 @@ public final class Restoratives {
         @Override
         protected void apply(Map<ResourceLocation, JsonElement> map, ResourceManager rm, ProfilerFiller profiler) {
             Collected c = new Collected();
-            map.keySet().stream().sorted().forEach(file -> parseFile(map.get(file), file, c));
+            var ops = makeConditionalOps();
+            map.keySet().stream().sorted().forEach(file -> {
+                // part 2c2: a file conditioned on an absent mod loads no rows and warns nothing
+                ConditionalRows.Result r = ConditionalRows.rows(map.get(file), ops);
+                if (r.problem() != null) {
+                    c.warn(file, r.problem());
+                } else if (r.rows() != null) {
+                    parseFile(r.rows(), file, c);
+                }
+            });
             byItem = new IdentityHashMap<>(c.items);
             byEffect = new IdentityHashMap<>(c.effects);
             byId = Map.copyOf(c.ids);

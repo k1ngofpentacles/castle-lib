@@ -11,6 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class ConsumeBand {
     public static final int HANGOVER = BodyAlcohol.HANGOVER_BIT;
+    /** Bit 4: the gut infection of §9.4.1 is in its illness (part 2c2). */
+    public static final int ILL = BodyBlood.ILL_BIT;
 
     private record Entry(byte band, long until) {
     }
@@ -30,6 +32,10 @@ public final class ConsumeBand {
 
     public static boolean hangover(byte b) {
         return (b & HANGOVER) != 0;
+    }
+
+    public static boolean ill(byte b) {
+        return (b & ILL) != 0;
     }
 
     /** Client: the local player's byte (0 until the server says otherwise). */

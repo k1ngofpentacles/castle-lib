@@ -39,6 +39,8 @@ public final class ElectrumContent {
         modBus.addListener(ElectrumContent::onTabs);
         // lq-21: the Otherside silver ores ride the content init, so CastleLib.java stays untouched.
         SilverOreContent.init(modBus);
+        // part 2c2: the Purge Draught rides the same init
+        PhysicContent.init(modBus);
     }
 
     private static void onTabs(BuildCreativeModeTabContentsEvent event) {

@@ -256,12 +256,14 @@ public final class Body {
                 d.awakeSince) + (borrowDue(d, nowReal) ? d.borrowDebt : 0.0));
         // part 2c1: the hangover: fatigue reads +0.1 (a floor, never stored) and the reserve refills x0.8 (§9.3)
         boolean hangover = BodyAlcohol.hangover(d.alcohol, nowGame);
-        double fatigueRead = hangover ? Math.min(1.0, fatigue + HANGOVER_FATIGUE) : fatigue;
+        // part 2c2: while ill, the fever reads +0.15 fatigue (unless Rosehip soothes it) and the reserve refills x0.7 (§9.4.1)
+        double floor = (hangover ? HANGOVER_FATIGUE : 0.0) + BodyBlood.feverFatigue(d.infection, nowGame);
+        double fatigueRead = Math.min(1.0, fatigue + floor);
         double cap = cap(d, glycogen, fatigueRead, nowReal);
-        double half = BodyMath.refillHalf(d.strain, env.steps, env.water,
-                hangover ? Math.min(1.0, d.fatigue + HANGOVER_FATIGUE) : d.fatigue);
+        double half = BodyMath.refillHalf(d.strain, env.steps, env.water, Math.min(1.0, d.fatigue + floor));
         double reserve = BodyMath.refill(d.reserve, cap,
-                scaled(d, BodyStats.RESERVE_REFILL, d.stampReal, nowReal) * (hangover ? HANGOVER_REFILL_SCALE : 1.0),
+                scaled(d, BodyStats.RESERVE_REFILL, d.stampReal, nowReal) * (hangover ? HANGOVER_REFILL_SCALE : 1.0)
+                        * BodyBlood.refillScale(d.infection, nowGame),
                 half);
         return new double[] {reserve, adrenaline, strain, glycogen, fatigue, lees};
     }
@@ -287,11 +289,13 @@ public final class Body {
         double bac = BodyAlcohol.bacAt(d.alcohol, game);
         boolean hangover = BodyAlcohol.hangover(d.alcohol, game);
         double eff = BodyAlcohol.analgesic(BodyMath.eff(v[0], v[1], mask, crash), bac);
-        double fatigue = hangover ? Math.min(1.0, v[4] + HANGOVER_FATIGUE) : v[4];
+        // part 2c2 (§9.4.1): the fever's floor adds to the hangover's
+        double floor = (hangover ? HANGOVER_FATIGUE : 0.0) + BodyBlood.feverFatigue(d.infection, game);
+        double fatigue = floor > 0 ? Math.min(1.0, v[4] + floor) : v[4];
         boolean fight = d.combatUntil > now;
         byte band = band(eff, v[1], fatigue, crash, fight, env.steps, crash && d.tremorUntil > now);
         return new BodyView(v[0], v[1], v[2], v[3], fatigue, v[5], mask, eff, crash, d.crashUntil, fight,
-                BodyAlcohol.coldSteps(env.steps, bac), env.water, band, bac, hangover);
+                BodyAlcohol.coldSteps(env.steps, bac), env.water, band, bac, hangover, d.infection.illAt(game));
     }
 
     /** The §6.1 band, first match wins. */
@@ -479,6 +483,10 @@ public final class Body {
         if (BodyAlcohol.settle(player, d, gameNow(player), false)) {
             Physiology.afterWrite(player);
         }
+        // part 2c2: the infection's drain, cramp bouts and recovery settle at the same read points (§9.4.1)
+        if (BodyBlood.settle(player, d, gameNow(player))) {
+            Physiology.afterWrite(player);
+        }
         if (d.episode.armed()) {
             long due = crashDue(d);
             if (due <= now) {
@@ -590,6 +598,9 @@ public final class Body {
         d.glycogen = BodyMath.glycogenRefill(BodyMath.glycogenRefill(d.glycogen, drunkTicks, 0.0), ticks - drunkTicks,
                 env.food);
         BodyAlcohol.shiftNight(d.alcohol, shift);
+        // part 2c2 (§9.4.1): a night while ill moves the illness's end 0.5 h earlier per hour slept; the night passes for
+        // the infection's stamps and the blood gut load
+        BodyBlood.shiftNight(d, shift);
         d.reserve = BodyMath.refill(d.reserve, cap(d, d.glycogen, d.fatigue, at), ticks, half);
         // a running crash passes the night too; an armed episode whose adrenaline fell under the threshold lands at waking
         if (d.crashUntil > 0) {
@@ -696,10 +707,14 @@ public final class Body {
             d.lastBand = band;
         }
         // part 2c1: the consumption band, on change only (and once after login or respawn), with its expected end
-        int consume = BodyAlcohol.consumeByte(v.bac(), v.hangover());
+        // part 2c2: bit 4 the illness (§9.4.1); the expected end is the earliest of the alcohol band's and the illness's
+        int consume = BodyAlcohol.consumeByte(v.bac(), v.hangover()) | (v.ill() ? BodyBlood.ILL_BIT : 0);
         if (consume != d.lastConsume) {
             d.lastConsume = consume;
-            d.lastConsumeUntil = BodyAlcohol.bandEnd(d.alcohol, gameNow(player));
+            long game = gameNow(player);
+            long alcoholEnd = BodyAlcohol.bandEnd(d.alcohol, game);
+            long illEnd = BodyBlood.illEnd(d.infection, game);
+            d.lastConsumeUntil = alcoholEnd < 0 ? illEnd : illEnd < 0 ? alcoholEnd : Math.min(alcoholEnd, illEnd);
             if (Physiology.syncs(player)) {
                 PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
                         new ConsumeBandPayload(player.getId(), (byte) consume, d.lastConsumeUntil));
@@ -735,6 +750,11 @@ public final class Body {
         long alcohol = BodyAlcohol.nextDueGame(d.alcohol, game);
         if (alcohol >= 0) {
             due = Math.min(due, now + Math.max(0, alcohol - game));
+        }
+        // part 2c2: the infection's onset and end only (§9.4.1: nothing else ticks)
+        long infection = BodyBlood.nextDueGame(d.infection, game);
+        if (infection >= 0) {
+            due = Math.min(due, now + Math.max(0, infection - game));
         }
         int band = BodyBand.band(v.band());
         if (band == BodyBand.SURGE && v.adrenaline() > BAND_SURGE) {

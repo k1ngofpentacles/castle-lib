@@ -80,6 +80,10 @@ public final class BodyData {
     long bodyBorn = UNSET;
     /** Part 2c1: the alcohol curve and the hangover (codec key {@code alcohol}; BODY scope, reset at death). */
     final AlcoholState alcohol = new AlcoholState();
+    /** Part 2c2: swallowed blood (codec key {@code blood}; BODY scope, reset at death). */
+    final BloodState blood = new BloodState();
+    /** Part 2c2: the gut infection and its immunity (codec key {@code infection}; BODY scope, reset at death). */
+    final InfectionState infection = new InfectionState();
 
     /** Not saved: the last band byte sent, -1 = none yet. */
     int lastBand = -1;
@@ -210,11 +214,15 @@ public final class BodyData {
             CORE.forGetter(d -> d),
             ModifierStore.CODEC.lenientOptionalFieldOf("modifiers", new ModifierStore()).forGetter(d -> d.modifiers),
             Codec.LONG.optionalFieldOf("body_born", UNSET).forGetter(d -> d.bodyBorn),
-            AlcoholState.CODEC.lenientOptionalFieldOf("alcohol", new AlcoholState()).forGetter(d -> d.alcohol)
-    ).apply(i, (d, modifiers, born, alcohol) -> {
+            AlcoholState.CODEC.lenientOptionalFieldOf("alcohol", new AlcoholState()).forGetter(d -> d.alcohol),
+            BloodState.CODEC.lenientOptionalFieldOf("blood", new BloodState()).forGetter(d -> d.blood),
+            InfectionState.CODEC.lenientOptionalFieldOf("infection", new InfectionState()).forGetter(d -> d.infection)
+    ).apply(i, (d, modifiers, born, alcohol, blood, infection) -> {
         d.modifiers.copyFrom(modifiers);
         d.bodyBorn = born;
         d.alcohol.copyFrom(alcohol);
+        d.blood.copyFrom(blood);
+        d.infection.copyFrom(infection);
         return d;
     }));
 
@@ -283,6 +291,8 @@ public final class BodyData {
         modifiers.copyFrom(from.modifiers);
         bodyBorn = from.bodyBorn;
         alcohol.copyFrom(from.alcohol);
+        blood.copyFrom(from.blood);
+        infection.copyFrom(from.infection);
         lastBand = -1;
         lastConsume = -1;
         lastConsumeUntil = -1;

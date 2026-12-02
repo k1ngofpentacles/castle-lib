@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.movingcastle.castlelib.mixin.combat",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["PlayerDisableShieldMixin"],
+  "mixins": ["PlayerDisableShieldMixin", "PlayerFoodExhaustionMixin"],
   "injectors": { "defaultRequire": 0 }
 }

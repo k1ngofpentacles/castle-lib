@@ -1,0 +1,35 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "witchery"
+    }
+  ],
+  "type": "witchery:cauldron_brewing",
+  "altarPower": 0,
+  "dimensionKey": [
+    ""
+  ],
+  "inputItems": [
+    {
+      "color": -10197986,
+      "itemStack": {
+        "count": 1,
+        "id": "witchery:mandrake_root"
+      },
+      "order": 0
+    },
+    {
+      "color": -9741778,
+      "itemStack": {
+        "count": 1,
+        "id": "witchery:wormwood"
+      },
+      "order": 1
+    }
+  ],
+  "outputItem": {
+    "count": 1,
+    "id": "castlelib:purge_draught"
+  }
+}

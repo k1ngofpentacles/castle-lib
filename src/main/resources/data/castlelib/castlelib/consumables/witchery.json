@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "witchery"
+    }
+  ],
+  "rows": [
+    {
+      "item": "witchery:wine_glass",
+      "magic_kind": "none",
+      "blood_ml": 150,
+      "infection_chance": 0.06
+    },
+    {
+      "item": "witchery:bottle_of_blood",
+      "magic_kind": "none",
+      "blood_ml": 250,
+      "infection_chance": 0.1
+    }
+  ]
+}

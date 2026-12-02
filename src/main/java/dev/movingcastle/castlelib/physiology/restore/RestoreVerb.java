@@ -47,4 +47,12 @@ public sealed interface RestoreVerb {
     /** {@code fatigue {amount}}: fatigue + amount (cap 1), in full. */
     record Fatigue(double amount) implements RestoreVerb {
     }
+
+    /**
+     * {@code soothe_infection {days}} (part 2c2, §9.4.1 table): while the gut infection is in its illness, its cramp bouts
+     * and its fever floor stop for {@code days} game days (the drain and the slower refill stay; the course is unchanged).
+     * Nothing while well. Length, not magnitude: efficacy only gates it (above 0).
+     */
+    record SootheInfection(double days) implements RestoreVerb {
+    }
 }

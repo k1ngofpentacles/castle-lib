@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2 (2026-12-01, Homeostatic armour)
+Nothing below has been checked in game yet.
+
+- Homeostatic data: per-material armour insulation for the pack's sets (fur, robe, leather, metal) with a provisional evaporation field, and #homeostatic:waterproof_armor gains the Create diving helmets and boots.
+
 ## 0.7.1 (2026-12-01, Homeostatic on ships)
 Nothing below has been checked in game yet.
 

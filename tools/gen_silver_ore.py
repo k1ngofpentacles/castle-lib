@@ -19,7 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.normpath(os.path.join(HERE, "..", "src", "main", "resources"))
 M = "castlelib"
 DD = "deeperdarker"
-DD_LOADED = [{"type": "neoforge:mod_loaded", "modid": DD}]
+FEATURE = {"type": f"{M}:feature", "feature": "silver_ores"}  # split S1b: a dependent opted in
+DD_LOADED = [{"type": "neoforge:mod_loaded", "modid": DD}, FEATURE]
 
 # stone name -> (block id path, base texture, lang name, ore target)
 ORES = {
@@ -61,7 +62,13 @@ def tag(rel, values):
     if os.path.exists(path):
         with open(path) as f:
             old = json.load(f).get("values", [])
-    write(rel, {"replace": False, "values": old + [v for v in values if v not in old]})
+    def key(e):
+        return e["id"] if isinstance(e, dict) else e
+    # split S1b: our ids are optional entries (the blocks may not be registered); #tag refs stay strings
+    new = [v if v.startswith("#") else {"id": v, "required": False} for v in values]
+    old = [e if isinstance(e, dict) or e.startswith("#") else {"id": e, "required": False} for e in old]
+    have = {key(e) for e in old}
+    write(rel, {"replace": False, "values": old + [e for e in new if key(e) not in have]})
 
 
 def cube_faces(tex):
@@ -108,7 +115,7 @@ for stone, (name, base, title, target) in ORES.items():
         }],
         "random_sequence": f"{M}:blocks/{name}",
         # raw silver is The Silver Age's item: without it the table would not parse
-        "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "thesilverage"}],
+        "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "thesilverage"}, FEATURE],
     })
 
     # worldgen
@@ -157,7 +164,8 @@ with open(ap) as f:
     data = json.load(f)
 ore_aspects = data["values"]["#c:ores/silver"]
 for bid in ids:
-    data["values"][bid] = [dict(e) for e in ore_aspects]
+    # split S1b: per-entry condition (data map entry object form)
+    data["values"][bid] = {"neoforge:conditions": [FEATURE], "value": [dict(e) for e in ore_aspects]}
 with open(ap, "w", newline="\n") as f:
     json.dump(data, f, indent=2)
     f.write("\n")

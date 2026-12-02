@@ -22,7 +22,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
  * on death, logout, dimension change, leaving the level and server stop. Every listener returns at once while no window
  * is open anywhere.
  */
-@EventBusSubscriber(modid = CastleLib.MODID)
+// Split S1b: registered on the game bus by CastleLibFeatures only when COMBAT_WINDOWS is enabled.
 public final class CombatWindows {
     public static final ResourceLocation BASH = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "bash");
     public static final ResourceLocation DODGE = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "dodge");

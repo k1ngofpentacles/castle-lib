@@ -42,6 +42,21 @@ versionRange = "[2.12.1,)"
 ordering = "AFTER"
 side = "BOTH"
 
+# Shared helpers `shared.botania` and `shared.neovitae` load only when these mods are present (ports guard the calls).
+[[dependencies.castlelib]]
+modId = "botania"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.castlelib]]
+modId = "neovitae"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"
+
 # Creature cells in research constructs (client only; the parser in construct/ is common code).
 [[mixins]]
 config = "castlelib.client.mixins.json"

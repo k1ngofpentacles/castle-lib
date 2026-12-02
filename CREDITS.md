@@ -12,6 +12,12 @@
   portal crossing (`portal/` package) is adapted from it. Changes by k1ngofpentacles: repackaged, renamed ids
   (`castlelib:portal/<path>`) and commands (`/castlelib portals`), compat for absent mods removed, subscribers registered
   from a guard.
+- **Gadomancy** port (LGPL-3.0-or-later; original Gadomancy by Makeo and the Gadomancy team; never monetised): `shared/claw/ClawTarget`,
+  `ClawTargets` (one change: the claw owner comes from a registered lookup) and `shared/aspect/AddonAspectPacks` (adapted: caller's mod id, any-of check).
+  Those files stay LGPL-3.0-or-later; their headers say so.
+- **Forbidden Magic: Reforged port** (MIT port code by Tanjiro and k1ngofpentacles; original Forbidden Magic by SpitefulFox, WTFPL):
+  `shared/neovitae/NvLp` (unchanged) and the Forbidden Magic half of `shared/botania/BotaniaMana`.
+- **Thaumic Concilium port** (MIT port code by k1ngofpentacles; original by ilya3point999k, WTFPL/CC0): the Concilium half of `shared/botania/BotaniaMana`.
 - Code: k1ngofpentacles (MIT). The background maths was first written by the same author for the Gadomancy port and is
   relicensed here under MIT.
 - Homeostatic (MIT, Wendall Cada): drink, fluid, biome-category and cave-tag data in Homeostatic's formats; the optional climate bridge calls our fork (forks/homeostatic, branch castle).

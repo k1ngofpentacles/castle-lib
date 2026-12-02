@@ -1,6 +1,8 @@
 package dev.movingcastle.castlelib.mixin.combat;
 
 import dev.movingcastle.castlelib.combat.window.PerfectBlock;
+import dev.movingcastle.castlelib.feature.CastleLibFeatures;
+import dev.movingcastle.castlelib.feature.Feature;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,6 +20,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerDisableShieldMixin {
     @Inject(method = "disableShield()V", at = @At("HEAD"), cancellable = true)
     private void castlelib$keepShieldOnPerfectBlock(CallbackInfo ci) {
+        if (!CastleLibFeatures.enabled(Feature.COMBAT_WINDOWS)) {
+            return;
+        }
         if (PerfectBlock.consumeShieldKept((Player) (Object) this)) {
             ci.cancel();
         }
@@ -25,6 +30,9 @@ public abstract class PlayerDisableShieldMixin {
 
     @Inject(method = "blockUsingShield(Lnet/minecraft/world/entity/LivingEntity;)V", at = @At("RETURN"))
     private void castlelib$clearShieldKept(LivingEntity attacker, CallbackInfo ci) {
+        if (!CastleLibFeatures.enabled(Feature.COMBAT_WINDOWS)) {
+            return;
+        }
         PerfectBlock.clearShieldKept();
     }
 }

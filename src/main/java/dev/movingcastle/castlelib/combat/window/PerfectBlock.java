@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
  * {@link PerfectBlockEvent} is posted. Nothing else changes: the block is vanilla's, the attacker is not touched, and the
  * defender's poise is untouched because part 2 ({@code Poise.onDamagePost}) already skips a fully blocked hit.
  */
-@EventBusSubscriber(modid = CastleLib.MODID)
+// Split S1b: registered on the game bus by CastleLibFeatures only when COMBAT_WINDOWS is enabled.
 public final class PerfectBlock {
     public static final ResourceLocation KIND = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "perfect_block");
     /** Perfect-block window before scaling, counted from the first tick the shield can block (GUESS, design section 2; Epic Fight uses 8). */

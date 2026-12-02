@@ -1,4 +1,10 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "castlelib:feature",
+      "feature": "electrum"
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [

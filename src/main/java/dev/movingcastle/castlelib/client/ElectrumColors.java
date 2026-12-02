@@ -21,7 +21,7 @@ public final class ElectrumColors {
 
     @SubscribeEvent
     public static void items(RegisterColorHandlersEvent.Item event) {
-        if (SPRITES_LOOK) {
+        if (SPRITES_LOOK || !dev.movingcastle.castlelib.feature.CastleLibFeatures.enabled(dev.movingcastle.castlelib.feature.Feature.ELECTRUM)) {
             return;
         }
         event.register((stack, index) -> index == 0 ? TINT : -1,
@@ -30,7 +30,7 @@ public final class ElectrumColors {
 
     @SubscribeEvent
     public static void blocks(RegisterColorHandlersEvent.Block event) {
-        if (SPRITES_LOOK) {
+        if (SPRITES_LOOK || !dev.movingcastle.castlelib.feature.CastleLibFeatures.enabled(dev.movingcastle.castlelib.feature.Feature.ELECTRUM)) {
             return;
         }
         event.register((state, level, pos, index) -> index == 0 ? TINT : -1, ElectrumContent.BLOCK.get());

@@ -1,0 +1,7 @@
+{
+  "items": ["#c:tools/melee_weapon"],
+  "priority": -10,
+  "damage": 1.0,
+  "windows": {"perfect_block_ticks": 5},
+  "kind": "melee"
+}

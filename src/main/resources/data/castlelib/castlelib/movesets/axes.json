@@ -1,0 +1,8 @@
+{
+  "items": ["#minecraft:axes"],
+  "priority": 0,
+  "damage": 1.1,
+  "poise_damage": 15.0,
+  "windows": {"perfect_block_ticks": 4},
+  "kind": "axe"
+}

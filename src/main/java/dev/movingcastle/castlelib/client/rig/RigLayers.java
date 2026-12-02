@@ -161,7 +161,7 @@ public final class RigLayers {
     public static void writeHinges(RigHingeTable table, int p, ModelPart part, float[] scratch) {
         table.hinges(p, scratch);
         RigPart rp = (RigPart) (Object) part;
-        for (int h = 0; h < RigHingeTable.MAX_HINGES; h++) {
+        for (int h = 0; h < RigHingeTable.BASE_HINGES; h++) {
             rp.castlelib$setHinge(h, scratch[h * 3], scratch[h * 3 + 1], scratch[h * 3 + 2]);
         }
     }

@@ -27,7 +27,11 @@ public abstract class ModelPartRigMixin implements RigPart {
         float[] h = castlelib$hinge;
         if (h == null) {
             if (bendX == 0F && bendZ == 0F && twist == 0F) return; // nothing to store yet
-            h = new float[RigHingeTable.MAX_HINGES * 3];
+            // humanoid parts keep exactly 2 hinges (6 floats); a longer chain grows the array to the hinge it sets
+            h = new float[Math.max(RigHingeTable.BASE_HINGES, hinge + 1) * 3];
+            castlelib$hinge = h;
+        } else if (h.length < (hinge + 1) * 3) {
+            h = Arrays.copyOf(h, (hinge + 1) * 3);
             castlelib$hinge = h;
         }
         h[hinge * 3] = bendX;

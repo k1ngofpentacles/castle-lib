@@ -14,8 +14,8 @@ package dev.movingcastle.castlelib.rig.math;
  * twists about the vertical (long) axis.
  */
 public final class RigChain {
-    /** One hinge (elbow, knee, waist) or two (elbow and wrist). */
-    public static final int MAX_HINGES = 2;
+    /** One hinge (elbow, knee, waist) or two (elbow and wrist) on the humanoid; up to six on a skeleton bone. */
+    public static final int MAX_HINGES = 6;
 
     public final float minX, minY, minZ, maxX, maxY, maxZ;
     public final float centreX, centreZ;
@@ -51,6 +51,15 @@ public final class RigChain {
             last = h;
         }
         return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges.clone());
+    }
+
+    /**
+     * A chain from a skeleton bone: {@code far} end and the {@code at_px} list (px from the part pivot along Y,
+     * root-out). The same checks as {@link #of}: every hinge strictly inside the cube, in order toward the far end.
+     */
+    public static RigChain of(float minX, float minY, float minZ, float maxX, float maxY, float maxZ,
+                              dev.movingcastle.castlelib.rig.RigSkeleton.Bone bone) {
+        return of(minX, minY, minZ, maxX, maxY, maxZ, bone.farIsMaxY(), bone.atPx());
     }
 
     public int hingeCount() {

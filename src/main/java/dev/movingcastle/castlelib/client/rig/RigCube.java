@@ -32,6 +32,7 @@ public final class RigCube extends ModelPart.Cube {
     private final RigChain chain;
     private final RigMesh mesh;
     private final int hingeFloats;
+    private final float[] padded;
     /** Rig P2: deformed positions, normals and the hinge values they were built from, per entity being drawn. */
     private final RigMeshCache cache;
     private final float[] work = new float[RigMath.WORK_SIZE];
@@ -48,6 +49,7 @@ public final class RigCube extends ModelPart.Cube {
         for (Direction d : visibleFaces) mask |= 1 << d.ordinal(); // RigMesh face bits are in Direction ordinal order
         this.mesh = RigMesh.build(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
         this.hingeFloats = chain.hingeCount() * 3;
+        this.padded = new float[hingeFloats];
         this.cache = new RigMeshCache(mesh.positions.length, mesh.quadCount() * 3, hingeFloats);
     }
 
@@ -58,7 +60,12 @@ public final class RigCube extends ModelPart.Cube {
     @Override
     public void compile(PoseStack.Pose pose, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
         float[] params = owner.castlelib$hinges();
-        if (params == null || RigMath.isStraight(chain, params)) {
+        if (params != null && params.length < hingeFloats) { // a longer chain than the part's array so far: rest are 0
+            System.arraycopy(params, 0, padded, 0, params.length);
+            java.util.Arrays.fill(padded, params.length, hingeFloats, 0F);
+            params = padded;
+        }
+        if (params == null ||RigMath.isStraight(chain, params)) {
             super.compile(pose, buffer, packedLight, packedOverlay, color);
             return;
         }

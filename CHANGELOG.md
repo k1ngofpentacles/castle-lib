@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6.0 (2026-12-02, rig: bone chain part 1; demo pack)
+- For mod authors: the bending rig reads skeleton files (`assets/<ns>/rig/skeletons/*.json`, mob forge's format in
+  ModelPart space) and a chain may hold up to six hinges (was two). Nothing uses it yet; players see no change.
+
 ## 0.7.5.6 (2026-12-02, Thaumaturge fix; demo pack)
 - Fix (Thaumaturge #750): a flux rift no longer erases warded blocks; it still eats unwarded ones. Config switch
   `fixes.riftRespectsWards` (default on). Applies to Thaumaturge 1.1.1 only, like the other fixes.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.3 (2026-12-01, spawn ring)
+Nothing below has been checked in game yet.
+
+- Spawn-ring helper for other mods (`SpawnRing.find`): picks a spawn spot 24 to 40 blocks from a point, on the surface or
+  at the nearest floor to the point's height (caves), never in an unloaded chunk, never inside a Create contraption
+  (tag `castlelib:spawn_ring_blockers`) or a Sable ship.
+- Homeostatic data: armour insulation for the Crimson Pontifex set, Madman's Dreams dreamer and wayfarer boots, and the
+  renegade armour.
+
 ## 0.7.2 (2026-12-01, Homeostatic armour)
 Nothing below has been checked in game yet.
 

@@ -28,10 +28,12 @@ import net.minecraft.world.item.Item;
  * @param kind         a free label for later readers (the rig, look work): {@code sword}, {@code axe}, ...
  * @param tier         the hit tier of a normal hit (hitstun council); empty: the item tag, then the damage bands
  * @param tiers        optional tiers per attack kind (crit, sprint hit, mace smash)
+ * @param reserveCost  physiology: reserve a swing spends (§3.5); empty: the tier's default ({@code PhysiologyEvents.tierCost})
+ * @param strainShare  physiology: share of an uncovered cost that goes to strain (default 1)
  */
 public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, double damage, Optional<Double> poiseDamage,
                       Optional<Sweep> sweep, Optional<Windows> windows, String kind, Optional<HitTier> tier,
-                      Optional<Tiers> tiers) {
+                      Optional<Tiers> tiers, Optional<Double> reserveCost, double strainShare) {
 
     /** Placeholder id while decoding; {@link Movesets} replaces it with the file id. */
     public static final ResourceLocation UNNAMED = ResourceLocation.fromNamespaceAndPath("castlelib", "unnamed");
@@ -45,12 +47,17 @@ public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, do
             Windows.CODEC.optionalFieldOf("windows").forGetter(Moveset::windows),
             Codec.STRING.optionalFieldOf("kind", "melee").forGetter(Moveset::kind),
             HitTier.CODEC.optionalFieldOf("tier").forGetter(Moveset::tier),
-            Tiers.CODEC.optionalFieldOf("tiers").forGetter(Moveset::tiers)
-    ).apply(i, (items, priority, damage, poise, sweep, windows, kind, tier, tiers)
-            -> new Moveset(UNNAMED, List.copyOf(items), priority, damage, poise, sweep, windows, kind, tier, tiers)));
+            Tiers.CODEC.optionalFieldOf("tiers").forGetter(Moveset::tiers),
+            // physiology fields are lenient: a bad value is ignored (the default applies), never the whole file
+            Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("reserve_cost").forGetter(Moveset::reserveCost),
+            Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("strain_share", 1.0).forGetter(Moveset::strainShare)
+    ).apply(i, (items, priority, damage, poise, sweep, windows, kind, tier, tiers, reserveCost, strainShare)
+            -> new Moveset(UNNAMED, List.copyOf(items), priority, damage, poise, sweep, windows, kind, tier, tiers,
+                    reserveCost, strainShare)));
 
     public Moveset withId(ResourceLocation newId) {
-        return new Moveset(newId, items, priority, damage, poiseDamage, sweep, windows, kind, tier, tiers);
+        return new Moveset(newId, items, priority, damage, poiseDamage, sweep, windows, kind, tier, tiers, reserveCost,
+                strainShare);
     }
 
     /**

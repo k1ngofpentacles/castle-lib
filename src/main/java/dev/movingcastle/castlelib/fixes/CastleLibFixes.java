@@ -33,6 +33,9 @@ public final class CastleLibFixes {
     private static final ModConfigSpec.BooleanValue[] VALUES = new ModConfigSpec.BooleanValue[ALL.length];
     private static final ModConfigSpec.BooleanValue HOST_CANARY;
     private static final ModConfigSpec.BooleanValue MAGIC_BEES_ORE;
+    private static final ModConfigSpec.BooleanValue PHYSIOLOGY_ENABLED;
+    /** Physiology switch (section physiology); true until the config loads; tests flip it by reflection. */
+    private static volatile boolean PHYSIOLOGY = true;
     public static final ModConfigSpec SPEC;
     /** Defaults to true until the config loads. */
     private static final boolean[] ENABLED = {true, true, true, true};
@@ -63,6 +66,11 @@ public final class CastleLibFixes {
                 .comment("Bring back Magic Bees' ore bee species (silver) that Magic Bees drops because tags are not bound yet when Forestry loads species.")
                 .define("magicBeesOreSpecies", true);
         b.pop();
+        b.push("physiology");
+        PHYSIOLOGY_ENABLED = b
+                .comment("The hidden player body (reserve, adrenaline, strain, glycogen, fatigue) and its effect on combat. Off: every combat hook is neutral and nothing is written.")
+                .define("enabled", true);
+        b.pop();
         SPEC = b.build();
     }
 
@@ -73,6 +81,11 @@ public final class CastleLibFixes {
         } catch (IllegalStateException e) {
             return true;
         }
+    }
+
+    /** Whether physiology is on (config {@code physiology.enabled}; true before the config loads). */
+    public static boolean physiology() {
+        return PHYSIOLOGY;
     }
 
     private CastleLibFixes() {
@@ -106,6 +119,7 @@ public final class CastleLibFixes {
         if (event.getConfig().getSpec() != SPEC) return;
         if (!(event instanceof ModConfigEvent.Loading) && !(event instanceof ModConfigEvent.Reloading)) return;
         for (int i = 0; i < ALL.length; i++) ENABLED[i] = VALUES[i].get();
+        PHYSIOLOGY = PHYSIOLOGY_ENABLED.get();
     }
 
     private static void onSetup(FMLCommonSetupEvent event) {

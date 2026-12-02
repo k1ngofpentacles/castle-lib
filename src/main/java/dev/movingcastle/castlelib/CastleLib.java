@@ -18,6 +18,7 @@ public final class CastleLib {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, dev.movingcastle.castlelib.combat.dodge.client.DodgeClientConfig.SPEC);
         dev.movingcastle.castlelib.mobcast.CastRegistries.init(modBus);
         dev.movingcastle.castlelib.content.ElectrumContent.init(modBus);
+        dev.movingcastle.castlelib.physiology.Physiology.init(modBus);
         var mods = net.neoforged.fml.ModList.get();
         if (mods.isLoaded("magicbees") && mods.isLoaded("forestry")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(dev.movingcastle.castlelib.compat.MagicBeesOreSpecies.class);

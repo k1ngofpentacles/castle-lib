@@ -1,0 +1,123 @@
+package dev.movingcastle.castlelib.physiology;
+
+/**
+ * Every physiology number in one place (design: docs/design/castle-lib-physiology.md, build note
+ * docs/design/castle-lib-physiology-build.md). Each is {@code PROVISIONAL(physiology-<name>)}: the design's value where it
+ * gives one (cited), else a lane pick to be tuned. Times are in ticks: "real" ticks are server ticks
+ * ({@code MinecraftServer.getTickCount()}), "game" ticks are the overworld game clock; 20 ticks a second, 1000 game ticks a
+ * game hour.
+ */
+public final class PhysiologyTuning {
+    private PhysiologyTuning() {
+    }
+
+    // ---- reserve (§3.2 rule 3, fact sheet pcr_half_time_calf 34-42 s) ----
+    /** PROVISIONAL(physiology-reserve-half): refill half-time, real ticks (35 s, §3.2 rule 3). */
+    public static final double RESERVE_HALF_TICKS = 35 * 20;
+    /** PROVISIONAL(physiology-reserve-strain-slow): half-time x (1 + this x strain) (§3.2 rule 3 "slowed by strain"; lane pick). */
+    public static final double REFILL_STRAIN_SLOW = 0.5;
+    /** PROVISIONAL(physiology-reserve-heat-slow): half-time x (1 + this x hot steps) (§3.2 rule 8; lane pick). */
+    public static final double REFILL_HEAT_SLOW_PER_STEP = 0.25;
+    /** PROVISIONAL(physiology-reserve-water-slow): half-time x this while water is low (§3.2 rule 3; lane pick). */
+    public static final double REFILL_LOW_WATER_SLOW = 1.25;
+    /** PROVISIONAL(physiology-reserve-fatigue-slow): half-time x (1 + this x fatigue) (§3.2 rule 3; lane pick). */
+    public static final double REFILL_FATIGUE_SLOW = 1.0;
+    /** PROVISIONAL(physiology-cap-glycogen): cap = this + (1 - this) x glycogen (§3.2 rule 3 "capped by glycogen"; lane pick). */
+    public static final double CAP_GLYCOGEN_FLOOR = 0.4;
+    /** PROVISIONAL(physiology-cap-fatigue): cap x (1 - this x fatigue) (§3.2 rule 3 "capped by fatigue"; lane pick). */
+    public static final double CAP_FATIGUE_LOSS = 0.5;
+
+    // ---- effort (§3.2 rule 2, §3.5; brief 2a item 3) ----
+    /** PROVISIONAL(physiology-cost-swing): a swing with no moveset cost and no tier (brief 2a: 0.06). */
+    public static final double COST_SWING = 0.06;
+    /** PROVISIONAL(physiology-cost-swing-light): tier {@code light} default (lane pick). */
+    public static final double COST_SWING_LIGHT = 0.045;
+    /** PROVISIONAL(physiology-cost-swing-heavy): tier {@code heavy} default (lane pick). */
+    public static final double COST_SWING_HEAVY = 0.08;
+    /** PROVISIONAL(physiology-cost-swing-break): tier {@code break} default (lane pick). */
+    public static final double COST_SWING_BREAK = 0.10;
+    /** PROVISIONAL(physiology-cost-swing-tick): tier {@code tick} default (lane pick). */
+    public static final double COST_SWING_TICK = 0.02;
+    /** PROVISIONAL(physiology-cost-dodge): a dodge (brief 2a: 0.10). */
+    public static final double COST_DODGE = 0.10;
+    /** PROVISIONAL(physiology-cost-block): a shield block, perfect or not (brief 2a: 0.05). */
+    public static final double COST_BLOCK = 0.05;
+    /** PROVISIONAL(physiology-cost-sprint): per block sprinted while the fight is on (lane pick: about 0.02 a second). */
+    public static final double COST_SPRINT_PER_BLOCK = 0.004;
+    /** PROVISIONAL(physiology-cost-low-water): effort cost x this while water is low (§3.2 rule 8; lane pick). */
+    public static final double COST_LOW_WATER = 1.25;
+    /** PROVISIONAL(physiology-low-water): water (0..1) under this is "low" (§3.2 rule 8: about a quarter). */
+    public static final double LOW_WATER = 0.25;
+    /** PROVISIONAL(physiology-fight-length): the fight flag lasts this long after a hit taken or dealt (brief 2a: 20 s). */
+    public static final long FIGHT_TICKS = 20 * 20;
+
+    // ---- adrenaline and the crash (§3.2 rules 4-6, §5.2 rule 7) ----
+    /** PROVISIONAL(physiology-epi-half): adrenaline half-life, real ticks (fact sheet epi_half_life 3.5 min). */
+    public static final double ADRENALINE_HALF_TICKS = 3.5 * 60 * 20;
+    /** PROVISIONAL(physiology-crash-threshold): the crash lands when adrenaline falls under this after a surge (lane pick). */
+    public static final double CRASH_THRESHOLD = 0.2;
+    /** PROVISIONAL(physiology-crash-base): crash length base (§5.2 rule 7: 30 s). */
+    public static final long CRASH_BASE_TICKS = 30 * 20;
+    /** PROVISIONAL(physiology-crash-step): added per full {@link #CRASH_STEP_MASKED_TICKS} masked (§5.2 rule 7: 15 s). */
+    public static final long CRASH_STEP_TICKS = 15 * 20;
+    /** PROVISIONAL(physiology-crash-step-masked): the masked time per step (§5.2 rule 7: 3 min). */
+    public static final long CRASH_STEP_MASKED_TICKS = 3 * 60 * 20;
+    /** PROVISIONAL(physiology-crash-max): crash length ceiling (§5.2 rule 7: 3 min). */
+    public static final long CRASH_MAX_TICKS = 3 * 60 * 20;
+    /** PROVISIONAL(physiology-crash-food): vanilla food exhaustion per unit of the fight's strain (lane pick; 4 = one food point). */
+    public static final double FOOD_EXHAUSTION_PER_STRAIN = 4.0;
+    /** PROVISIONAL(physiology-crash-water): water exhaustion per unit of the fight's strain (lane pick). */
+    public static final double WATER_EXHAUSTION_PER_STRAIN = 4.0;
+    /** PROVISIONAL(physiology-crash-water-heat): water share x (1 + this x hot steps) (§3.2 rule 6 "heat raises the share"). */
+    public static final double WATER_HEAT_PER_STEP = 0.5;
+    /** PROVISIONAL(physiology-crash-glycogen): glycogen lost per unit of the fight's work (reserve + strain spent; lane pick). */
+    public static final double GLYCOGEN_PER_WORK = 0.05;
+    /** PROVISIONAL(physiology-crash-fatigue-surge): fatigue added per surge of the fight, at the crash (lane pick). */
+    public static final double FATIGUE_PER_SURGE = 0.02;
+    /** PROVISIONAL(physiology-crash-fatigue-long): fatigue added per masked minute, at the crash (the cortisol tail; lane pick). */
+    public static final double FATIGUE_PER_MASKED_MINUTE = 0.005;
+
+    // ---- strain (§3.2 rule 6, fact sheet lactate_half_time_passive 21.5 min) ----
+    /** PROVISIONAL(physiology-strain-half): strain clearance half-time, real ticks (passive 21.5 min; active recovery not read). */
+    public static final double STRAIN_HALF_TICKS = 21.5 * 60 * 20;
+
+    // ---- the slow state, game clock (§3.2 rule 7) ----
+    /** PROVISIONAL(physiology-glycogen-refill): full refill in one game day while well fed (fact sheet glycogen_full_replenish). */
+    public static final double GLYCOGEN_REFILL_PER_GAME_TICK = 1.0 / 24000.0;
+    /** PROVISIONAL(physiology-glycogen-starving): refill share while starving (fact sheet: 1-2 versus 5-10, a 5x ratio). */
+    public static final double GLYCOGEN_STARVING_SHARE = 0.2;
+    /** PROVISIONAL(physiology-fatigue-onset): awake game ticks before fatigue rises (fact sheet sleep_lapse_onset_h 16 h). */
+    public static final long FATIGUE_ONSET_GAME_TICKS = 16 * 1000;
+    /** PROVISIONAL(physiology-fatigue-rate): fatigue per awake game hour past the onset (lane pick: full at 40 h awake). */
+    public static final double FATIGUE_PER_AWAKE_HOUR = 1.0 / 24.0;
+    /** PROVISIONAL(physiology-lees-awake-half): Lees half-time awake, game ticks (§7.2a: 1 game day). */
+    public static final double LEES_AWAKE_HALF_GAME_TICKS = 24000;
+
+    // ---- sleep (§7.2b) ----
+    /** PROVISIONAL(physiology-sleep-full-hours): hours asleep that clear fatigue fully (§7.2b: min(1, hours / 8)). */
+    public static final double SLEEP_FULL_HOURS = 8.0;
+    /** PROVISIONAL(physiology-sleep-lees-half): Lees half-time asleep, game hours (§7.2b: 12). */
+    public static final double SLEEP_LEES_HALF_HOURS = 12.0;
+
+    // ---- combat multipliers (§3.3, §6.3) ----
+    /** PROVISIONAL(physiology-cold-power): melee and poise x (1 - this x cold steps) (§6.3: 0.03 per Homeostatic step). */
+    public static final double COLD_POWER_PER_STEP = 0.03;
+    /** PROVISIONAL(physiology-poise-glycogen-floor): player poise max x (this + (1 - this) x glycogen) (§3.3; lane floor). */
+    public static final double POISE_GLYCOGEN_FLOOR = 0.5;
+    /** PROVISIONAL(physiology-poise-regain-floor): poise regain x (this + (1 - this) x eff) (§3.3 "regain with reserve"; lane floor). */
+    public static final double POISE_REGAIN_FLOOR = 0.5;
+
+    // ---- band (§6.1) ----
+    /** PROVISIONAL(physiology-band-spent): eff under this is SPENT (§6.1). */
+    public static final double BAND_SPENT = 0.35;
+    /** PROVISIONAL(physiology-band-worn): eff under this is WORN (§6.1). */
+    public static final double BAND_WORN = 0.7;
+    /** PROVISIONAL(physiology-band-worn-fatigue): fatigue at or over this is WORN (§6.1). */
+    public static final double BAND_WORN_FATIGUE = 0.6;
+    /** PROVISIONAL(physiology-band-surge): adrenaline at or over this, in a fight, is SURGE (§6.1). */
+    public static final double BAND_SURGE = 0.5;
+
+    // ---- the due queue (§3.4, mechanical) ----
+    /** The due queue is polled once a second while it holds a player. */
+    public static final int POLL_TICKS = 20;
+}

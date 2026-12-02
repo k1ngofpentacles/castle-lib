@@ -33,6 +33,16 @@ public final class CombatHooks {
     private static volatile ToDoubleBiFunction<LivingEntity, ItemStack> poiseDamage = CombatHooks::defaultPoiseDamage;
     private static volatile PoiseHit poiseHit = (target, amount, attacker) -> { };
     private static volatile ToDoubleBiFunction<LivingEntity, Double> staggeredRangedSpread = (e, degrees) -> degrees;
+    private static volatile ToDoubleFunction<LivingEntity> attackRechargeScale = e -> 1.0;
+    private static volatile ToDoubleFunction<LivingEntity> meleeDamageScale = e -> 1.0;
+    private static volatile ToDoubleFunction<LivingEntity> drawTimeScale = e -> 1.0;
+
+    /** Floor of {@link #attackRechargeScale} (physiology §6.3). */
+    public static final double ATTACK_RECHARGE_FLOOR = 0.7;
+    /** Floor of {@link #meleeDamageScale} (physiology §6.3). */
+    public static final double MELEE_DAMAGE_FLOOR = 0.7;
+    /** Ceiling of {@link #drawTimeScale} (physiology §6.3). */
+    public static final double DRAW_TIME_CEILING = 1.3;
 
     /** Player poise before physiology (GUESS, card C-1). */
     public static final double PLAYER_POISE = 30.0;
@@ -84,6 +94,36 @@ public final class CombatHooks {
      */
     public static double staggeredRangedSpread(LivingEntity shooter, double dataDegrees) {
         return Math.max(0.0, staggeredRangedSpread.applyAsDouble(shooter, dataDegrees));
+    }
+
+    /**
+     * Attack-speed (strength recharge) multiplier, clamped to [{@link #ATTACK_RECHARGE_FLOOR}, 1]. Applied as the transient
+     * attack-speed modifier {@code castlelib:physiology_attack_speed}, refreshed at action time ({@link CombatHookEvents}).
+     */
+    public static double attackRechargeScale(LivingEntity e) {
+        return Math.max(ATTACK_RECHARGE_FLOOR, Math.min(1.0, attackRechargeScale.applyAsDouble(e)));
+    }
+
+    /** Melee damage dealt multiplier (attacker side), clamped to [{@link #MELEE_DAMAGE_FLOOR}, 1]. Damage taken is never scaled. */
+    public static double meleeDamageScale(LivingEntity e) {
+        return Math.max(MELEE_DAMAGE_FLOOR, Math.min(1.0, meleeDamageScale.applyAsDouble(e)));
+    }
+
+    /** Bow and crossbow draw time multiplier, clamped to [1, {@link #DRAW_TIME_CEILING}]. */
+    public static double drawTimeScale(LivingEntity e) {
+        return Math.max(1.0, Math.min(DRAW_TIME_CEILING, drawTimeScale.applyAsDouble(e)));
+    }
+
+    public static void setAttackRechargeScale(ToDoubleFunction<LivingEntity> f) {
+        attackRechargeScale = Objects.requireNonNull(f);
+    }
+
+    public static void setMeleeDamageScale(ToDoubleFunction<LivingEntity> f) {
+        meleeDamageScale = Objects.requireNonNull(f);
+    }
+
+    public static void setDrawTimeScale(ToDoubleFunction<LivingEntity> f) {
+        drawTimeScale = Objects.requireNonNull(f);
     }
 
     public static void setStaggeredRangedSpread(ToDoubleBiFunction<LivingEntity, Double> f) {

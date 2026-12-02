@@ -9,6 +9,7 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
@@ -80,12 +81,214 @@ public final class RigPose {
         if (!fire && !dbg) return;
         if (!(model instanceof HumanoidModel<?> hm)) return;
         boolean player = hm instanceof PlayerModel<?>;
+        boolean slim = player && ((RigPlayerModel) hm).castlelib$slim();
+        boolean guard = selfCollision && !hm.young;
+        if (guard) snapshot(hm, VANILLA);
         boolean posed = fire && post(hm, entity, partialTick, false);
-        if (dbg) posed |= RigDebug.onRender(hm, entity, player, player && ((RigPlayerModel) hm).castlelib$slim());
+        if (dbg) posed |= RigDebug.onRender(hm, entity, player, slim);
+        if (posed && guard) clampSelfCollision(hm, entity, slim);
+        if (dbg) RigDebug.afterPose(hm, entity, player, slim);
         if (posed) {
             followWaist(hm);
             finish(hm, player);
         }
+    }
+
+    // ---- rig lq-49: self-collision clamp ----
+
+    private static volatile boolean selfCollision = true;
+    private static final RigSelfCollision SELF = new RigSelfCollision();
+    private static final RigSelfCollision.Shape SHAPE = new RigSelfCollision.Shape();
+    private static final float[] VANILLA = new float[RigSelfCollision.STATE];
+    private static final float[] POSED = new float[RigSelfCollision.STATE];
+    private static final float[] BLEND = new float[RigSelfCollision.STATE];
+    private static final float[] HEAD_BOX = new float[6];
+    /** Armour growth, LayerDefinitions.OUTER_ARMOR_DEFORMATION / INNER_ARMOR_DEFORMATION (21.1, :116-117). */
+    private static final float OUTER_ARMOUR = 1.0F, INNER_ARMOUR = 0.5F;
+
+    /**
+     * Switches the self-collision clamp (default on): while on, a third-person pose that Castle Lib's sources add is
+     * blended back toward the vanilla pose just far enough that the held item and the forearms stay out of the head, the
+     * upper body (armour included) and the other arm. Vanilla and other mods' poses are never changed (rule R3); first
+     * person is never clamped.
+     */
+    public static void setSelfCollision(boolean on) {
+        selfCollision = on;
+        if (!on) SELF.clearCache();
+    }
+
+    /** Drops the per-entity clamp cache (logout: a new world reuses entity ids). */
+    public static void clearSelfCollisionCache() {
+        SELF.clearCache();
+    }
+
+    public static boolean selfCollision() {
+        return selfCollision;
+    }
+
+    /**
+     * Debug read (harness): the blend scale of {@code entity}'s last clamped third-person frame, 1 = the pose as the
+     * sources set it, below 1 = blended back toward vanilla; 1 when the entity was never posed. Render thread.
+     */
+    public static float lastCollisionScale(net.minecraft.world.entity.Entity entity) {
+        return SELF.last(entity.getId());
+    }
+
+    /**
+     * Debug read (harness, fix tight boxes): the pair that limited {@link #lastCollisionScale}, such as
+     * {@code "item_r/head"}, {@code "forearm_r/body"} or {@code "item_l/arm_r"}; {@code ""} when s = 1. Render thread.
+     */
+    public static String lastCollisionPair(net.minecraft.world.entity.Entity entity) {
+        return SELF.lastPair(entity.getId());
+    }
+
+    private static final float[][] NO_ITEM_BOXES = {new float[0], new float[0]};
+    private static int ITEM_BOXES_ID = Integer.MIN_VALUE;
+    private static float[][] ITEM_BOXES = NO_ITEM_BOXES;
+
+    /**
+     * Debug read (fix 2): {@code entity}'s held-item boxes as drawn in its last clamped third-person frame, in the model
+     * root frame (px, y down), as {@code {right, left}}, each {@code 12 * k} floats (centre, then three half-edge
+     * vectors). Filled only while {@link RigDebug} is active and for the last entity clamped; else two empty arrays.
+     * Render thread.
+     */
+    public static float[][] lastItemBoxes(net.minecraft.world.entity.Entity entity) {
+        return entity.getId() == ITEM_BOXES_ID ? ITEM_BOXES : NO_ITEM_BOXES;
+    }
+
+    private static void snapshot(HumanoidModel<?> m, float[] out) {
+        read(m.head, out, RigSelfCollision.HEAD);
+        read(m.body, out, RigSelfCollision.BODY);
+        read(m.rightArm, out, RigSelfCollision.RIGHT);
+        read(m.leftArm, out, RigSelfCollision.LEFT);
+    }
+
+    private static void read(ModelPart p, float[] out, int part) {
+        int o = part * RigSelfCollision.PART;
+        out[o] = p.x;
+        out[o + 1] = p.y;
+        out[o + 2] = p.z;
+        out[o + 3] = p.xRot;
+        out[o + 4] = p.yRot;
+        out[o + 5] = p.zRot;
+        float[] h = ((RigPart) (Object) p).castlelib$hinges();
+        for (int i = 0; i < 6; i++) out[o + 6 + i] = h != null && i < h.length ? h[i] : 0F;
+    }
+
+    private static void write(ModelPart p, float[] in, int part) {
+        int o = part * RigSelfCollision.PART;
+        p.x = in[o];
+        p.y = in[o + 1];
+        p.z = in[o + 2];
+        p.xRot = in[o + 3];
+        p.yRot = in[o + 4];
+        p.zRot = in[o + 5];
+        RigPart rp = (RigPart) (Object) p;
+        if (rp.castlelib$hinges() != null) {
+            for (int i = 0; i < RigHingeTable.MAX_HINGES; i++) {
+                rp.castlelib$setHinge(i, in[o + 6 + 3 * i], in[o + 7 + 3 * i], in[o + 8 + 3 * i]);
+            }
+        }
+    }
+
+    /** After the pose sources and the debug overrides, before the waist follow: blends back what would collide. */
+    private static void clampSelfCollision(HumanoidModel<?> m, LivingEntity entity, boolean slim) {
+        snapshot(m, POSED);
+        RigSelfCollision.Shape sh = SHAPE;
+        sh.clear();
+        int extra = System.identityHashCode(m);
+        ModelPart.Cube head = firstCube(m.head);
+        if (head != null) {
+            HEAD_BOX[0] = head.minX;
+            HEAD_BOX[1] = head.minY;
+            HEAD_BOX[2] = head.minZ;
+            HEAD_BOX[3] = head.maxX;
+            HEAD_BOX[4] = head.maxY;
+            HEAD_BOX[5] = head.maxZ;
+            sh.headBox = HEAD_BOX;
+        }
+        sh.bodyChain = chainOf(m.body);
+        sh.hasBody = box(m.body, sh.bodyBox);
+        sh.rightChain = chainOf(m.rightArm);
+        sh.hasRight = box(m.rightArm, sh.rightBox);
+        sh.leftChain = chainOf(m.leftArm);
+        sh.hasLeft = box(m.leftArm, sh.leftBox);
+        if (slim) {
+            sh.rightShift = 0.5F; // PlayerModel.translateToHand :177-179
+            sh.leftShift = -0.5F;
+        }
+        // armour: HumanoidArmorLayer draws a slot only for an ArmorItem of that slot (:70-72); chest = body + arms
+        // (outer), legs = body + legs (inner), head = head + hat (outer) (setPartVisibility :103-117)
+        if (armour(entity, net.minecraft.world.entity.EquipmentSlot.HEAD)) sh.headGrow = OUTER_ARMOUR;
+        if (armour(entity, net.minecraft.world.entity.EquipmentSlot.CHEST)) {
+            sh.bodyGrow = OUTER_ARMOUR;
+            sh.armGrow = OUTER_ARMOUR;
+        } else if (armour(entity, net.minecraft.world.entity.EquipmentSlot.LEGS)) {
+            sh.bodyGrow = INNER_ARMOUR;
+        }
+        extra = 31 * extra + Float.floatToIntBits(sh.headGrow) * 7 + Float.floatToIntBits(sh.bodyGrow) * 3
+                + Float.floatToIntBits(sh.armGrow);
+        // the held items, as ItemInHandLayer.render picks them (:38-40)
+        boolean mainRight = entity.getMainArm() == HumanoidArm.RIGHT;
+        ItemStack right = mainRight ? entity.getMainHandItem() : entity.getOffhandItem();
+        ItemStack left = mainRight ? entity.getOffhandItem() : entity.getMainHandItem();
+        extra = 31 * extra + item(entity, right, HumanoidArm.RIGHT, sh);
+        extra = 31 * extra + item(entity, left, HumanoidArm.LEFT, sh);
+        int hash = RigSelfCollision.hash(VANILLA, POSED, extra);
+        float s = SELF.solveCached(entity.getId(), hash, sh, VANILLA, POSED);
+        if (RigDebug.isActive()) {
+            // fix 2 debug read: the item boxes as drawn this frame (only while the debug hooks are on)
+            ITEM_BOXES_ID = entity.getId();
+            ITEM_BOXES = SELF.itemBoxes(sh, VANILLA, POSED, s);
+        }
+        if (s >= 1F) return;
+        RigSelfCollision.blend(VANILLA, POSED, s, BLEND);
+        write(m.head, BLEND, RigSelfCollision.HEAD);
+        write(m.body, BLEND, RigSelfCollision.BODY);
+        write(m.rightArm, BLEND, RigSelfCollision.RIGHT);
+        write(m.leftArm, BLEND, RigSelfCollision.LEFT);
+    }
+
+    private static boolean armour(LivingEntity e, net.minecraft.world.entity.EquipmentSlot slot) {
+        return e.getItemBySlot(slot).getItem() instanceof net.minecraft.world.item.ArmorItem a && a.getEquipmentSlot() == slot;
+    }
+
+    /** Sets the shape's item box for {@code arm}; returns an identity hash of the drawn model (0 = empty). */
+    private static int item(LivingEntity entity, ItemStack stack, HumanoidArm arm, RigSelfCollision.Shape sh) {
+        if (stack.isEmpty()) return 0;
+        // PlayerItemInHandLayer draws a scoped spyglass at the head instead (:42): no hand item then
+        if (stack.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SPYGLASS_SCOPE)
+                && entity.getUseItem() == stack && entity.swingTime == 0) return 0;
+        net.minecraft.client.resources.model.BakedModel model = RigItemExtent.modelFor(entity, stack, arm);
+        float[] box = RigItemExtent.boxFor(model, stack, arm);
+        if (arm == HumanoidArm.RIGHT) sh.rightItem = box;
+        else sh.leftItem = box;
+        return box == null ? 0 : System.identityHashCode(model);
+    }
+
+    private static ModelPart.Cube firstCube(ModelPart part) {
+        java.util.List<ModelPart.Cube> cubes = ((ModelPartAccessor) (Object) part).castlelib$cubes();
+        return cubes.isEmpty() ? null : cubes.get(0);
+    }
+
+    /** The part's limb box: its chain's (RigCube) or its first cube's; false when it has none. */
+    private static boolean box(ModelPart part, float[] out) {
+        ModelPart.Cube c = null;
+        for (ModelPart.Cube k : ((ModelPartAccessor) (Object) part).castlelib$cubes()) {
+            if (k instanceof RigCube) {
+                c = k;
+                break;
+            }
+        }
+        if (c == null) c = firstCube(part);
+        if (c == null) return false;
+        out[0] = c.minX;
+        out[1] = c.minY;
+        out[2] = c.minZ;
+        out[3] = c.maxX;
+        out[4] = c.maxY;
+        out[5] = c.maxZ;
+        return true;
     }
 
     // ---- rig P3: head and arms ride the body's upper half ----

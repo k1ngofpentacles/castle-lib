@@ -170,11 +170,130 @@ def cave_tag():
                {"replace": False, "values": [{"id": b, "required": False} for b in CAVE_CLIMATE]}, sort=False)
 
 
+SLOTS = ("helmet", "chestplate", "leggings", "boots")
+CULT = "armor_series__crimson_cult_:"
+CULT_COLOURS = ("blue", "cyan", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "yellow")
+
+
+def cult(family, colours=CULT_COLOURS, plain=True, slots=SLOTS):
+    """Crimson Cult pieces: the plain set plus one set per colour (ids confirmed against the pack index, 2026-12-01)."""
+    out = []
+    for c in ((("",) if plain else ()) + tuple(colours)):
+        for s in slots:
+            out.append(CULT + family + ("_" + c if c else "") + "_" + s)
+    return out
+
+
+def named(ns, names):
+    return [ns + ":" + n for n in names]
+
+
+def four(ns, stem):
+    return [ns + ":" + stem + "_" + s for s in SLOTS]
+
+
+# USER Q6 design A (2026-12-01): per piece, in F. Values {cold, heat, sun}; evaporation is PROVISIONAL(evaporation), read by
+# the fork from castle.6 on (older forks ignore the field). Item ids only; an id from an absent mod is skipped by the loader.
+ARMOR_VALUES = {
+    "fur": (7.0, 0.0, 0.0, 0.4),
+    "wool": (6.0, 1.0, 0.0, 0.6),
+    "robe": (2.0, 5.0, 0.0, 1.0),
+    "leather": (4.0, 2.0, 0.0, 0.7),
+    "metal": (3.0, 3.0, -5.0, 0.8),
+}
+
+ARMOR_GROUPS = {
+    "fur": ["alexsmobs:froststalker_helmet"],
+    "wool": [],  # none known in the pack (scout, 2026-12-01): no file
+    "robe": (
+        four("botania", "manaweave")
+        + named("botania", ["manaweave_helmet_holiday", "manaweave_chestplate_holiday", "manaweave_leggings_holiday",
+                            "manaweave_boots_holiday", "santaweave_helmet", "santaweave_chestplate",
+                            "santaweave_leggings", "santaweave_boots", "cosmetic_puffy_scarf", "balance_cloak",
+                            "holy_cloak", "invisibility_cloak", "unholy_cloak"])
+        + named("thaumaturge", ["cloth_chest", "cloth_legs", "cloth_boots", "crimson_robe_helm", "crimson_robe_chest",
+                                "crimson_robe_legs", "void_robe_helm", "void_robe_chest", "void_robe_legs"])
+        + named("thaumaturgetinker", ["ichorcloth_helm", "ichorcloth_helm_gem", "ichorcloth_chest", "ichorcloth_chest_gem",
+                                      "ichorcloth_legs", "ichorcloth_legs_gem", "ichorcloth_boots", "ichorcloth_boots_gem"])
+        + ["thaumicbases:bloody_robe"]
+        + named("witchery", ["baba_yagas_hat", "death_hood", "top_hat", "witches_hat", "death_robe", "dress_coat",
+                             "witches_robes", "witches_slippers", "trousers"])
+        + named("madmans_dreams", ["dreamer_robes", "dreamer_hood", "fallen_hood", "dreamer_mantle"])
+        + cult("crimson_cultist_robes")
+        + cult("crimson_mad_cap", colours=("blue", "cyan", "green", "lightblue", "lime", "magenta", "pink", "purple",
+                                           "yellow"), plain=False)
+        + cult("crimson_madcap", colours=("orange",))
+    ),
+    "leather": (
+        named("thaumaturge", ["crimson_ranger_helm", "crimson_ranger_chest", "crimson_ranger_legs", "traveller_boots",
+                              "thaumostatic_harness"])
+        + named("witchery", ["hunter_helmet", "hunter_chestplate", "hunter_leggings", "hunter_boots", "oxford_boots"])
+        + named("alexsmobs", ["falconry_hood", "crocodile_chestplate"])
+        + cult("crimson_ranger") + cult("crimson_crossbowman") + cult("boots_of_the_traveler", colours=())
+    ),
+    "metal": (
+        four("aquaculture", "neptunium")
+        + four("botania", "elementium") + ["botania:elementium_helmet_revealing"]
+        + four("botania", "manasteel") + ["botania:manasteel_helmet_revealing"]
+        + four("botania", "terrasteel") + ["botania:terrasteel_helmet_revealing"]
+        + named("create", ["copper_backtank", "netherite_backtank", "copper_diving_helmet", "copper_diving_boots",
+                           "netherite_diving_helmet", "netherite_diving_boots"])
+        + four("minecraft", "copper")
+        + named("thaumaturge", ["crimson_plate_helm", "crimson_plate_chest", "crimson_plate_legs", "crimson_captain_helm",
+                                "crimson_captain_chest", "crimson_praetor_helm", "crimson_praetor_chest",
+                                "crimson_praetor_legs", "fortress_helm", "fortress_chest", "fortress_legs",
+                                "thaumium_helm", "thaumium_chest", "thaumium_legs", "thaumium_boots", "void_helm",
+                                "void_chest", "void_legs", "void_boots"])
+        + ["thaumaturgeadditions:void_traveller_boots"]
+        + four("thaumicbases", "thauminite")
+        + four("thesilverage", "silver")
+        + ["thaumicconcilium:gilded_crimson_helm"]
+        + cult("crimson_knight") + cult("crimson_praetor") + cult("fortress_armor", colours=())
+        + cult("paladin_helm", colours=())
+    ),
+}
+
+
+# Ids the pack index lists (it reads item model files) but the server does not register: Botania holiday and santa weave, and
+# gaps in the Crimson Cult colour sets. Found by the static datapack_references check, 2026-12-01.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "homeostatic-unregistered-armor.txt"),
+          encoding="utf-8") as _f:
+    UNREGISTERED = {line.strip() for line in _f if line.strip()}
+
+
+def armor_insulation():
+    for group, ids in ARMOR_GROUPS.items():
+        ids = [i for i in ids if i not in UNREGISTERED]
+        ARMOR_GROUPS[group] = ids
+        if not ids:
+            continue
+        cold, heat, sun, evap = ARMOR_VALUES[group]
+        assert len(ids) == len(set(ids)), group
+        write_json("castlelib/environment/armor_insulation/" + group + ".json",
+                   {"items": ids, "cold": cold, "heat": heat, "sun": sun,
+                    "evaporation": evap}, sort=False)
+    every = [i for ids in ARMOR_GROUPS.values() for i in ids]
+    assert len(every) == len(set(every)), "an id is in two groups"
+
+
+# Homeostatic reads #homeostatic:waterproof_armor per worn piece (WetnessHelper: +5 waterproofing each), so the diving
+# helmets and boots count piece by piece. Nothing goes in insulated_armor: the insulation map carries warmth now.
+WATERPROOF = ["create:copper_diving_helmet", "create:copper_diving_boots", "create:netherite_diving_helmet",
+              "create:netherite_diving_boots"]
+
+
+def waterproof_tag():
+    write_json("homeostatic/tags/item/waterproof_armor.json",
+               {"replace": False, "values": [{"id": i, "required": False} for i in WATERPROOF]}, sort=False)
+
+
 def main():
     drinkables()
     modded_fluids()
     biome_categories()
     cave_tag()
+    armor_insulation()
+    waterproof_tag()
     flush()
 
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5.6 (2026-12-02, Thaumaturge fix; demo pack)
+- Fix (Thaumaturge #750): a flux rift no longer erases warded blocks; it still eats unwarded ones. Config switch
+  `fixes.riftRespectsWards` (default on). Applies to Thaumaturge 1.1.1 only, like the other fixes.
+
 ## 0.7.5.5 (2026-12-02, physiology: version cut; demo pack)
 Nothing below has been checked in game yet. Every number is provisional.
 

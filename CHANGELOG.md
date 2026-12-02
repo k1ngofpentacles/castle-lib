@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.5.5 (2026-12-02, physiology: version cut; demo pack)
+Nothing below has been checked in game yet. Every number is provisional.
+
+- Fix: the Wine and Fortified Wine buckets showed as empty buckets; they now show the wine (NeoForge's fluid-container
+  tint handler was not registered).
+- The physiology features have checks in the Castle Lib QA chapter: the body's reserve and strain, adrenaline, sleep,
+  restoratives, alcohol, blood and the gut sickness, magic brews, and making wine.
+
 ## 0.7.5.4 (2026-12-02, physiology: wine; demo pack)
 Nothing below has been checked in game yet. Every number is provisional.
 

@@ -7,6 +7,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.model.DynamicFluidContainerModel;
 
 /**
  * The Purge Draught on vanilla potion art by reference (part 2c2): layer 0 {@code minecraft:item/potion_overlay} takes the
@@ -30,5 +31,7 @@ public final class PhysicColors {
         event.register((stack, index) -> index == 0 ? PURGE_TINT : -1, PhysicContent.PURGE_DRAUGHT.get());
         event.register((stack, index) -> index == 0 ? WINE_TINT : -1, WineContent.WINE_BOTTLE.get());
         event.register((stack, index) -> index == 0 ? FORTIFIED_TINT : -1, WineContent.FORTIFIED_BOTTLE.get());
+        // buckets: NeoForge fluid_container models take the fluid tint only through this handler (0.7.5.5)
+        event.register(new DynamicFluidContainerModel.Colors(), WineContent.WINE_BUCKET.get(), WineContent.FORTIFIED_BUCKET.get());
     }
 }

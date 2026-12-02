@@ -362,12 +362,99 @@ public final class RigPose {
     /** After {@code setupAnim} in {@code PlayerRenderer.renderHand} (first person). */
     public static void afterFirstPersonSetupAnim(PlayerModel<?> model, LivingEntity player) {
         RigMeshCache.drawing(~player.getId()); // own cache key: the first-person pose differs from the third-person one
+        fpShoulder = 0;
         boolean fire = firing, dbg = RigDebug.firstPersonActive();
         if (!fire && !dbg) return;
-        boolean posed = fire && post(model, player,
-                Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true), true);
-        if (dbg) posed |= RigDebug.onFirstPerson(model, player);
-        if (posed) finish(model, true);
+        int mask = 0;
+        boolean posed = false;
+        if (fire) {
+            posed = post(model, player, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true), true);
+            mask = postShoulder;
+        }
+        if (dbg && RigDebug.onFirstPerson(model, player)) {
+            posed = true;
+            mask |= RigDebug.armRotMask();
+        }
+        if (!posed) return;
+        finish(model, true);
+        if (mask != 0) {
+            // lq-47: keep what the sources set on the shoulder (vanilla zeroes the arm's and sleeve's xRot next)
+            FP_SHOULDER[0] = model.rightArm.xRot;
+            FP_SHOULDER[1] = model.rightArm.yRot;
+            FP_SHOULDER[2] = model.rightArm.zRot;
+            FP_SHOULDER[3] = model.leftArm.xRot;
+            FP_SHOULDER[4] = model.leftArm.yRot;
+            FP_SHOULDER[5] = model.leftArm.zRot;
+            fpShoulder = mask;
+        }
+    }
+
+    // ---- rig lq-47: first-person shoulder hook ----
+
+    /**
+     * Bits of the shoulder channels a pose source (or the first-person debug overrides) set in this hand pass: bit
+     * {@code side * 3 + c}, side 0 right / 1 left, c 0 xRot / 1 yRot / 2 zRot. 0 = none: the mixin leaves vanilla alone.
+     */
+    private static int fpShoulder;
+    private static int postShoulder;
+    private static final float[] FP_SHOULDER = new float[6];
+
+    /** The mixin's only check after vanilla zeroes the arm's / sleeve's xRot in {@code renderHand}: non-zero = re-apply. */
+    public static int firstPersonShoulder() {
+        return fpShoulder;
+    }
+
+    /**
+     * Called by the mixin right after vanilla's {@code arm.xRot = 0} / {@code sleeve.xRot = 0} in
+     * {@code PlayerRenderer.renderHand}: puts back the shoulder channels this pass's sources set on {@code part}'s side
+     * (the sleeve takes the arm's values, as vanilla's setupAnim copies it). Values were clamped when set.
+     */
+    public static void reapplyFirstPersonShoulder(PlayerModel<?> m, ModelPart part) {
+        int side;
+        if (part == m.rightArm || part == m.rightSleeve) side = 0;
+        else if (part == m.leftArm || part == m.leftSleeve) side = 3;
+        else return;
+        int bits = (fpShoulder >> side) & 7;
+        if ((bits & 1) != 0) part.xRot = FP_SHOULDER[side];
+        if ((bits & 2) != 0) part.yRot = FP_SHOULDER[side + 1];
+        if ((bits & 4) != 0) part.zRot = FP_SHOULDER[side + 2];
+    }
+
+    /** End of the first-person hand pass ({@code renderHand} RETURN). */
+    public static void endHand() {
+        fpShoulder = 0;
+        endDraw();
+    }
+
+    // ---- rig lq-47: hand-pass field of view ----
+
+    /**
+     * Overrides the hand-FOV policy ({@code assets/castlelib/rig/first_person.json} {@code hand_fov}) for every mod, or
+     * null to fall back to the data value. {@link RigHandFov.Policy#VANILLA}: the first-person hand keeps vanilla's fixed
+     * 70 degree projection; {@link RigHandFov.Policy#CAMERA}: the hand pass uses this frame's world FOV, clamped to the
+     * file's [min, max], vanilla's death and fluid factors kept. An explicit override also records the hand FOV used
+     * ({@link #lastHandFov()}). Any thread.
+     */
+    public static void setHandFovPolicy(RigHandFov.Policy policy) {
+        RigHandFovEvents.override(policy);
+    }
+
+    /** The hand-FOV policy in force (the override, else the data value). */
+    public static RigHandFov.Policy handFovPolicy() {
+        return RigHandFovEvents.policy();
+    }
+
+    /** The hand-pass FOV (degrees) of the last frame, recorded while the policy is CAMERA or overridden; NaN before. */
+    public static double lastHandFov() {
+        return RigHandFovEvents.lastHandFov();
+    }
+
+    /**
+     * The world-pass FOV (degrees) of the last frame as the hand-FOV listener saw it at {@code EventPriority.LOWEST} (the
+     * final value after every other listener), recorded under the same conditions as {@link #lastHandFov()}; NaN before.
+     */
+    public static double lastWorldFov() {
+        return RigHandFovEvents.lastWorldFov();
     }
 
     /** End of an entity render or hand pass. */
@@ -387,6 +474,7 @@ public final class RigPose {
             LOGGER.warn("[castlelib] rig: a RigPoseEvent listener failed ({})", ex.toString());
             return e.touched();
         } finally {
+            postShoulder = e.shoulderMask();
             e.release();
             if (mine) eventBusy = false;
         }
@@ -419,6 +507,22 @@ public final class RigPose {
      * straight, not a hinged cube, or Bendable Cuboids is loaded. Render thread only.
      */
     public static boolean handFrame(HumanoidModel<?> model, HumanoidArm arm, Matrix4f out) {
+        return segmentFrame(model, arm, Integer.MAX_VALUE, out);
+    }
+
+    /**
+     * Rig lq-47: the forearm segment's frame of {@code model}'s {@code arm} (after the elbow hinge, its bend and the
+     * forearm twist; before the wrist hinge), in the same space as {@link #handFrame}: relative to the frame
+     * {@code model.translateToHand(arm, ..)} leaves on the pose stack, block units, slim shift handled alike. So
+     * {@code handFrame} = {@code forearmFrame} x the wrist segment's transform. Returns false (and leaves {@code out}
+     * alone) when the elbow hinge is straight (the forearm frame is then the arm part's frame), the arm is not a hinged
+     * cube, or Bendable Cuboids is loaded. Render thread only.
+     */
+    public static boolean forearmFrame(HumanoidModel<?> model, HumanoidArm arm, Matrix4f out) {
+        return segmentFrame(model, arm, 1, out);
+    }
+
+    private static boolean segmentFrame(HumanoidModel<?> model, HumanoidArm arm, int segment, Matrix4f out) {
         if (!RigLayers.active()) return false;
         ModelPart part = arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
         float[] h = ((RigPart) (Object) part).castlelib$hinges();
@@ -429,7 +533,7 @@ public final class RigPose {
         if (model instanceof PlayerModel<?> && ((RigPlayerModel) model).castlelib$slim()) {
             shift = arm == HumanoidArm.RIGHT ? 0.5F : -0.5F; // as PlayerModel.translateToHand
         }
-        return FRAME.compose(chain, h, shift, part.xRot, part.yRot, part.zRot, out);
+        return FRAME.composeSegment(chain, h, segment, shift, part.xRot, part.yRot, part.zRot, out);
     }
 
     private static RigChain chainOf(ModelPart part) {

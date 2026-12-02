@@ -18,8 +18,9 @@ import net.neoforged.bus.api.Event;
  * {@code both}, or null for neck and waist) and degrees (px for {@code shoulder.elevation}). Values are clamped to the
  * table ({@link RigPoseMath}), converted with the axis sign and the left mirror, and written to the base part's angle,
  * pivot shift or hinge; overlays (sleeves, pants, jacket, hat), armour and the held item follow. Rig debug overrides
- * are applied after this event and win. In first person vanilla zeroes the arm's xRot after this event, so there only
- * hinges, yRot and zRot show.
+ * are applied after this event and win. In first person vanilla zeroes the arm's xRot after this event; since rig lq-47
+ * Castle Lib puts back the shoulder channels a listener set in the first-person pass (flexion included) after vanilla's
+ * zeroing, so a first-person pose can lift the upper arm. A pass that sets no shoulder channel leaves vanilla's draw as is.
  *
  * <pre>{@code
  * RigPose.listen(e -> {
@@ -35,6 +36,7 @@ public class RigPoseEvent extends Event implements RigChannels {
     private boolean firstPerson;
     private RigJoints joints;
     private boolean touched;
+    private int shoulderMask;
     private boolean writeHinges;
     private final float[] shift = new float[RigHingeTable.PARTS.length];
 
@@ -48,6 +50,7 @@ public class RigPoseEvent extends Event implements RigChannels {
         this.firstPerson = firstPerson;
         this.joints = joints;
         this.touched = false;
+        this.shoulderMask = 0;
         this.writeHinges = RigLayers.active();
         java.util.Arrays.fill(shift, 0F);
     }
@@ -101,6 +104,11 @@ public class RigPoseEvent extends Event implements RigChannels {
         return touched;
     }
 
+    /** Rig lq-47: the arm angle channels written ({@link RigPose#firstPersonShoulder()} bit layout). */
+    int shoulderMask() {
+        return shoulderMask;
+    }
+
     private ModelPart part(int p) {
         return switch (p) {
             case 0 -> model.head;
@@ -133,6 +141,9 @@ public class RigPoseEvent extends Event implements RigChannels {
     public void channel(int p, RigJoints.Channel channel, int hinge, float value) {
         ModelPart part = part(p);
         touched = true;
+        if ((p == 2 || p == 3) && channel.ordinal() <= RigJoints.Channel.Z_ROT.ordinal()) {
+            shoulderMask |= 1 << ((p - 2) * 3 + channel.ordinal()); // lq-47: right/left arm xRot, yRot, zRot
+        }
         switch (channel) {
             case X_ROT -> part.xRot = value;
             case Y_ROT -> part.yRot = value;

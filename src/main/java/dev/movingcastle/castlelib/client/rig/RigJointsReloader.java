@@ -21,13 +21,19 @@ import java.util.Optional;
 /**
  * Reads {@code castlelib:rig/joints.json} (the top-most pack's copy) on every client resource reload, F3+T included:
  * parsed in {@code prepare} off the render thread, published in {@code apply}. A broken pack copy keeps the previous
- * table and logs one WARN. Until the first reload, {@link #current()} is the jar's own copy.
+ * table and logs one WARN. Until the first reload, {@link #current()} is the jar's own copy. Rig lq-47: the same path
+ * reads {@code castlelib:rig/first_person.json} ({@link RigHandFov}) and publishes it to {@link RigHandFovEvents}.
  */
 @EventBusSubscriber(modid = CastleLib.MODID, value = Dist.CLIENT)
-public final class RigJointsReloader extends SimplePreparableReloadListener<RigJoints> {
+public final class RigJointsReloader extends SimplePreparableReloadListener<RigJointsReloader.Prepared> {
     private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
     public static final ResourceLocation FILE = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "rig/joints.json");
+    public static final ResourceLocation FIRST_PERSON = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "rig/first_person.json");
     private static volatile RigJoints current;
+
+    /** What {@code prepare} read; a null half keeps the previous value. */
+    record Prepared(RigJoints joints, RigHandFov.Settings firstPerson) {
+    }
 
     @SubscribeEvent
     public static void onRegister(RegisterClientReloadListenersEvent event) {
@@ -45,7 +51,11 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
     }
 
     @Override
-    protected RigJoints prepare(ResourceManager manager, ProfilerFiller profiler) {
+    protected Prepared prepare(ResourceManager manager, ProfilerFiller profiler) {
+        return new Prepared(prepareJoints(manager), prepareFirstPerson(manager));
+    }
+
+    private static RigJoints prepareJoints(ResourceManager manager) {
         Optional<Resource> res = manager.getResource(FILE);
         if (res.isEmpty()) {
             LOGGER.warn("[castlelib] rig joints: {} not found; keeping the previous table", FILE);
@@ -60,10 +70,29 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
         }
     }
 
+    private static RigHandFov.Settings prepareFirstPerson(ResourceManager manager) {
+        Optional<Resource> res = manager.getResource(FIRST_PERSON);
+        if (res.isEmpty()) {
+            LOGGER.warn("[castlelib] rig first person: {} not found; keeping the previous values", FIRST_PERSON);
+            return null;
+        }
+        String source = FIRST_PERSON + " (" + res.get().sourcePackId() + ")";
+        try (Reader reader = res.get().openAsReader()) {
+            return RigHandFov.parse(JsonParser.parseReader(reader), source);
+        } catch (Exception e) {
+            LOGGER.warn("[castlelib] rig first person: {} skipped ({}); keeping the previous values", source, e.toString());
+            return null;
+        }
+    }
+
     @Override
-    protected void apply(RigJoints joints, ResourceManager manager, ProfilerFiller profiler) {
-        if (joints == null) return;
-        current = joints;
-        LOGGER.info("[castlelib] rig joints: {} joint(s), table version {}", joints.joints().size(), joints.version());
+    protected void apply(Prepared prepared, ResourceManager manager, ProfilerFiller profiler) {
+        RigJoints joints = prepared.joints();
+        if (joints != null) {
+            current = joints;
+            LOGGER.info("[castlelib] rig joints: {} joint(s), table version {}", joints.joints().size(), joints.version());
+        }
+        RigHandFov.Settings fp = prepared.firstPerson();
+        if (fp != null) RigHandFovEvents.data(fp);
     }
 }

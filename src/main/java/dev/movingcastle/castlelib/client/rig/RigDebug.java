@@ -223,8 +223,15 @@ public final class RigDebug {
             apply(model);
             posed = true;
         }
-        if (dumpOn && due) write(model, entity, player, slim, posed);
         return posed;
+    }
+
+    /**
+     * Rig lq-49: the dump line for this entity, written after the self-collision clamp (so the angles are the drawn ones
+     * and {@code collision_scale} is this frame's) and before the waist follow.
+     */
+    public static void afterPose(HumanoidModel<?> model, LivingEntity entity, boolean player, boolean slim) {
+        if (dumpOn && due) write(model, entity, player, slim, overrides && entity == Minecraft.getInstance().player);
     }
 
     private static void apply(HumanoidModel<?> m) {
@@ -306,7 +313,28 @@ public final class RigDebug {
                 }
                 b.append(']');
             }
-            b.append("}, \"source\": {");
+            b.append("}, \"collision_scale\": ").append(RigPose.lastCollisionScale(e));
+            b.append(", \"collision_pair\": \"").append(RigPose.lastCollisionPair(e)).append('"');
+            // fix 2: the held items' boxes as drawn (root frame px; 12 floats each: centre, three half-edge vectors)
+            float[][] boxes = RigPose.lastItemBoxes(e);
+            b.append(", \"item_boxes\": {");
+            for (int side = 0; side < 2; side++) {
+                if (side > 0) b.append(", ");
+                b.append(side == 0 ? "\"right\": [" : "\"left\": [");
+                float[] f = boxes[side];
+                for (int k = 0; k + 12 <= f.length; k += 12) {
+                    if (k > 0) b.append(", ");
+                    b.append('[');
+                    for (int j = 0; j < 12; j++) {
+                        if (j > 0) b.append(", ");
+                        b.append(Math.round(f[k + j] * 1000F) / 1000F);
+                    }
+                    b.append(']');
+                }
+                b.append(']');
+            }
+            b.append('}');
+            b.append(", \"source\": {");
             for (int p = 0; p < N; p++) {
                 if (p > 0) b.append(", ");
                 b.append('"').append(PARTS[p]).append("\": \"").append(posed && partSet[p] ? "castlelib" : "vanilla").append('"');

@@ -22,5 +22,6 @@ public final class RigDebugEvents {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         RigDebug.closeDump();
         RigMeshCache.clearAll(); // rig P2: the per-entity mesh caches key by entity id, which a new world reuses
+        RigPose.clearSelfCollisionCache(); // lq-49: keyed by entity id too
     }
 }

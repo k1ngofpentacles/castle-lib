@@ -1,0 +1,402 @@
+package dev.movingcastle.castlelib.client.rig;
+
+import dev.movingcastle.castlelib.rig.math.RigChain;
+import dev.movingcastle.castlelib.rig.math.RigMath;
+import dev.movingcastle.castlelib.rig.math.RigObb;
+import dev.movingcastle.castlelib.rig.math.RigObbFit;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+
+/**
+ * Rig lq-49: the held item and the forearms never pass through the head, the upper body or the other arm (user, q-71).
+ * Pure (JOML and the pure rig classes only); one instance holds scratch, so one thread per instance (the render thread).
+ *
+ * <p>Clamp by blend-back (design rule R3: only what Castle Lib adds is changed): the four parts' states after
+ * {@code setupAnim} ({@code vanilla}) and after the pose sources ({@code posed}) are blended
+ * {@code vanilla + s (posed - vanilla)} per channel; {@link #solve} returns the largest {@code s} in [0, 1] (binary
+ * search, {@link #STEPS} steps, resolution 1/64) for which no tested pair overlaps where it was clear at {@code s = 0}.
+ * A pair that already overlaps in the vanilla pose (an arm hanging against an armoured body) may get deeper by at most
+ * {@link #CONTACT_SLACK} before it counts (fix tight boxes: with none, a hair of extra depth from any pose returned 0).
+ *
+ * <p>Tested pairs, per arm A (other arm O): A's forearm and hand segments against the head and the upper body (the upper
+ * arm meets the body at the shoulder and is not tested); A's held item against the head, the upper body and every
+ * segment of O. The item is up to {@link RigObbFit#MAX_SEGMENTS} boxes (fix tight boxes) and every one is tested.
+ * Everything in the model root frame, px (y down).
+ *
+ * <p>Growth (fix 2): every volume is grown by its armour and {@link #MARGIN}, except A's own forearm and hand against the
+ * body, which are bare (vanilla draws the chestplate sleeve flush against the chest piece, so grown against grown
+ * overlapped at the side seam whenever the hand rose), and the head against an item, grown by {@link #FACE_MARGIN}.
+ *
+ * <p>State layout ({@link #STATE} floats): per part ({@link #HEAD}, {@link #BODY}, {@link #RIGHT}, {@link #LEFT}),
+ * {@link #PART} floats: x, y, z, xRot, yRot, zRot, then two hinges of (bendX, bendZ, twist) (radians, as RigPart).
+ */
+public final class RigSelfCollision {
+    public static final int HEAD = 0, BODY = 1, RIGHT = 2, LEFT = 3;
+    public static final int PART = 12;
+    public static final int STATE = 4 * PART;
+    /** Binary search steps (brief lq-49). */
+    public static final int STEPS = 6;
+    /** Margin added to every body volume (px); for an item against the head {@link #FACE_MARGIN} instead. */
+    public static final float MARGIN = 0.25F;
+    /** Fix 2 (lane call): the head's margin against a held item (px), so a blade or mace head never sits at the face. */
+    public static final float FACE_MARGIN = 1.0F;
+    /** A chainless arm is split where the elbow would be: 5 of 12 (card R2a). */
+    private static final float ELBOW_FRACTION = 5F / 12F;
+    /** Depth tolerance for a pair clear in the vanilla pose (px): any overlap past it counts. */
+    private static final float EPS = 1.0E-3F;
+    /** Extra depth a pair already overlapping in the vanilla pose may gain before it counts (px; fix tight boxes). */
+    public static final float CONTACT_SLACK = 0.5F;
+    private static final int CACHE = 16;
+    private static final int MAX_PAIRS = 2 * (2 * 2 + RigObbFit.MAX_SEGMENTS * (2 + 3));
+    /** Pair element names (debug): head, body, items, arm segments root out. */
+    private static final String[] NAMES = {"head", "body", "item_r", "item_l", "arm_r", "forearm_r", "hand_r",
+            "arm_l", "forearm_l", "hand_l"};
+    private static final int N_HEAD = 0, N_BODY = 1, N_ITEM = 2, N_ARM = 4;
+
+    /** What does not change with s: geometry, growth, items. Filled by the caller, reused. */
+    public static final class Shape {
+        /** Head box in the head part's frame (px): minX, minY, minZ, maxX, maxY, maxZ; null = no head volume. */
+        public float[] headBox;
+        /** The body's and the arms' boxes (un-grown, part frame, px), and their chains (null = rigid). */
+        public final float[] bodyBox = new float[6], rightBox = new float[6], leftBox = new float[6];
+        public RigChain bodyChain, rightChain, leftChain;
+        public boolean hasBody, hasRight, hasLeft;
+        /** Armour growth (px): head, body, arms; {@link #MARGIN} is added on top. */
+        public float headGrow, bodyGrow, armGrow;
+        /** PlayerModel.translateToHand's slim pivot shift (px): +0.5 right, -0.5 left; 0 when wide. */
+        public float rightShift, leftShift;
+        /**
+         * The held items as boxes ({@link RigObb} layout) in the frame translateToHand + the hand frame leave on the pose
+         * stack (block units): ItemInHandLayer's rotations, the display transform and the -0.5 centring already applied.
+         * {@code 12 * k} floats (k boxes, fix tight boxes). Null = empty hand (no item test).
+         */
+        public float[] rightItem, leftItem;
+
+        public void clear() {
+            headBox = null;
+            bodyChain = rightChain = leftChain = null;
+            hasBody = hasRight = hasLeft = false;
+            headGrow = bodyGrow = armGrow = 0F;
+            rightShift = leftShift = 0F;
+            rightItem = leftItem = null;
+        }
+    }
+
+    // ---- scratch ----
+    private final float[] state = new float[STATE];
+    private final float[] part = new float[6];
+    private final float[] hinge = new float[6];
+    private final float[] m16 = new float[16];
+    private final float[] work = new float[RigMath.WORK_SIZE];
+    private final Matrix4f mat = new Matrix4f(), seg = new Matrix4f(), hand = new Matrix4f();
+    private final Quaternionf q = new Quaternionf();
+    private final RigWaistFollow follow = new RigWaistFollow();
+    private final RigHandFrame handFrame = new RigHandFrame();
+    private final float[] head = new float[RigObb.SIZE], faceHead = new float[RigObb.SIZE], body = new float[RigObb.SIZE];
+    private final float[][] rightSeg = new float[3][RigObb.SIZE], leftSeg = new float[3][RigObb.SIZE];
+    /** The arms' segments bare (no armour, no margin): own forearm and hand against the body (fix 2). */
+    private final float[][] rightBare = new float[3][RigObb.SIZE], leftBare = new float[3][RigObb.SIZE];
+    private int rightSegs, leftSegs;
+    private final float[] item = new float[RigObb.SIZE];
+    private final float[] base = new float[MAX_PAIRS], depth = new float[MAX_PAIRS];
+    private final int[] pairs = new int[MAX_PAIRS];
+    private int limit = -1;
+    private boolean hasHead;
+
+    // ---- cache: entity id -> (hash, s), 16 keys, LRU by a use counter ----
+    private final int[] ids = new int[CACHE];
+    private final int[] hashes = new int[CACHE];
+    private final float[] scales = new float[CACHE];
+    private final String[] limits = new String[CACHE];
+    private final long[] used = new long[CACHE];
+    private long clock;
+    private int misses;
+
+    public RigSelfCollision() {
+        java.util.Arrays.fill(ids, Integer.MIN_VALUE);
+    }
+
+    /** {@link #solve}, cached by (entity id, hash): a repeated hash costs one scan of 16 ints. */
+    public float solveCached(int entityId, int hash, Shape shape, float[] vanilla, float[] posed) {
+        int free = 0;
+        long oldest = Long.MAX_VALUE;
+        for (int i = 0; i < CACHE; i++) {
+            if (ids[i] == entityId) {
+                used[i] = ++clock;
+                if (hashes[i] == hash) return scales[i];
+                free = i;
+                oldest = Long.MIN_VALUE;
+                break;
+            }
+            if (used[i] < oldest) {
+                oldest = used[i];
+                free = i;
+            }
+        }
+        misses++;
+        float s = solve(shape, vanilla, posed);
+        ids[free] = entityId;
+        hashes[free] = hash;
+        scales[free] = s;
+        limits[free] = limitingPair();
+        used[free] = ++clock;
+        return s;
+    }
+
+    /** The last scale stored for {@code entityId} (1 when none: never clamped or not posed). */
+    public float last(int entityId) {
+        for (int i = 0; i < CACHE; i++) if (ids[i] == entityId) return scales[i];
+        return 1F;
+    }
+
+    /** The pair that limited the last stored scale of {@code entityId} ({@code "item_r/head"}); "" when s = 1 or none. */
+    public String lastPair(int entityId) {
+        for (int i = 0; i < CACHE; i++) if (ids[i] == entityId) return limits[i] == null ? "" : limits[i];
+        return "";
+    }
+
+    /**
+     * The pair that limited the last {@link #solve} (the first over its allowed depth at the smallest blend tried that
+     * failed), as {@code "<a>/<b>"}; "" when that solve returned 1.
+     */
+    public String limitingPair() {
+        if (limit < 0) return "";
+        return NAMES[limit >> 4] + "/" + NAMES[limit & 15];
+    }
+
+    /** Cache misses so far (tests). */
+    public int misses() {
+        return misses;
+    }
+
+    public void clearCache() {
+        java.util.Arrays.fill(ids, Integer.MIN_VALUE);
+        java.util.Arrays.fill(used, 0L);
+    }
+
+    /** Hash of the two states and {@code extra} (items, armour, model identity). */
+    public static int hash(float[] vanilla, float[] posed, int extra) {
+        int h = extra;
+        for (int i = 0; i < STATE; i++) h = 31 * h + Float.floatToIntBits(vanilla[i]);
+        for (int i = 0; i < STATE; i++) h = 31 * h + Float.floatToIntBits(posed[i]);
+        return h;
+    }
+
+    /** The largest blend s in [0, 1] with no new overlap (see the class note). 1 when nothing differs or nothing hits. */
+    public float solve(Shape shape, float[] vanilla, float[] posed) {
+        limit = -1;
+        boolean differs = false;
+        for (int i = 0; i < STATE && !differs; i++) differs = vanilla[i] != posed[i];
+        if (!differs) return 1F;
+        int n = depths(shape, vanilla, posed, 0F, base);
+        if (n == 0) return 1F;
+        int over = over(shape, vanilla, posed, 1F, n);
+        if (over < 0) return 1F;
+        limit = pairs[over];
+        float lo = 0F, hi = 1F;
+        for (int i = 0; i < STEPS; i++) {
+            float mid = (lo + hi) * 0.5F;
+            over = over(shape, vanilla, posed, mid, n);
+            if (over < 0) {
+                lo = mid;
+            } else {
+                hi = mid;
+                limit = pairs[over];
+            }
+        }
+        return lo;
+    }
+
+    /**
+     * Debug (fix 2): the held items' boxes in the model root frame (px, {@link RigObb} layout, 12 floats each) at blend
+     * {@code s}, the waist follow applied, as {@code {right, left}}; an empty hand gives an empty array. Allocates.
+     */
+    public float[][] itemBoxes(Shape sh, float[] vanilla, float[] posed, float s) {
+        depths(sh, vanilla, posed, s, depth);
+        float[][] out = new float[2][];
+        for (int side = 0; side < 2; side++) {
+            int arm = side == 0 ? RIGHT : LEFT;
+            float[] it = side == 0 ? sh.rightItem : sh.leftItem;
+            boolean has = side == 0 ? sh.hasRight : sh.hasLeft;
+            int boxes = it == null || !has ? 0 : Math.min(it.length / RigObb.SIZE, RigObbFit.MAX_SEGMENTS);
+            out[side] = new float[boxes * RigObb.SIZE];
+            for (int b = 0; b < boxes; b++) {
+                itemBox(sh, arm, it, b * RigObb.SIZE);
+                System.arraycopy(item, 0, out[side], b * RigObb.SIZE, RigObb.SIZE);
+            }
+        }
+        return out;
+    }
+
+    /** Blends {@code vanilla} toward {@code posed} by {@code s} into {@code out}. */
+    public static void blend(float[] vanilla, float[] posed, float s, float[] out) {
+        for (int i = 0; i < STATE; i++) out[i] = vanilla[i] + s * (posed[i] - vanilla[i]);
+    }
+
+    /** The first pair over its allowed depth at blend s, or -1 when none is (see {@link #allowed}). */
+    private int over(Shape shape, float[] vanilla, float[] posed, float s, int n) {
+        depths(shape, vanilla, posed, s, depth);
+        for (int i = 0; i < n; i++) {
+            if (depth[i] > allowed(base[i])) return i;
+        }
+        return -1;
+    }
+
+    /**
+     * The deepest a pair may go, given its depth at s = 0: in contact there (touching within {@code EPS}, or
+     * overlapping), that depth plus {@link #CONTACT_SLACK}; clear there, the strict rule (any overlap past {@code EPS}).
+     */
+    public static float allowed(float vanillaDepth) {
+        return vanillaDepth > -EPS ? Math.max(vanillaDepth, 0F) + CONTACT_SLACK : EPS;
+    }
+
+    /** Fills {@code out} with the depth of every tested pair at blend s; returns the pair count (same order each call). */
+    private int depths(Shape sh, float[] vanilla, float[] posed, float s, float[] out) {
+        blend(vanilla, posed, s, state);
+        // rig P3: head and arms ride the bent waist (as RigPose.followWaist)
+        int b = BODY * PART;
+        boolean bent = sh.bodyChain != null && follow.frame(sh.bodyChain, hingesOf(b), state[b], state[b + 1],
+                state[b + 2], state[b + 3], state[b + 4], state[b + 5]);
+        if (bent) {
+            followPart(HEAD);
+            followPart(RIGHT);
+            followPart(LEFT);
+        }
+        hasHead = sh.headBox != null;
+        if (hasHead) {
+            float[] h = sh.headBox;
+            RigObb.box(h[0], h[1], h[2], h[3], h[4], h[5], sh.headGrow + MARGIN, head);
+            RigObb.box(h[0], h[1], h[2], h[3], h[4], h[5], sh.headGrow + FACE_MARGIN, faceHead);
+            partMatrix(HEAD, 0F);
+            mat.get(m16);
+            RigObb.transform(m16, head, head);
+            RigObb.transform(m16, faceHead, faceHead);
+        }
+        if (sh.hasBody) bodyUpper(sh);
+        rightSegs = sh.hasRight ? segments(sh, RIGHT, sh.rightBox, sh.rightChain, sh.armGrow + MARGIN, rightSeg) : 0;
+        leftSegs = sh.hasLeft ? segments(sh, LEFT, sh.leftBox, sh.leftChain, sh.armGrow + MARGIN, leftSeg) : 0;
+        if (sh.hasBody) {
+            if (sh.hasRight) segments(sh, RIGHT, sh.rightBox, sh.rightChain, 0F, rightBare);
+            if (sh.hasLeft) segments(sh, LEFT, sh.leftBox, sh.leftChain, 0F, leftBare);
+        }
+        int n = 0;
+        n = armPairs(sh, RIGHT, out, n);
+        n = armPairs(sh, LEFT, out, n);
+        return n;
+    }
+
+    private int armPairs(Shape sh, int arm, float[] out, int n) {
+        boolean right = arm == RIGHT;
+        float[][] own = right ? rightSeg : leftSeg, other = right ? leftSeg : rightSeg;
+        float[][] bare = right ? rightBare : leftBare;
+        int ownN = right ? rightSegs : leftSegs, otherN = right ? leftSegs : rightSegs;
+        int ownName = N_ARM + (right ? 0 : 3), otherName = N_ARM + (right ? 3 : 0);
+        for (int k = 1; k < ownN; k++) {
+            int a = (ownName + Math.min(k, 2)) << 4;
+            if (hasHead) n = put(out, n, RigObb.depth(own[k], head), a | N_HEAD);
+            // fix 2: the arm's own segment bare against the grown body (the armour seam)
+            if (sh.hasBody) n = put(out, n, RigObb.depth(bare[k], body), a | N_BODY);
+        }
+        float[] it = right ? sh.rightItem : sh.leftItem;
+        if (it != null && ownN > 0) {
+            int a = (N_ITEM + (right ? 0 : 1)) << 4;
+            int boxes = Math.min(it.length / RigObb.SIZE, RigObbFit.MAX_SEGMENTS);
+            for (int b = 0; b < boxes; b++) {
+                itemBox(sh, arm, it, b * RigObb.SIZE);
+                if (hasHead) n = put(out, n, RigObb.depth(item, faceHead), a | N_HEAD);
+                if (sh.hasBody) n = put(out, n, RigObb.depth(item, body), a | N_BODY);
+                for (int k = 0; k < otherN; k++) {
+                    n = put(out, n, RigObb.depth(item, other[k]), a | (otherName + Math.min(k, 2)));
+                }
+            }
+        }
+        return n;
+    }
+
+    private int put(float[] out, int n, float d, int pair) {
+        out[n] = d;
+        pairs[n] = pair;
+        return n + 1;
+    }
+
+    private void followPart(int p) {
+        int o = p * PART;
+        System.arraycopy(state, o, part, 0, 6);
+        follow.apply(part);
+        System.arraycopy(part, 0, state, o, 6);
+    }
+
+    private float[] hingesOf(int o) {
+        System.arraycopy(state, o + 6, hinge, 0, 6);
+        return hinge;
+    }
+
+    /** {@code mat} = T(pivot + shift x) Rz Ry Rx, as ModelPart.translateAndRotate (px). */
+    private void partMatrix(int p, float shiftX) {
+        int o = p * PART;
+        mat.translation(state[o] + shiftX, state[o + 1], state[o + 2])
+                .rotate(q.rotationZYX(state[o + 5], state[o + 4], state[o + 3]));
+    }
+
+    private void bodyUpper(Shape sh) {
+        float[] bx = sh.bodyBox;
+        RigChain c = sh.bodyChain;
+        float cut = c != null ? c.hingeY(0) : (bx[1] + bx[4]) * 0.5F;
+        // the upper half: y from the top of the box to the waist (y grows downward)
+        RigObb.box(bx[0], bx[1], bx[2], bx[3], cut, bx[5], sh.bodyGrow + MARGIN, body);
+        partMatrix(BODY, 0F);
+        if (c != null) {
+            RigMath.farFrame(c, 1, hingesOf(BODY * PART), m16, work);
+            mat.mul(seg.set(m16));
+        }
+        mat.get(m16);
+        RigObb.transform(m16, body, body);
+    }
+
+    /** The arm's segments (root out) as boxes in the root frame; returns the count. */
+    private int segments(Shape sh, int arm, float[] bx, RigChain c, float grow, float[][] out) {
+        int o = arm * PART;
+        float[] h = hingesOf(o);
+        int count = c != null ? c.hingeCount() + 1 : 2;
+        for (int k = 0; k < count; k++) {
+            float y0, y1;
+            if (c != null) {
+                y0 = k == 0 ? bx[1] : c.hingeY(k - 1);
+                y1 = k == count - 1 ? bx[4] : c.hingeY(k);
+            } else {
+                float cut = bx[1] + (bx[4] - bx[1]) * ELBOW_FRACTION;
+                y0 = k == 0 ? bx[1] : cut;
+                y1 = k == 0 ? cut : bx[4];
+            }
+            RigObb.box(bx[0], y0, bx[2], bx[3], y1, bx[5], grow, out[k]);
+            partMatrix(arm, 0F);
+            if (c != null && k > 0) {
+                RigMath.farFrame(c, k, h, m16, work);
+                mat.mul(seg.set(m16));
+            }
+            mat.get(m16);
+            RigObb.transform(m16, out[k], out[k]);
+        }
+        return count;
+    }
+
+    /**
+     * The held item in the root frame (px): ItemInHandLayer.renderArmWithItem's order, translateToHand (pivot + slim
+     * shift, ZYX angles, block units), then RigPose's hand frame, then the item's own box (already carrying the
+     * layer's rotations and the display transform).
+     */
+    private void itemBox(Shape sh, int arm, float[] it, int off) {
+        int o = arm * PART;
+        float shift = arm == RIGHT ? sh.rightShift : sh.leftShift;
+        RigChain c = arm == RIGHT ? sh.rightChain : sh.leftChain;
+        mat.translation((state[o] + shift) / 16F, state[o + 1] / 16F, state[o + 2] / 16F)
+                .rotate(q.rotationZYX(state[o + 5], state[o + 4], state[o + 3]));
+        if (c != null && handFrame.compose(c, hingesOf(o), shift, state[o + 3], state[o + 4], state[o + 5], hand)) {
+            mat.mul(hand);
+        }
+        mat.get(m16);
+        System.arraycopy(it, off, item, 0, RigObb.SIZE);
+        RigObb.transform(m16, item, item);
+        RigObb.scale(item, 16F);
+    }
+}

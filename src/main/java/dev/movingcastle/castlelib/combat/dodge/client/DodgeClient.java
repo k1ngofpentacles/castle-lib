@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.combat.dodge.Dodge;
 import dev.movingcastle.castlelib.combat.dodge.DodgeRequest;
+import dev.movingcastle.castlelib.combat.stagger.StaggerGates;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -38,6 +39,11 @@ public final class DodgeClient {
 
     /** Client copy of the cooldown: the first client game tick the next dodge may start. */
     private static long readyAt = Long.MIN_VALUE;
+    /**
+     * A dodge pressed during hitstun (the panic roll, USER H-3): local (left, forward) input, fired on the tick the synced
+     * stun ends; null when none is buffered. No tech out of hitstun: it never fires early.
+     */
+    private static float[] buffered;
 
     private DodgeClient() {
     }
@@ -70,6 +76,20 @@ public final class DodgeClient {
                 return;
             }
             float[] tap = DodgeClientConfig.doubleTap() ? pollTaps(mc, player.tickCount) : null;
+            long cut = StaggerGates.takeClientDodgeReadyAt();
+            if (cut != Long.MIN_VALUE && cut < readyAt) {
+                readyAt = cut; // a perfect dodge cut the cooldown on the server
+            }
+            boolean stunned = StaggerGates.isStunned(player);
+            if (buffered != null && !stunned) {
+                // the panic roll (H-3): fires on the first tick the stun is over, with the normal i-frames
+                float[] b = buffered;
+                buffered = null;
+                if (!StaggerGates.isStaggered(player)) {
+                    tryDodge(player, b[0], b[1]);
+                }
+                return;
+            }
             if (!pressed && tap == null) {
                 return;
             }
@@ -82,12 +102,17 @@ public final class DodgeClient {
                 left = player.input.leftImpulse;
                 forward = player.input.forwardImpulse;
             }
+            if (stunned) {
+                buffered = new float[]{left, forward}; // the latest press wins
+                return;
+            }
             tryDodge(player, left, forward);
         }
 
         @SubscribeEvent
         public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
             readyAt = Long.MIN_VALUE;
+            buffered = null;
         }
     }
 

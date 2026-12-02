@@ -5,5 +5,6 @@
   "poise_damage": 9.0,
   "sweep": {"arc_deg": 90, "reach": 3.0, "targets": 3},
   "windows": {"perfect_block_ticks": 6},
-  "kind": "sword"
+  "kind": "sword",
+  "tier": "medium"
 }

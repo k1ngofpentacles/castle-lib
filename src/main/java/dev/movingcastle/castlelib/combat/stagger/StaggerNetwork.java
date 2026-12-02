@@ -12,7 +12,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/** The two clientbound stagger payloads (structural list: {@code castlelib:stagger}, {@code castlelib:fizzle}). */
+/**
+ * The clientbound stagger payloads (structural list: {@code castlelib:stagger}, {@code castlelib:hitstun},
+ * {@code castlelib:fizzle}).
+ */
 @EventBusSubscriber(modid = CastleLib.MODID, bus = EventBusSubscriber.Bus.MOD)
 public final class StaggerNetwork {
     private StaggerNetwork() {
@@ -27,6 +30,25 @@ public final class StaggerNetwork {
 
         @Override
         public Type<StaggerPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Sibling of {@link StaggerPayload} (hitstun council), to one player only (itself): {@code stunUntil} is the first game
+     * tick it is no longer in hitstun (the client buffers a dodge pressed before it, rule H-3); {@code dodgeReadyAt} is a
+     * new, earlier dodge-ready tick after a perfect dodge. {@link Long#MIN_VALUE} in a field means "unchanged".
+     */
+    public record HitstunPayload(long stunUntil, long dodgeReadyAt) implements CustomPacketPayload {
+        public static final Type<HitstunPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "hitstun"));
+        public static final StreamCodec<ByteBuf, HitstunPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, HitstunPayload::stunUntil,
+                ByteBufCodecs.VAR_LONG, HitstunPayload::dodgeReadyAt,
+                HitstunPayload::new);
+
+        @Override
+        public Type<HitstunPayload> type() {
             return TYPE;
         }
     }
@@ -51,6 +73,9 @@ public final class StaggerNetwork {
         var registrar = event.registrar("1");
         registrar.playToClient(StaggerPayload.TYPE, StaggerPayload.STREAM_CODEC,
                 (payload, context) -> StaggerGates.setClientStagger(context.player(), payload.until()));
+        registrar.playToClient(HitstunPayload.TYPE, HitstunPayload.STREAM_CODEC,
+                (payload, context) -> StaggerGates.setClientHitstun(context.player(), payload.stunUntil(),
+                        payload.dodgeReadyAt()));
         registrar.playToClient(FizzlePayload.TYPE, FizzlePayload.STREAM_CODEC,
                 (payload, context) -> NeoForge.EVENT_BUS.post(
                         new FizzleClientEvent(context.player().level(), payload.entityId(), payload.hand())));

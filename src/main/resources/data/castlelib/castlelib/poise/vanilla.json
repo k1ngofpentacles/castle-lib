@@ -1,9 +1,9 @@
 [
   {"entity": "minecraft:ravager", "max": 200},
   {"entity": "minecraft:iron_golem", "max": 200},
-  {"entity": "minecraft:warden", "max": 200, "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}},
-  {"entity": "minecraft:wither", "max": 200, "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}},
-  {"entity": "minecraft:ender_dragon", "max": 200, "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}},
-  {"entity": "minecraft:elder_guardian", "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}},
+  {"entity": "minecraft:warden", "max": 200, "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}, "stun_resist": 0.5},
+  {"entity": "minecraft:wither", "max": 200, "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}, "stun_resist": 0.5},
+  {"entity": "minecraft:ender_dragon", "max": 200, "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}, "stun_resist": 0.5},
+  {"entity": "minecraft:elder_guardian", "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}, "stun_resist": 0.5},
   {"entity": "#c:bosses", "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}}
 ]

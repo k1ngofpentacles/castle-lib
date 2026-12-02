@@ -11,6 +11,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.combat.CombatHooks;
+import dev.movingcastle.castlelib.combat.hitstun.HitstunRules;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -61,8 +62,7 @@ public final class PoiseData {
                                boolean throwSpreadEnabled, double throwSpreadDegrees,
                                boolean blockedItemsEnabled, boolean costlyItemsEnabled,
                                boolean blockNewDraw,
-                               boolean eatDrinkEnabled, int eatDrinkExtraTicks,
-                               boolean graceEnabled, int graceTicks) {
+                               boolean eatDrinkEnabled, int eatDrinkExtraTicks) {
         /** Share of the spell's vis cost paid to hold a channel at stagger start (GUESS, council). */
         public static final double CHANNEL_BURST = 0.15;
         /** PROVISIONAL(S-3): fizzle chance of an instant cast while staggered (user kept 25 %, 2026-12-01). */
@@ -73,12 +73,12 @@ public final class PoiseData {
         public static final double THROW_SPREAD_DEGREES = 10.0;
         /** PROVISIONAL(S-4): extra use ticks for eating and drinking started while staggered. */
         public static final int EAT_DRINK_EXTRA_TICKS = 20;
-        /** PROVISIONAL(S-2): post-stagger grace, a stand-in until the hitstun council (see StaggerGrace). */
-        public static final int GRACE_TICKS = 40;
+        // The S-2 grace (no new stagger for 40 ticks) is gone: H-4 replaced it with the flinch-only immunity
+        // (hitstun block, stagger_immunity; StaggerGrace).
 
         public static final StaggerRules DEFAULT = new StaggerRules(true, false, false,
                 true, true, true, true, CHANNEL_BURST, true, FIZZLE_CHANCE, true, true, STRAY_DEGREES,
-                true, THROW_SPREAD_DEGREES, true, true, true, true, EAT_DRINK_EXTRA_TICKS, true, GRACE_TICKS);
+                true, THROW_SPREAD_DEGREES, true, true, true, true, EAT_DRINK_EXTRA_TICKS);
 
         StaggerRules merge(JsonObject o) {
             return new StaggerRules(flag(o, "block_melee", blockMelee), flag(o, "block_use", blockUse),
@@ -92,8 +92,7 @@ public final class PoiseData {
                     flag(o, "throw_spread_enabled", throwSpreadEnabled), num(o, "throw_spread_degrees", throwSpreadDegrees),
                     flag(o, "blocked_items_enabled", blockedItemsEnabled), flag(o, "costly_items_enabled", costlyItemsEnabled),
                     flag(o, "block_new_draw", blockNewDraw),
-                    flag(o, "eat_drink_enabled", eatDrinkEnabled), (int) num(o, "eat_drink_extra_ticks", eatDrinkExtraTicks),
-                    flag(o, "grace_enabled", graceEnabled), (int) num(o, "grace_ticks", graceTicks));
+                    flag(o, "eat_drink_enabled", eatDrinkEnabled), (int) num(o, "eat_drink_extra_ticks", eatDrinkExtraTicks));
         }
 
         private static boolean flag(JsonObject o, String key, boolean fallback) {
@@ -105,15 +104,20 @@ public final class PoiseData {
         }
     }
 
-    /** Optional per-entry {@code "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}} (card S-6, first option). */
-    public record StaggerResist(double poiseMult, double graceMult) {
-        public static final StaggerResist NONE = new StaggerResist(1.0, 1.0);
+    /**
+     * Optional per-entry {@code "stagger_resist": {"poise_mult": 2.0, "grace_mult": 2.5}} (card S-6, first option) and
+     * {@code "stun_resist": 0.5} (hitstun council: multiplies the base hitstun). {@code graceMult} now scales the
+     * post-stagger immunity (H-4), which replaced the grace.
+     */
+    public record StaggerResist(double poiseMult, double graceMult, double stunMult) {
+        public static final StaggerResist NONE = new StaggerResist(1.0, 1.0, 1.0);
     }
 
     private record Resolved(double max, StaggerResist resist) {
     }
 
     private static volatile StaggerRules rules = StaggerRules.DEFAULT;
+    private static volatile HitstunRules hitstun = HitstunRules.DEFAULT;
     private static volatile Map<ResourceLocation, Double> byId = Map.of();
     private static volatile List<TagEntry> byTag = List.of();
     private static volatile Map<ResourceLocation, StaggerResist> resistById = Map.of();
@@ -177,6 +181,11 @@ public final class PoiseData {
         return rules;
     }
 
+    /** The hitstun rules from data (the {@code hitstun} block; the default until the first reload). */
+    public static HitstunRules hitstunRules() {
+        return hitstun;
+    }
+
     /** True when a data file names this type (by id or tag). */
     public static boolean named(EntityType<?> type) {
         return lookup(type) != null;
@@ -230,6 +239,7 @@ public final class PoiseData {
         final Map<ResourceLocation, StaggerResist> resistIds = new HashMap<>();
         final List<ResistTag> resistTags = new ArrayList<>();
         StaggerRules rules = StaggerRules.DEFAULT;
+        HitstunRules hitstun = HitstunRules.DEFAULT;
     }
 
     /**
@@ -248,11 +258,20 @@ public final class PoiseData {
             return;
         }
         JsonObject o = json.getAsJsonObject();
-        if (o.has("stagger")) {
-            try {
-                out.rules = out.rules.merge(o.getAsJsonObject("stagger"));
-            } catch (RuntimeException ex) {
-                LOG.warn("poise {}: bad stagger block {} ({})", source, o, ex.toString());
+        if (o.has("stagger") || o.has("hitstun")) {
+            if (o.has("stagger")) {
+                try {
+                    out.rules = out.rules.merge(o.getAsJsonObject("stagger"));
+                } catch (RuntimeException ex) {
+                    LOG.warn("poise {}: bad stagger block {} ({})", source, o, ex.toString());
+                }
+            }
+            if (o.has("hitstun")) {
+                try {
+                    out.hitstun = out.hitstun.merge(o.getAsJsonObject("hitstun"));
+                } catch (RuntimeException ex) {
+                    LOG.warn("poise {}: bad hitstun block {} ({})", source, o, ex.toString());
+                }
             }
             if (!o.has("entity")) {
                 return;
@@ -260,20 +279,21 @@ public final class PoiseData {
         }
         try {
             String entity = o.get("entity").getAsString();
-            if (!o.has("max") && !o.has("stagger_resist")) {
-                LOG.warn("poise {}: entry has neither max nor stagger_resist: {}", source, o);
+            if (!o.has("max") && !o.has("stagger_resist") && !o.has("stun_resist")) {
+                LOG.warn("poise {}: entry has neither max nor stagger_resist nor stun_resist: {}", source, o);
                 return;
             }
             StaggerResist resist = null;
-            if (o.has("stagger_resist")) {
-                JsonObject r = o.getAsJsonObject("stagger_resist");
+            if (o.has("stagger_resist") || o.has("stun_resist")) {
+                JsonObject r = o.has("stagger_resist") ? o.getAsJsonObject("stagger_resist") : new JsonObject();
                 double pm = r.has("poise_mult") ? r.get("poise_mult").getAsDouble() : 1.0;
                 double gm = r.has("grace_mult") ? r.get("grace_mult").getAsDouble() : 1.0;
-                if (!(pm > 0.0) || !(gm >= 0.0)) {
-                    LOG.warn("poise {}: stagger_resist needs poise_mult > 0 and grace_mult >= 0 in {}", source, o);
+                double sm = o.has("stun_resist") ? o.get("stun_resist").getAsDouble() : 1.0;
+                if (!(pm > 0.0) || !(gm >= 0.0) || !(sm >= 0.0)) {
+                    LOG.warn("poise {}: needs poise_mult > 0, grace_mult >= 0, stun_resist >= 0 in {}", source, o);
                     return;
                 }
-                resist = new StaggerResist(pm, gm);
+                resist = new StaggerResist(pm, gm, sm);
             }
             Double max = null;
             if (o.has("max")) {
@@ -322,6 +342,7 @@ public final class PoiseData {
             resistById = Map.copyOf(c.resistIds);
             resistByTag = List.copyOf(c.resistTags);
             rules = c.rules;
+            hitstun = c.hitstun;
             clearCache();
             LOG.debug("poise data: {} ids, {} tags, {} resist entries from {} files", c.ids.size(), c.tags.size(),
                     c.resistIds.size() + c.resistTags.size(), map.size());

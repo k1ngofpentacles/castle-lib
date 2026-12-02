@@ -6,6 +6,7 @@ import java.util.Optional;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.movingcastle.castlelib.combat.hitstun.HitTier;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -25,9 +26,12 @@ import net.minecraft.world.item.Item;
  * @param sweep        the sweep arc that replaces vanilla's sweep for this item; empty: vanilla's sweep is left alone
  * @param windows      timing windows; empty: no perfect block window from the moveset
  * @param kind         a free label for later readers (the rig, look work): {@code sword}, {@code axe}, ...
+ * @param tier         the hit tier of a normal hit (hitstun council); empty: the item tag, then the damage bands
+ * @param tiers        optional tiers per attack kind (crit, sprint hit, mace smash)
  */
 public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, double damage, Optional<Double> poiseDamage,
-                      Optional<Sweep> sweep, Optional<Windows> windows, String kind) {
+                      Optional<Sweep> sweep, Optional<Windows> windows, String kind, Optional<HitTier> tier,
+                      Optional<Tiers> tiers) {
 
     /** Placeholder id while decoding; {@link Movesets} replaces it with the file id. */
     public static final ResourceLocation UNNAMED = ResourceLocation.fromNamespaceAndPath("castlelib", "unnamed");
@@ -39,12 +43,27 @@ public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, do
             Codec.doubleRange(0.0, 1000.0).optionalFieldOf("poise_damage").forGetter(Moveset::poiseDamage),
             Sweep.CODEC.optionalFieldOf("sweep").forGetter(Moveset::sweep),
             Windows.CODEC.optionalFieldOf("windows").forGetter(Moveset::windows),
-            Codec.STRING.optionalFieldOf("kind", "melee").forGetter(Moveset::kind)
-    ).apply(i, (items, priority, damage, poise, sweep, windows, kind)
-            -> new Moveset(UNNAMED, List.copyOf(items), priority, damage, poise, sweep, windows, kind)));
+            Codec.STRING.optionalFieldOf("kind", "melee").forGetter(Moveset::kind),
+            HitTier.CODEC.optionalFieldOf("tier").forGetter(Moveset::tier),
+            Tiers.CODEC.optionalFieldOf("tiers").forGetter(Moveset::tiers)
+    ).apply(i, (items, priority, damage, poise, sweep, windows, kind, tier, tiers)
+            -> new Moveset(UNNAMED, List.copyOf(items), priority, damage, poise, sweep, windows, kind, tier, tiers)));
 
     public Moveset withId(ResourceLocation newId) {
-        return new Moveset(newId, items, priority, damage, poiseDamage, sweep, windows, kind);
+        return new Moveset(newId, items, priority, damage, poiseDamage, sweep, windows, kind, tier, tiers);
+    }
+
+    /**
+     * Tiers per attack kind, each optional (an absent kind uses {@link #tier}). What vanilla tells apart inside
+     * {@code Player.attack}: {@code charged} = a critical hit (NeoForge's {@code CriticalHitEvent} result), {@code sprint}
+     * = a sprinting hit at full charge (the knockback hit), {@code smash} = {@code MaceItem.canSmashAttack}.
+     */
+    public record Tiers(Optional<HitTier> charged, Optional<HitTier> sprint, Optional<HitTier> smash) {
+        public static final Codec<Tiers> CODEC = RecordCodecBuilder.create(i -> i.group(
+                HitTier.CODEC.optionalFieldOf("charged").forGetter(Tiers::charged),
+                HitTier.CODEC.optionalFieldOf("sprint").forGetter(Tiers::sprint),
+                HitTier.CODEC.optionalFieldOf("smash").forGetter(Tiers::smash)
+        ).apply(i, Tiers::new));
     }
 
     /** The perfect block window in ticks, or -1 when the moveset names none. */

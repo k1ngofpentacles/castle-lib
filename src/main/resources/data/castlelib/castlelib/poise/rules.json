@@ -19,8 +19,24 @@
     "costly_items_enabled": true,
     "block_new_draw": true,
     "eat_drink_enabled": true,
-    "eat_drink_extra_ticks": 20,
-    "grace_enabled": true,
-    "grace_ticks": 40
+    "eat_drink_extra_ticks": 20
+  },
+  "hitstun": {
+    "enabled": true,
+    "base": {"light": 8, "medium": 12, "heavy": 16, "break": 20, "tick": 0},
+    "poise_share": {"light": 0.6, "medium": 1.0, "heavy": 1.6, "break": 2.2, "tick": 0.25},
+    "share_relative_to_moveset": true,
+    "regression": 0.6,
+    "braced_below": 3,
+    "chain_reset": 30,
+    "heavy_after_heavy_extra": 1,
+    "break_after_break_stuns": false,
+    "stagger_immunity": 40,
+    "damage_bands": {"medium": 5.0, "heavy": 9.0, "break": 15.0},
+    "spell": {"instant": "medium", "charged": "heavy", "channeled": "tick"},
+    "dodge_stun_slack": 2,
+    "perfect_dodge_ticks": 3,
+    "perfect_dodge_slack": 0,
+    "perfect_dodge_cooldown": 8
   }
 }

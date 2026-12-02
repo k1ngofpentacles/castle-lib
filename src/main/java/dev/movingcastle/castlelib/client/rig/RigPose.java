@@ -142,6 +142,16 @@ public final class RigPose {
         return SELF.lastPair(entity.getId());
     }
 
+    /** Debug read (lq-107): the stage of the last clamp: "" posed, "R1"/"L2" arm hinges/shoulder, "whole" = stage 3. */
+    public static String lastCollisionStage(net.minecraft.world.entity.Entity entity) {
+        return SELF.lastStage(entity.getId());
+    }
+
+    /** Debug read (lq-107): staged solves that fell back to the whole blend. */
+    public static int collisionStage3Count() {
+        return SELF.stage3Count();
+    }
+
     private static final float[][] NO_ITEM_BOXES = {new float[0], new float[0]};
     private static int ITEM_BOXES_ID = Integer.MIN_VALUE;
     private static float[][] ITEM_BOXES = NO_ITEM_BOXES;
@@ -235,14 +245,13 @@ public final class RigPose {
         extra = 31 * extra + item(entity, right, HumanoidArm.RIGHT, sh);
         extra = 31 * extra + item(entity, left, HumanoidArm.LEFT, sh);
         int hash = RigSelfCollision.hash(VANILLA, POSED, extra);
-        float s = SELF.solveCached(entity.getId(), hash, sh, VANILLA, POSED);
+        float s = SELF.solveStagedCached(entity.getId(), hash, sh, VANILLA, POSED, BLEND); // lq-107: staged, arm only
         if (RigDebug.isActive()) {
             // fix 2 debug read: the item boxes as drawn this frame (only while the debug hooks are on)
             ITEM_BOXES_ID = entity.getId();
             ITEM_BOXES = SELF.itemBoxes(sh, VANILLA, POSED, s);
         }
         if (s >= 1F) return;
-        RigSelfCollision.blend(VANILLA, POSED, s, BLEND);
         write(m.head, BLEND, RigSelfCollision.HEAD);
         write(m.body, BLEND, RigSelfCollision.BODY);
         write(m.rightArm, BLEND, RigSelfCollision.RIGHT);

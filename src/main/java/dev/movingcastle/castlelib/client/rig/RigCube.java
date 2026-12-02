@@ -24,7 +24,7 @@ import java.util.Set;
  * Rig P1: a hinged cube baked into an opted-in layer ({@link RigLayers}). Straight (every hinge value below
  * {@link RigMath#EPSILON}, or the part never had hinges set): vanilla {@code super.compile}. Bent: the {@link RigMesh}
  * positions deformed by {@link RigMath#deform} into a cached array, normals per quad, then the quads. Rig P2: the cache
- * is keyed by the entity being drawn ({@link RigMeshCache}, 16 keys LRU), rebuilt only when that entity's hinge values
+ * is keyed by the entity being drawn ({@link RigMeshCache}, 16 keys LRU, 4..64 set at bake for a skeleton layer), rebuilt only when that entity's hinge values
  * change. Render thread only.
  */
 public final class RigCube extends ModelPart.Cube {
@@ -41,6 +41,14 @@ public final class RigCube extends ModelPart.Cube {
     public RigCube(RigPart owner, RigChain chain, int texU, int texV, float originX, float originY, float originZ,
                    float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
                    float texWidth, float texHeight, Set<Direction> visibleFaces) {
+        this(owner, chain, texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror, texWidth,
+                texHeight, visibleFaces, RigMeshCache.CAPACITY);
+    }
+
+    /** Bone chain part 3: {@code cacheCapacity} keys in this cube's mesh cache (clamped 4..64). */
+    public RigCube(RigPart owner, RigChain chain, int texU, int texV, float originX, float originY, float originZ,
+                   float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
+                   float texWidth, float texHeight, Set<Direction> visibleFaces, int cacheCapacity) {
         super(texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror, texWidth, texHeight,
                 visibleFaces);
         this.owner = owner;
@@ -50,7 +58,7 @@ public final class RigCube extends ModelPart.Cube {
         this.mesh = RigMesh.build(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
         this.hingeFloats = chain.hingeCount() * 3;
         this.padded = new float[hingeFloats];
-        this.cache = new RigMeshCache(mesh.positions.length, mesh.quadCount() * 3, hingeFloats);
+        this.cache = new RigMeshCache(mesh.positions.length, mesh.quadCount() * 3, hingeFloats, cacheCapacity);
     }
 
     public RigChain chain() {

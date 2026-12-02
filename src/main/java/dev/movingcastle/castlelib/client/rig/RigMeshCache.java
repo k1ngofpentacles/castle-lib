@@ -2,12 +2,15 @@ package dev.movingcastle.castlelib.client.rig;
 
 /**
  * Rig P2: the deformed-mesh cache of one {@link RigCube}, keyed by the entity being drawn ({@link #drawing()}), so two
- * players in different poses do not rebuild every frame. At most {@link #CAPACITY} keys per cube, least recently used
+ * players in different poses do not rebuild every frame. At most {@link #capacity()} keys per cube ({@link #CAPACITY} for humanoid cubes, set at bake for a skeleton layer), least recently used
  * evicted; a slot's arrays are allocated once and reused, so a warm cache allocates nothing. Only bent draws reach it
  * (the straight path is vanilla's). {@link #clearAll()} (logout) drops every key of every cube. Pure; render thread only.
  */
 public final class RigMeshCache {
+    /** Humanoid cubes (player and armour layers): measured enough for the bent players in view (bone chain part 3). */
     public static final int CAPACITY = 16;
+    /** Bone chain part 3: the default of a skeleton-layer cube, and the clamp both ways (a crowd of one mob type). */
+    public static final int SKELETON_CAPACITY = 32, MIN_CAPACITY = 4, MAX_CAPACITY = 64;
     /** The key used when no entity render is in progress (an item or a screen drawing the model). */
     public static final int NO_ENTITY = Integer.MIN_VALUE;
 
@@ -15,20 +18,40 @@ public final class RigMeshCache {
     private static int epoch;
 
     private final int movedFloats, normalFloats, paramFloats;
-    private final int[] keys = new int[CAPACITY];
-    private final long[] used = new long[CAPACITY];
-    private final float[][] moved = new float[CAPACITY][];
-    private final float[][] normals = new float[CAPACITY][];
-    private final float[][] params = new float[CAPACITY][];
+    private final int capacity;
+    private final int[] keys;
+    private final long[] used;
+    private final float[][] moved;
+    private final float[][] normals;
+    private final float[][] params;
     private int size;
     private long clock;
     private int seenEpoch = epoch;
     private boolean hit;
 
     public RigMeshCache(int movedFloats, int normalFloats, int paramFloats) {
+        this(movedFloats, normalFloats, paramFloats, CAPACITY);
+    }
+
+    /** {@code capacity} slots, clamped to {@link #MIN_CAPACITY}..{@link #MAX_CAPACITY}; the float arrays stay unallocated until a key uses a slot. */
+    public RigMeshCache(int movedFloats, int normalFloats, int paramFloats, int capacity) {
         this.movedFloats = movedFloats;
         this.normalFloats = normalFloats;
         this.paramFloats = paramFloats;
+        this.capacity = clampCapacity(capacity);
+        keys = new int[this.capacity];
+        used = new long[this.capacity];
+        moved = new float[this.capacity][];
+        normals = new float[this.capacity][];
+        params = new float[this.capacity][];
+    }
+
+    public static int clampCapacity(int capacity) {
+        return Math.max(MIN_CAPACITY, Math.min(MAX_CAPACITY, capacity));
+    }
+
+    public int capacity() {
+        return capacity;
     }
 
     /** The key of the entity whose model is being drawn ({@link #NO_ENTITY} outside an entity render). */
@@ -65,11 +88,11 @@ public final class RigMeshCache {
             }
         }
         int s;
-        if (size < CAPACITY) {
+        if (size < capacity) {
             s = size++;
         } else {
             s = 0;
-            for (int i = 1; i < CAPACITY; i++) {
+            for (int i = 1; i < capacity; i++) {
                 if (used[i] < used[s]) s = i;
             }
         }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.6.3 (2026-12-02, rig: bone chain part 3; demo pack)
+- For mod authors: `RigBonePoseEvent` lets other code pose a skeleton mob's bones (hit reactions, spells); it fires only
+  while a listener or source is active. Skeleton mobs get a 32-entry mesh cache per part (16 thrashed with 24+ bending
+  mobs on screen).
+- Fix: an arm whose elbow straightens all the way to clear the body is now still drawn clamped.
+
 ## 0.7.6.2 (2026-12-02, rig: self-collision keeps the waist bend; demo pack)
 - When a held item would pass through the head or body, the arm now gives way (elbow first, then shoulder) and the waist
   bend stays. Before, the whole pose straightened.

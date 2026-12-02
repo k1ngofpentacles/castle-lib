@@ -1,0 +1,7 @@
+[
+  {"entity": "minecraft:ravager", "max": 200},
+  {"entity": "minecraft:iron_golem", "max": 200},
+  {"entity": "minecraft:warden", "max": 200},
+  {"entity": "minecraft:wither", "max": 200},
+  {"entity": "minecraft:ender_dragon", "max": 200}
+]

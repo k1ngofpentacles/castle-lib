@@ -1,0 +1,3 @@
+{
+  "stagger": {"block_melee": true, "block_use": false, "block_projectile_launch": false}
+}

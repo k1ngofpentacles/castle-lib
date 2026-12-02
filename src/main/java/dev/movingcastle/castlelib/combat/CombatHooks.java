@@ -1,0 +1,121 @@
+package dev.movingcastle.castlelib.combat;
+
+import java.util.Objects;
+import java.util.function.ToDoubleBiFunction;
+import java.util.function.ToDoubleFunction;
+
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * The combat core's hook points (design: docs/design/castle-lib-combat.md section 1). Every scaling the body state will
+ * change goes through one of these functions; the defaults are neutral (1.0 or the base value), so the combat parts work
+ * before physiology exists. Physiology (docs/design/castle-lib-physiology.md sections 3.3 and 6.3) replaces them; no
+ * combat part changes then. Damage taken is never scaled here (card B2h).
+ * <p>
+ * Parts set the cross-part hooks at common setup: part 3 (movesets) sets {@link #setPoiseDamage}, part 2 (poise) sets
+ * {@link #setPoiseHit}. All reads are on the server thread; the fields are volatile so a late set is seen.
+ */
+public final class CombatHooks {
+    /** Receives poise damage: (target, amount, attacker or null). Part 2 sets it; until then a hit costs no poise. */
+    @FunctionalInterface
+    public interface PoiseHit {
+        void hit(LivingEntity target, double amount, LivingEntity attacker);
+    }
+
+    private static volatile ToDoubleFunction<LivingEntity> windowScale = e -> 1.0;
+    private static volatile ToDoubleFunction<LivingEntity> iframeScale = e -> 1.0;
+    private static volatile ToDoubleFunction<LivingEntity> cooldownScale = e -> 1.0;
+    private static volatile ToDoubleFunction<LivingEntity> poiseMax = CombatHooks::defaultPoiseMax;
+    private static volatile ToDoubleFunction<LivingEntity> poiseRegainScale = e -> 1.0;
+    private static volatile ToDoubleBiFunction<LivingEntity, ItemStack> poiseDamage = CombatHooks::defaultPoiseDamage;
+    private static volatile PoiseHit poiseHit = (target, amount, attacker) -> { };
+
+    /** Player poise before physiology (GUESS, card C-1). */
+    public static final double PLAYER_POISE = 30.0;
+    /** Poise damage per point of attack damage before a moveset names one (GUESS, card C-1). */
+    public static final double POISE_PER_DAMAGE = 1.5;
+
+    private CombatHooks() {
+    }
+
+    /** Parry, bash and riposte window length multiplier (physiology section 3.3: 0.5 + 0.5 x eff). */
+    public static double windowScale(LivingEntity e) {
+        return windowScale.applyAsDouble(e);
+    }
+
+    /** Dodge i-frame multiplier (section 3.3: 0.4 + 0.6 x eff). The dodge itself always happens. */
+    public static double iframeScale(LivingEntity e) {
+        return iframeScale.applyAsDouble(e);
+    }
+
+    /** Skill cooldown multiplier, 1.0 to 1.5 (section 6.3). */
+    public static double cooldownScale(LivingEntity e) {
+        return cooldownScale.applyAsDouble(e);
+    }
+
+    /** Poise maximum (section 3.3: scales with glycogen for players). */
+    public static double poiseMax(LivingEntity e) {
+        return poiseMax.applyAsDouble(e);
+    }
+
+    /** Poise regain multiplier (section 3.3: regain with reserve). */
+    public static double poiseRegainScale(LivingEntity e) {
+        return poiseRegainScale.applyAsDouble(e);
+    }
+
+    /** Poise damage of a hit by {@code attacker} with {@code stack} (the moveset's value once part 3 sets it). */
+    public static double poiseDamage(LivingEntity attacker, ItemStack stack) {
+        return poiseDamage.applyAsDouble(attacker, stack);
+    }
+
+    /** Deals poise damage (part 2's implementation once set; a no-op before). */
+    public static void poiseHit(LivingEntity target, double amount, LivingEntity attacker) {
+        poiseHit.hit(target, amount, attacker);
+    }
+
+    public static void setWindowScale(ToDoubleFunction<LivingEntity> f) {
+        windowScale = Objects.requireNonNull(f);
+    }
+
+    public static void setIframeScale(ToDoubleFunction<LivingEntity> f) {
+        iframeScale = Objects.requireNonNull(f);
+    }
+
+    public static void setCooldownScale(ToDoubleFunction<LivingEntity> f) {
+        cooldownScale = Objects.requireNonNull(f);
+    }
+
+    public static void setPoiseMax(ToDoubleFunction<LivingEntity> f) {
+        poiseMax = Objects.requireNonNull(f);
+    }
+
+    public static void setPoiseRegainScale(ToDoubleFunction<LivingEntity> f) {
+        poiseRegainScale = Objects.requireNonNull(f);
+    }
+
+    public static void setPoiseDamage(ToDoubleBiFunction<LivingEntity, ItemStack> f) {
+        poiseDamage = Objects.requireNonNull(f);
+    }
+
+    public static void setPoiseHit(PoiseHit f) {
+        poiseHit = Objects.requireNonNull(f);
+    }
+
+    /** Players {@link #PLAYER_POISE}; mobs by their max health until part 2's data replaces this (GUESS). */
+    public static double defaultPoiseMax(LivingEntity e) {
+        return e instanceof Player ? PLAYER_POISE : Math.max(10.0, e.getMaxHealth());
+    }
+
+    /** The attacker's attack damage x {@link #POISE_PER_DAMAGE} (attribute value, main hand included). */
+    public static double defaultPoiseDamage(LivingEntity attacker, ItemStack stack) {
+        if (attacker == null) {
+            return 0.0;
+        }
+        double damage = attacker.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)
+                ? attacker.getAttributeValue(Attributes.ATTACK_DAMAGE) : 1.0;
+        return damage * POISE_PER_DAMAGE;
+    }
+}

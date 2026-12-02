@@ -103,6 +103,11 @@ public final class BodyRestore {
                 }
                 case RestoreVerb.LeesLoad l -> d.lees = Math.min(1.0, d.lees + l.amount());
                 case RestoreVerb.Fatigue f -> d.fatigue = Math.min(1.0, d.fatigue + f.amount());
+                case RestoreVerb.SootheInfection s -> {
+                    if (e > 0) {
+                        BodyBlood.soothe(d, Body.gameNow(player), Math.round(s.days() * GAME_DAY_TICKS));
+                    }
+                }
             }
         }
     }

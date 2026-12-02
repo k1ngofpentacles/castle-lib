@@ -15,6 +15,7 @@ import com.google.gson.JsonObject;
 
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.physiology.BodyAlcohol;
+import dev.movingcastle.castlelib.physiology.BodyBlood;
 import dev.movingcastle.castlelib.physiology.Physiology;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -76,6 +77,14 @@ public final class Consumables {
     private static volatile Map<Item, Entry> byItem = Map.of();
     private static volatile List<Parsed> parsed = List.of();
     private static volatile Report report = new Report(0, 0, List.of());
+    private static volatile List<ResourceLocation> skipped = List.of();
+
+    /**
+     * Part 2c2: items of this tag are cooked blood (a later black pudding): their blood rolls no infection (§9.4.1). The tag
+     * ships empty ({@code tools/gen_consumables.py}).
+     */
+    public static final TagKey<Item> COOKED_BLOOD =
+            TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "cooked_blood"));
 
     private Consumables() {
     }
@@ -95,11 +104,17 @@ public final class Consumables {
         return report;
     }
 
+    /** The files the last reload skipped because their {@code neoforge:conditions} failed (part 2c2; no WARN for them). */
+    public static List<ResourceLocation> skippedFiles() {
+        return skipped;
+    }
+
     // ---- the drink hook ----
 
     /**
      * A completed use: one map lookup; for a listed drink with ethanol, the body takes it ({@link BodyAlcohol#drink}). A
-     * drink the body refuses (its peak would pass 0.25) is not consumed: the result is the pre-use copy of the stack.
+     * drink the body refuses (its peak would pass 0.25) is not consumed: the result is the pre-use copy of the stack. A row
+     * with blood (part 2c2) feeds {@link BodyBlood#drink} (an item tagged {@link #COOKED_BLOOD} rolls no infection).
      */
     @SubscribeEvent
     public static void onItemFinish(LivingEntityUseItemEvent.Finish event) {
@@ -108,12 +123,15 @@ public final class Consumables {
             return;
         }
         Consumable c = e.resolve(event.getItem());
-        if (c == null || !(c.ethanolG() > 0) || !(event.getEntity() instanceof ServerPlayer player)
-                || !Physiology.applies(player)) {
+        if (c == null || !(event.getEntity() instanceof ServerPlayer player) || !Physiology.applies(player)) {
             return;
         }
-        if (!BodyAlcohol.drink(player, c.ethanolG())) {
+        if (c.ethanolG() > 0 && !BodyAlcohol.drink(player, c.ethanolG())) {
             event.setResultStack(event.getItem().copy());
+            return;
+        }
+        if (c.bloodMl() > 0) {
+            BodyBlood.drink(player, c.bloodMl(), event.getItem().is(COOKED_BLOOD) ? 0.0 : c.infectionChance());
         }
     }
 
@@ -186,7 +204,11 @@ public final class Consumables {
         }
         Consumable row;
         try {
+            // part 2c2: "none" overrides the namespace default (Witchery's blood is a drink, not a brew)
             String magic = o.has("magic_kind") ? o.get("magic_kind").getAsString() : defaultKind(key.getNamespace());
+            if ("none".equals(magic)) {
+                magic = null;
+            }
             row = new Consumable(name, nonNegative(o, "ethanol_g"), nonNegative(o, "blood_ml"),
                     chance(o, "infection_chance"), nonNegative(o, "stimulant"), magic,
                     o.has("food") ? o.get("food").getAsInt() : 0, nonNegative(o, "saturation"),
@@ -291,7 +313,20 @@ public final class Consumables {
         protected void apply(Map<ResourceLocation, JsonElement> map, ResourceManager rm, ProfilerFiller profiler) {
             List<Parsed> rows = new ArrayList<>();
             List<String> warnings = new ArrayList<>();
-            map.keySet().stream().sorted().forEach(file -> parseFile(map.get(file), file, rows, warnings));
+            List<ResourceLocation> skippedNow = new ArrayList<>();
+            var ops = makeConditionalOps();
+            map.keySet().stream().sorted().forEach(file -> {
+                // part 2c2: a file conditioned on an absent mod loads no rows and warns nothing
+                ConditionalRows.Result r = ConditionalRows.rows(map.get(file), ops);
+                if (r.problem() != null) {
+                    warn(warnings, file, r.problem());
+                } else if (r.rows() == null) {
+                    skippedNow.add(file);
+                } else {
+                    parseFile(r.rows(), file, rows, warnings);
+                }
+            });
+            skipped = List.copyOf(skippedNow);
             parsed = List.copyOf(rows);
             report = new Report(rows.size(), 0, List.copyOf(warnings));
             // item rows now; tag rows when the tags are bound (TagsUpdatedEvent, SERVER_DATA_LOAD)

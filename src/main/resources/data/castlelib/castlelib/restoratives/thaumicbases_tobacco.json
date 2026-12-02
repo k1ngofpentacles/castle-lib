@@ -1,0 +1,23 @@
+[
+  {
+    "id": "thaumicbases:tobacco_hunger",
+    "verbs": [
+      {
+        "verb": "borrow",
+        "ticks": 12000,
+        "return_scale": 1.2
+      }
+    ]
+  },
+  {
+    "id": "thaumicbases:tobacco_sanity",
+    "verbs": [
+      {
+        "verb": "timed",
+        "stat": "adrenaline_fall",
+        "multiplier": 2.0,
+        "ticks": 6000
+      }
+    ]
+  }
+]

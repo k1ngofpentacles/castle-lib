@@ -104,7 +104,16 @@ public final class MagicCosts {
         protected void apply(Map<ResourceLocation, JsonElement> map, ResourceManager rm, ProfilerFiller profiler) {
             Map<String, MagicCost> rows = new HashMap<>();
             List<String> warnings = new ArrayList<>();
-            map.keySet().stream().sorted().forEach(file -> parse(map.get(file), file, rows, warnings));
+            var ops = makeConditionalOps();
+            map.keySet().stream().sorted().forEach(file -> {
+                // part 2c2: a file conditioned on an absent mod loads no rows and warns nothing
+                ConditionalRows.Result r = ConditionalRows.rows(map.get(file), ops);
+                if (r.problem() != null) {
+                    warn(warnings, file, r.problem());
+                } else if (r.rows() != null) {
+                    parse(r.rows(), file, rows, warnings);
+                }
+            });
             byKind = Map.copyOf(rows);
             report = new Report(rows.size(), List.copyOf(warnings));
         }

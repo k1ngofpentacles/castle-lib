@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.5.2 (2026-12-02, physiology: drink and blood; demo pack)
+Nothing below has been checked in game yet. Every number is provisional.
+
+- Alcohol: drinks with alcohol (Forestry short mead from a can or capsule) raise a hidden blood alcohol that rises over
+  half an hour and clears slowly. A little dulls pain and lets the cold bite; more shortens block and dodge windows and
+  softens swings; drinking fast makes you retch; past a dangerous level the stomach refuses another. Alcohol makes you
+  thirsty (with Homeostatic), a heavy night leaves a hangover into the next day, and sleeping drunk rests you less.
+- Blood (Witchery's glass and bottle of blood): a little food; too much at once turns the stomach. Raw blood can carry a
+  gut sickness that starts a day or more later: steady water loss, tiredness and cramps for several days. Sleep shortens
+  it, Rosehip Syrup calms it for a day, and the new **Purge Draught** (brewed in Witchery's cauldron from mandrake root
+  and wormwood) ends it and keeps it away for three days. Vampires drink freely.
+- Fix: optional-mod rows (Forestry, Farmer's Delight, Witchery) load only when their mod is present, so the datapack
+  check stays clean without them.
+- For other mods: `castlelib/consumables` data (alcohol, blood, infection chance, stimulant, magic kind per item or tag)
+  and `castlelib/magic_costs`.
+
 ## 0.7.5.1 (2026-12-02, physiology: the body-modifier API)
 For other mods (no player-facing change): `BodyModifiers` sources (body or soul, timed) on a datapack registry of body
 stats (`castlelib:body_stat`), linear rows by degree, gains and costs on separate stats, one ceiling per stat;

@@ -84,11 +84,30 @@ CAKE_SLICE = item("farmersdelight:cake_slice", refill("glycogen", 0.2))
 # PROVISIONAL(physiology-restore-cheesecake_slice): +0.2 (Farmer's Delight sweet berry cheesecake slice).
 CHEESECAKE_SLICE = item("farmersdelight:sweet_berry_cheesecake_slice", refill("glycogen", 0.2))
 
-write(f"{FOLDER}/thaumicbases.json", [ROSEHIP, SATURATING_TOBACCO, RELAXING_TOBACCO])
-write(f"{FOLDER}/sweets.json", [HONEY_BOTTLE, HONEYED_SLICE, CAKE_SLICE, CHEESECAKE_SLICE])
+# Part 2c2 (§9.4.1 table): Rosehip also soothes the gut infection's cramps and fever floor for one game day.
+# PROVISIONAL(physiology-infection-rosehip_days): 1 game day (the design's GUESS).
+ROSEHIP["verbs"].append({"verb": "soothe_infection", "days": 1})
+
+
+def conditioned(modid, rows):
+    """Part 2c2: a file whose rows load only with modid present (an absent optional mod is not a fault, no WARN)."""
+    return {"neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": modid}], "rows": rows}
+
+
+# Every optional-mod item row sits in a file conditioned on its mod (part 2c2). The tobacco id rows name no item (the
+# Bases lane calls them), so they stay unconditioned; vanilla rows stay unconditioned.
+FILES = {
+    "thaumicbases.json": conditioned("thaumicbases", [ROSEHIP]),
+    "thaumicbases_tobacco.json": [SATURATING_TOBACCO, RELAXING_TOBACCO],
+    "sweets.json": [HONEY_BOTTLE],
+    "sweets_forestry.json": conditioned("forestry", [HONEYED_SLICE]),
+    "sweets_farmersdelight.json": conditioned("farmersdelight", [CAKE_SLICE, CHEESECAKE_SLICE]),
+}
+for name, body in FILES.items():
+    write(f"{FOLDER}/{name}", body)
 
 merge(f"assets/{M}/lang/en_us.json", {
     # §7.2a: the body refuses a brew at Lees 1.0
     "castlelib.physiology.steeped": "The body will take no more steeping.",
 })
-print("restoratives generated: 2 files, 7 rows")
+print("restoratives generated: %d files, 7 rows" % len(FILES))

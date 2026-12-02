@@ -26,6 +26,10 @@ public final class CastleLibClient {
             // rig P1: opt the player layers in before the first resource reload bakes them (armour layers in P2)
             RigLayers.register(ModelLayers.PLAYER);
             RigLayers.register(ModelLayers.PLAYER_SLIM);
+            RigLayers.register(ModelLayers.PLAYER_INNER_ARMOR); // rig P2: armour bends with the body
+            RigLayers.register(ModelLayers.PLAYER_OUTER_ARMOR);
+            RigLayers.register(ModelLayers.PLAYER_SLIM_INNER_ARMOR);
+            RigLayers.register(ModelLayers.PLAYER_SLIM_OUTER_ARMOR);
             event.enqueueWork(() -> {
                 // Defining the class (no initialisation) runs the mixin transformer, so the plugin has judged the hook by now.
                 try {

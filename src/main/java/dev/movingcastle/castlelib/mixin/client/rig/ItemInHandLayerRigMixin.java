@@ -1,0 +1,32 @@
+package dev.movingcastle.castlelib.mixin.client.rig;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.movingcastle.castlelib.client.rig.RigPose;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Rig P2: the held item rides the hand segment. After {@code getParentModel().translateToHand(arm, pose)} in
+ * {@code ItemInHandLayer.renderArmWithItem} (invokeinterface {@code ArmedModel.translateToHand}), the pose is multiplied
+ * by the hand segment's frame when the arm is bent ({@code RigPose.handFrame}); straight arms leave vanilla's path
+ * untouched. Idle: one cast and one field read per held item drawn.
+ */
+@Mixin(value = ItemInHandLayer.class, remap = false)
+public abstract class ItemInHandLayerRigMixin {
+    @Inject(method = "renderArmWithItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/model/ArmedModel;translateToHand(Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;)V",
+                    shift = At.Shift.AFTER))
+    private void castlelib$rigHandFrame(LivingEntity entity, ItemStack stack, ItemDisplayContext context, HumanoidArm arm,
+                                        PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+        RigPose.onArmWithItem(((ItemInHandLayer<?, ?>) (Object) this).getParentModel(), arm, pose);
+    }
+}

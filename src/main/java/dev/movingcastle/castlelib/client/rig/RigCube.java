@@ -23,19 +23,19 @@ import java.util.Set;
 /**
  * Rig P1: a hinged cube baked into an opted-in layer ({@link RigLayers}). Straight (every hinge value below
  * {@link RigMath#EPSILON}, or the part never had hinges set): vanilla {@code super.compile}. Bent: the {@link RigMesh}
- * positions deformed by {@link RigMath#deform} into a cached array, normals per quad, then the quads. Render thread only.
+ * positions deformed by {@link RigMath#deform} into a cached array, normals per quad, then the quads. Rig P2: the cache
+ * is keyed by the entity being drawn ({@link RigMeshCache}, 16 keys LRU), rebuilt only when that entity's hinge values
+ * change. Render thread only.
  */
 public final class RigCube extends ModelPart.Cube {
     private final RigPart owner;
     private final RigChain chain;
     private final RigMesh mesh;
     private final int hingeFloats;
-    private final float[] moved;
-    private final float[] normals;
-    private final float[] lastParams;
+    /** Rig P2: deformed positions, normals and the hinge values they were built from, per entity being drawn. */
+    private final RigMeshCache cache;
     private final float[] work = new float[RigMath.WORK_SIZE];
     private final Vector3f scratch = new Vector3f();
-    private boolean cached;
 
     public RigCube(RigPart owner, RigChain chain, int texU, int texV, float originX, float originY, float originZ,
                    float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
@@ -48,9 +48,7 @@ public final class RigCube extends ModelPart.Cube {
         for (Direction d : visibleFaces) mask |= 1 << d.ordinal(); // RigMesh face bits are in Direction ordinal order
         this.mesh = RigMesh.build(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
         this.hingeFloats = chain.hingeCount() * 3;
-        this.moved = new float[mesh.positions.length];
-        this.normals = new float[mesh.quadCount() * 3];
-        this.lastParams = new float[hingeFloats];
+        this.cache = new RigMeshCache(mesh.positions.length, mesh.quadCount() * 3, hingeFloats);
     }
 
     public RigChain chain() {
@@ -64,11 +62,12 @@ public final class RigCube extends ModelPart.Cube {
             super.compile(pose, buffer, packedLight, packedOverlay, color);
             return;
         }
-        if (!cached || changed(params)) {
+        int s = cache.slot(RigMeshCache.drawing());
+        float[] moved = cache.moved(s), normals = cache.normals(s), lastParams = cache.params(s);
+        if (!cache.hit() || changed(params, lastParams)) {
             RigMath.deform(mesh.positions, moved, mesh.positionCount(), chain, params, work);
             RigQuadNormals.compute(moved, mesh.quads, mesh.quadCount(), normals);
             System.arraycopy(params, 0, lastParams, 0, hingeFloats);
-            cached = true;
         }
         Matrix4f m = pose.pose();
         Vector3f v = scratch;
@@ -86,7 +85,7 @@ public final class RigCube extends ModelPart.Cube {
         }
     }
 
-    private boolean changed(float[] params) {
+    private boolean changed(float[] params, float[] lastParams) {
         for (int i = 0; i < hingeFloats; i++) {
             if (params[i] != lastParams[i]) return true;
         }

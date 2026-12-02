@@ -13,7 +13,10 @@
     "MaterialDefinitionAccessor",
     "PartDefinitionAccessor",
     "CubeDefinitionAccessor",
-    "CubeDeformationAccessor"
+    "CubeDeformationAccessor",
+    "LivingEntityRendererRigMixin",
+    "PlayerRendererRigMixin",
+    "ItemInHandLayerRigMixin"
   ],
   "injectors": {
     "defaultRequire": 1

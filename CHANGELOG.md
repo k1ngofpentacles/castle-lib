@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 (2026-12-01, Otherside silver, Homeostatic data, rig hooks)
+Nothing below has been checked in game yet.
+
+- Silver ore in the Otherside: sculk stone silver ore and gloomslate silver ore generate in Deeper Darker's four
+  Otherside biomes (as The Silver Age's ordinary silver ore: veins of up to 10, 5 per chunk). They drop The Silver Age's
+  raw silver (fortune and silk touch as its deepslate silver ore) and carry its aspects. Only with Deeper Darker; the
+  drop needs The Silver Age.
+- Homeostatic data (drinks, fluids, biome categories, caves) and an optional climate bridge.
+- Held items, arms and armour never pass through the body, head or other arm: a Castle Lib pose is scaled back just far
+  enough to keep them clear (items keep 1 px from the face). Vanilla poses are never changed.
+- Rig hooks for other mods: `RigPose.forearmFrame`; a first-person shoulder hook (a pose source's shoulder channels
+  survive vanilla's first-person reset); a hand field-of-view policy (`assets/castlelib/rig/first_person.json`, default
+  vanilla: no change).
+- Silver rule: the Crimson Bulwark and Crimson Bard count as humans (steel, not silver).
+
 ## 0.6.0 (2026-12-01, combat core and joint rig)
 Nothing below has been checked in game yet; all numbers are starting values, tuned after testing, and live in data
 (`data/castlelib/castlelib/poise/rules.json`, `poise/vanilla.json`, `movesets/*.json`).

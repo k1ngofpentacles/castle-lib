@@ -26,6 +26,8 @@ EXCLUDED = [
     # Thaumic Concilium humans and the crimson portal
     "thaumicconcilium:crimson_paladin", "thaumicconcilium:crimson_archer", "thaumicconcilium:crimson_ranger",
     "thaumicconcilium:crimson_pontifex", "thaumicconcilium:lesser_crimson_portal",
+    # human cultists added with Concilium C2/C3b: the bulwark is a paladin with a shield, the bard a cultist cleric
+    "thaumicconcilium:crimson_bulwark", "thaumicconcilium:crimson_bard",
     "thaumicconcilium:samurai", "thaumicconcilium:mad_thaumaturge", "thaumicconcilium:sloppy_alchemist",
     "thaumicconcilium:burned_witch",
     # Witchery humans

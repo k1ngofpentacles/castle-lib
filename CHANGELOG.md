@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.7.2 (2026-12-02, portals part 2: AeroPortals GameTests; demo pack)
+- Portal and `/castlelib portals` command messages now read "Castle Lib portals" instead of "AeroPortals"; the arrival chunk ticket is named through
+  the `castlelib:portal/` ids. The 66 upstream portal GameTests run in the pack-test (batches `castlelib_portal_`).
+
 ## 0.7.7.0 (2026-12-02, portals: AeroPortals fork, part 1; demo pack)
 - Castle Lib now carries a fork of AeroPortals (MIT, commit 11d05a3) so airships (Sable sub-levels) can pass through
   portals. It loads only when Sable is present. Command `/castlelib portals`, config `castlelib-portals-server.toml`.

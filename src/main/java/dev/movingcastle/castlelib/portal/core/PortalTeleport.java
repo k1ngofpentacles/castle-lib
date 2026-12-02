@@ -707,7 +707,7 @@ public final class PortalTeleport {
     private static final int DESTINATION_HOLD_CHUNK_RADIUS = 2;
     private static final int MAX_HOLD_CHUNK_RADIUS = 8;
     private static final TicketType<ChunkPos> ARRIVAL_TICKET =
-            TicketType.create("castlelib_portal_arrival", Comparator.comparingLong(ChunkPos::toLong), 60);
+            TicketType.create(PortalIds.id("arrival").toString(), Comparator.comparingLong(ChunkPos::toLong), 60);
 
     public static void holdDestinationChunks(ServerLevel dstLevel, Vec3 dstPos) {
         holdDestinationChunks(dstLevel, dstPos, DESTINATION_HOLD_CHUNK_RADIUS);
@@ -918,7 +918,7 @@ public final class PortalTeleport {
 
     private static void messageLift(ServerLevel srcLevel, Collection<ServerSubLevel> chain, double lift) {
         Component msg = Component.literal(
-                "AeroPortals: the ground was in the way on the other side, so you arrive "
+                "Castle Lib portals: the ground was in the way on the other side, so you arrive "
                         + Math.round(lift) + " block(s) higher.")
                 .withStyle(ChatFormatting.GRAY);
         for (ServerPlayer p : ridersOfChain(srcLevel, chain)) {
@@ -930,7 +930,7 @@ public final class PortalTeleport {
                                      BlockPos blockerPos, BlockState blockerState) {
         String blockName = blockerState.getBlock().getName().getString();
         Component msg = Component.literal(
-                "AeroPortals: teleport cancelled - landing in " + dstLevel.dimension().location()
+                "Castle Lib portals: teleport cancelled - landing in " + dstLevel.dimension().location()
                         + " is blocked by " + blockName
                         + " at " + blockerPos.getX() + ", " + blockerPos.getY() + ", " + blockerPos.getZ()
                         + ". Clear that area on the destination side and try again.")

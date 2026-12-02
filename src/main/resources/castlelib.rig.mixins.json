@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.movingcastle.castlelib.mixin.client.rig",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["HumanoidModelRigMixin", "PlayerModelRigMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

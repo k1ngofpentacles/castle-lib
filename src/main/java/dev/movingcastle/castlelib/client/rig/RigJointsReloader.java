@@ -1,0 +1,69 @@
+package dev.movingcastle.castlelib.client.rig;
+
+import com.google.gson.JsonParser;
+import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.rig.RigJoints;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.Reader;
+import java.util.Optional;
+
+/**
+ * Reads {@code castlelib:rig/joints.json} (the top-most pack's copy) on every client resource reload, F3+T included:
+ * parsed in {@code prepare} off the render thread, published in {@code apply}. A broken pack copy keeps the previous
+ * table and logs one WARN. Until the first reload, {@link #current()} is the jar's own copy.
+ */
+@EventBusSubscriber(modid = CastleLib.MODID, value = Dist.CLIENT)
+public final class RigJointsReloader extends SimplePreparableReloadListener<RigJoints> {
+    private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
+    public static final ResourceLocation FILE = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "rig/joints.json");
+    private static volatile RigJoints current;
+
+    @SubscribeEvent
+    public static void onRegister(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(new RigJointsReloader());
+    }
+
+    /** The published table (never null). */
+    public static RigJoints current() {
+        RigJoints j = current;
+        if (j == null) {
+            j = RigJoints.loadBundled();
+            current = j;
+        }
+        return j;
+    }
+
+    @Override
+    protected RigJoints prepare(ResourceManager manager, ProfilerFiller profiler) {
+        Optional<Resource> res = manager.getResource(FILE);
+        if (res.isEmpty()) {
+            LOGGER.warn("[castlelib] rig joints: {} not found; keeping the previous table", FILE);
+            return null;
+        }
+        String source = FILE + " (" + res.get().sourcePackId() + ")";
+        try (Reader reader = res.get().openAsReader()) {
+            return RigJoints.parse(JsonParser.parseReader(reader), source);
+        } catch (Exception e) {
+            LOGGER.warn("[castlelib] rig joints: {} skipped ({}); keeping the previous table", source, e.toString());
+            return null;
+        }
+    }
+
+    @Override
+    protected void apply(RigJoints joints, ResourceManager manager, ProfilerFiller profiler) {
+        if (joints == null) return;
+        current = joints;
+        LOGGER.info("[castlelib] rig joints: {} joint(s), table version {}", joints.joints().size(), joints.version());
+    }
+}

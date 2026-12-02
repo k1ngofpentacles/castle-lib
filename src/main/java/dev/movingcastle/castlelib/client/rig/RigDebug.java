@@ -1,0 +1,319 @@
+package dev.movingcastle.castlelib.client.rig;
+
+import dev.movingcastle.castlelib.rig.RigJoints;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
+
+/**
+ * Rig debug hooks (rig T2): tooling only, never gameplay, off by default. Two independent switches:
+ * <ul>
+ * <li>Pose overrides, {@link #set(String, String, String, float)}: anatomical degrees (px for {@code shift_y}) converted
+ * through {@link RigJoints} (sign, left-side mirror) to channel values, applied at the end of {@code setupAnim} to the
+ * LOCAL player only. Vanilla channels ({@code xRot}, {@code yRot}, {@code zRot}) replace the part's angle;
+ * {@code shift_y} is added to the part's pivot y. Hinge channels ({@code bend_x}, {@code bend_z}, {@code twist}) are
+ * stored and dumped but not drawn yet (the rig phases draw them).</li>
+ * <li>The pose dump, {@link #dump(boolean, int)}: every {@code every}-th frame, one JSON line per humanoid whose model ran
+ * {@code setupAnim} (players and mobs) into {@code <game dir>/logs/castlelib-rig-dump.jsonl} (appended; buffered,
+ * flushed every second, closed when the dump is switched off or on logout). Format: {@code tools/rig/README.md}.</li>
+ * </ul>
+ * Idle cost: the mixins read {@link #isActive()} (one volatile boolean) and return. The first-person hand pass
+ * ({@code PlayerRenderer.renderHand} calls {@code setupAnim} with all-zero arguments) is skipped by both switches.
+ * Client thread only.
+ */
+public final class RigDebug {
+    private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
+    /** Base parts in dump order; the names are the vanilla PlayerModel part names used by joints.json. */
+    static final String[] PARTS = {"head", "body", "right_arm", "left_arm", "right_leg", "left_leg"};
+    static final int HEAD = 0, BODY = 1, RIGHT_ARM = 2, LEFT_ARM = 3, RIGHT_LEG = 4, LEFT_LEG = 5;
+    private static final int N = PARTS.length;
+    private static final int MAX_HINGES = 2;
+    private static final long FLUSH_NS = 1_000_000_000L;
+    public static final String DUMP_FILE = "castlelib-rig-dump.jsonl";
+
+    private static volatile boolean active;
+    private static boolean overrides;
+    private static final float[] rot = new float[N * 3];
+    private static final boolean[] rotSet = new boolean[N * 3];
+    private static final float[] shift = new float[N];
+    private static final boolean[] shiftSet = new boolean[N];
+    private static final float[] hinge = new float[N * MAX_HINGES * 3];
+    private static final boolean[] partSet = new boolean[N];
+
+    private static boolean dumpOn;
+    private static int dumpEvery = 1;
+    private static long frame;
+    private static boolean due;
+    private static long startNs;
+    private static long lastFlushNs;
+    private static BufferedWriter writer;
+    private static boolean writeFailed;
+    private static final StringBuilder LINE = new StringBuilder(1024);
+
+    private RigDebug() {
+    }
+
+    /** True while an override is set or the dump is on: the mixins' only check. */
+    public static boolean isActive() {
+        return active;
+    }
+
+    /**
+     * Sets one override. {@code side}: {@code right}, {@code left}, {@code both}, or null / "" / {@code center} for a joint
+     * without sides (neck, waist). Throws IllegalArgumentException on an unknown joint, axis or side.
+     */
+    public static void set(String jointId, String axisId, String side, float degrees) {
+        RigJoints joints = RigJointsReloader.current();
+        RigJoints.Joint joint = joints.joint(jointId);
+        if (joint == null) throw new IllegalArgumentException("unknown joint " + jointId + " (joints: " + joints.joints().keySet() + ")");
+        RigJoints.Axis axis = joint.axis(axisId);
+        if (axis == null) throw new IllegalArgumentException("joint " + jointId + " has no axis " + axisId);
+        String s = side == null || side.isEmpty() ? RigJoints.CENTER : side;
+        if ("both".equals(s)) {
+            setOne(joints, joint, axis, RigJoints.RIGHT, degrees);
+            setOne(joints, joint, axis, RigJoints.LEFT, degrees);
+        } else {
+            setOne(joints, joint, axis, s, degrees);
+        }
+        overrides = true;
+        active = true;
+    }
+
+    private static void setOne(RigJoints joints, RigJoints.Joint joint, RigJoints.Axis axis, String side, float degrees) {
+        List<String> parts = joint.parts().get(side);
+        if (parts == null) throw new IllegalArgumentException("joint " + joint.id() + " has no side " + side + " (sides: " + joint.parts().keySet() + ")");
+        int p = -1;
+        for (String name : parts) {
+            p = indexOf(name);
+            if (p >= 0) break;
+        }
+        if (p < 0) throw new IllegalArgumentException("joint " + joint.id() + " side " + side + " moves no base part: " + parts);
+        float v = axis.toChannel(side, degrees);
+        RigJoints.Channel ch = axis.channel();
+        switch (ch) {
+            case X_ROT, Y_ROT, Z_ROT -> {
+                int i = p * 3 + ch.ordinal();
+                rot[i] = v;
+                rotSet[i] = true;
+            }
+            case SHIFT_Y -> {
+                shift[p] = v;
+                shiftSet[p] = true;
+            }
+            default -> {
+                int h = joints.hingeIndex(PARTS[p], joint.id());
+                if (h < 0 || h >= MAX_HINGES) throw new IllegalArgumentException("part " + PARTS[p] + " has no hinge for " + joint.id());
+                hinge[(p * MAX_HINGES + h) * 3 + ch.hingeSlot()] = v;
+            }
+        }
+        partSet[p] = true;
+    }
+
+    private static int indexOf(String part) {
+        for (int i = 0; i < N; i++) {
+            if (PARTS[i].equals(part)) return i;
+        }
+        return -1;
+    }
+
+    /** Drops every override (the dump switch is left as it is). */
+    public static void clear() {
+        java.util.Arrays.fill(rot, 0F);
+        java.util.Arrays.fill(rotSet, false);
+        java.util.Arrays.fill(shift, 0F);
+        java.util.Arrays.fill(shiftSet, false);
+        java.util.Arrays.fill(hinge, 0F);
+        java.util.Arrays.fill(partSet, false);
+        overrides = false;
+        active = dumpOn;
+    }
+
+    /** Switches the dump on (every {@code every}-th frame, at least 1) or off (flushes and closes the file). */
+    public static void dump(boolean on, int every) {
+        dumpEvery = Math.max(1, every);
+        if (on && !dumpOn) {
+            frame = 0;
+            due = true;
+            startNs = System.nanoTime();
+            lastFlushNs = startNs;
+            writeFailed = false;
+        }
+        dumpOn = on;
+        if (!on) closeDump();
+        active = overrides || dumpOn;
+    }
+
+    /** Stored hinge channel value (radians), for tests and tools: part index, hinge index, slot (0 bend_x, 1 bend_z, 2 twist). */
+    public static float hingeValue(String part, int hingeIndex, int slot) {
+        int p = indexOf(part);
+        return p < 0 ? 0F : hinge[(p * MAX_HINGES + hingeIndex) * 3 + slot];
+    }
+
+    /** Frame start (RenderFrameEvent.Pre): advances the dump frame counter and flushes once a second. */
+    static void onFrame() {
+        if (!dumpOn) return;
+        frame++;
+        due = frame % dumpEvery == 0;
+        long now = System.nanoTime();
+        if (writer != null && now - lastFlushNs >= FLUSH_NS) {
+            lastFlushNs = now;
+            try {
+                writer.flush();
+            } catch (IOException e) {
+                fail(e);
+            }
+        }
+    }
+
+    static void closeDump() {
+        if (writer == null) return;
+        try {
+            writer.close();
+        } catch (IOException e) {
+            LOGGER.warn("[castlelib] rig dump: close failed ({})", e.toString());
+        }
+        writer = null;
+    }
+
+    /**
+     * Called from the setupAnim RETURN mixins once {@link #isActive()} is true. {@code player} is true for a PlayerModel
+     * (the caller re-copies the overlays after this returns true).
+     *
+     * @return true when overrides were applied to this model
+     */
+    public static boolean onSetupAnim(HumanoidModel<?> model, LivingEntity entity, float limbSwing, float limbSwingAmount,
+                                      float ageInTicks, float netHeadYaw, float headPitch, boolean player, boolean slim) {
+        if (limbSwing == 0F && limbSwingAmount == 0F && ageInTicks == 0F && netHeadYaw == 0F && headPitch == 0F) {
+            return false; // first-person hand pass
+        }
+        boolean posed = false;
+        if (overrides && entity == Minecraft.getInstance().player) {
+            apply(model);
+            posed = true;
+        }
+        if (dumpOn && due) write(model, entity, player, slim, posed);
+        return posed;
+    }
+
+    private static void apply(HumanoidModel<?> m) {
+        for (int p = 0; p < N; p++) {
+            if (!partSet[p]) continue;
+            ModelPart part = part(m, p);
+            int i = p * 3;
+            if (rotSet[i]) part.xRot = rot[i];
+            if (rotSet[i + 1]) part.yRot = rot[i + 1];
+            if (rotSet[i + 2]) part.zRot = rot[i + 2];
+            if (shiftSet[p]) part.y += shift[p];
+        }
+        if (partSet[HEAD]) m.hat.copyFrom(m.head);
+    }
+
+    private static ModelPart part(HumanoidModel<?> m, int p) {
+        return switch (p) {
+            case HEAD -> m.head;
+            case BODY -> m.body;
+            case RIGHT_ARM -> m.rightArm;
+            case LEFT_ARM -> m.leftArm;
+            case RIGHT_LEG -> m.rightLeg;
+            default -> m.leftLeg;
+        };
+    }
+
+    private static void write(HumanoidModel<?> m, LivingEntity e, boolean player, boolean slim, boolean posed) {
+        if (writeFailed) return;
+        try {
+            if (writer == null) {
+                File dir = new File(Minecraft.getInstance().gameDirectory, "logs");
+                Files.createDirectories(dir.toPath());
+                writer = Files.newBufferedWriter(new File(dir, DUMP_FILE).toPath(), StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            }
+            StringBuilder b = LINE;
+            b.setLength(0);
+            b.append("{\"frame\": ").append(frame);
+            b.append(", \"t\": ").append((System.nanoTime() - startNs) / 1_000_000.0);
+            b.append(", \"entity\": ");
+            str(b, EntityType.getKey(e.getType()).toString());
+            b.append(", \"id\": ").append(e.getId());
+            b.append(", \"name\": ");
+            str(b, e.getName().getString());
+            b.append(", \"slim\": ").append(player && slim);
+            b.append(", \"parts\": {");
+            for (int p = 0; p < N; p++) {
+                ModelPart part = part(m, p);
+                if (p > 0) b.append(", ");
+                b.append('"').append(PARTS[p]).append("\": [").append(part.xRot).append(", ").append(part.yRot)
+                        .append(", ").append(part.zRot).append(']');
+            }
+            b.append("}, \"shift\": {\"right_arm\": ").append(posed && shiftSet[RIGHT_ARM] ? shift[RIGHT_ARM] : 0F)
+                    .append(", \"left_arm\": ").append(posed && shiftSet[LEFT_ARM] ? shift[LEFT_ARM] : 0F).append('}');
+            b.append(", \"hinges\": {");
+            RigJoints joints = RigJointsReloader.current();
+            boolean first = true;
+            for (int p = 0; p < N; p++) {
+                List<String> chain = joints.chains().get(PARTS[p]);
+                if (chain == null || chain.isEmpty()) continue;
+                if (!first) b.append(", ");
+                first = false;
+                b.append('"').append(PARTS[p]).append("\": [");
+                for (int h = 0; h < Math.min(chain.size(), MAX_HINGES); h++) {
+                    if (h > 0) b.append(", ");
+                    int i = (p * MAX_HINGES + h) * 3;
+                    b.append('[');
+                    for (int s = 0; s < 3; s++) {
+                        if (s > 0) b.append(", ");
+                        b.append(posed ? hinge[i + s] : 0F);
+                    }
+                    b.append(']');
+                }
+                b.append(']');
+            }
+            b.append("}, \"source\": {");
+            for (int p = 0; p < N; p++) {
+                if (p > 0) b.append(", ");
+                b.append('"').append(PARTS[p]).append("\": \"").append(posed && partSet[p] ? "castlelib" : "vanilla").append('"');
+            }
+            b.append("}}\n");
+            writer.append(b);
+        } catch (IOException | RuntimeException ex) {
+            fail(ex);
+        }
+    }
+
+    private static void fail(Exception ex) {
+        writeFailed = true;
+        LOGGER.warn("[castlelib] rig dump: write failed, dump stopped ({})", ex.toString());
+        closeDump();
+    }
+
+    private static void str(StringBuilder b, String s) {
+        b.append('"');
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"' -> b.append("\\\"");
+                case '\\' -> b.append("\\\\");
+                case '\n' -> b.append("\\n");
+                case '\r' -> b.append("\\r");
+                case '\t' -> b.append("\\t");
+                default -> {
+                    if (c < 0x20) b.append(String.format("\\u%04x", (int) c));
+                    else b.append(c);
+                }
+            }
+        }
+        b.append('"');
+    }
+}

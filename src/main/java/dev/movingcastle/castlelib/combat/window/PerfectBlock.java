@@ -5,7 +5,9 @@ import dev.movingcastle.castlelib.combat.CombatHooks;
 import java.util.Objects;
 import java.util.function.ToIntFunction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -37,6 +39,28 @@ public final class PerfectBlock {
     public static final int BLOCK_DELAY_TICKS = 5;
 
     private static volatile ToIntFunction<LivingEntity> perfectBlockTicks = e -> PERFECT_BLOCK_TICKS;
+
+    /** The player whose block in the current hurt call was perfect (C-2: an axe does not disable that shield). */
+    private static final ThreadLocal<Player> SHIELD_KEPT = new ThreadLocal<>();
+
+    /** Called by {@code PlayerDisableShieldMixin} at the HEAD of {@code Player.disableShield}: true cancels the disable. */
+    public static boolean consumeShieldKept(Player player) {
+        if (SHIELD_KEPT.get() == player) {
+            SHIELD_KEPT.remove();
+            return true;
+        }
+        return false;
+    }
+
+    /** Called at the RETURN of {@code Player.blockUsingShield}: the mark ends with the hurt call that set it. */
+    public static void clearShieldKept() {
+        SHIELD_KEPT.remove();
+    }
+
+    /** For tests: whether a mark is pending on this thread. */
+    public static boolean shieldKeptPending() {
+        return SHIELD_KEPT.get() != null;
+    }
 
     private PerfectBlock() {
     }
@@ -71,10 +95,19 @@ public final class PerfectBlock {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void blocked(LivingShieldBlockEvent event) {
         LivingEntity defender = event.getEntity();
+        if (!defender.level().isClientSide) {
+            SHIELD_KEPT.remove();
+        }
         if (!event.getBlocked() || defender.level().isClientSide || !CombatWindows.consume(defender, KIND)) {
             return;
         }
         event.setShieldDamage(0.0F);
+        // C-2 axe reward: mark only when vanilla goes on to Player.blockUsingShield in this hurt call (melee, living
+        // direct attacker), whose RETURN clears the mark, so it never outlives the hit.
+        if (defender instanceof Player player && !event.getDamageSource().is(DamageTypeTags.IS_PROJECTILE)
+                && event.getDamageSource().getDirectEntity() instanceof LivingEntity) {
+            SHIELD_KEPT.set(player);
+        }
         LivingEntity attacker = event.getDamageSource().getEntity() instanceof LivingEntity living && living != defender
                 ? living : null;
         NeoForge.EVENT_BUS.post(new PerfectBlockEvent(defender, attacker, event.getDamageSource()));

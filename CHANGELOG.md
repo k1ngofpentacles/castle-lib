@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.6.0 (2026-12-01, combat core and joint rig)
+Nothing below has been checked in game yet; all numbers are starting values, tuned after testing, and live in data
+(`data/castlelib/castlelib/poise/rules.json`, `poise/vanilla.json`, `movesets/*.json`).
+
+### Combat
+- Perfect block: every shield gets a short perfect-block window (6 ticks from vanilla's first blocking tick, the 5th of
+  a raise). A hit blocked inside it costs no shield durability and no poise, and an axe hit inside it does not disable
+  the shield. It never opens or weakens the attacker. A blocked arrow counts too.
+- Poise and stagger: melee and projectile hits (projectiles at half) wear down a hidden poise bar (players 30; ravager,
+  iron golem, warden, wither, ender dragon 200; others by size); it regains after 40 ticks without a hit. At 0 the
+  entity staggers for 20 ticks (knock-back, slowed). Poise follows the damage actually dealt; a fully blocked hit costs
+  none. A staggered entity takes no further poise damage.
+- What a staggered entity may do: no melee; a bow or other draw in progress is dropped and no new draw starts; a wand's
+  charge is reset and holding a channel costs a vis burst (15 % of the spell's vis) or ends it; a spell has a 25 %
+  chance to fizzle (vis paid, nothing cast); eating and drinking take 20 ticks longer; thrown items and a loaded
+  crossbow's shot fly off by up to 10 degrees; ender pearls are allowed (with that spread). Perfect block does not open
+  while staggered. Bosses resist (`stagger_resist`).
+- Hit tiers and regressive hitstun: every hit is light, medium, heavy, break or tick (8 / 12 / 16 / 20 / 0 ticks of
+  flinch); repeated hits flinch less (x 0.6 per hit in a chain; under 3 ticks the victim is braced). The chain resets
+  30 ticks after the last stun-capable hit, on a negating dodge and on a stagger; heavy after heavy counts double.
+  During a flinch no new item use starts (a shield may still be raised). Swords and tridents hit medium, axes and the
+  mace heavy, a mace smash is a break hit; projectiles, mobs and unlisted weapons by damage. Bosses flinch half as long.
+- Stagger immunity: for 40 ticks after a stagger an entity only flinches.
+- Weapon movesets: per weapon (by item or tag) damage multiplier, poise damage, hit tier and sweep arc; shipped for
+  swords, axes, the trident, the mace and modded melee weapons. A moveset sweep replaces vanilla's only when vanilla
+  would sweep, after the main hit.
+- Dodge: Left Alt (rebindable, "Castle Lib" in Controls), or double-tap a direction (`castlelib-client.toml`,
+  `dodge.doubleTap`). A short burst in the input direction (backwards with none) with 6 ticks of i-frames against
+  attacks; 20-tick cooldown. Not while riding, blocking, staggered or mid-air.
+- Panic roll: a dodge pressed during a flinch is buffered and fires on the tick the flinch ends, with the normal
+  i-frames; the attacker can time a follow-up to punish it.
+- Perfect dodge: a hit negated in the first 3 i-frame ticks cuts the dodge cooldown to 8 ticks and clears the hit chain.
+
+### For add-on authors
+- `CombatHooks`: setters for window, i-frame and cooldown scale, poise max, regain, poise damage, poise hit and the
+  staggered ranged spread (`setStaggeredRangedSpread`, floor 0).
+- Events: `PerfectBlockEvent`, `StaggerEvent`, `FizzleEvent` (server) and `FizzleClientEvent` (client, for a cue),
+  `HitstunEvent`, `DodgeEvent`, `PerfectDodgeEvent`. Queries: `Poise.isStaggered`, `StaggerGates.isStaggered`,
+  `isStunned`, `isLocked`, `strayLook` (for beam spells that aim once), `CombatWindows` (generic timed windows).
+- Data: `castlelib/poise` (mob poise, `stagger_resist`, `stun_resist`, the `stagger` and `hitstun` rule blocks),
+  `castlelib/movesets`, item tags `castlelib:tier/*` and `castlelib:stagger/{drop_use,blocked_items,costly_items}`
+  (shipped empty).
+- Payloads: `castlelib:dodge`, `castlelib:stagger`, `castlelib:fizzle`, `castlelib:hitstun`. One optional common mixin
+  (`castlelib.combat.mixins.json`) keeps the shield up against an axe in the perfect-block window.
+
+### Joint rig (client)
+- Player arms, legs and body get hinged cubes: elbow, wrist, knee and waist bends and a forearm twist, drawn on skin,
+  overlays and armour (vanilla chestplate arms end at the elbow in their texture). Off when Bendable Cuboids is present.
+  Joint limits come from `castlelib:rig/joints.json` (reloads with F3+T).
+- `RigPoseEvent` (`RigPose.listen` or `activate`/`deactivate`): set or add joint angles in anatomical terms per entity,
+  after vanilla's animation, in third and first person. Nothing listens: nothing fires.
+- The held item follows a bent elbow and wrist (`RigPose.handFrame` for mods drawing their own first-person item).
+- First person: a pose source can bend the drawn arm (elbow, forearm, wrist).
+- Waist follow: a bent or twisted waist carries the head, hat and arms (and helmet, chestplate arms, held item) with the
+  upper body.
+- Debug: pose override, joint dump and a render-harness action (`castlelib_rig_pose`).
+
 ## 0.5.0 (2026-12-01, electrum)
 - Electrum: an alloy of gold and silver, with an ingot, a nugget and a block (vanilla iron textures with one pale-gold tint). It wakes Forestry's electrum smelter recipes and Magic Bees' electrum bee, and Create can mix it (heated, gold ingot + silver ingot -> 2 electrum ingots). Craft 9 nuggets <-> ingot, 9 ingots <-> block.
 - Tags `c:ingots/electrum`, `c:nuggets/electrum`, `c:storage_blocks/electrum`; Thaumaturge aspects for ingot (metallum 10, desiderium 7, ordo 4) and nugget (metallum 1); the block's come from the host (nine times the ingot).

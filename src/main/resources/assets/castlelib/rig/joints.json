@@ -81,9 +81,9 @@
       "follows_upper_half": ["neck", "shoulder"],
       "bend_plane": "any direction: bend_x and bend_z, limited jointly by the ellipse rule waist_ellipse",
       "axes": [
-        {"id": "flexion", "negative": "extension", "channel": "bend_x", "sign": -1, "min": -25, "max": 50,
+        {"id": "flexion", "negative": "extension", "channel": "bend_x", "sign": 1, "min": -25, "max": 50,
          "tag": "SOURCE", "source": "Luttgens thoracolumbar flexion 45-50 / extension 25",
-         "sign_basis": "GUESS: forward is negative, as for vanilla xRot (F-Q7); the upper segment is the far one, so T0 RigMath fixes the sense"},
+         "sign_basis": "CODE: forward is bend_x positive for the far-high upper half (T0, test castlelib_rig_waist_flexion_sign); lane fix after rig P3"},
         {"id": "lateral_flexion_right", "negative": "lateral_flexion_left", "channel": "bend_z", "sign": -1, "min": -25, "max": 25,
          "tag": "SOURCE", "source": "Luttgens thoracolumbar lateral flexion 25",
          "sign_basis": "GUESS: same sense as the neck's zRot; the upper segment is the far one, so T0 RigMath fixes the sense"},

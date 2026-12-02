@@ -31,6 +31,6 @@ public abstract class LivingEntityRendererRigMixin {
             at = @At("RETURN"))
     private void castlelib$rigEndDraw(LivingEntity entity, float yaw, float partialTick, PoseStack pose,
                                       MultiBufferSource buffers, int light, CallbackInfo ci) {
-        RigPose.endDraw();
+        RigPose.endDraw(((LivingEntityRenderer<?, ?>) (Object) this).getModel()); // rig P3: undo the waist follow
     }
 }

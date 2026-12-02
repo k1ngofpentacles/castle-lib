@@ -82,7 +82,78 @@ public final class RigPose {
         boolean player = hm instanceof PlayerModel<?>;
         boolean posed = fire && post(hm, entity, partialTick, false);
         if (dbg) posed |= RigDebug.onRender(hm, entity, player, player && ((RigPlayerModel) hm).castlelib$slim());
-        if (posed) finish(hm, player);
+        if (posed) {
+            followWaist(hm);
+            finish(hm, player);
+        }
+    }
+
+    // ---- rig P3: head and arms ride the body's upper half ----
+
+    private static final int MAX_SAVED = 4;
+    private static final RigWaistFollow FOLLOW = new RigWaistFollow();
+    private static final float[] PART = new float[6];
+    private static final Object[] SAVED_MODEL = new Object[MAX_SAVED];
+    private static final float[][] SAVED = new float[MAX_SAVED][18];
+    private static int saved;
+
+    /**
+     * Third person only, after the event and the debug overrides: when the body's waist hinge is bent, moves the head and
+     * both arms (pivots and angles) with the upper half ({@link RigWaistFollow}); {@link #finish} then re-copies hat and
+     * sleeves, armour copies them at {@code copyPropertiesTo}, and {@code translateToHand} reads the moved arm. The legs
+     * never follow. Vanilla's setupAnim never resets head.x/z or head.zRot, so the parts' previous state is saved and put
+     * back at {@link #endDraw(EntityModel)}.
+     */
+    private static void followWaist(HumanoidModel<?> m) {
+        float[] h = ((RigPart) (Object) m.body).castlelib$hinges();
+        if (h == null || (h[0] == 0F && h[1] == 0F && h[2] == 0F) || !RigLayers.active()) return;
+        if (saved >= MAX_SAVED) return; // nested renders deeper than any vanilla path: draw unfollowed
+        ModelPart b = m.body;
+        if (!FOLLOW.frame(chainOf(b), h, b.x, b.y, b.z, b.xRot, b.yRot, b.zRot)) return;
+        float[] s = SAVED[saved];
+        SAVED_MODEL[saved++] = m;
+        follow(m.head, s, 0);
+        follow(m.rightArm, s, 6);
+        follow(m.leftArm, s, 12);
+    }
+
+    private static void follow(ModelPart p, float[] save, int o) {
+        float[] v = PART;
+        v[0] = save[o] = p.x;
+        v[1] = save[o + 1] = p.y;
+        v[2] = save[o + 2] = p.z;
+        v[3] = save[o + 3] = p.xRot;
+        v[4] = save[o + 4] = p.yRot;
+        v[5] = save[o + 5] = p.zRot;
+        FOLLOW.apply(v);
+        p.x = v[0];
+        p.y = v[1];
+        p.z = v[2];
+        p.xRot = v[3];
+        p.yRot = v[4];
+        p.zRot = v[5];
+    }
+
+    private static void restore(ModelPart p, float[] save, int o) {
+        p.x = save[o];
+        p.y = save[o + 1];
+        p.z = save[o + 2];
+        p.xRot = save[o + 3];
+        p.yRot = save[o + 4];
+        p.zRot = save[o + 5];
+    }
+
+    /** End of a third-person entity render: puts back what {@link #followWaist} moved on this model, then {@link #endDraw()}. */
+    public static void endDraw(EntityModel<?> model) {
+        if (saved > 0 && SAVED_MODEL[saved - 1] == model) {
+            HumanoidModel<?> m = (HumanoidModel<?>) model;
+            float[] s = SAVED[--saved];
+            SAVED_MODEL[saved] = null;
+            restore(m.head, s, 0);
+            restore(m.rightArm, s, 6);
+            restore(m.leftArm, s, 12);
+        }
+        endDraw();
     }
 
     /** After {@code setupAnim} in {@code PlayerRenderer.renderHand} (first person). */

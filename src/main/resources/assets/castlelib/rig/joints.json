@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "status": "Joint list of design castle-lib-rig section 2 with the user's card answers (2026-12-01): R1 as designed, ankle dropped; R2 a real wrist bend (three-segment arm); R3 lint every pose, clamp only what Castle Lib adds; R4 elbows and knees bend in the anatomical plane only. Change it by editing this file, never by code.",
+  "conventions": {
+    "units": "degrees for every angle; px (model pixels, 1/16 block) for shift_y, hinge_px and cube extents. An axis with no unit field is in degrees.",
+    "model_space": "vanilla model space: pixels, y down, the model faces -z, the right arm and leg sit at -x. Angles are applied as vanilla ModelPart.translateAndRotate does (Z, then Y, then X, about the part pivot).",
+    "hinge_px": "a hinge position is pixels along the part's y axis from the part pivot (the same frame as the cube's y extent in cubes). It lies strictly inside the cube.",
+    "chains": "chains lists, per base part, its hinges ordered root-out (hinge_px increasing). A part with two hinges (the arm: elbow then wrist) is drawn as three segments. Overlay parts (sleeves, pants, jacket) take the chain and the angles of their base part (overlay_of).",
+    "ranges": "min and max are anatomical degrees as one signed range: positive = the motion named by id, negative = the motion named by negative. Example: shoulder flexion min -45 max 180 = 45 extension to 180 flexion. Rest is 0.",
+    "channel_value": "channel value = sign * anatomical value, converted to radians for every angle channel. Signs are written for the RIGHT side (and for single parts: head, body).",
+    "mirror_rule": "LEFT side: the channels in mirror_flip change sign, all others keep it. A rotation about x and a translation along y are symmetric across the x = 0 plane, so xRot, bend_x and shift_y keep their sign; rotations about y or z flip: yRot, zRot, bend_z and twist.",
+    "mirror_flip": ["yRot", "zRot", "bend_z", "twist"],
+    "hinge_form": "one hinge form for every joint (lane executive, 2026-12-01): bend_x, bend_z and twist, all in the hinge's local frame. A one-plane hinge (elbow, knee: card R4) carries bend_x only; a hinge that bends in any direction (waist, wrist) carries bend_x and bend_z, limited jointly by an ellipse rule.",
+    "sign_basis": "every axis carries sign_basis: CODE (derived from a vanilla line, cited) or GUESS (waits for T0 RigMath's bend and twist sense, or a harness shot). Vanilla forward is negative xRot (V HumanoidModel.java:285-286, facts F-Q7).",
+    "channels": {
+      "xRot": "vanilla part angle about x at the pivot",
+      "yRot": "vanilla part angle about y (the part's long axis for limbs) at the pivot",
+      "zRot": "vanilla part angle about z at the pivot",
+      "bend_x": "the far segment turns about the hinge's local x axis (rotateX(+) positive, adapted Bendable Cuboids, BendUtil.applyBendToMatrix). Elbow and knee flexion, waist flexion, wrist radial/ulnar deviation",
+      "bend_z": "the far segment turns about the hinge's local z axis (rotateZ(+) positive). Waist lateral flexion, wrist flexion/extension. At the wrist the frame is taken after the forearm twist: with no twist the palm faces the body",
+      "twist": "the far segment(s) of the part turned about its long axis, same sense as yRot",
+      "shift_y": "pivot translation along y in px (negative = up)"
+    },
+    "held_item": "the held item rides the hand segment (the far segment of the arm chain, below the wrist hinge); there is no separate item frame channel.",
+    "where_limits_act": "card R3 (user, 2026-12-01): the lints check every captured pose against this table and the rules; at run time only what Castle Lib adds (its poses' bends and twists, the state modifiers and bands) is clamped. Vanilla walking, looking, swimming and other mods' poses are never clamped (vanilla's head follows the camera to +-90 pitch, past the neck's 60 / 75).",
+    "tags": {
+      "SOURCE": "a row of the ROM note docs/agents/notes/castle-lib-rig-rom.md (CDC; Mheducation = MHE; Luttgens = LUT)",
+      "GUESS": "our estimate; source says why",
+      "USER": "the user's value"
+    }
+  },
+  "cubes": {
+    "head": {"y": [-8, 0], "cite": "V HumanoidModel.java:67"},
+    "body": {"y": [0, 12], "cite": "V HumanoidModel.java:77"},
+    "right_arm": {"y": [-2, 10], "cite": "V HumanoidModel.java:82; slim PlayerModel.java:71 same y"},
+    "left_arm": {"y": [-2, 10], "cite": "V HumanoidModel.java:87; slim PlayerModel.java:66 same y"},
+    "right_leg": {"y": [0, 12], "cite": "V HumanoidModel.java:92"},
+    "left_leg": {"y": [0, 12], "cite": "V HumanoidModel.java:97"}
+  },
+  "overlay_of": {
+    "hat": "head",
+    "jacket": "body",
+    "right_sleeve": "right_arm",
+    "left_sleeve": "left_arm",
+    "right_pants": "right_leg",
+    "left_pants": "left_leg"
+  },
+  "chains": {
+    "body": ["waist"],
+    "right_arm": ["elbow", "wrist"],
+    "left_arm": ["elbow", "wrist"],
+    "right_leg": ["knee"],
+    "left_leg": ["knee"]
+  },
+  "joints": {
+    "neck": {
+      "shown_by": "head pivot (vanilla)",
+      "kind": "pivot",
+      "parts": {"center": ["head", "hat"]},
+      "axes": [
+        {"id": "flexion", "negative": "extension", "channel": "xRot", "sign": 1, "min": -75, "max": 60,
+         "tag": "SOURCE", "source": "Luttgens cervical flexion 60 / extension 75",
+         "sign_basis": "CODE: head.xRot = headPitch, pitch positive looks down (V HumanoidModel.java:131)",
+         "lint": {"look_driven": true, "why": "vanilla's head follows the camera to +-90 pitch, past 60 / 75 (design section 3, card R3)"}},
+        {"id": "rotation_right", "negative": "rotation_left", "channel": "yRot", "sign": 1, "min": -80, "max": 80,
+         "tag": "SOURCE", "source": "Luttgens cervical rotation 80",
+         "sign_basis": "CODE: rotateY(+) carries the face (-z) toward -x, the model's right (head.yRot = netHeadYaw, V HumanoidModel.java:121)",
+         "lint": {"look_driven": true, "why": "vanilla's head yaw follows the camera relative to the body (card R3: never clamped)"}},
+        {"id": "lateral_flexion_right", "negative": "lateral_flexion_left", "channel": "zRot", "sign": -1, "min": -45, "max": 45,
+         "tag": "SOURCE", "source": "Luttgens cervical lateral flexion 45",
+         "sign_basis": "CODE: rotateZ(+) carries the crown (-y) toward +x, the model's left, so right tilt is negative zRot"}
+      ]
+    },
+    "waist": {
+      "shown_by": "body mid hinge, new; head and arms follow the upper half (design)",
+      "kind": "hinge",
+      "hinge_px": 6,
+      "hinge_px_tag": "design: the body middle (cube y 0..12)",
+      "far_segment": "upper: the body pivot sits at the neck (y 0) and the legs hang from y 12, so the lower half (y 6..12) stays with the hips and the UPPER half (y 0..6) is the segment that bends, carrying head and arms. The opposite of the arm and leg, whose far segment is the one away from the pivot.",
+      "parts": {"center": ["body", "jacket"]},
+      "follows_upper_half": ["neck", "shoulder"],
+      "bend_plane": "any direction: bend_x and bend_z, limited jointly by the ellipse rule waist_ellipse",
+      "axes": [
+        {"id": "flexion", "negative": "extension", "channel": "bend_x", "sign": -1, "min": -25, "max": 50,
+         "tag": "SOURCE", "source": "Luttgens thoracolumbar flexion 45-50 / extension 25",
+         "sign_basis": "GUESS: forward is negative, as for vanilla xRot (F-Q7); the upper segment is the far one, so T0 RigMath fixes the sense"},
+        {"id": "lateral_flexion_right", "negative": "lateral_flexion_left", "channel": "bend_z", "sign": -1, "min": -25, "max": 25,
+         "tag": "SOURCE", "source": "Luttgens thoracolumbar lateral flexion 25",
+         "sign_basis": "GUESS: same sense as the neck's zRot; the upper segment is the far one, so T0 RigMath fixes the sense"},
+        {"id": "rotation_right", "negative": "rotation_left", "channel": "twist", "sign": 1, "min": -30, "max": 30,
+         "tag": "SOURCE", "source": "Luttgens thoracolumbar rotation 30",
+         "sign_basis": "GUESS: twist takes yRot's sense (as the neck); waits for T0 RigMath"}
+      ]
+    },
+    "shoulder": {
+      "shown_by": "arm pivot (vanilla)",
+      "kind": "pivot",
+      "parts": {"right": ["right_arm", "right_sleeve"], "left": ["left_arm", "left_sleeve"]},
+      "axes": [
+        {"id": "flexion", "negative": "extension", "channel": "xRot", "sign": -1, "min": -45, "max": 180,
+         "tag": "SOURCE", "source": "Mheducation shoulder flexion 0-180, Luttgens 180; extension Mheducation 40 / Luttgens 50, design takes 45",
+         "sign_basis": "CODE: vanilla forward is negative xRot (V HumanoidModel.java:285-286; riding arms -PI/5, :161)"},
+        {"id": "abduction", "negative": "adduction", "channel": "zRot", "sign": 1, "min": -50, "max": 180,
+         "tag": "SOURCE", "source": "Mheducation shoulder abduction 0-180, Luttgens 180; adduction Luttgens 50",
+         "sign_basis": "CODE: bobModelPart adds +zRot to the right arm and -zRot to the left (V HumanoidModel.java:218, :222; AnimationUtils.java:59), the idle outward sway"},
+        {"id": "internal_rotation", "negative": "external_rotation", "channel": "yRot", "sign": -1, "min": -90, "max": 80,
+         "tag": "SOURCE", "source": "Mheducation shoulder internal rotation 0-80, external 0-90 (Luttgens 90/90)",
+         "sign_basis": "CODE: riding sets rightLeg.yRot +PI/10 with zRot + (knees out, external rotation; V HumanoidModel.java:164-165); the same sense is taken for the arm"},
+        {"id": "elevation", "negative": "depression", "channel": "shift_y", "unit": "px", "sign": -1, "min": 0, "max": 1.5,
+         "single_sided": "a shrug only lifts; depression below rest is not shown",
+         "tag": "GUESS", "source": "a shrug as a pivot shift; no ROM row in px, 1.5 px keeps the arm top inside the head's lower edge",
+         "sign_basis": "CODE: y down, so up is negative"}
+      ]
+    },
+    "elbow": {
+      "shown_by": "arm hinge, new, 3 px below the pivot (first hinge of the arm chain)",
+      "kind": "hinge",
+      "hinge_px": 3,
+      "hinge_px_tag": "USER card R2a (2026-12-01): the arm is split 5 : 4 : 3 (upper arm y -2..3, forearm 3..7, hand 7..10); slim arms use the same heights. GUESS: Drillis-Contini segment lengths via Winter (upper arm 0.186, forearm 0.146, hand 0.108 of stature), remembered by the chief and lane executive, unverified; no openable copy found; cite-check backlog",
+      "import_note": "animations made for PAL or Bendable Cuboids bend at the cube middle (y 4), so imported ones need a 1 px remap to this elbow (y 3)",
+      "bend_plane": "one anatomical plane (card R4): no direction axis",
+      "parts": {"right": ["right_arm", "right_sleeve"], "left": ["left_arm", "left_sleeve"]},
+      "axes": [
+        {"id": "flexion", "negative": "hyperextension", "channel": "bend_x", "sign": -1, "min": -5, "max": 145,
+         "tag": "SOURCE", "source": "CDC elbow flexion M 144.6 / F 150.0; hyperextension CDC F 4.7 / M 0.8",
+         "sign_basis": "GUESS: palm to chest needs negative bend (facts F-Q7, not settled by source); waits for T0 RigMath"}
+      ]
+    },
+    "forearm": {
+      "shown_by": "twist of the arm below the elbow hinge, new (the forearm and hand segments)",
+      "kind": "twist",
+      "parts": {"right": ["right_arm", "right_sleeve"], "left": ["left_arm", "left_sleeve"]},
+      "axes": [
+        {"id": "pronation", "negative": "supination", "channel": "twist", "sign": -1, "min": -85, "max": 80,
+         "tag": "SOURCE", "source": "CDC forearm pronation M 76.9 / F 82.0, supination M 85.0 / F 90.6; design takes 80 / 85",
+         "sign_basis": "GUESS: pronation turns the palm (+x, medial, for the right arm) toward the back (+z), which is negative rotateY; twist sense waits for T0 RigMath"}
+      ]
+    },
+    "wrist": {
+      "shown_by": "arm hinge, new, 7 px below the pivot (second hinge of the arm chain, card R2); the held item rides the hand segment",
+      "kind": "hinge",
+      "hinge_px": 7,
+      "hinge_px_tag": "USER card R2a (2026-12-01): the arm is split 5 : 4 : 3, hand 7..10 (arm y -2..10); slim arms use the same heights. GUESS: Drillis-Contini segment lengths via Winter (upper arm 0.186, forearm 0.146, hand 0.108 of stature), remembered by the chief and lane executive, unverified; no openable copy found; cite-check backlog",
+      "bend_plane": "any direction (card R2): bend_z (flexion/extension) and bend_x (radial/ulnar deviation) in the frame taken after the forearm twist (with no twist the palm faces the body), limited jointly by the ellipse rule wrist_ellipse",
+      "parts": {"right": ["right_arm", "right_sleeve"], "left": ["left_arm", "left_sleeve"]},
+      "axes": [
+        {"id": "flexion", "negative": "extension", "channel": "bend_z", "sign": -1, "min": -60, "max": 60,
+         "tag": "SOURCE", "source": "Mheducation wrist flexion 0-60, extension 0-60; Luttgens 60 / 60",
+         "sign_basis": "GUESS: with no twist the palm faces the body (+x for the right arm); rotateZ(-) carries the hand (+y below the hinge) toward +x; waits for T0 RigMath"},
+        {"id": "radial_deviation", "negative": "ulnar_deviation", "channel": "bend_x", "sign": -1, "min": -30, "max": 20,
+         "tag": "SOURCE", "source": "Mheducation wrist radial deviation 0-20, ulnar 0-30; Luttgens 20 / 30",
+         "sign_basis": "GUESS: with no twist the thumb points forward (-z); rotateX(-) carries the hand toward -z (forward = negative, F-Q7); waits for T0 RigMath"}
+      ]
+    },
+    "hip": {
+      "shown_by": "leg pivot (vanilla)",
+      "kind": "pivot",
+      "parts": {"right": ["right_leg", "right_pants"], "left": ["left_leg", "left_pants"]},
+      "axes": [
+        {"id": "flexion", "negative": "extension", "channel": "xRot", "sign": -1, "min": -30, "max": 130,
+         "tag": "SOURCE", "source": "Mheducation hip flexion 0-100, Luttgens 100 (knee straight); CDC M 130.4 / F 133.8 (taken as knee bent, GUESS); extension Mheducation 30, Luttgens 30",
+         "limited_by_rule": "hip_flexion_knee",
+         "sign_basis": "CODE: vanilla forward is negative xRot (F-Q7); walking swings legs and arms on xRot"},
+        {"id": "abduction", "negative": "adduction", "channel": "zRot", "sign": 1, "min": -20, "max": 40,
+         "tag": "SOURCE", "source": "Mheducation hip abduction 0-40, adduction 0-20; Luttgens 40 / 20",
+         "sign_basis": "CODE: riding sets rightLeg.zRot +0.0785, leftLeg -0.0785 (knees apart; V HumanoidModel.java:165, :168)"},
+        {"id": "internal_rotation", "negative": "external_rotation", "channel": "yRot", "sign": -1, "min": -50, "max": 40,
+         "tag": "SOURCE", "source": "Mheducation hip internal rotation 0-40, external 0-50; Luttgens 40 / 50",
+         "sign_basis": "CODE: riding sets rightLeg.yRot +PI/10, leftLeg -PI/10 (toes out, external rotation; V HumanoidModel.java:164, :167)"}
+      ]
+    },
+    "knee": {
+      "shown_by": "leg mid hinge, new, 6 px below the pivot",
+      "kind": "hinge",
+      "hinge_px": 6,
+      "hinge_px_tag": "design section 2: the leg middle (cube y 0..12)",
+      "bend_plane": "one anatomical plane (card R4): no direction axis",
+      "parts": {"right": ["right_leg", "right_pants"], "left": ["left_leg", "left_pants"]},
+      "axes": [
+        {"id": "flexion", "negative": "extension", "channel": "bend_x", "sign": 1, "min": 0, "max": 140,
+         "tag": "SOURCE", "source": "CDC knee flexion M 137.7 / F 141.9 (Mheducation 150, Luttgens 150); extension 0 (CDC lack of extension M 1.0 / F 1.6)",
+         "sign_basis": "GUESS: the shin goes back (+z), opposite to the elbow, so positive bend; waits for T0 RigMath"}
+      ]
+    }
+  },
+  "rules": [
+    {
+      "id": "hip_flexion_knee",
+      "type": "coupled_limit",
+      "what": "design section 3: hip flexion allows 130 only while the knee (same side) is bent 30 or more, else 100 (hamstrings)",
+      "when": {"joint": "knee", "axis": "flexion", "op": ">=", "value": 30},
+      "then": {"joint": "hip", "axis": "flexion", "max": 130},
+      "else": {"joint": "hip", "axis": "flexion", "max": 100},
+      "same_side": true,
+      "tag": "GUESS",
+      "source": "the two limits are SOURCE (hip flexion row above); the 30 degree threshold is GUESS"
+    },
+    {
+      "id": "waist_ellipse",
+      "type": "ellipse",
+      "what": "the waist bends in any direction inside an ellipse: (flex / flex_limit)^2 + (lat / lat_limit)^2 <= 1, each limit taken on the side its value falls on (flexion 50 or extension 25; lateral flexion 25 either side)",
+      "joint": "waist",
+      "axes": ["flexion", "lateral_flexion_right"],
+      "limit_by_sign": true,
+      "tag": "GUESS",
+      "source": "lane executive 2026-12-01; the four limits are the SOURCE thoracolumbar rows (Luttgens), the ellipse shape between them is GUESS (no combined-motion row in the ROM note)"
+    },
+    {
+      "id": "wrist_ellipse",
+      "type": "ellipse",
+      "what": "the wrist bends in any direction inside an ellipse: (flex / flex_limit)^2 + (dev / dev_limit)^2 <= 1, each limit taken on the side its value falls on (flexion 60 or extension 60; radial 20 or ulnar 30)",
+      "joint": "wrist",
+      "axes": ["flexion", "radial_deviation"],
+      "limit_by_sign": true,
+      "tag": "GUESS",
+      "source": "lane executive 2026-12-01; the four limits are the SOURCE wrist rows, the ellipse shape between them is GUESS (no combined-motion row in the ROM note)"
+    }
+  ],
+  "not_in_table": [
+    "Body collision: shoulder adduction across the chest and hip adduction past the other leg are limited by the boxes, not the table (pose-check box model, design section 3)."
+  ],
+  "dropped": {
+    "ankle": {
+      "reason": "card R1 (user, 2026-12-01). The leg cube has no foot: a hinge 2 px from the sole bends a 4x2x4 stub that reads as a broken shin, not a foot. Ranges kept for a later boot or foot model.",
+      "recorded_for_later": [
+        {"id": "dorsiflexion", "max": 20, "tag": "SOURCE", "source": "CDC ankle dorsiflexion M 12.7 / F 13.8; Mheducation 0-20; Luttgens 30 (three-way disagreement)"},
+        {"id": "plantarflexion", "max": 50, "tag": "SOURCE", "source": "CDC ankle plantarflexion M 54.6 / F 62.1; Mheducation 0-40; Luttgens 20 (disagree)"},
+        {"id": "inversion", "max": 30, "tag": "SOURCE", "source": "Mheducation foot inversion 0-30"},
+        {"id": "eversion", "max": 20, "tag": "SOURCE", "source": "Mheducation foot eversion 0-20"}
+      ]
+    },
+    "fingers": {"reason": "no geometry for them (fingers, toes)"},
+    "knee_twist": {"reason": "tibial rotation is a few degrees, invisible on a 4x4 shin (GUESS)"},
+    "split_spine": {"reason": "one head cube, one body cube: no geometry for a split spine or neck"},
+    "shoulder_horizontal_abduction": {"reason": "not a separate axis: it is flexion plus abduction (no published value found, ROM note)"}
+  }
+}

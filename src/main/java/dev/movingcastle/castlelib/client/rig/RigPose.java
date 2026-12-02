@@ -41,6 +41,8 @@ public final class RigPose {
 
     private static final RigPoseEvent EVENT = new RigPoseEvent();
     private static boolean eventBusy;
+    private static final RigBonePoseEvent BONE_EVENT = new RigBonePoseEvent();
+    private static boolean boneBusy;
     private static final RigHandFrame FRAME = new RigHandFrame();
     private static final Matrix4f HAND = new Matrix4f();
 
@@ -50,6 +52,13 @@ public final class RigPose {
     /** Registers a permanent listener on the game bus; from then on the event fires every frame for every humanoid. */
     public static synchronized void listen(Consumer<RigPoseEvent> listener) {
         NeoForge.EVENT_BUS.addListener(RigPoseEvent.class, listener);
+        listeners++;
+        refresh();
+    }
+
+    /** As {@link #listen(Consumer)} for another rig event, e.g. {@code RigBonePoseEvent.class} (bone chain part 3). */
+    public static synchronized <T extends net.neoforged.bus.api.Event> void listen(Class<T> type, Consumer<T> listener) {
+        NeoForge.EVENT_BUS.addListener(type, listener);
         listeners++;
         refresh();
     }
@@ -79,7 +88,10 @@ public final class RigPose {
         RigMeshCache.drawing(entity.getId());
         boolean fire = firing, dbg = RigDebug.isActive();
         if (!fire && !dbg) return;
-        if (!(model instanceof HumanoidModel<?> hm)) return;
+        if (!(model instanceof HumanoidModel<?> hm)) {
+            if (fire) postBone(model, entity, partialTick); // bone chain part 3: skeleton layers
+            return;
+        }
         boolean player = hm instanceof PlayerModel<?>;
         boolean slim = player && ((RigPlayerModel) hm).castlelib$slim();
         boolean guard = selfCollision && !hm.young;
@@ -147,9 +159,9 @@ public final class RigPose {
         return SELF.lastStage(entity.getId());
     }
 
-    /** Debug read (lq-107): staged solves that fell back to the whole blend. */
+    /** Debug read (lq-107): frames (cache hits included) whose clamp used stage 3, the whole blend. */
     public static int collisionStage3Count() {
-        return SELF.stage3Count();
+        return SELF.stage3Frames();
     }
 
     private static final float[][] NO_ITEM_BOXES = {new float[0], new float[0]};
@@ -249,9 +261,9 @@ public final class RigPose {
         if (RigDebug.isActive()) {
             // fix 2 debug read: the item boxes as drawn this frame (only while the debug hooks are on)
             ITEM_BOXES_ID = entity.getId();
-            ITEM_BOXES = SELF.itemBoxes(sh, VANILLA, POSED, s);
+            ITEM_BOXES = SELF.itemBoxesOfState(sh, BLEND); // the staged result as drawn (lq-107 triage 1)
         }
-        if (s >= 1F) return;
+        if (!SELF.lastClamped()) return; // not s >= 1: stage 2 at scale 1 reports 1 but still moves the hinges (bone3 triage 1)
         write(m.head, BLEND, RigSelfCollision.HEAD);
         write(m.body, BLEND, RigSelfCollision.BODY);
         write(m.rightArm, BLEND, RigSelfCollision.RIGHT);
@@ -469,6 +481,24 @@ public final class RigPose {
     /** End of an entity render or hand pass. */
     public static void endDraw() {
         RigMeshCache.drawing(RigMeshCache.NO_ENTITY);
+    }
+
+    /** Bone chain part 3: fires {@link RigBonePoseEvent} for a skeleton model. One map read per draw once resolved. */
+    private static void postBone(EntityModel<?> model, LivingEntity entity, float partialTick) {
+        RigLayers.Resolved r = RigLayers.resolve(model);
+        if (r == null) return;
+        RigBonePoseEvent e = boneBusy ? new RigBonePoseEvent() : BONE_EVENT;
+        boolean mine = e == BONE_EVENT;
+        if (mine) boneBusy = true;
+        try {
+            e.reset(entity, partialTick, r.root(), r.binding());
+            NeoForge.EVENT_BUS.post(e);
+        } catch (RuntimeException ex) {
+            LOGGER.warn("[castlelib] rig: a RigBonePoseEvent listener failed ({})", ex.toString());
+        } finally {
+            e.release();
+            if (mine) boneBusy = false;
+        }
     }
 
     private static boolean post(HumanoidModel<?> model, LivingEntity entity, float partialTick, boolean firstPerson) {

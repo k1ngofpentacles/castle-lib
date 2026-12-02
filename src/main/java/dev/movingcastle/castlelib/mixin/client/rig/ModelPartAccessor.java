@@ -13,6 +13,10 @@ public interface ModelPartAccessor {
     @Accessor("cubes")
     List<ModelPart.Cube> castlelib$cubes();
 
+    /** Bone chain part 3: the direct children (to find a skeleton root from a model that keeps only a child). */
+    @Accessor("children")
+    java.util.Map<String, ModelPart> castlelib$children();
+
     @Mutable
     @Accessor("cubes")
     void castlelib$setCubes(List<ModelPart.Cube> cubes);

@@ -218,9 +218,25 @@ public final class RigSelfCollision {
     private final int[] cStage = new int[CACHE];
     private final float[] cRight = new float[CACHE], cLeft = new float[CACHE], cWhole = new float[CACHE];
 
-    /** How many staged solves fell back to the whole blend (stage 3) so far (debug counter). */
+    /** How many staged SOLVES (cache misses) fell back to the whole blend (stage 3) so far. */
     public int stage3Count() {
         return stage3Count;
+    }
+
+    private int stage3Frames;
+    private boolean lastClamped;
+
+    /**
+     * True when the last {@link #solveStagedCached} changed anything (an arm staged, or the whole blend). The report scale
+     * cannot say this: an arm at stage 2 scale 1 (hinges at vanilla, shoulder posed) reports 1 yet differs from the pose.
+     */
+    public boolean lastClamped() {
+        return lastClamped;
+    }
+
+    /** lq-107 triage 2: how many {@link #solveStagedCached} calls (frames, hits included) used stage 3 so far (debug counter). */
+    public int stage3Frames() {
+        return stage3Frames;
     }
 
     /** 0 = right arm, 1 = left, from a pair's first element name. */
@@ -312,6 +328,11 @@ public final class RigSelfCollision {
                 if (armOver(sh, out, a, n)) hi = mid;
                 else lo = mid;
             }
+            if (st == STAGE_HINGES && lo <= 0F) {
+                // lq-107 triage 3: hinges fully at vanilla with the shoulder posed is the stage 2 state at scale 1
+                st = STAGE_SHOULDER;
+                lo = 1F;
+            }
             composeArm(vanilla, posed, a, st, lo, out);
             stage[a] = st;
             stageS[a] = lo;
@@ -349,6 +370,8 @@ public final class RigSelfCollision {
                 used[i] = ++clock;
                 if (hashes[i] == hash) {
                     compose(vanilla, posed, cStage[i] & 3, cRight[i], cStage[i] >> 2, cLeft[i], cWhole[i], out);
+                    if ((cStage[i] & 3) == STAGE_WHOLE) stage3Frames++;
+                    lastClamped = cStage[i] != 0;
                     return scales[i];
                 }
                 free = i;
@@ -371,6 +394,8 @@ public final class RigSelfCollision {
         cWhole[free] = wholeS;
         limits[free] = limitingPair();
         used[free] = ++clock;
+        if (stage[0] == STAGE_WHOLE) stage3Frames++;
+        lastClamped = cStage[free] != 0;
         return scales[free];
     }
 
@@ -392,6 +417,17 @@ public final class RigSelfCollision {
      */
     public float[][] itemBoxes(Shape sh, float[] vanilla, float[] posed, float s) {
         depths(sh, vanilla, posed, s, depth);
+        return itemBoxesOfState(sh);
+    }
+
+    /** {@link #itemBoxes} for an explicit drawn state (lq-107 triage 1: the staged result, not a whole blend). */
+    public float[][] itemBoxesOfState(Shape sh, float[] drawn) {
+        System.arraycopy(drawn, 0, state, 0, STATE);
+        depthsOfState(sh, depth);
+        return itemBoxesOfState(sh);
+    }
+
+    private float[][] itemBoxesOfState(Shape sh) {
         float[][] out = new float[2][];
         for (int side = 0; side < 2; side++) {
             int arm = side == 0 ? RIGHT : LEFT;

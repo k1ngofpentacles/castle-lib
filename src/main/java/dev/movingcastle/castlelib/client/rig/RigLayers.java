@@ -8,6 +8,8 @@ import dev.movingcastle.castlelib.mixin.client.rig.ModelPartAccessor;
 import dev.movingcastle.castlelib.mixin.client.rig.PartDefinitionAccessor;
 import dev.movingcastle.castlelib.rig.RigJoints;
 import dev.movingcastle.castlelib.rig.math.RigChain;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -23,6 +25,8 @@ import org.slf4j.LoggerFactory;
 import dev.movingcastle.castlelib.rig.RigSkeleton;
 import net.minecraft.resources.ResourceLocation;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +47,7 @@ public final class RigLayers {
     public static final String BENDABLE_CUBOIDS = "bendable_cuboids";
     private static final Set<ModelLayerLocation> LAYERS = ConcurrentHashMap.newKeySet();
     private static final Map<ModelLayerLocation, ResourceLocation> SKELETON_LAYERS = new ConcurrentHashMap<>();
+    private static final Map<ModelLayerLocation, Integer> SKELETON_CAPACITY = new ConcurrentHashMap<>();
     private static volatile RigJoints joints;
 
     private RigLayers() {
@@ -59,7 +64,22 @@ public final class RigLayers {
      * list is not used for this layer. Posed through {@link RigBones}. Self-collision and armour copying stay off.
      */
     public static void register(ModelLayerLocation layer, ResourceLocation skeleton) {
+        register(layer, skeleton, RigMeshCache.SKELETON_CAPACITY);
+    }
+
+    /**
+     * As {@link #register(ModelLayerLocation, ResourceLocation)}, with the mesh-cache capacity of each bone cube of the
+     * layer (bent entities of this layer kept at once per cube; clamped 4..64, default 32). Set it near the most bent
+     * mobs of this type you expect in view: a crowd above the capacity rebuilds every frame (LRU thrash).
+     */
+    public static void register(ModelLayerLocation layer, ResourceLocation skeleton, int capacity) {
         SKELETON_LAYERS.put(layer, skeleton);
+        SKELETON_CAPACITY.put(layer, RigMeshCache.clampCapacity(capacity));
+    }
+
+    /** The bake-time cache capacity of a skeleton layer's cubes (default when not registered). */
+    public static int capacityOf(ModelLayerLocation layer) {
+        return SKELETON_CAPACITY.getOrDefault(layer, RigMeshCache.SKELETON_CAPACITY);
     }
 
     public static boolean isRegistered(ModelLayerLocation layer) {
@@ -67,7 +87,95 @@ public final class RigLayers {
     }
 
     /** What a baked skeleton layer keeps: the skeleton and the part of each chained bone (for {@link RigBones#clear}). */
-    record Binding(RigSkeleton skeleton, ModelPart[] parts) {
+    record Binding(RigSkeleton skeleton, ModelPart[] parts, ResourceLocation id, RigBonePaths<ModelPart> paths) {
+    }
+
+    /** A model's skeleton root and what was baked for it (cached per model instance). */
+    record Resolved(ModelPart root, Binding binding) {
+    }
+
+    private static final Resolved NONE = new Resolved(null, null);
+    private static final Map<EntityModel<?>, Resolved> MODEL_ROOTS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final ClassValue<Field[]> PART_FIELDS = new ClassValue<>() {
+        @Override
+        protected Field[] computeValue(Class<?> type) {
+            java.util.ArrayList<Field> out = new java.util.ArrayList<>();
+            for (Class<?> c = type; c != null && c != EntityModel.class && c != Object.class; c = c.getSuperclass()) {
+                for (Field f : c.getDeclaredFields()) {
+                    if (ModelPart.class.isAssignableFrom(f.getType()) && !Modifier.isStatic(f.getModifiers())) {
+                        try {
+                            f.setAccessible(true);
+                            out.add(f);
+                        } catch (RuntimeException e) {
+                            LOGGER.debug("[castlelib] rig: model field {} not readable ({})", f, e.toString());
+                        }
+                    }
+                }
+            }
+            return out.toArray(new Field[0]);
+        }
+    };
+
+    /**
+     * Bone chain part 3: the skeleton root a model draws, or null (not a skeleton model). Resolved once per model
+     * instance (a hierarchical model's {@code root()}, else its {@code ModelPart} fields, each a baked root or a direct
+     * child of one), then one synchronized map read per call. No work at all while no skeleton layer is baked.
+     */
+    static Resolved resolve(EntityModel<?> model) {
+        if (ROOTS.isEmpty()) return null;
+        Resolved r = MODEL_ROOTS.get(model);
+        if (r == null) {
+            r = find(model);
+            MODEL_ROOTS.put(model, r);
+        }
+        return r == NONE ? null : r;
+    }
+
+    private static Resolved find(EntityModel<?> model) {
+        if (model instanceof HierarchicalModel<?> h) {
+            Resolved r = rootOf(h.root());
+            if (r != null) return r;
+        }
+        for (Field f : PART_FIELDS.get(model.getClass())) {
+            try {
+                Object v = f.get(model);
+                if (v instanceof ModelPart p) {
+                    Resolved r = rootOf(p);
+                    if (r != null) return r;
+                }
+            } catch (IllegalAccessException | RuntimeException e) {
+                LOGGER.debug("[castlelib] rig: model field {} unreadable ({})", f, e.toString());
+            }
+        }
+        return NONE;
+    }
+
+    /** {@code p} when it is a baked skeleton root, or the root it is a direct child of. */
+    private static Resolved rootOf(ModelPart p) {
+        if (p == null) return null;
+        Binding b = ROOTS.get(p);
+        if (b != null) return new Resolved(p, b);
+        java.util.List<Map.Entry<ModelPart, Binding>> all;
+        synchronized (ROOTS) {
+            all = new java.util.ArrayList<>(ROOTS.entrySet());
+        }
+        for (Map.Entry<ModelPart, Binding> e : all) {
+            ModelPart root = e.getKey();
+            if (root != null && ((ModelPartAccessor) (Object) root).castlelib$children().containsValue(p)) {
+                return new Resolved(root, e.getValue());
+            }
+        }
+        return null;
+    }
+
+    /** The part at {@code path} under {@code root} when it is a baked bone, resolved once per (root, path). */
+    static ModelPart bonePart(ModelPart root, Binding b, String path) {
+        RigBonePaths<ModelPart> paths = b.paths();
+        if (!paths.has(path)) {
+            ModelPart p = walk(root, path);
+            paths.put(path, p != null && BONES.get(p) != null ? p : null);
+        }
+        return paths.get(path);
     }
 
     /** Weak keys: a rebaked root (every resource reload) frees its entry. */
@@ -137,18 +245,19 @@ public final class RigLayers {
                 return new float[]{o.x(), o.y(), o.z(), o.x() + d.x(), o.y() + d.y(), o.z() + d.z()};
             }
         });
+        int capacity = capacityOf(layer);
         ModelPart[] parts = new ModelPart[plan.size()];
         int i = 0;
         for (Map.Entry<String, RigChain> e : plan.entrySet()) {
             ModelPart part = walk(root, e.getKey());
             CubeDefinition def = ((PartDefinitionAccessor) walk(rootDef, e.getKey())).castlelib$cubes().get(0);
             ((ModelPartAccessor) (Object) part).castlelib$setCubes(List.of(
-                    cubeWith(part, e.getValue(), def, mat.castlelib$xTexSize(), mat.castlelib$yTexSize())));
+                    cubeWith(part, e.getValue(), def, mat.castlelib$xTexSize(), mat.castlelib$yTexSize(), capacity)));
             BONES.put(part, skeleton.bone(e.getKey()));
             parts[i++] = part;
         }
-        ROOTS.put(root, new Binding(skeleton, parts));
-        LOGGER.debug("[castlelib] rig: layer {} baked {} skeleton bone(s)", layer, parts.length);
+        ROOTS.put(root, new Binding(skeleton, parts, id, new RigBonePaths<>()));
+        LOGGER.debug("[castlelib] rig: layer {} baked {} skeleton bone(s), mesh cache {} per cube", layer, parts.length, capacity);
         return root;
     }
 
@@ -231,10 +340,10 @@ public final class RigLayers {
             return null;
         }
         if (chain == null) return null;
-        return cubeWith(part, chain, def, texW, texH);
+        return cubeWith(part, chain, def, texW, texH, RigMeshCache.CAPACITY);
     }
 
-    private static RigCube cubeWith(ModelPart part, RigChain chain, CubeDefinition def, int texW, int texH) {
+    private static RigCube cubeWith(ModelPart part, RigChain chain, CubeDefinition def, int texW, int texH, int capacity) {
         CubeDefinitionAccessor c = (CubeDefinitionAccessor) (Object) def;
         Vector3f o = c.castlelib$origin(), d = c.castlelib$dimensions();
         CubeDeformationAccessor g = (CubeDeformationAccessor) c.castlelib$grow();
@@ -242,7 +351,7 @@ public final class RigLayers {
         return new RigCube((RigPart) (Object) part, chain, (int) c.castlelib$texCoord().u(), (int) c.castlelib$texCoord().v(),
                 o.x(), o.y(), o.z(), d.x(), d.y(), d.z(), g.castlelib$growX(), g.castlelib$growY(), g.castlelib$growZ(),
                 c.castlelib$mirror(), (float) texW * c.castlelib$texScale().u(), (float) texH * c.castlelib$texScale().v(),
-                c.castlelib$visibleFaces());
+                c.castlelib$visibleFaces(), capacity);
     }
 
     /** HEAD of HumanoidModel.setupAnim: zero the chained base parts' hinges, so a pose sets them each frame. */

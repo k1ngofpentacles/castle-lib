@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.5.1 (2026-12-02, physiology: the body-modifier API)
+For other mods (no player-facing change): `BodyModifiers` sources (body or soul, timed) on a datapack registry of body
+stats (`castlelib:body_stat`), linear rows by degree, gains and costs on separate stats, one ceiling per stat;
+`Body.bodyBorn`. Restoratives' timed effects now share the same ceilings.
+
 ## 0.7.5 (2026-12-02, physiology: the body)
 Nothing below has been checked in game yet. Every number is provisional. Switch: `physiology.enabled` in
 `castlelib-common.toml` (default on; off leaves combat exactly as before).

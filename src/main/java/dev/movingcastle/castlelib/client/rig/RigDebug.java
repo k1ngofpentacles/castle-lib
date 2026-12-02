@@ -24,7 +24,8 @@ import java.util.List;
  * through {@link RigJoints} (sign, left-side mirror) to channel values, applied at the end of {@code setupAnim} to the
  * LOCAL player only. Vanilla channels ({@code xRot}, {@code yRot}, {@code zRot}) replace the part's angle;
  * {@code shift_y} is added to the part's pivot y. Hinge channels ({@code bend_x}, {@code bend_z}, {@code twist}) are
- * stored and dumped but not drawn yet (the rig phases draw them).</li>
+ * stored ({@link RigHingeTable}), dumped, and since rig P1 drawn: written to the parts' {@link RigPart} hinges, which the
+ * {@link RigCube}s of opted-in layers ({@link RigLayers}) draw; not drawn while the Bendable Cuboids mod is loaded.</li>
  * <li>The pose dump, {@link #dump(boolean, int)}: every {@code every}-th frame, one JSON line per humanoid whose model ran
  * {@code setupAnim} (players and mobs) into {@code <game dir>/logs/castlelib-rig-dump.jsonl} (appended; buffered,
  * flushed every second, closed when the dump is switched off or on logout). Format: {@code tools/rig/README.md}.</li>
@@ -39,7 +40,7 @@ public final class RigDebug {
     static final String[] PARTS = {"head", "body", "right_arm", "left_arm", "right_leg", "left_leg"};
     static final int HEAD = 0, BODY = 1, RIGHT_ARM = 2, LEFT_ARM = 3, RIGHT_LEG = 4, LEFT_LEG = 5;
     private static final int N = PARTS.length;
-    private static final int MAX_HINGES = 2;
+    private static final int MAX_HINGES = RigHingeTable.MAX_HINGES;
     private static final long FLUSH_NS = 1_000_000_000L;
     public static final String DUMP_FILE = "castlelib-rig-dump.jsonl";
 
@@ -49,7 +50,8 @@ public final class RigDebug {
     private static final boolean[] rotSet = new boolean[N * 3];
     private static final float[] shift = new float[N];
     private static final boolean[] shiftSet = new boolean[N];
-    private static final float[] hinge = new float[N * MAX_HINGES * 3];
+    private static final RigHingeTable HINGES = new RigHingeTable();
+    private static final float[] HINGE_SCRATCH = new float[MAX_HINGES * 3];
     private static final boolean[] partSet = new boolean[N];
 
     private static boolean dumpOn;
@@ -113,9 +115,7 @@ public final class RigDebug {
                 shiftSet[p] = true;
             }
             default -> {
-                int h = joints.hingeIndex(PARTS[p], joint.id());
-                if (h < 0 || h >= MAX_HINGES) throw new IllegalArgumentException("part " + PARTS[p] + " has no hinge for " + joint.id());
-                hinge[(p * MAX_HINGES + h) * 3 + ch.hingeSlot()] = v;
+                HINGES.put(joints, p, joint.id(), ch, v);
             }
         }
         partSet[p] = true;
@@ -134,7 +134,7 @@ public final class RigDebug {
         java.util.Arrays.fill(rotSet, false);
         java.util.Arrays.fill(shift, 0F);
         java.util.Arrays.fill(shiftSet, false);
-        java.util.Arrays.fill(hinge, 0F);
+        HINGES.clear();
         java.util.Arrays.fill(partSet, false);
         overrides = false;
         active = dumpOn;
@@ -158,7 +158,7 @@ public final class RigDebug {
     /** Stored hinge channel value (radians), for tests and tools: part index, hinge index, slot (0 bend_x, 1 bend_z, 2 twist). */
     public static float hingeValue(String part, int hingeIndex, int slot) {
         int p = indexOf(part);
-        return p < 0 ? 0F : hinge[(p * MAX_HINGES + hingeIndex) * 3 + slot];
+        return p < 0 ? 0F : HINGES.value(p, hingeIndex, slot);
     }
 
     /** Frame start (RenderFrameEvent.Pre): advances the dump frame counter and flushes once a second. */
@@ -218,6 +218,13 @@ public final class RigDebug {
             if (shiftSet[p]) part.y += shift[p];
         }
         if (partSet[HEAD]) m.hat.copyFrom(m.head);
+        if (RigLayers.active()) {
+            // rig P1: the stored hinge overrides (channel values, left mirror applied at set time) onto the parts;
+            // PlayerModelRigMixin then copies them to the overlays, the parts' RigCubes draw them
+            for (int p = BODY; p < N; p++) {
+                if (HINGES.has(p)) RigLayers.writeHinges(HINGES, p, part(m, p), HINGE_SCRATCH);
+            }
+        }
     }
 
     private static ModelPart part(HumanoidModel<?> m, int p) {
@@ -270,11 +277,10 @@ public final class RigDebug {
                 b.append('"').append(PARTS[p]).append("\": [");
                 for (int h = 0; h < Math.min(chain.size(), MAX_HINGES); h++) {
                     if (h > 0) b.append(", ");
-                    int i = (p * MAX_HINGES + h) * 3;
                     b.append('[');
                     for (int s = 0; s < 3; s++) {
                         if (s > 0) b.append(", ");
-                        b.append(posed ? hinge[i + s] : 0F);
+                        b.append(posed ? HINGES.value(p, h, s) : 0F);
                     }
                     b.append(']');
                 }

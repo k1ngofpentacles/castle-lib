@@ -3,6 +3,8 @@ package dev.movingcastle.castlelib.client;
 import com.mojang.logging.LogUtils;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.mixin.CastleLibMixinPlugin;
+import dev.movingcastle.castlelib.client.rig.RigLayers;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,6 +23,9 @@ public final class CastleLibClient {
     public static final class ModBus {
         @SubscribeEvent
         public static void onClientSetup(FMLClientSetupEvent event) {
+            // rig P1: opt the player layers in before the first resource reload bakes them (armour layers in P2)
+            RigLayers.register(ModelLayers.PLAYER);
+            RigLayers.register(ModelLayers.PLAYER_SLIM);
             event.enqueueWork(() -> {
                 // Defining the class (no initialisation) runs the mixin transformer, so the plugin has judged the hook by now.
                 try {

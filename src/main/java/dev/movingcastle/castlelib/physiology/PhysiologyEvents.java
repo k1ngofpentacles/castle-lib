@@ -14,7 +14,9 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
+import java.util.OptionalInt;
+
+import net.minecraft.core.BlockPos;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
@@ -116,7 +118,7 @@ public final class PhysiologyEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onCanSleep(CanPlayerSleepEvent event) {
         if (event.getProblem() == null) {
-            Body.toBed(event.getEntity());
+            Body.toBed(event.getEntity(), event.getPos());
         }
     }
 
@@ -128,14 +130,21 @@ public final class PhysiologyEvents {
     }
 
     /**
-     * Sleep Quality's night score as a multiplier on the asleep rates (§7.2b). TODO(phys-sleep-quality): read the mod's
-     * score once at waking when {@code sleepquality} is loaded (a scout reads its API); 1.0 until then.
+     * Sleep Quality's night score as a multiplier on the asleep rates (§7.2b, USER SQ-1; {@link BodyMath#sleepQualityMultiplier}),
+     * read once at waking from the bed position written at bed (else the sleeping position, still set when this event
+     * fires). 1.0 when the mod is absent, there was no bed stamp, or the reflection fails (one WARN).
      */
     static double sleepQuality(ServerPlayer player) {
-        if (ModList.get().isLoaded("sleepquality")) {
-            return 1.0; // TODO(phys-sleep-quality)
+        if (!Physiology.applies(player)) {
+            return 1.0;
         }
-        return 1.0;
+        BodyData d = Body.data(player);
+        if (d.bedDayTime < 0) {
+            return 1.0;
+        }
+        BlockPos bed = d.bedPos != null ? d.bedPos : player.getSleepingPos().orElse(null);
+        OptionalInt score = SleepQualityScore.score(player, bed);
+        return score.isPresent() ? BodyMath.sleepQualityMultiplier(score.getAsInt()) : 1.0;
     }
 
     /** LOWEST: after NeoForge copied the attachment (copyOnDeath); only the soul fields stay. */

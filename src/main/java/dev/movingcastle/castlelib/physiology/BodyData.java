@@ -6,6 +6,9 @@ import java.util.List;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import dev.movingcastle.castlelib.physiology.restore.StoredTimed;
+import net.minecraft.core.BlockPos;
+
 /**
  * The saved body of a player (attachment {@code castlelib:body}; build note "State"). Mutable, server thread only. Values
  * are as of the stamps; {@link Body} brings them to now. Real-time stamps are server ticks, game stamps the overworld game
@@ -57,9 +60,22 @@ public final class BodyData {
     final List<Double> gains = new ArrayList<>();
     /** Part 2b: the mask ceiling holds the mask at 0 until this server tick; UNSET = never tripped (ticks may be negative). */
     long maskOffUntil = UNSET;
+    /**
+     * Part 2d: server tick the crash's tremor ends (the band byte's {@link BodyBand#TREMOR} flag); 0 = none. Set to the
+     * crash end when a crash lands; {@code clear_tremor} zeroes it. Copies through death with {@code crash_until}.
+     */
+    long tremorUntil = 0;
+    /** Part 2d: fatigue a {@code borrow} hid, already x its return scale; returns at {@link #borrowUntil}. A soul debt. */
+    double borrowDebt = 0.0;
+    /** Part 2d: server tick the borrowed fatigue returns. */
+    long borrowUntil = 0;
+    /** Part 2d: the {@code timed} restorative modifiers (body: reset at death). */
+    final StoredTimed timed = new StoredTimed();
 
     /** Not saved: the last band byte sent, -1 = none yet. */
     int lastBand = -1;
+    /** Not saved: the bed position written at bed (Sleep Quality reads it at waking), null = none. */
+    BlockPos bedPos;
 
     /** One surge episode: armed while {@code start != UNSET}. */
     static final class Episode {
@@ -112,6 +128,22 @@ public final class BodyData {
         ).apply(i, Respike::new));
     }
 
+    /** The restorative state (part 2d), nested for the same 16-field limit. */
+    record Restore(long tremorUntil, double borrowDebt, long borrowUntil, List<StoredTimed.Entry> timed) {
+        static Restore of(BodyData d) {
+            return new Restore(d.tremorUntil, d.borrowDebt, d.borrowUntil, List.copyOf(d.timed.entries()));
+        }
+
+        static final Restore EMPTY = new Restore(0L, 0.0, 0L, List.of());
+
+        static final Codec<Restore> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.LONG.optionalFieldOf("tremor_until", 0L).forGetter(Restore::tremorUntil),
+                Codec.DOUBLE.optionalFieldOf("borrow_debt", 0.0).forGetter(Restore::borrowDebt),
+                Codec.LONG.optionalFieldOf("borrow_until", 0L).forGetter(Restore::borrowUntil),
+                StoredTimed.Entry.CODEC.listOf().lenientOptionalFieldOf("timed", List.of()).forGetter(Restore::timed)
+        ).apply(i, Restore::new));
+    }
+
     public static final Codec<BodyData> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.DOUBLE.optionalFieldOf("reserve", 1.0).forGetter(d -> d.reserve),
             Codec.DOUBLE.optionalFieldOf("adrenaline", 0.0).forGetter(d -> d.adrenaline),
@@ -127,9 +159,10 @@ public final class BodyData {
             Codec.LONG.optionalFieldOf("awake_since", UNSET).forGetter(d -> d.awakeSince),
             Codec.LONG.optionalFieldOf("sprint_cm", -1L).forGetter(d -> d.sprintCm),
             Episode.CODEC.optionalFieldOf("episode", new Episode()).forGetter(d -> d.episode),
-            Respike.CODEC.optionalFieldOf("respike", Respike.EMPTY).forGetter(Respike::of)
+            Respike.CODEC.optionalFieldOf("respike", Respike.EMPTY).forGetter(Respike::of),
+            Restore.CODEC.lenientOptionalFieldOf("restore", Restore.EMPTY).forGetter(Restore::of)
     ).apply(i, (reserve, adrenaline, strain, glycogen, fatigue, lees, stampReal, stampGame, crashUntil, combatUntil,
-                bedDayTime, awakeSince, sprintCm, episode, respike) -> {
+                bedDayTime, awakeSince, sprintCm, episode, respike, restore) -> {
         BodyData d = new BodyData();
         d.reserve = reserve;
         d.adrenaline = adrenaline;
@@ -153,6 +186,10 @@ public final class BodyData {
         d.gainTicks.addAll(respike.gainTicks());
         d.gains.addAll(respike.gains());
         d.maskOffUntil = respike.maskOffUntil();
+        d.tremorUntil = restore.tremorUntil();
+        d.borrowDebt = restore.borrowDebt();
+        d.borrowUntil = restore.borrowUntil();
+        d.timed.entries().addAll(restore.timed());
         return d;
     }));
 
@@ -168,8 +205,16 @@ public final class BodyData {
         for (String field : SOUL_FIELDS) {
             switch (field) {
                 case "strain" -> d.strain = old.strain;
-                case "fatigue" -> d.fatigue = old.fatigue;
-                case "crash_until" -> d.crashUntil = old.crashUntil;
+                case "fatigue" -> {
+                    // borrowed fatigue is fatigue: a new body does not shed the debt
+                    d.fatigue = old.fatigue;
+                    d.borrowDebt = old.borrowDebt;
+                    d.borrowUntil = old.borrowUntil;
+                }
+                case "crash_until" -> {
+                    d.crashUntil = old.crashUntil;
+                    d.tremorUntil = old.tremorUntil;
+                }
                 default -> throw new IllegalStateException("unknown soul field " + field);
             }
         }
@@ -204,6 +249,11 @@ public final class BodyData {
         gains.clear();
         gains.addAll(from.gains);
         maskOffUntil = from.maskOffUntil;
+        tremorUntil = from.tremorUntil;
+        borrowDebt = from.borrowDebt;
+        borrowUntil = from.borrowUntil;
+        timed.copyFrom(from.timed);
         lastBand = -1;
+        bedPos = null;
     }
 }

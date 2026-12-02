@@ -5,5 +5,6 @@
   "key.categories.castlelib": "Castle Lib",
   "key.castlelib.dodge": "Dodge",
   "block.castlelib.sculk_stone_silver_ore": "Sculk Stone Silver Ore",
-  "block.castlelib.gloomslate_silver_ore": "Gloomslate Silver Ore"
+  "block.castlelib.gloomslate_silver_ore": "Gloomslate Silver Ore",
+  "castlelib.physiology.steeped": "The body will take no more steeping."
 }

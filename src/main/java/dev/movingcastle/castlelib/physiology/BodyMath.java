@@ -89,6 +89,17 @@ public final class BodyMath {
     }
 
     /**
+     * Sleep Quality's night score as the asleep-rate multiplier (USER SQ-1, 2026-12-02, options 1 and 3): score at or under
+     * 6: {@code 0.5 + 0.5 x max(score, 0) / 6}; over 6: {@code min(score / 6, 1.25)}. Continuous at 6 (= 1.0).
+     */
+    public static double sleepQualityMultiplier(int score) {
+        if (score <= SLEEP_QUALITY_NEUTRAL_SCORE) {
+            return SLEEP_QUALITY_FLOOR + (1.0 - SLEEP_QUALITY_FLOOR) * Math.max(score, 0) / SLEEP_QUALITY_NEUTRAL_SCORE;
+        }
+        return Math.min(score / SLEEP_QUALITY_NEUTRAL_SCORE, SLEEP_BONUS_CAP);
+    }
+
+    /**
      * Fatigue gained awake between game ticks {@code from} and {@code to}, awake since {@code awakeSince} (§3.2 rule 7: rises
      * past about 16 game hours awake).
      */

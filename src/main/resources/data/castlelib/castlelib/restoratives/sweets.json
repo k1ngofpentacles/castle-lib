@@ -1,0 +1,42 @@
+[
+  {
+    "item": "minecraft:honey_bottle",
+    "verbs": [
+      {
+        "verb": "refill",
+        "what": "glycogen",
+        "amount": 0.25
+      }
+    ]
+  },
+  {
+    "item": "forestry:honeyed_slice",
+    "verbs": [
+      {
+        "verb": "refill",
+        "what": "glycogen",
+        "amount": 0.15
+      }
+    ]
+  },
+  {
+    "item": "farmersdelight:cake_slice",
+    "verbs": [
+      {
+        "verb": "refill",
+        "what": "glycogen",
+        "amount": 0.2
+      }
+    ]
+  },
+  {
+    "item": "farmersdelight:sweet_berry_cheesecake_slice",
+    "verbs": [
+      {
+        "verb": "refill",
+        "what": "glycogen",
+        "amount": 0.2
+      }
+    ]
+  }
+]

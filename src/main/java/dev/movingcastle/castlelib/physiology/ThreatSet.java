@@ -38,7 +38,10 @@ public final class ThreatSet {
         }
     }
 
-    /** One player's fight: its threats and the adrenaline level of the fight's first onset (NaN before it). */
+    /**
+     * One player's fight: its threats and the adrenaline level of the fight's first onset (NaN before it). Since part 2b2
+     * the onset is only the marker that later surges are re-spikes (the rolling cap counts those); it no longer caps them.
+     */
     static final class Fight {
         ServerPlayer player;
         final List<Entry> threats = new ArrayList<>(THREAT_SET_MAX);
@@ -102,9 +105,11 @@ public final class ThreatSet {
     /** Whether the player's set holds {@code threat}. */
     static boolean holds(UUID player, LivingEntity threat) {
         Fight f = FIGHTS.get(player);
-        if (f == null) {
-            return false;
-        }
+        return f != null && contains(f, threat);
+    }
+
+    /** Whether the fight's set holds {@code threat} (§5.2a surprise (b): read before the event tracks it). */
+    static boolean contains(Fight f, LivingEntity threat) {
         for (Entry e : f.threats) {
             if (e.entity == threat) {
                 return true;

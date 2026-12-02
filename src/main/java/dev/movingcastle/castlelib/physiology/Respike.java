@@ -23,6 +23,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -36,9 +37,11 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
  * The re-spike (design §5.2, card B2g option 1; part 2b). Triggers are engagement only (rule 1): a qualified threat's hit
  * taken, blocked or parried, a new target on the player within 24 blocks, or a boss phase ({@link #bossPhase}, for other
  * mods). A qualified threat (rule 2) is a living {@link Enemy}, not a player, not owned, not on the player's team, with
- * threat weight T at least 0.25. A surge is {@code 0.35 x T x 0.6^n} (rule 3, n = surges in the last 10 min from the ring of
- * 4), at most one per 20 s, never above the fight's first onset, at most 0.6 gained by re-spikes in a rolling 10 min (0.9
- * for a boss phase), and adds 0.10 strain (rules 4-5). Event-fed: no tick work outside {@link ThreatSet}'s 2 Hz read.
+ * threat weight T at least 0.25. A surge is {@code 0.35 x I x 0.6^n}, at most 0.9 (rule 3 as changed by §5.2a, USER R-2;
+ * n = surges in the last 10 min from the ring of 4; I the fight intensity, {@link #intensity}), at most one per 20 s, at
+ * most 0.6 gained by re-spikes in a rolling 10 min (0.9 for a boss phase), and adds 0.10 strain (rules 4-5). The first-onset
+ * ceiling is dropped (USER R-2). Intensity is read once at the trigger (numbers, health, surprise: one dot product, no
+ * raycast, no scan) and never triggers a surge itself. Event-fed: no tick work outside {@link ThreatSet}'s 2 Hz read.
  */
 @EventBusSubscriber(modid = CastleLib.MODID)
 public final class Respike {
@@ -84,7 +87,8 @@ public final class Respike {
 
     /**
      * Threat weight T (rule 2): the type's power over the player's (max health at least 20 x attack damage at least 1, as
-     * the attributes read now), at most 1; the elite and boss tags give 1.
+     * the attributes read now), at most 1; the elite and boss tags give 1. USER(R-1, option 2): T is against the player's
+     * own stats at the trigger: ATTACK_DAMAGE (the held weapon's modifiers apply to it) and MAX_HEALTH, read when called.
      */
     public static double weight(ServerPlayer player, LivingEntity e) {
         double p = power(e);
@@ -141,12 +145,72 @@ public final class Respike {
         BodyData d = Body.data(player);
         long now = Body.realNow(player);
         ThreatSet.Fight f = ThreatSet.fight(player, d.combatUntil > now);
+        boolean fresh = !ThreatSet.contains(f, living);
         ThreatSet.track(f, living, now);
         Body.markFight(player);
         if (kind == Kind.DEALT) {
             return 0.0;
         }
-        return trySurge(player, f, weight(player, living), kind == Kind.BOSS ? RESPIKE_BOSS_CAP : RESPIKE_ROLLING_CAP);
+        boolean surprise = surprised(player, living, kind, fresh);
+        double i = intensity(weight(player, living), f.threats.size(), healthFraction(player), surprise);
+        return trySurge(player, f, i, kind == Kind.BOSS ? RESPIKE_BOSS_CAP : RESPIKE_ROLLING_CAP);
+    }
+
+    // ---- fight intensity (§5.2a, USER R-2 design 1) ----
+
+    private static final double VIEW_COS = Math.cos(Math.toRadians(VIEW_CONE_HALF_ANGLE));
+
+    /**
+     * Fight intensity {@code I = min(T, 1) x fN x fH x fS} (§5.2a): {@code fN = 1 + 0.25 x (min(N, 5) - 1)} (N the qualified
+     * threats in the set at the trigger, the engaging one counted, at least 1), {@code fH = 1 + 0.8 x (1 - health)} (health
+     * the fraction of max health, clamped 0..1), {@code fS = 1 + 0.6 x S}. Pure.
+     */
+    public static double intensity(double t, int n, double health, boolean surprise) {
+        int count = Math.max(1, Math.min(n, INTENSITY_NUMBERS_CAP));
+        double fN = 1.0 + INTENSITY_NUMBERS_STEP * (count - 1);
+        double fH = 1.0 + INTENSITY_HEALTH * (1.0 - Math.max(0.0, Math.min(1.0, health)));
+        double fS = 1.0 + INTENSITY_SURPRISE * (surprise ? 1.0 : 0.0);
+        return Math.min(Math.max(0.0, t), 1.0) * fN * fH * fS;
+    }
+
+    /** A surge's size before the rate and rolling caps: {@code 0.35 x I x 0.6^n}, at most 0.9 (§5.2a). Pure. */
+    public static double size(double intensity, int recent) {
+        return Math.min(INTENSITY_SIZE_MAX, RESPIKE_SIZE * intensity * Math.pow(RESPIKE_SHRINK, recent));
+    }
+
+    /** The player's health fraction at the trigger (§5.2a H). */
+    static double healthFraction(ServerPlayer player) {
+        float max = player.getMaxHealth();
+        return max <= 0.0F ? 1.0 : Math.max(0.0, Math.min(1.0, player.getHealth() / max));
+    }
+
+    /**
+     * Whether {@code threat} is outside the player's view cone: the look vector ({@code getViewVector(1)}) against the
+     * direction from the player's eye to the threat's eye, half-angle 55 degrees; one dot product, no raycast (a mob behind
+     * a wall inside the cone counts as seen). A threat at the player's eye counts as seen.
+     */
+    public static boolean outsideView(ServerPlayer player, Entity threat) {
+        Vec3 to = threat.getEyePosition().subtract(player.getEyePosition());
+        double len = to.length();
+        if (len < 1e-6) {
+            return false;
+        }
+        return player.getViewVector(1.0F).dot(to) < VIEW_COS * len;
+    }
+
+    /**
+     * Surprise S, design 1 (§5.2a, USER R-2), a snapshot at the trigger: (a) a hit or blocked hit from outside the view
+     * cone, or (b) a threat that engages (hits, aimed hit, target) within 6 blocks and was not in the threat set before
+     * this event. A boss phase is neither. Never a trigger by itself (rule 1).
+     */
+    static boolean surprised(ServerPlayer player, LivingEntity threat, Kind kind, boolean fresh) {
+        if (kind == Kind.BOSS || kind == Kind.DEALT) {
+            return false;
+        }
+        if ((kind == Kind.HIT || kind == Kind.BLOCK) && outsideView(player, threat)) {
+            return true;
+        }
+        return fresh && threat.distanceToSqr(player) <= INTENSITY_AMBUSH_RANGE * INTENSITY_AMBUSH_RANGE;
     }
 
     /**
@@ -157,8 +221,11 @@ public final class Respike {
         return engage(player, boss, Kind.BOSS) > 0;
     }
 
-    /** Rules 3-5: the size, the rate, the onset ceiling and the rolling cap; the rise through {@link Body#surge}. */
-    static double trySurge(ServerPlayer player, ThreatSet.Fight f, double t, double rollingCap) {
+    /**
+     * Rules 3-5 with §5.2a: the size from {@code intensity}, the rate and the rolling cap (no onset ceiling, USER
+     * R-2); the rise through {@link Body#surge}.
+     */
+    static double trySurge(ServerPlayer player, ThreatSet.Fight f, double intensity, double rollingCap) {
         BodyData d = Body.data(player);
         long now = Body.realNow(player);
         long from = now - RESPIKE_WINDOW_TICKS;
@@ -180,11 +247,10 @@ public final class Respike {
             return 0.0;
         }
         int n = d.surges.size();
-        double gain = RESPIKE_SIZE * t * Math.pow(RESPIKE_SHRINK, n);
+        double gain = size(intensity, n);
         double a = Body.read(player).adrenaline();
         boolean respike = !Double.isNaN(f.onset);
         if (respike) {
-            gain = Math.min(gain, Math.max(0.0, f.onset - a));
             double gained = 0.0;
             for (double g : d.gains) {
                 gained += g;

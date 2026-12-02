@@ -112,10 +112,10 @@ public final class PhysiologyTuning {
     /** PROVISIONAL(physiology-brew-fatigue): fatigue every brew adds (§7.2a: +0.05). */
     public static final double BREW_FATIGUE = 0.05;
     /**
-     * PROVISIONAL(physiology-lees-refuse): the Lees at which the body refuses a brew (§7.2a: "at lees 1.0"). Read after the
-     * lazy decay, so at exactly 1.0 the refusal lasts only until the Lees first decay (under a second of game time).
+     * PROVISIONAL(physiology-lees-refuse): the Lees' capacity. USER(L-1): the body refuses a brew whose load would take the
+     * Lees past this ({@code lees + load > 1}, the Lees read after the lazy decay); a load that fits exactly is taken.
      */
-    public static final double LEES_REFUSE_AT = 1.0;
+    public static final double LEES_CAPACITY = 1.0;
     /** PROVISIONAL(physiology-spent-nerve-lees): Spent Nerve holds while the Lees are at or over this (§7.2a, USER desk card 1: 0.3). */
     public static final double SPENT_NERVE_LEES = 0.3;
     /** PROVISIONAL(physiology-spent-nerve-mask): the adrenaline mask under Spent Nerve (§7.2a, USER desk card 1: x0.5). */
@@ -140,7 +140,7 @@ public final class PhysiologyTuning {
     public static final double BAND_SURGE = 0.5;
 
     // ---- the re-spike (§5.2, card B2g option 1; part 2b) ----
-    /** PROVISIONAL(physiology-respike-size): a surge is this x T x {@link #RESPIKE_SHRINK}^n (§5.2 rule 3: 0.35). */
+    /** PROVISIONAL(physiology-respike-size): a surge is this x I x {@link #RESPIKE_SHRINK}^n (§5.2 rule 3, §5.2a: 0.35). */
     public static final double RESPIKE_SIZE = 0.35;
     /** PROVISIONAL(physiology-respike-shrink): the per-recent-surge factor (§5.2 rule 3: 0.6). */
     public static final double RESPIKE_SHRINK = 0.6;
@@ -154,6 +154,22 @@ public final class PhysiologyTuning {
     public static final double RESPIKE_ROLLING_CAP = 0.6;
     /** PROVISIONAL(physiology-respike-boss-cap): the rolling cap for a boss phase surge (§5.2 rule 4: 0.9). */
     public static final double RESPIKE_BOSS_CAP = 0.9;
+    // ---- fight intensity (§5.2a, USER R-2 design 1; part 2b2): size = RESPIKE_SIZE x I x RESPIKE_SHRINK^n ----
+    /** PROVISIONAL(physiology-intensity-size-max): a surge's size is at most this (§5.2a: 0.9, the boss phase's ceiling). */
+    public static final double INTENSITY_SIZE_MAX = 0.9;
+    /** PROVISIONAL(physiology-intensity-numbers): fN = 1 + this x (min(N, cap) - 1) (§5.2a: 0.25). */
+    public static final double INTENSITY_NUMBERS_STEP = 0.25;
+    /** PROVISIONAL(physiology-intensity-numbers-cap): N counts at most this many threats (§5.2a: 5). */
+    public static final int INTENSITY_NUMBERS_CAP = 5;
+    /** PROVISIONAL(physiology-intensity-health): fH = 1 + this x (1 - health / max health) (§5.2a: 0.8). */
+    public static final double INTENSITY_HEALTH = 0.8;
+    /** PROVISIONAL(physiology-intensity-surprise): fS = 1 + this x S (§5.2a: 0.6). */
+    public static final double INTENSITY_SURPRISE = 0.6;
+    /** PROVISIONAL(physiology-intensity-ambush-range): a fresh threat engaging within this many blocks is surprise (§5.2a design 1 (b): 6). */
+    public static final double INTENSITY_AMBUSH_RANGE = 6.0;
+    /** PROVISIONAL(physiology-view-cone): the view cone's half-angle, degrees (§5.2a: 55). */
+    public static final double VIEW_CONE_HALF_ANGLE = 55.0;
+
     /** PROVISIONAL(physiology-surge-strain): strain added per surge, of full reserve (§5.2 rule 5: 0.10). */
     public static final double SURGE_STRAIN = 0.10;
     /** PROVISIONAL(physiology-masked-debt-cap): an episode's strain over this forces the crash (§5.2 rule 5: 3 x full reserve). */

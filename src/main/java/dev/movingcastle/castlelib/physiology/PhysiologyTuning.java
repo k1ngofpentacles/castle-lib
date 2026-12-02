@@ -117,6 +117,46 @@ public final class PhysiologyTuning {
     /** PROVISIONAL(physiology-band-surge): adrenaline at or over this, in a fight, is SURGE (§6.1). */
     public static final double BAND_SURGE = 0.5;
 
+    // ---- the re-spike (§5.2, card B2g option 1; part 2b) ----
+    /** PROVISIONAL(physiology-respike-size): a surge is this x T x {@link #RESPIKE_SHRINK}^n (§5.2 rule 3: 0.35). */
+    public static final double RESPIKE_SIZE = 0.35;
+    /** PROVISIONAL(physiology-respike-shrink): the per-recent-surge factor (§5.2 rule 3: 0.6). */
+    public static final double RESPIKE_SHRINK = 0.6;
+    /** PROVISIONAL(physiology-respike-ring): surge stamps kept (§5.2 rule 3: a ring of 4). */
+    public static final int RESPIKE_RING = 4;
+    /** PROVISIONAL(physiology-respike-window): n counts surges in this window, real ticks (§5.2 rule 3: 10 min). */
+    public static final long RESPIKE_WINDOW_TICKS = 10 * 60 * 20;
+    /** PROVISIONAL(physiology-respike-rate): at most one surge per this, real ticks (§5.2 rule 4: 20 s). */
+    public static final long RESPIKE_RATE_TICKS = 20 * 20;
+    /** PROVISIONAL(physiology-respike-cap): adrenaline gained by re-spikes per rolling window (§5.2 rule 4: 0.6). */
+    public static final double RESPIKE_ROLLING_CAP = 0.6;
+    /** PROVISIONAL(physiology-respike-boss-cap): the rolling cap for a boss phase surge (§5.2 rule 4: 0.9). */
+    public static final double RESPIKE_BOSS_CAP = 0.9;
+    /** PROVISIONAL(physiology-surge-strain): strain added per surge, of full reserve (§5.2 rule 5: 0.10). */
+    public static final double SURGE_STRAIN = 0.10;
+    /** PROVISIONAL(physiology-masked-debt-cap): an episode's strain over this forces the crash (§5.2 rule 5: 3 x full reserve). */
+    public static final double MASKED_DEBT_CAP = 3.0;
+    /** PROVISIONAL(physiology-mask-ceiling): masked time in the window that trips the ceiling (§5.2 rule 6: 12 min). */
+    public static final long MASK_CEILING_TICKS = 12 * 60 * 20;
+    /** PROVISIONAL(physiology-mask-window): the ceiling's rolling window, real ticks (§5.2 rule 6: 40 min). */
+    public static final long MASK_WINDOW_TICKS = 40 * 60 * 20;
+    /** PROVISIONAL(physiology-mask-rest): mask 0 for this long after the ceiling trips (§5.2 rule 6: 5 min unmasked). */
+    public static final long MASK_REST_TICKS = 5 * 60 * 20;
+    /** PROVISIONAL(physiology-threat-min): the least threat weight T that qualifies (§5.2 rule 2: 0.25). */
+    public static final double THREAT_MIN = 0.25;
+    /** PROVISIONAL(physiology-threat-player-health): the player's health in T's denominator, at least this (brief 2b: 20). */
+    public static final double THREAT_PLAYER_HEALTH = 20.0;
+    /** PROVISIONAL(physiology-threat-player-attack): the player's attack damage in T's denominator, at least this (brief 2b: 1). */
+    public static final double THREAT_PLAYER_ATTACK = 1.0;
+    /** PROVISIONAL(physiology-threat-range): a new target counts within this many blocks; the 2 Hz read drops past it (§5.2 rule 1: 24). */
+    public static final double THREAT_RANGE = 24.0;
+    /** PROVISIONAL(physiology-threat-set): threats tracked per player, the oldest dropped (§5.2 rule 9: 8). */
+    public static final int THREAT_SET_MAX = 8;
+    /** PROVISIONAL(physiology-threat-stale): a threat not refreshed for this long is dropped (§5.2 rule 9: 10 s). */
+    public static final long THREAT_STALE_TICKS = 10 * 20;
+    /** The threat read runs every this many ticks while a fight is on (§5.2 rule 9: 2 Hz). */
+    public static final int THREAT_READ_TICKS = 10;
+
     // ---- the due queue (§3.4, mechanical) ----
     /** The due queue is polled once a second while it holds a player. */
     public static final int POLL_TICKS = 20;

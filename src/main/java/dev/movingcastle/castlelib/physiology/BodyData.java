@@ -43,10 +43,20 @@ public final class BodyData {
     long sprintCm = -1;
     /** The surge episode (one fight's masked work, landed by the crash). */
     final Episode episode = new Episode();
-    /** Part 2b: the last surge stamps (0.6^n ring). */
+    /** Part 2b: the last surge stamps (0.6^n ring, at most {@link PhysiologyTuning#RESPIKE_RING}). */
     final List<Long> surges = new ArrayList<>();
-    /** Part 2b: the masked-time log (12 in 40 min ceiling). */
+    /**
+     * Part 2b: closed masked intervals, flat {@code [start, end, start, end, ...]} (12 in 40 min ceiling). The running
+     * interval is not stored: it runs from {@code max(episode.start, maskOffUntil)} while the episode is armed and the mask
+     * is not off.
+     */
     final List<Long> maskLog = new ArrayList<>();
+    /** Part 2b: stamps of the re-spike gains in {@link #gains} (rolling 0.6 per 10 min). */
+    final List<Long> gainTicks = new ArrayList<>();
+    /** Part 2b: adrenaline gained by each re-spike, beside {@link #gainTicks}. */
+    final List<Double> gains = new ArrayList<>();
+    /** Part 2b: the mask ceiling holds the mask at 0 until this server tick; UNSET = never tripped (ticks may be negative). */
+    long maskOffUntil = UNSET;
 
     /** Not saved: the last band byte sent, -1 = none yet. */
     int lastBand = -1;
@@ -84,6 +94,24 @@ public final class BodyData {
         }));
     }
 
+    /** The re-spike state (part 2b), nested: the body codec is at the 16-field limit of a record codec. */
+    record Respike(List<Long> surges, List<Long> maskLog, List<Long> gainTicks, List<Double> gains, long maskOffUntil) {
+        static Respike of(BodyData d) {
+            return new Respike(List.copyOf(d.surges), List.copyOf(d.maskLog), List.copyOf(d.gainTicks),
+                    List.copyOf(d.gains), d.maskOffUntil);
+        }
+
+        static final Respike EMPTY = new Respike(List.of(), List.of(), List.of(), List.of(), UNSET);
+
+        static final Codec<Respike> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.LONG.listOf().optionalFieldOf("surges", List.of()).forGetter(Respike::surges),
+                Codec.LONG.listOf().optionalFieldOf("mask_log", List.of()).forGetter(Respike::maskLog),
+                Codec.LONG.listOf().optionalFieldOf("gain_ticks", List.of()).forGetter(Respike::gainTicks),
+                Codec.DOUBLE.listOf().optionalFieldOf("gains", List.of()).forGetter(Respike::gains),
+                Codec.LONG.optionalFieldOf("mask_off_until", UNSET).forGetter(Respike::maskOffUntil)
+        ).apply(i, Respike::new));
+    }
+
     public static final Codec<BodyData> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.DOUBLE.optionalFieldOf("reserve", 1.0).forGetter(d -> d.reserve),
             Codec.DOUBLE.optionalFieldOf("adrenaline", 0.0).forGetter(d -> d.adrenaline),
@@ -99,10 +127,9 @@ public final class BodyData {
             Codec.LONG.optionalFieldOf("awake_since", UNSET).forGetter(d -> d.awakeSince),
             Codec.LONG.optionalFieldOf("sprint_cm", -1L).forGetter(d -> d.sprintCm),
             Episode.CODEC.optionalFieldOf("episode", new Episode()).forGetter(d -> d.episode),
-            Codec.LONG.listOf().optionalFieldOf("surges", List.of()).forGetter(d -> List.copyOf(d.surges)),
-            Codec.LONG.listOf().optionalFieldOf("mask_log", List.of()).forGetter(d -> List.copyOf(d.maskLog))
+            Respike.CODEC.optionalFieldOf("respike", Respike.EMPTY).forGetter(Respike::of)
     ).apply(i, (reserve, adrenaline, strain, glycogen, fatigue, lees, stampReal, stampGame, crashUntil, combatUntil,
-                bedDayTime, awakeSince, sprintCm, episode, surges, maskLog) -> {
+                bedDayTime, awakeSince, sprintCm, episode, respike) -> {
         BodyData d = new BodyData();
         d.reserve = reserve;
         d.adrenaline = adrenaline;
@@ -121,8 +148,11 @@ public final class BodyData {
         d.episode.work = episode.work;
         d.episode.strain = episode.strain;
         d.episode.surges = episode.surges;
-        d.surges.addAll(surges);
-        d.maskLog.addAll(maskLog);
+        d.surges.addAll(respike.surges());
+        d.maskLog.addAll(respike.maskLog());
+        d.gainTicks.addAll(respike.gainTicks());
+        d.gains.addAll(respike.gains());
+        d.maskOffUntil = respike.maskOffUntil();
         return d;
     }));
 
@@ -169,6 +199,11 @@ public final class BodyData {
         surges.addAll(from.surges);
         maskLog.clear();
         maskLog.addAll(from.maskLog);
+        gainTicks.clear();
+        gainTicks.addAll(from.gainTicks);
+        gains.clear();
+        gains.addAll(from.gains);
+        maskOffUntil = from.maskOffUntil;
         lastBand = -1;
     }
 }

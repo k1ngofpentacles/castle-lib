@@ -73,11 +73,89 @@ public final class Body {
     }
 
     /**
-     * The adrenaline mask of §3.2 rule 5: 1 here. Parts 2b (the 12-in-40 ceiling) and 2d (Spent Nerve, ×0.5 while lees ≥
-     * 0.3) change it, in this one method.
+     * The adrenaline mask of §3.2 rule 5: 1, or 0 under the mask ceiling (§5.2 rule 6, part 2b: past 12 min masked in a
+     * rolling 40 min, 0 until 5 min unmasked). Part 2d (Spent Nerve, ×0.5 while lees ≥ 0.3) changes it in this one method.
      */
     public static double mask(ServerPlayer player) {
-        return 1.0;
+        if (!Physiology.applies(player)) {
+            return 1.0;
+        }
+        return maskCeiling(data(player), realNow(player)) ? 0.0 : 1.0;
+    }
+
+    /** Start of the running masked interval, or UNSET when none runs (no armed episode, or the mask is off). */
+    static long openMaskStart(BodyData d, long now) {
+        if (!d.episode.armed() || d.maskOffUntil > now) {
+            return BodyData.UNSET;
+        }
+        return Math.max(d.episode.start, d.maskOffUntil);
+    }
+
+    /** Masked ticks inside {@code [from, to]}: the closed log plus the running interval (taken to {@code to}). */
+    static long maskedBetween(BodyData d, long from, long to, long now) {
+        long sum = 0;
+        for (int i = 0; i + 1 < d.maskLog.size(); i += 2) {
+            sum += Math.max(0, Math.min(to, d.maskLog.get(i + 1)) - Math.max(from, d.maskLog.get(i)));
+        }
+        long open = openMaskStart(d, now);
+        if (open != BodyData.UNSET) {
+            sum += Math.max(0, Math.min(to, now) - Math.max(from, open));
+        }
+        return sum;
+    }
+
+    /** Closes the running masked interval at {@code at} into the log (a trip or the end of the episode). */
+    static void closeMask(BodyData d, long at, long now) {
+        long open = openMaskStart(d, now);
+        if (open != BodyData.UNSET && at > open) {
+            d.maskLog.add(open);
+            d.maskLog.add(at);
+        }
+    }
+
+    /**
+     * The mask ceiling (§5.2 rule 6), brought to now: drops log entries no window or episode still needs, trips the ceiling
+     * when the rolling window holds 12 min masked (dated at the tick it reached 12 min while running, else now) and holds
+     * the mask at 0 for 5 min from the trip. Returns whether the mask is off now. A lazy write, as the crash check.
+     */
+    static boolean maskCeiling(BodyData d, long now) {
+        long keepFrom = now - MASK_WINDOW_TICKS;
+        if (d.episode.armed()) {
+            keepFrom = Math.min(keepFrom, d.episode.start);
+        }
+        while (d.maskLog.size() >= 2 && d.maskLog.get(1) < keepFrom) {
+            d.maskLog.remove(0);
+            d.maskLog.remove(0);
+        }
+        if (d.maskOffUntil > now) {
+            return true;
+        }
+        long total = maskedBetween(d, now - MASK_WINDOW_TICKS, now, now);
+        if (total < MASK_CEILING_TICKS) {
+            return false;
+        }
+        long open = openMaskStart(d, now);
+        long trip = open == BodyData.UNSET ? now : Math.max(open, now - (total - MASK_CEILING_TICKS));
+        closeMask(d, trip, now);
+        d.maskOffUntil = trip + MASK_REST_TICKS;
+        if (d.maskOffUntil <= now) {
+            // read long after the trip: the rest already passed; what ran after it is masked again (the next read trips
+            // again if the window still holds 12 min)
+            return false;
+        }
+        return true;
+    }
+
+    /** The tick the running masked interval would trip the ceiling (ignoring the window's slide: a lower bound), or -1. */
+    static long maskTripDue(BodyData d, long now) {
+        if (d.maskOffUntil > now) {
+            return d.maskOffUntil;
+        }
+        if (openMaskStart(d, now) == BodyData.UNSET) {
+            return -1;
+        }
+        long total = maskedBetween(d, now - MASK_WINDOW_TICKS, now, now);
+        return now + Math.max(0, MASK_CEILING_TICKS - total);
     }
 
     /** The values as of now: reserve, adrenaline, strain, glycogen, fatigue, lees (no write). */
@@ -171,6 +249,7 @@ public final class Body {
         if (d.episode.armed()) {
             d.episode.work += total;
         }
+        debtCheck(player, d, now);
         after(player, d, env);
     }
 
@@ -217,6 +296,14 @@ public final class Body {
      * Posts {@link SurgeEvent}.
      */
     public static void surge(ServerPlayer player, double amount) {
+        surge(player, amount, 0.0);
+    }
+
+    /**
+     * A surge that also adds {@code strain} (the re-spike's debt, §5.2 rule 5: nothing cancels it). Masked debt (the
+     * episode's strain) over {@link PhysiologyTuning#MASKED_DEBT_CAP} lands the crash at once.
+     */
+    static void surge(ServerPlayer player, double amount, double strain) {
         if (!Physiology.applies(player) || amount <= 0) {
             return;
         }
@@ -233,8 +320,22 @@ public final class Body {
         if (d.episode.armed()) {
             d.episode.surges++;
         }
+        if (strain > 0) {
+            d.strain += strain;
+            if (d.episode.armed()) {
+                d.episode.strain += strain;
+            }
+        }
         NeoForge.EVENT_BUS.post(new SurgeEvent(player, amount));
+        debtCheck(player, d, now);
         after(player, d, env);
+    }
+
+    /** §5.2 rule 5: masked debt over 3 x full reserve drops the mask at once (a forced crash, dated now). */
+    private static void debtCheck(ServerPlayer player, BodyData d, long now) {
+        if (d.episode.armed() && d.episode.strain > MASKED_DEBT_CAP) {
+            land(player, d, now, now);
+        }
     }
 
     /**
@@ -259,7 +360,9 @@ public final class Body {
     private static void land(ServerPlayer player, BodyData d, long due, long now) {
         Env env = Env.of(player);
         commit(player, d, env);
-        long masked = Math.max(0, due - d.episode.start);
+        // the masked minutes of this episode as the mask ceiling recorded them (time under the ceiling is not masked)
+        long masked = maskedBetween(d, d.episode.start, due, now);
+        closeMask(d, due, now);
         long until = due + BodyMath.crashLength(masked);
         d.crashUntil = Math.max(d.crashUntil, until);
         double fightStrain = d.episode.strain;
@@ -373,6 +476,10 @@ public final class Body {
             }
             d.surges.replaceAll(t -> t + shift);
             d.maskLog.replaceAll(t -> t + shift);
+            d.gainTicks.replaceAll(t -> t + shift);
+            if (d.maskOffUntil != BodyData.UNSET) {
+                d.maskOffUntil += shift;
+            }
         }
         Physiology.afterWrite(player);
     }
@@ -413,6 +520,10 @@ public final class Body {
         }
         if (d.combatUntil > now) {
             due = Math.min(due, d.combatUntil);
+        }
+        long trip = maskTripDue(d, now);
+        if (trip >= 0) {
+            due = Math.min(due, trip);
         }
         int band = BodyBand.band(v.band());
         if (band == BodyBand.SURGE && v.adrenaline() > BAND_SURGE) {

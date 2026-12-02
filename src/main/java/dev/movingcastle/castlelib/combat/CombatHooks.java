@@ -32,6 +32,7 @@ public final class CombatHooks {
     private static volatile ToDoubleFunction<LivingEntity> poiseRegainScale = e -> 1.0;
     private static volatile ToDoubleBiFunction<LivingEntity, ItemStack> poiseDamage = CombatHooks::defaultPoiseDamage;
     private static volatile PoiseHit poiseHit = (target, amount, attacker) -> { };
+    private static volatile ToDoubleBiFunction<LivingEntity, Double> staggeredRangedSpread = (e, degrees) -> degrees;
 
     /** Player poise before physiology (GUESS, card C-1). */
     public static final double PLAYER_POISE = 30.0;
@@ -74,6 +75,19 @@ public final class CombatHooks {
     /** Deals poise damage (part 2's implementation once set; a no-op before). */
     public static void poiseHit(LivingEntity target, double amount, LivingEntity attacker) {
         poiseHit.hit(target, amount, attacker);
+    }
+
+    /**
+     * Spread in degrees of a crossbow shot by a staggered shooter (S-8): the data's {@code staggered_ranged_spread}
+     * passed through the hook (identity by default; the second tenancy school's training lowers it), clamped at 0 and
+     * nothing higher. Read once per staggered shot, on the server.
+     */
+    public static double staggeredRangedSpread(LivingEntity shooter, double dataDegrees) {
+        return Math.max(0.0, staggeredRangedSpread.applyAsDouble(shooter, dataDegrees));
+    }
+
+    public static void setStaggeredRangedSpread(ToDoubleBiFunction<LivingEntity, Double> f) {
+        staggeredRangedSpread = Objects.requireNonNull(f);
     }
 
     public static void setWindowScale(ToDoubleFunction<LivingEntity> f) {

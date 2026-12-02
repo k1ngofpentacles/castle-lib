@@ -19,7 +19,9 @@
     "costly_items_enabled": true,
     "block_new_draw": true,
     "eat_drink_enabled": true,
-    "eat_drink_extra_ticks": 20
+    "eat_drink_extra_ticks": 20,
+    "staggered_ranged_spread_enabled": true,
+    "staggered_ranged_spread": 10.0
   },
   "hitstun": {
     "enabled": true,

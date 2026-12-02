@@ -1,0 +1,38 @@
+package dev.movingcastle.castlelib.combat.dodge.client;
+
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+/**
+ * CLIENT config {@code castlelib-client.toml}, section {@code dodge} (card C-3, USER: "left alt or double-tap; configurable,
+ * left alt default"). Holds no client classes, so the {@code CastleLib} constructor can name it; it registers it on the
+ * client only.
+ */
+public final class DodgeClientConfig {
+    public static final ModConfigSpec SPEC;
+    public static final ModConfigSpec.BooleanValue DOUBLE_TAP;
+    public static final ModConfigSpec.IntValue DOUBLE_TAP_TICKS;
+
+    static {
+        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+        b.push("dodge");
+        DOUBLE_TAP = b.comment("Also dodge on a double tap of a movement key (forward, back, left, right), in that direction."
+                        + " The dodge key keeps working.")
+                .define("doubleTap", false);
+        DOUBLE_TAP_TICKS = b.comment("Most ticks between the two taps of a double tap (GUESS).")
+                .defineInRange("doubleTapTicks", 7, 2, 20);
+        b.pop();
+        SPEC = b.build();
+    }
+
+    private DodgeClientConfig() {
+    }
+
+    /** Whether double-tap dodging is on (false until the config has loaded). */
+    public static boolean doubleTap() {
+        return SPEC.isLoaded() && DOUBLE_TAP.get();
+    }
+
+    public static int doubleTapTicks() {
+        return SPEC.isLoaded() ? DOUBLE_TAP_TICKS.get() : 7;
+    }
+}

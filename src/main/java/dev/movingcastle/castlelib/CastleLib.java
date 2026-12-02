@@ -15,6 +15,7 @@ public final class CastleLib {
 
     public CastleLib(IEventBus modBus, ModContainer container) {
         CastleLibFixes.init(modBus, container);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, dev.movingcastle.castlelib.combat.dodge.client.DodgeClientConfig.SPEC);
         dev.movingcastle.castlelib.mobcast.CastRegistries.init(modBus);
         dev.movingcastle.castlelib.content.ElectrumContent.init(modBus);
         var mods = net.neoforged.fml.ModList.get();

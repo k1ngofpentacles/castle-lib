@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumicconcilium"
+    }
+  ],
+  "items": [
+    "thaumicconcilium:gilded_crimson_helm"
+  ],
+  "cold": 3.0,
+  "heat": 3.0,
+  "sun": -5.0,
+  "evaporation": 0.8
+}

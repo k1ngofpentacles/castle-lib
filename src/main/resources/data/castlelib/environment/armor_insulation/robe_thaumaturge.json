@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturge"
+    }
+  ],
+  "items": [
+    "thaumaturge:cloth_chest",
+    "thaumaturge:cloth_legs",
+    "thaumaturge:cloth_boots",
+    "thaumaturge:crimson_robe_helm",
+    "thaumaturge:crimson_robe_chest",
+    "thaumaturge:crimson_robe_legs",
+    "thaumaturge:void_robe_helm",
+    "thaumaturge:void_robe_chest",
+    "thaumaturge:void_robe_legs"
+  ],
+  "cold": 2.0,
+  "heat": 5.0,
+  "sun": 0.0,
+  "evaporation": 1.0
+}

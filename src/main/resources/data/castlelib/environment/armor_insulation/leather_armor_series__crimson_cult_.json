@@ -1,18 +1,11 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "armor_series__crimson_cult_"
+    }
+  ],
   "items": [
-    "thaumaturge:crimson_ranger_helm",
-    "thaumaturge:crimson_ranger_chest",
-    "thaumaturge:crimson_ranger_legs",
-    "thaumaturge:traveller_boots",
-    "thaumaturge:thaumostatic_harness",
-    "witchery:hunter_helmet",
-    "witchery:hunter_chestplate",
-    "witchery:hunter_leggings",
-    "witchery:hunter_boots",
-    "witchery:oxford_boots",
-    "alexsmobs:falconry_hood",
-    "alexsmobs:crocodile_chestplate",
-    "madmans_dreams:wayfarer_boots",
     "armor_series__crimson_cult_:crimson_ranger_helmet",
     "armor_series__crimson_cult_:crimson_ranger_chestplate",
     "armor_series__crimson_cult_:crimson_ranger_leggings",

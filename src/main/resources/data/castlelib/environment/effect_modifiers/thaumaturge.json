@@ -1,0 +1,13 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturge"
+    }
+  ],
+  "effects": [
+    "thaumaturge:sun_scorned"
+  ],
+  "felt": 5,
+  "water": 0
+}

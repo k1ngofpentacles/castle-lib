@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "witchery"
+    }
+  ],
+  "items": [
+    "witchery:hunter_helmet",
+    "witchery:hunter_chestplate",
+    "witchery:hunter_leggings",
+    "witchery:hunter_boots",
+    "witchery:oxford_boots"
+  ],
+  "cold": 4.0,
+  "heat": 2.0,
+  "sun": 0.0,
+  "evaporation": 0.7
+}

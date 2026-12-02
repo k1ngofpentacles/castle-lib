@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturgeadditions"
+    }
+  ],
+  "items": [
+    "thaumaturgeadditions:void_traveller_boots"
+  ],
+  "cold": 3.0,
+  "heat": 3.0,
+  "sun": -5.0,
+  "evaporation": 0.8
+}

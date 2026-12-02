@@ -1,0 +1,14 @@
+[
+  {
+    "item": "castlelib:wine_bottle",
+    "ethanol_g": 14,
+    "magic_kind": "none",
+    "food": 0
+  },
+  {
+    "item": "castlelib:fortified_wine_bottle",
+    "ethanol_g": 24,
+    "magic_kind": "none",
+    "food": 0
+  }
+]

@@ -41,6 +41,8 @@ public final class ElectrumContent {
         SilverOreContent.init(modBus);
         // part 2c2: the Purge Draught rides the same init
         PhysicContent.init(modBus);
+        // part 2c4: wine and fortified wine
+        WineContent.init(modBus);
     }
 
     private static void onTabs(BuildCreativeModeTabContentsEvent event) {

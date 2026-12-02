@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "forestry"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "witchery"
+    }
+  ],
+  "type": "forestry:fermenter",
+  "id": "castlelib:wine/ferment_rowan_berries",
+  "resource": {
+    "item": "witchery:rowan_berries"
+  },
+  "fermentationValue": 500,
+  "modifier": 1.0,
+  "fluidResource": {
+    "amount": 1,
+    "id": "forestry:fruit_juice"
+  },
+  "output": "castlelib:wine"
+}

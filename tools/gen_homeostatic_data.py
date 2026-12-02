@@ -19,12 +19,20 @@ def write_json(rel, obj, sort=True):
     PLANNED[rel] = json.dumps(obj, indent=2, sort_keys=sort) + "\n"
 
 
+def owned(rel):
+    """Paths only this generator writes (no other castle-lib generator touches `*/environment/` or `homeostatic/tags/`,
+    grep 2026-12-01): a rerun may update them. Everything else keeps the collision check."""
+    return "/environment/" in rel or rel.startswith("homeostatic/tags/")
+
+
 def flush():
     """Collision check first: a path that already exists with different content (another generator's, or a hand
     edit) stops the run before anything is written. Rewriting a file with identical content is harmless."""
     clash = []
     for rel in sorted(PLANNED):
         path = os.path.join(DATA, *rel.split("/"))
+        if owned(rel):
+            continue
         if os.path.exists(path):
             with open(path, encoding="utf-8", newline="") as f:
                 if f.read() != PLANNED[rel]:
@@ -218,7 +226,8 @@ ARMOR_GROUPS = {
         + ["thaumicbases:bloody_robe"]
         + named("witchery", ["baba_yagas_hat", "death_hood", "top_hat", "witches_hat", "death_robe", "dress_coat",
                              "witches_robes", "witches_slippers", "trousers"])
-        + named("madmans_dreams", ["dreamer_robes", "dreamer_hood", "fallen_hood", "dreamer_mantle"])
+        + named("madmans_dreams", ["dreamer_robes", "dreamer_hood", "fallen_hood", "dreamer_mantle", "dreamer_boots"])
+        + named("thaumicconcilium", ["pontifex_helm", "pontifex_chest", "pontifex_legs", "pontifex_boots"])
         + cult("crimson_cultist_robes")
         + cult("crimson_mad_cap", colours=("blue", "cyan", "green", "lightblue", "lime", "magenta", "pink", "purple",
                                            "yellow"), plain=False)
@@ -229,6 +238,7 @@ ARMOR_GROUPS = {
                               "thaumostatic_harness"])
         + named("witchery", ["hunter_helmet", "hunter_chestplate", "hunter_leggings", "hunter_boots", "oxford_boots"])
         + named("alexsmobs", ["falconry_hood", "crocodile_chestplate"])
+        + ["madmans_dreams:wayfarer_boots"]
         + cult("crimson_ranger") + cult("crimson_crossbowman") + cult("boots_of_the_traveler", colours=())
     ),
     "metal": (
@@ -248,6 +258,7 @@ ARMOR_GROUPS = {
         + four("thaumicbases", "thauminite")
         + four("thesilverage", "silver")
         + ["thaumicconcilium:gilded_crimson_helm"]
+        + named("madmans_dreams", ["renegade_helm", "renegade_cuirass", "renegade_tassets", "renegade_sabatons"])
         + cult("crimson_knight") + cult("crimson_praetor") + cult("fortress_armor", colours=())
         + cult("paladin_helm", colours=())
     ),

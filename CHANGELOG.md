@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.4 (2026-12-02, Homeostatic data per mod)
+Nothing below has been checked in game yet. (0.7.3.1 was a demo-only rebuild of the same change.)
+
+- Homeostatic data: armour insulation is split into one file per group and mod (`<group>_<modid>.json`), each loaded only
+  when that mod is present, so a pack without the mod loads nothing from it and the datapack check stays clean.
+- Homeostatic data: the Thaumaturge effect Sun-Scorned makes the player feel hotter (+5 F per level, provisional), also
+  loaded only with Thaumaturge.
+
 ## 0.7.3 (2026-12-01, spawn ring)
 Nothing below has been checked in game yet.
 

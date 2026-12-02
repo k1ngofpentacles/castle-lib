@@ -62,7 +62,9 @@ public final class PoiseData {
                                boolean throwSpreadEnabled, double throwSpreadDegrees,
                                boolean blockedItemsEnabled, boolean costlyItemsEnabled,
                                boolean blockNewDraw,
-                               boolean eatDrinkEnabled, int eatDrinkExtraTicks) {
+                               boolean eatDrinkEnabled, int eatDrinkExtraTicks,
+                               // S-8 (USER 2026-12-01): a loaded crossbow fires while staggered, inaccurate
+                               boolean staggeredRangedSpreadEnabled, double staggeredRangedSpread) {
         /** Share of the spell's vis cost paid to hold a channel at stagger start (GUESS, council). */
         public static final double CHANNEL_BURST = 0.15;
         /** PROVISIONAL(S-3): fizzle chance of an instant cast while staggered (user kept 25 %, 2026-12-01). */
@@ -73,12 +75,15 @@ public final class PoiseData {
         public static final double THROW_SPREAD_DEGREES = 10.0;
         /** PROVISIONAL(S-4): extra use ticks for eating and drinking started while staggered. */
         public static final int EAT_DRINK_EXTRA_TICKS = 20;
+        /** Crossbow shot spread while staggered, degrees (USER S-8: +10); a skill lowers it through CombatHooks. */
+        public static final double STAGGERED_RANGED_SPREAD = 10.0;
         // The S-2 grace (no new stagger for 40 ticks) is gone: H-4 replaced it with the flinch-only immunity
         // (hitstun block, stagger_immunity; StaggerGrace).
 
         public static final StaggerRules DEFAULT = new StaggerRules(true, false, false,
                 true, true, true, true, CHANNEL_BURST, true, FIZZLE_CHANCE, true, true, STRAY_DEGREES,
-                true, THROW_SPREAD_DEGREES, true, true, true, true, EAT_DRINK_EXTRA_TICKS);
+                true, THROW_SPREAD_DEGREES, true, true, true, true, EAT_DRINK_EXTRA_TICKS,
+                true, STAGGERED_RANGED_SPREAD);
 
         StaggerRules merge(JsonObject o) {
             return new StaggerRules(flag(o, "block_melee", blockMelee), flag(o, "block_use", blockUse),
@@ -92,7 +97,9 @@ public final class PoiseData {
                     flag(o, "throw_spread_enabled", throwSpreadEnabled), num(o, "throw_spread_degrees", throwSpreadDegrees),
                     flag(o, "blocked_items_enabled", blockedItemsEnabled), flag(o, "costly_items_enabled", costlyItemsEnabled),
                     flag(o, "block_new_draw", blockNewDraw),
-                    flag(o, "eat_drink_enabled", eatDrinkEnabled), (int) num(o, "eat_drink_extra_ticks", eatDrinkExtraTicks));
+                    flag(o, "eat_drink_enabled", eatDrinkEnabled), (int) num(o, "eat_drink_extra_ticks", eatDrinkExtraTicks),
+                    flag(o, "staggered_ranged_spread_enabled", staggeredRangedSpreadEnabled),
+                    num(o, "staggered_ranged_spread", staggeredRangedSpread));
         }
 
         private static boolean flag(JsonObject o, String key, boolean fallback) {

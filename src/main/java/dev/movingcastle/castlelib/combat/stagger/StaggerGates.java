@@ -8,6 +8,7 @@ import com.leclowndu93150.thaumaturge.api.casters.FocusCaster;
 import com.leclowndu93150.thaumaturge.api.spell.CastStyle;
 import com.leclowndu93150.thaumaturge.api.spell.event.SpellCastEvent;
 import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.combat.CombatHooks;
 import dev.movingcastle.castlelib.combat.poise.Poise;
 import dev.movingcastle.castlelib.combat.poise.PoiseData;
 import dev.movingcastle.castlelib.combat.poise.StaggerEvent;
@@ -22,6 +23,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
@@ -339,19 +343,54 @@ public final class StaggerGates {
         }
     }
 
-    /** Throwables (snowball, egg, potion, ender pearl: S-1) thrown by a staggered entity spread by up to the angle. */
+    /**
+     * Throwables (snowball, egg, potion, ender pearl: S-1) thrown by a staggered entity spread by up to the angle; a
+     * loaded crossbow's shot (S-8: allowed, inaccurate) spreads by {@link CombatHooks#staggeredRangedSpread}. Vanilla
+     * aims each projectile before {@code addFreshEntity} (ProjectileWeaponItem.shoot), so every multishot projectile
+     * joins on its own and takes its own roll.
+     */
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
         if (event.loadedFromDisk() || event.getLevel().isClientSide()
-                || !(event.getEntity() instanceof ThrowableItemProjectile projectile)
+                || !(event.getEntity() instanceof Projectile projectile)
                 || !(projectile.getOwner() instanceof LivingEntity owner)) {
             return;
         }
         PoiseData.StaggerRules rules = PoiseData.staggerRules();
-        if (!rules.throwSpreadEnabled() || !isStaggered(owner)) {
+        double degrees;
+        if (projectile instanceof ThrowableItemProjectile) {
+            if (!rules.throwSpreadEnabled() || !isStaggered(owner)) {
+                return;
+            }
+            degrees = rules.throwSpreadDegrees();
+        } else if (isCrossbowShot(projectile, owner)) {
+            if (!rules.staggeredRangedSpreadEnabled() || !isStaggered(owner)) {
+                return;
+            }
+            degrees = CombatHooks.staggeredRangedSpread(owner, rules.staggeredRangedSpread());
+        } else {
             return;
         }
-        projectile.setDeltaMovement(spread(projectile.getDeltaMovement(), rules.throwSpreadDegrees(), random(owner)));
+        projectile.setDeltaMovement(spread(projectile.getDeltaMovement(), degrees, random(owner)));
+    }
+
+    /**
+     * A crossbow's shot. Arrows carry their weapon ({@code AbstractArrow.getWeaponItem()}, set in the constructor from
+     * {@code CrossbowItem.createProjectile}); any {@link CrossbowItem} counts, not only {@code Items.CROSSBOW}. A
+     * firework carries no weapon, only {@code shotAtAngle} (true from the crossbow and from dispensers, which set no
+     * owner), so it counts when shot at an angle by a living owner holding a crossbow in either hand (the charged
+     * projectiles are already emptied by then: CrossbowItem.performShooting).
+     */
+    static boolean isCrossbowShot(Projectile projectile, LivingEntity owner) {
+        if (projectile instanceof AbstractArrow arrow) {
+            ItemStack weapon = arrow.getWeaponItem();
+            return weapon != null && weapon.getItem() instanceof CrossbowItem;
+        }
+        if (projectile instanceof FireworkRocketEntity firework) {
+            return firework.isShotAtAngle() && (owner.getMainHandItem().getItem() instanceof CrossbowItem
+                    || owner.getOffhandItem().getItem() instanceof CrossbowItem);
+        }
+        return false;
     }
 
     /**

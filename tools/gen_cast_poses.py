@@ -1,0 +1,47 @@
+"""Generates the cast pose files (kind "point") from the approved sketch docs/consults/cast-look-audit/batch1/cooling.json.
+
+Run from the module root: python -I tools/gen_cast_poses.py
+Key "joint.axis.side": deg  ->  row {joint, axis, side, deg}; right -> main, left -> off (a left-handed player mirrors);
+a joint with no side (neck, waist) has no side field. "body.yaw" is left out (part 2). Third person only (view "third").
+Every joint and axis is checked against joints.json; an unknown name stops the run.
+"""
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKETCH = os.path.join(ROOT, "..", "..", "docs", "consults", "cast-look-audit", "batch1", "cooling.json")
+JOINTS = os.path.join(ROOT, "src", "main", "resources", "assets", "castlelib", "rig", "joints.json")
+OUT = os.path.join(ROOT, "src", "main", "resources", "assets", "castlelib", "rig", "poses", "cast")
+NAMES = ["point_windup", "point_hold", "point_release"]
+
+
+def main():
+    sketch = json.load(open(SKETCH, encoding="utf-8"))
+    joints = json.load(open(JOINTS, encoding="utf-8"))["joints"]
+    os.makedirs(OUT, exist_ok=True)
+    for name, panel in zip(NAMES, sketch["panels"]):
+        rows = []
+        for key, deg in panel["pose"].items():
+            parts = key.split(".")
+            joint, axis = parts[0], parts[1]
+            side = parts[2] if len(parts) > 2 else None
+            if joint not in joints:
+                sys.exit("unknown joint " + joint)
+            if axis not in [a["id"] for a in joints[joint]["axes"]]:
+                sys.exit("joint %s has no axis %s" % (joint, axis))
+            row = {"joint": joint, "axis": axis}
+            if side:
+                row["side"] = {"right": "main", "left": "off"}[side]
+            row["deg"] = deg
+            rows.append(row)
+        doc = {"mode": "set", "view": "third", "channels": rows}
+        path = os.path.join(OUT, name + ".json")
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write('{"mode": "set", "view": "third",\n "channels": [\n')
+            f.write(",\n".join("  " + json.dumps(r) for r in rows))
+            f.write("\n ]}\n")
+        print("wrote", path, len(rows), "rows")
+
+
+main()

@@ -1,0 +1,12 @@
+{"mode": "set", "view": "third",
+ "channels": [
+  {"joint": "neck", "axis": "rotation_right", "deg": 14},
+  {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 26},
+  {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 34},
+  {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 6},
+  {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": -6},
+  {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 14},
+  {"joint": "hip", "axis": "flexion", "side": "main", "deg": 10},
+  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 8},
+  {"joint": "hip", "axis": "flexion", "side": "off", "deg": -6}
+ ]}

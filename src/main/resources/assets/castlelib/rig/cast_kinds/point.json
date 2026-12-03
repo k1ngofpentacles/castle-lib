@@ -1,0 +1,3 @@
+{"windup": {"pose": "castlelib:cast/point_windup", "ticks": 4},
+ "hold": {"pose": "castlelib:cast/point_hold", "blend": 4},
+ "release": {"pose": "castlelib:cast/point_release", "ticks": 5, "hold": 8}}

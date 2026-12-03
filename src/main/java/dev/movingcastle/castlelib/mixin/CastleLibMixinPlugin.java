@@ -41,6 +41,9 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
     /** The only Thaumaturge version the fixes in {@code mixin.fixes} are written for. */
     public static final String FIXES_FOR = "1.1.1";
     private static final String FIXES_PACKAGE = "dev.movingcastle.castlelib.mixin.fixes.";
+    private static final String PORTAL_PACKAGE = "dev.movingcastle.castlelib.mixin.portal.";
+    /** Handler name in {@code LevelChunkPortalIndexMixin}; keep in step. */
+    private static final String PORTAL_HANDLER = "castlelib$portalIndex";
     private static Boolean fixesActive;
 
     /** True once the draw hook's call is present in the transformed {@code RecipeDisplayWidget}. */
@@ -69,6 +72,10 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.startsWith(FIXES_PACKAGE)) {
             return fixesActive();
+        }
+        if (mixinClassName.startsWith(PORTAL_PACKAGE)) {
+            // the portal index only exists with Sable; without it the hook would cost every chunk write for nothing
+            return LoadingModList.get().getModFileById("sable") != null;
         }
         return true;
     }
@@ -112,6 +119,16 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName.startsWith(PORTAL_PACKAGE)) {
+            boolean found = false;
+            for (MethodNode method : targetClass.methods) {
+                for (AbstractInsnNode insn : method.instructions) {
+                    if (insn instanceof MethodInsnNode call && call.name.contains(PORTAL_HANDLER)) found = true;
+                }
+            }
+            if (found) System.setProperty("castlelib.portalIndexHookApplied", "true");
+            return;
+        }
         if (mixinClassName.startsWith(FIXES_PACKAGE)) {
             CastleLibFixes.markApplied(mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1));
             return;

@@ -52,6 +52,7 @@ public final class PortalBootstrap {
         NeoForge.EVENT_BUS.register(ServerTickHandler.class);
         NeoForge.EVENT_BUS.register(VanillaPortalCanceller.class);
         NeoForge.EVENT_BUS.register(WorldUnloadHandler.class);
+        NeoForge.EVENT_BUS.register(dev.movingcastle.castlelib.portal.events.PortalIndexEvents.class);
         NeoForge.EVENT_BUS.register(AeronauticsBalloonFixup.class);
         NeoForge.EVENT_BUS.register(SimulatedDockingFixup.class);
         NeoForge.EVENT_BUS.register(SimulatedRopeFixup.class);
@@ -75,6 +76,7 @@ public final class PortalBootstrap {
     private static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             LOGGER.info("[CastleLib/portals] common setup: sable loaded={}", sableLoaded);
+            dev.movingcastle.castlelib.portal.core.PortalIndex.setup();
             BuiltinPortalTypes.register();
             BuiltinCarriers.register();
             BuiltinNbtFixups.register();

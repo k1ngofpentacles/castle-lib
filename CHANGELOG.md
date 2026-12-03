@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.9.3 (2026-12-03, portals part 4: portal index; not installed)
+- Airship portal detection no longer searches every block under every ship every few ticks. A per-chunk index of portal
+  blocks is kept (filled when a chunk is first looked at, updated on every block change through one optional
+  mixin on LevelChunk.setBlockState, only with Sable). A ship that has not moved, with nothing changed in the level and
+  no portal found last time, is skipped; otherwise only indexed positions under it are checked. If the hook does not
+  apply, the upstream block search is used unchanged (a WARN at setup says so). Measured on 32 still hulls: 6.7 us
+  per scan against 20.4 us before.
+
 ## 0.7.9.2 (2026-12-03, portals part 3 fix: recovery near a chunk edge; not installed)
 - Recovering an airship no longer gives up too early when its chunks are slow to come back. Sable stores a ship under
   the first chunk it meets that unloaded (often a neighbour of the centre chunk) and loads it only once every chunk under

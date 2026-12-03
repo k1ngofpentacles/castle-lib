@@ -85,6 +85,10 @@ config = "castlelib.background.mixins.json"
 [[mixins]]
 config = "castlelib.portal.mixins.json"
 
+# Homeostatic's own water bar is left out while the HUD water instrument is on (client only, optional config, applied only with Homeostatic).
+[[mixins]]
+config = "castlelib.homeostatic.mixins.json"
+
 # Combat gaps no event covers (common side, optional config): a perfect block keeps the shield up against an axe.
 [[mixins]]
 config = "castlelib.combat.mixins.json"

@@ -222,6 +222,11 @@ public final class RigDebug {
         return m;
     }
 
+    /** Rig review finding 1: true when an override poses a leg of {@code entity} (the local player only) this frame. */
+    static boolean legsOverridden(LivingEntity entity) {
+        return overrides && entity == Minecraft.getInstance().player && (partSet[RIGHT_LEG] || partSet[LEFT_LEG]);
+    }
+
     /** Rig P2: the first-person hand pass ({@link RigPose}); true when the overrides were applied. */
     public static boolean onFirstPerson(HumanoidModel<?> model, LivingEntity entity) {
         if (!firstPersonActive() || entity != Minecraft.getInstance().player) return false;

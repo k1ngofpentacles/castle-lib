@@ -5,10 +5,12 @@
   {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 95.0},
   {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 40.0},
   {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 30.0},
-  {"joint": "hip", "axis": "flexion", "side": "main", "deg": -10.0},
-  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 12.0},
-  {"joint": "hip", "axis": "flexion", "side": "off", "deg": 18.0},
-  {"joint": "knee", "axis": "flexion", "side": "off", "deg": 20.0},
+  {"joint": "hip", "axis": "flexion", "side": "off", "deg": 16.9},
+  {"joint": "knee", "axis": "flexion", "side": "off", "deg": 16.8},
+  {"joint": "hip", "axis": "flexion", "side": "main", "deg": -11.5},
+  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 6.6},
+  {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -3.6},
+  {"joint": "ankle", "axis": "dorsiflexion", "side": "main", "deg": 12.8},
   {"joint": "waist", "axis": "rotation_right", "deg": -30.0},
   {"joint": "waist", "axis": "flexion", "deg": 8.0}
  ]}

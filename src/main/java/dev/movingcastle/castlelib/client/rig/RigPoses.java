@@ -220,6 +220,25 @@ public final class RigPoses {
         return (float) Math.min(1.0, best);
     }
 
+    /**
+     * Rig review finding 1: the leg a playing pose of {@code entity} holds in the air ("free_foot"): 0 none, 1 right,
+     * 2 left. The first live pose with the key wins. One map miss for an entity nobody posed.
+     */
+    public static int freeFoot(LivingEntity entity, float partialTick) {
+        if (PLAYING.isEmpty()) return 0;
+        Holder h = PLAYING.get(entity.getId());
+        if (h == null) return 0;
+        double t = entity.tickCount + partialTick;
+        boolean left = entity.getMainArm() == HumanoidArm.LEFT;
+        for (int i = 0, n = h.list.size(); i < n; i++) {
+            Playback p = h.list.get(i);
+            String f = p.def.freeFoot();
+            if (f == null || p.line.expired(t) || p.line.weight(t) <= 0) continue;
+            return RigJoints.LEFT.equals(RigPoseDef.resolveSide(f, left)) ? 2 : 1;
+        }
+        return 0;
+    }
+
     private static void onPose(RigPoseEvent e) {
         bodyYawAcc = 0F;
         sweep();

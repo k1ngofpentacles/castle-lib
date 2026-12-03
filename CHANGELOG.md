@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.9.1 (2026-12-03, rig review fixes; demo pack only)
+
+- Feet on the ground: when a Castle Lib pose bends the legs, the figure comes down (or up) until the lowest grounded
+  foot touches the ground, so crouches, lunges and strides no longer float. The figure moves as a whole, so armour and
+  held items move with it. Vanilla animation is untouched, vanilla's crouch keeps its own height, and riding, sleeping,
+  gliding and swimming are left alone.
+- A pose file may name a `free_foot` (`main` or `off`): that foot is left in the air (a stride or a run).
+- The chain demo's `stance`, `windup` and `windup_pivot` are rebuilt to stand: both soles on one ground, the weight over
+  the feet, and a pivot pose's feet centred under the body so it turns in place.
+- New review poses `castlelib:review/*`: sixteen poses (stand, walk, run, squat, lunge, kneel, three reaches, wind-up,
+  strike, hand roll, two looks, sit, lean), each value from measured human data or marked as assumed.
+- The rig debug override counts as a leg write, so a debug-posed leg is grounded too.
+
 ## 0.8.9 (2026-12-03, twist chain step 1; demo pack only)
 
 - Twists spread over several joints instead of one (groundwork for combat animations):

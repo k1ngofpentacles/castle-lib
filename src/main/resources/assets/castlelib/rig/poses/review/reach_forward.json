@@ -1,0 +1,6 @@
+{"generated_from": "tools/rig/motion_poses/review/reach_forward.json", "mode": "set", "view": "third", "feet": "planted",
+ "channels": [
+  {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 90.0},
+  {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 0.0},
+  {"joint": "shoulder", "axis": "glide", "side": "main", "deg": 1.37}
+ ]}

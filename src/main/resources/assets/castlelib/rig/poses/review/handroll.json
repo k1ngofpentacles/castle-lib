@@ -1,0 +1,7 @@
+{"generated_from": "tools/rig/motion_poses/review/handroll.json", "mode": "set", "view": "third", "feet": "planted",
+ "channels": [
+  {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 90.0},
+  {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 0.0},
+  {"joint": "forearm", "axis": "pronation", "side": "main", "deg": 72.0},
+  {"joint": "shoulder", "axis": "roll", "side": "main", "deg": 48.0, "late": true}
+ ]}

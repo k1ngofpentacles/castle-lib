@@ -75,14 +75,24 @@ public final class RigPoseDef {
     private final double bodyYaw;
     private final boolean itemAim;
     private final boolean mirrorYaw;
+    private final String freeFoot;
 
-    private RigPoseDef(Mode mode, View view, List<Row> rows, double bodyYaw, boolean itemAim, boolean mirrorYaw) {
+    private RigPoseDef(Mode mode, View view, List<Row> rows, double bodyYaw, boolean itemAim, boolean mirrorYaw, String freeFoot) {
         this.mode = mode;
         this.view = view;
         this.rows = List.copyOf(rows);
         this.bodyYaw = bodyYaw;
         this.itemAim = itemAim;
         this.mirrorYaw = mirrorYaw;
+        this.freeFoot = freeFoot;
+    }
+
+    /**
+     * Rig review finding 1: the leg a stride swings through the air ("free_foot": "main" | "off"), left out of the ground
+     * contact; null when the pose names none. Resolve with {@link #resolveSide} (main/off follow the entity's main arm).
+     */
+    public String freeFoot() {
+        return freeFoot;
     }
 
     /**
@@ -188,7 +198,12 @@ public final class RigPoseDef {
             boolean aim = o.has("item") && o.get("item").isJsonObject() && o.getAsJsonObject("item").has("aim")
                     && o.getAsJsonObject("item").get("aim").getAsBoolean();
             boolean mirror = o.has("mirror_yaw") && o.get("mirror_yaw").getAsBoolean();
-            return new RigPoseDef(mode, view, rows, yaw, aim, mirror);
+            String free = null;
+            if (o.has("free_foot")) {
+                free = o.get("free_foot").getAsString();
+                if (!MAIN.equals(free) && !OFF.equals(free)) throw new IllegalArgumentException("free_foot " + free);
+            }
+            return new RigPoseDef(mode, view, rows, yaw, aim, mirror, free);
         } catch (RuntimeException e) {
             LOGGER.warn("[castlelib] rig pose {} refused ({})", source, e.toString());
             return null;
@@ -231,7 +246,7 @@ public final class RigPoseDef {
                 String why = Double.isNaN(r.deg) || Double.isInfinite(r.deg) ? "deg is not finite" : problem(joints, r.joint, r.axis, r.side);
                 if (why != null) throw new IllegalArgumentException("pose row " + r + ": " + why);
             }
-            return new RigPoseDef(mode, view, rows, 0, false, false);
+            return new RigPoseDef(mode, view, rows, 0, false, false, null);
         }
     }
 }

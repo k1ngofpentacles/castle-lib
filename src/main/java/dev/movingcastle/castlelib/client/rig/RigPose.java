@@ -103,6 +103,7 @@ public final class RigPose {
         LOOK_VANILLA[0] = hm.head.xRot; // twist chain A2: the head as setupAnim left it is the look
         LOOK_VANILLA[1] = hm.head.yRot;
         LOOK_VANILLA[2] = hm.head.zRot;
+        postLegs = false;
         boolean posed = fire && post(hm, entity, partialTick, false);
         float yaw = 0F;
         if (fire) {
@@ -126,11 +127,53 @@ public final class RigPose {
             lastBodyYawEntity = entity.getId();
             lastBodyYawDeg = yaw;
         }
+        float ground = Float.NaN; // rig review finding 1: the figure comes down when a Castle Lib leg write bends the legs
+        if (posed && stack != null && (postLegs || (dbg && RigDebug.legsOverridden(entity)))) {
+            ground = groundOffset(hm, entity, partialTick);
+            if (!Float.isNaN(ground) && ground != 0F) stack.translate(0.0, ground / 16.0, 0.0);
+        }
+        lastGroundId = entity.getId();
+        lastGroundPx = ground;
         if (posed) {
             followWaist(hm);
             finish(hm, player);
         }
         if (RigLayers.active()) RigSeats.apply(hm, entity, posed, saved > 0 && SAVED_MODEL[saved - 1] == hm);
+    }
+
+    // ---- rig review finding 1: ground contact ----
+
+    /** Bits of the two leg parts (4, 5) in a {@link RigPoseLimits#bit} written mask. */
+    private static final long LEG_BITS = ((1L << 18) - 1L) << 36;
+    private static boolean postLegs;
+    private static int lastGroundId = -1;
+    private static float lastGroundPx = Float.NaN;
+
+    /**
+     * Debug read (harness, tests): the px {@code entity}'s figure was lowered in its last frame by the ground contact
+     * (negative = raised), 0 for straight legs, NaN when it was not applied. Render thread.
+     */
+    public static float lastGroundOffset(net.minecraft.world.entity.Entity entity) {
+        return entity.getId() == lastGroundId ? lastGroundPx : Float.NaN;
+    }
+
+    /** NaN = not applicable (passenger, asleep, gliding, swimming, another pose, no leg chains). */
+    private static float groundOffset(HumanoidModel<?> hm, LivingEntity entity, float partialTick) {
+        if (entity.isPassenger() || entity.isSleeping() || entity.isFallFlying() || entity.isVisuallySwimming()) return Float.NaN;
+        net.minecraft.world.entity.Pose pose = entity.getPose();
+        if (pose != net.minecraft.world.entity.Pose.STANDING && pose != net.minecraft.world.entity.Pose.CROUCHING) return Float.NaN;
+        if (!RigLayers.active()) return Float.NaN;
+        RigChain r = chainOf(hm.rightLeg), l = chainOf(hm.leftLeg);
+        if (r == null || l == null || r.hingeCount() < 2 || l.hingeCount() < 2) return Float.NaN;
+        int free = RigPoses.freeFoot(entity, partialTick);
+        float lr = free == 1 ? Float.NaN : lowest(r, hm.rightLeg);
+        float ll = free == 2 ? Float.NaN : lowest(l, hm.leftLeg);
+        return dev.movingcastle.castlelib.rig.math.RigGroundMath.offset(dev.movingcastle.castlelib.rig.math.RigGroundMath.reference(r, hm.rightLeg.y), lr, ll);
+    }
+
+    private static float lowest(RigChain chain, ModelPart leg) {
+        return dev.movingcastle.castlelib.rig.math.RigGroundMath.lowest(chain, leg.y, leg.xRot, leg.yRot, leg.zRot,
+                ((RigPart) (Object) leg).castlelib$hinges(), 0);
     }
 
     // ---- rig lq-49: self-collision clamp ----
@@ -638,6 +681,7 @@ public final class RigPose {
             return e.touched();
         } finally {
             postShoulder = e.shoulderMask();
+            postLegs = (e.written() & LEG_BITS) != 0L;
             e.release();
             if (mine) eventBusy = false;
         }

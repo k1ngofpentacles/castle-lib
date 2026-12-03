@@ -1,0 +1,10 @@
+{"generated_from": "tools/rig/motion_poses/review/lunge.json", "mode": "set", "view": "third", "feet": "planted",
+ "channels": [
+  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 95.0},
+  {"joint": "waist", "axis": "flexion", "deg": 0.0},
+  {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": 0.0},
+  {"joint": "hip", "axis": "flexion", "side": "main", "deg": 72.6},
+  {"joint": "ankle", "axis": "dorsiflexion", "side": "main", "deg": 22.4},
+  {"joint": "hip", "axis": "flexion", "side": "off", "deg": -23.7},
+  {"joint": "knee", "axis": "flexion", "side": "off", "deg": 67.0}
+ ]}

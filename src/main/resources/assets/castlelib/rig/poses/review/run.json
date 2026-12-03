@@ -1,0 +1,13 @@
+{"generated_from": "tools/rig/motion_poses/review/run.json", "mode": "set", "view": "third", "feet": "planted", "free_foot": "off",
+ "channels": [
+  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 40.0},
+  {"joint": "ankle", "axis": "dorsiflexion", "side": "main", "deg": 30.0},
+  {"joint": "hip", "axis": "flexion", "side": "off", "deg": 55.0},
+  {"joint": "knee", "axis": "flexion", "side": "off", "deg": 90.0},
+  {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 90.0},
+  {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 90.0},
+  {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 12.0},
+  {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": -12.0},
+  {"joint": "hip", "axis": "flexion", "side": "main", "deg": 10.0},
+  {"joint": "waist", "axis": "flexion", "deg": 0.0}
+ ]}

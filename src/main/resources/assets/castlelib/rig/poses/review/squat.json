@@ -1,0 +1,10 @@
+{"generated_from": "tools/rig/motion_poses/review/squat.json", "mode": "set", "view": "third", "feet": "planted",
+ "channels": [
+  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 80.0},
+  {"joint": "knee", "axis": "flexion", "side": "off", "deg": 80.0},
+  {"joint": "ankle", "axis": "dorsiflexion", "side": "main", "deg": 28.0},
+  {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": 28.0},
+  {"joint": "hip", "axis": "flexion", "side": "main", "deg": 52.0},
+  {"joint": "hip", "axis": "flexion", "side": "off", "deg": 52.0},
+  {"joint": "waist", "axis": "flexion", "deg": 23.2}
+ ]}

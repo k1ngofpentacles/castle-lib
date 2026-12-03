@@ -1,0 +1,14 @@
+{"generated_from": "tools/rig/motion_poses/review/windup.json", "mode": "set", "view": "third", "mirror_yaw": true, "feet": "planted",
+ "channels": [
+  {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 90.0},
+  {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": -20.0},
+  {"joint": "shoulder", "axis": "roll", "side": "main", "deg": -45.0},
+  {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 90.0},
+  {"joint": "knee", "axis": "flexion", "side": "off", "deg": 38.0},
+  {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 60.0},
+  {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 30.0},
+  {"joint": "hip", "axis": "flexion", "side": "off", "deg": 29.8},
+  {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": 8.2},
+  {"joint": "hip", "axis": "flexion", "side": "main", "deg": -17.9},
+  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 31.6}
+ ]}

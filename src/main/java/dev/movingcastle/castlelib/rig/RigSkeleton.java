@@ -20,8 +20,8 @@ import java.util.Map;
  * the {@code joints.json} channels (bend_x, bend_z, twist). Format of record: {@code docs/design/castle-lib-bone-chain-build.md}
  * section 1. Common code: Gson, slf4j and java.* only, no Minecraft classes.
  *
- * <p>Lenient: unknown keys are ignored, the reserved geometry keys ({@code zone_px, weights, twist_share, bulge, taper})
- * are accepted and not read, a bad bone is skipped with one WARN and the others load. A file whose {@code space} or
+ * <p>Lenient: unknown keys are ignored, the zone keys per hinge ({@code zone_px, weights, twist_share, bulge}) and the bone's
+ * {@code seat} flag are read into records (nothing draws from them yet), {@code taper} stays reserved, a bad bone is skipped with one WARN and the others load. A file whose {@code space} or
  * {@code angles} is not {@code "modelpart"} is refused whole with one WARN ({@link #refused()}).
  */
 public final class RigSkeleton {
@@ -73,7 +73,11 @@ public final class RigSkeleton {
     }
 
     /** One hinge's ranges, degrees: {@code [slot][0 = min, 1 = max]}. A locked channel is [0, 0]. */
-    public record Hinge(float atPx, float[][] ranges) {
+    public record Hinge(float atPx, float[][] ranges, Zone zone) {
+        public Hinge(float atPx, float[][] ranges) {
+            this(atPx, ranges, null);
+        }
+
         public float min(int slot) {
             return ranges[slot][0];
         }
@@ -83,16 +87,36 @@ public final class RigSkeleton {
         }
     }
 
+    /**
+     * A hinge's bend-zone keys (smooth joints spec sections 2 to 4): {@code rootPx} / {@code farPx} from {@code zone_px}
+     * (one number = both sides; NaN when the hinge gives none), {@code weights} (empty = even), {@code twistShare} (NaN =
+     * absent), {@code bulge} (0 = absent). Present only when the hinge carries at least one of the keys; {@code taper} stays
+     * reserved. Nothing draws from it yet. PROVISIONAL(smooth-joints).
+     */
+    public record Zone(float rootPx, float farPx, List<Float> weights, float twistShare, float bulge) {
+    }
+
     /** One bone: a part path, its far end along ModelPart Y and the root-out hinges. */
     public static final class Bone {
         private final String path;
         private final boolean farIsMaxY;
         private final Hinge[] hinges;
+        private final boolean seat;
 
         Bone(String path, boolean farIsMaxY, Hinge[] hinges) {
+            this(path, farIsMaxY, hinges, false);
+        }
+
+        Bone(String path, boolean farIsMaxY, Hinge[] hinges, boolean seat) {
             this.path = path;
             this.farIsMaxY = farIsMaxY;
             this.hinges = hinges;
+            this.seat = seat;
+        }
+
+        /** The bone's {@code seat} flag: true when the file opts the bone in to a seated root (spec section 8). */
+        public boolean seat() {
+            return seat;
         }
 
         public String path() {
@@ -207,9 +231,54 @@ public final class RigSkeleton {
             ranges[RigJoints.Channel.BEND_X.hingeSlot()] = range(h, defaults, "bend_x", i);
             ranges[RigJoints.Channel.BEND_Z.hingeSlot()] = range(h, defaults, "bend_z", i);
             ranges[RigJoints.Channel.TWIST.hingeSlot()] = range(h, defaults, "twist", i);
-            hinges[i] = new Hinge(atPx, ranges);
+            hinges[i] = new Hinge(atPx, ranges, zone(h, i));
         }
-        return new Bone(path, farMax, hinges);
+        boolean seat = false;
+        if (o.has("seat")) {
+            JsonElement s = o.get("seat");
+            if (!s.isJsonPrimitive() || !s.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("seat must be true or false");
+            seat = s.getAsBoolean();
+        }
+        return new Bone(path, farMax, hinges, seat);
+    }
+
+    /** The hinge's zone keys, or null when it has none. */
+    private static Zone zone(JsonObject h, int index) {
+        if (!h.has("zone_px") && !h.has("weights") && !h.has("twist_share") && !h.has("bulge")) return null;
+        float root = Float.NaN, far = Float.NaN;
+        if (h.has("zone_px")) {
+            JsonElement z = h.get("zone_px");
+            if (z.isJsonArray()) {
+                if (z.getAsJsonArray().size() != 2) throw new IllegalArgumentException("hinge " + index + " zone_px must be a number or [root, far]");
+                root = nonNegative(z.getAsJsonArray().get(0), index, "zone_px");
+                far = nonNegative(z.getAsJsonArray().get(1), index, "zone_px");
+            } else {
+                root = far = nonNegative(z, index, "zone_px");
+            }
+        }
+        List<Float> weights = new ArrayList<>();
+        if (h.has("weights")) {
+            JsonElement w = h.get("weights");
+            if (!w.isJsonArray()) throw new IllegalArgumentException("hinge " + index + " weights is not an array");
+            for (JsonElement e : w.getAsJsonArray()) {
+                float v = number(e, index, "weights");
+                if (v <= 0) throw new IllegalArgumentException("hinge " + index + " weights must be positive");
+                weights.add(v);
+            }
+        }
+        float share = Float.NaN;
+        if (h.has("twist_share")) {
+            share = number(h.get("twist_share"), index, "twist_share");
+            if (share < 0 || share > 1) throw new IllegalArgumentException("hinge " + index + " twist_share must be 0..1");
+        }
+        float bulge = h.has("bulge") ? nonNegative(h.get("bulge"), index, "bulge") : 0F;
+        return new Zone(root, far, List.copyOf(weights), share, bulge);
+    }
+
+    private static float nonNegative(JsonElement e, int index, String key) {
+        float f = number(e, index, key);
+        if (f < 0) throw new IllegalArgumentException("hinge " + index + " " + key + " must not be negative");
+        return f;
     }
 
     /** The hinge's own range, else the bone default, else locked [0, 0]. */

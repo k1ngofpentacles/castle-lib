@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.9.4 (2026-12-03, rig P4a: named poses; not installed)
+- Other mods can now name a player pose and play it. A pose is a list of joint angles (shoulder, elbow bend, forearm
+  turn, wrist, waist, neck, hip, knee; sides right, left, both, or main and off, which follow the player's main arm),
+  registered from code (`RigPoses.register`) or shipped as data (`assets/<ns>/rig/poses/<name>.json`, reloadable; data
+  replaces a code pose of the same id). `RigPoses.play` blends a pose in, holds it and blends it out; `hold` and `stop`
+  keep it until the mod ends it. Client side only, nothing is sent over the network. While no pose plays, nothing runs.
+
 ## 0.7.9.3 (2026-12-03, portals part 4: portal index; not installed)
 - Airship portal detection no longer searches every block under every ship every few ticks. A per-chunk index of portal
   blocks is kept (filled when a chunk is first looked at, updated on every block change through one optional

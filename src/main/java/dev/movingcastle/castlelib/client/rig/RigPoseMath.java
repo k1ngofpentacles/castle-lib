@@ -39,6 +39,34 @@ public final class RigPoseMath {
         }
     }
 
+    /**
+     * Rig P4a: the current anatomical value of one axis on one concrete side ({@code right}, {@code left}, or center /
+     * null for joints without sides): what {@code add} reads as the current value. Same exceptions as {@link #apply}.
+     */
+    public static double read(RigJoints joints, RigChannels out, String jointId, String axisId, String side) {
+        RigJoints.Joint joint = joints.joint(jointId);
+        if (joint == null) throw new IllegalArgumentException("unknown joint " + jointId);
+        RigJoints.Axis axis = joint.axis(axisId);
+        if (axis == null) throw new IllegalArgumentException("joint " + jointId + " has no axis " + axisId);
+        String s = side == null || side.isEmpty() ? RigJoints.CENTER : side;
+        List<String> parts = joint.parts().get(s);
+        if (parts == null) throw new IllegalArgumentException("joint " + jointId + " has no side " + s);
+        int p = -1;
+        for (String name : parts) {
+            p = RigHingeTable.partIndex(name);
+            if (p >= 0) break;
+        }
+        if (p < 0) throw new IllegalArgumentException("joint " + jointId + " side " + s + " moves no base part");
+        RigJoints.Channel ch = axis.channel();
+        int h = -1;
+        if (ch.hinge) {
+            h = joints.hingeIndex(RigHingeTable.PARTS[p], jointId);
+            if (h < 0 || h >= RigHingeTable.MAX_HINGES)
+                throw new IllegalArgumentException("part " + RigHingeTable.PARTS[p] + " has no hinge for " + jointId);
+        }
+        return axis.fromChannel(s, out.channel(p, ch, h));
+    }
+
     private static void one(RigJoints joints, RigChannels out, RigJoints.Joint joint, RigJoints.Axis axis, String side,
                             double degrees, boolean add) {
         List<String> parts = joint.parts().get(side);

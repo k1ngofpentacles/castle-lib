@@ -32,6 +32,7 @@ public final class CastleLibClient {
             RigLayers.register(ModelLayers.PLAYER_SLIM_OUTER_ARMOR);
             dev.movingcastle.castlelib.client.rig.RigPoses.init(); // rig P4a: the one pose-event listener, idle until a pose plays
             dev.movingcastle.castlelib.client.rig.BandPoseModifier.register(); // rig P4c: body-state band offsets, idle for FRESH
+            dev.movingcastle.castlelib.client.stream.StreamPourClient.register(); // axe of the stream: placeholder tending pour, idle unless the axe is in use
             event.enqueueWork(() -> {
                 dev.movingcastle.castlelib.keys.client.GateCheck.run();
                 // Defining the class (no initialisation) runs the mixin transformer, so the plugin has judged the hook by now.

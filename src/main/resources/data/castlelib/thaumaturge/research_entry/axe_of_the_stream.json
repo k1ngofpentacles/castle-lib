@@ -1,0 +1,39 @@
+{
+  "category": "thaumaturge:infusion",
+  "name": "research.castlelib.axe_of_the_stream.title",
+  "parents": [
+    "thaumaturge:elemental_tools"
+  ],
+  "column": -3,
+  "row": 4,
+  "icons": [
+    "thaumaturge:elemental_axe"
+  ],
+  "stages": [
+    {
+      "text": "research.castlelib.axe_of_the_stream.stage_0",
+      "required_knowledge": [
+        {
+          "type": "theory",
+          "category": "thaumaturge:infusion",
+          "amount": 1
+        }
+      ]
+    }
+  ],
+  "note_aspects": [
+    {
+      "aspect": "thaumaturge:motus",
+      "amount": 2
+    },
+    {
+      "aspect": "thaumaturge:herba",
+      "amount": 2
+    },
+    {
+      "aspect": "thaumaturge:praecantatio",
+      "amount": 1
+    }
+  ],
+  "complexity": 1
+}

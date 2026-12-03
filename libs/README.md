@@ -16,6 +16,11 @@ No other jar is needed: the JEI category is targeted by class name, so JEI is no
 For the dynamic key rules (`keys/CuriosRules`, loaded only when `curios` is loaded), from `mods/thaumic-bases/libs/`:
 - `curios-neoforge-9.6.1-1.21.1.jar` (Curios, compile-only).
 
+## Axe of the Stream (`compat/stream`)
+From the demo pack's `mods` folder (compile-only, never committed; Castle Lib loads without either):
+- `dynamictrees-neoforge-1.21.1-1.7.2.jar` (Dynamic Trees; types only in `compat/stream/dt/**`).
+- `sabletrees-neoforge-1.21.1-0.7.0.jar` (Sable Trees, MIT; types only in `compat/stream/SableTreesLink`).
+
 For the shared helpers (`shared/botania`, `shared/neovitae`), from `mods/thaumic-concilium/libs/`:
 - `Botania-Revived-1.21.1-2.0.4-NeoForge.jar` (Botania License, compile-only).
 - `neovitae-1.21.1-1.1.54.jar` (Neo Vitae, MIT, compile-only).

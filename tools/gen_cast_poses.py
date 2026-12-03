@@ -2,7 +2,7 @@
 
 Run from the module root: python -I tools/gen_cast_poses.py
 Key "joint.axis.side": deg  ->  row {joint, axis, side, deg}; right -> main, left -> off (a left-handed player mirrors);
-a joint with no side (neck, waist) has no side field. "body.yaw" is left out (part 2). Third person only (view "third").
+a joint with no side (neck, waist) has no side field. "body" {yaw} is kept (part 2); a panel prop with "aim_at" gives "item": {"aim": true}; every pose is "mirror_yaw" (body yaw and unsided rotation rows flip for a left-handed player). Third person only (view "third").
 Every joint and axis is checked against joints.json; an unknown name stops the run.
 """
 import json
@@ -38,7 +38,13 @@ def main():
         doc = {"mode": "set", "view": "third", "channels": rows}
         path = os.path.join(OUT, name + ".json")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write('{"mode": "set", "view": "third",\n "channels": [\n')
+            head = '{"mode": "set", "view": "third", "mirror_yaw": true,'
+            yaw = panel.get("body", {}).get("yaw")
+            if yaw is not None:
+                head += ' "body": {"yaw": %s},' % json.dumps(yaw)
+            if any(pr.get("aim_at") for pr in panel.get("props", [])):
+                head += ' "item": {"aim": true},'
+            f.write(head + '\n "channels": [\n')
             f.write(",\n".join("  " + json.dumps(r) for r in rows))
             f.write("\n ]}\n")
         print("wrote", path, len(rows), "rows")

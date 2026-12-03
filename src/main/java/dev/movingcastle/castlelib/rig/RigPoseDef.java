@@ -72,11 +72,42 @@ public final class RigPoseDef {
     private final Mode mode;
     private final View view;
     private final List<Row> rows;
+    private final double bodyYaw;
+    private final boolean itemAim;
+    private final boolean mirrorYaw;
 
-    private RigPoseDef(Mode mode, View view, List<Row> rows) {
+    private RigPoseDef(Mode mode, View view, List<Row> rows, double bodyYaw, boolean itemAim, boolean mirrorYaw) {
         this.mode = mode;
         this.view = view;
         this.rows = List.copyOf(rows);
+        this.bodyYaw = bodyYaw;
+        this.itemAim = itemAim;
+        this.mirrorYaw = mirrorYaw;
+    }
+
+    /**
+     * Rig lq-197 part 2: the turn of the whole body about the feet (degrees, third person), as vanilla's body rotation
+     * adds to {@code yBodyRot}: negative turns toward the entity's left. For a left-handed entity ({@code leftHanded})
+     * the sign flips when the pose is {@link #mirrorYaw()}. 0 when the pose has no {@code "body"}.
+     */
+    public double bodyYaw(boolean leftHanded) {
+        return mirrorYaw && leftHanded ? -bodyYaw : bodyYaw;
+    }
+
+    /** True when the pose asks that the held item in the main arm lie along the look ({@code "item": {"aim": true}}). */
+    public boolean itemAim() {
+        return itemAim;
+    }
+
+    /** True when unsided yaw rows (centre side, axis {@code rotation_*}: neck, waist) and the body yaw flip for a left-handed entity. */
+    public boolean mirrorYaw() {
+        return mirrorYaw;
+    }
+
+    /** The degrees of {@code row} for an entity: unsided rotation rows flip sign for a left-handed one when {@link #mirrorYaw()}. */
+    public double degFor(Row row, boolean leftHanded) {
+        if (mirrorYaw && leftHanded && RigJoints.CENTER.equals(row.side()) && row.axis().startsWith("rotation")) return -row.deg();
+        return row.deg();
     }
 
     public Mode mode() {
@@ -149,7 +180,15 @@ public final class RigPoseDef {
                 }
             }
             if (rows.isEmpty()) throw new IllegalArgumentException("no usable channel row");
-            return new RigPoseDef(mode, view, rows);
+            double yaw = 0;
+            if (o.has("body") && o.get("body").isJsonObject() && o.getAsJsonObject("body").has("yaw")) {
+                yaw = o.getAsJsonObject("body").get("yaw").getAsDouble();
+                if (Double.isNaN(yaw) || Double.isInfinite(yaw)) throw new IllegalArgumentException("body yaw is not finite");
+            }
+            boolean aim = o.has("item") && o.get("item").isJsonObject() && o.getAsJsonObject("item").has("aim")
+                    && o.getAsJsonObject("item").get("aim").getAsBoolean();
+            boolean mirror = o.has("mirror_yaw") && o.get("mirror_yaw").getAsBoolean();
+            return new RigPoseDef(mode, view, rows, yaw, aim, mirror);
         } catch (RuntimeException e) {
             LOGGER.warn("[castlelib] rig pose {} refused ({})", source, e.toString());
             return null;
@@ -192,7 +231,7 @@ public final class RigPoseDef {
                 String why = Double.isNaN(r.deg) || Double.isInfinite(r.deg) ? "deg is not finite" : problem(joints, r.joint, r.axis, r.side);
                 if (why != null) throw new IllegalArgumentException("pose row " + r + ": " + why);
             }
-            return new RigPoseDef(mode, view, rows);
+            return new RigPoseDef(mode, view, rows, 0, false, false);
         }
     }
 }

@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-2): goat is Brain-based, observed only",
+  "types": ["minecraft:goat"],
+  "mode": "observed",
+  "priority": 0
+}

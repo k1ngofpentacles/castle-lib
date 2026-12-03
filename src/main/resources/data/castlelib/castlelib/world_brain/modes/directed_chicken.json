@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-2, wb-3): a flock scatters; flee_speed is the vanilla panic speed",
+  "types": ["minecraft:chicken"],
+  "mode": "directed",
+  "priority": 0,
+  "brain_goal_priority": 2,
+  "flight_mode": "SCATTER",
+  "flee_speed": 1.4
+}

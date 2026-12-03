@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-2, wb-3): rabbits scatter; flee_speed is the vanilla panic speed",
+  "types": ["minecraft:rabbit"],
+  "mode": "directed",
+  "priority": 0,
+  "brain_goal_priority": 2,
+  "flight_mode": "SCATTER",
+  "flee_speed": 2.2
+}

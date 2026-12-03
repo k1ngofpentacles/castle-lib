@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-2, wb-3): wolf panic goal is TamableAnimalPanicGoal at 1; flee_speed is its speed",
+  "types": ["minecraft:wolf"],
+  "mode": "directed",
+  "priority": 0,
+  "brain_goal_priority": 2,
+  "flight_mode": "RUN",
+  "flee_speed": 1.5
+}

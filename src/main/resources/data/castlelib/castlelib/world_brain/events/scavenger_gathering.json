@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-13, wb-14, wb-15, wb-16): every number in this file is provisional. light_below (wb-13): a carcass is made only where block light is below this. signal_ticks (wb-14): 2 minutes; mass_min/mass_max/max_carcasses clamp the mass and the count. sense_distance (wb-15). max_scavengers (wb-16). delay_per_block, delay_max, stay_radius, speed, window_ticks: no id. cooldown_ticks is the per-256-block-region cooldown (wb-8).",
+  "kind": "castlelib:scavenger_gathering",
+  "enabled": true,
+  "roles": {
+    "source": "castlelib:world_brain/carcass_sources",
+    "scavenger": "castlelib:world_brain/scavengers"
+  },
+  "cooldown_ticks": 40,
+  "numbers": {
+    "light_below": 8.0,
+    "signal_ticks": 2400.0,
+    "mass_min": 0.1,
+    "mass_max": 4.0,
+    "max_carcasses": 128.0,
+    "sense_distance": 48.0,
+    "max_scavengers": 4.0,
+    "delay_per_block": 1.0,
+    "delay_max": 60.0,
+    "stay_radius": 3.0,
+    "speed": 1.0,
+    "window_ticks": 2.0
+  }
+}

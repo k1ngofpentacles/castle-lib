@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-2, wb-3): brain goal priority = the panic priority + 1; flee_speed is the vanilla panic speed",
+  "types": ["minecraft:fox"],
+  "mode": "directed",
+  "priority": 0,
+  "brain_goal_priority": 3,
+  "flight_mode": "RUN",
+  "flee_speed": 2.2
+}

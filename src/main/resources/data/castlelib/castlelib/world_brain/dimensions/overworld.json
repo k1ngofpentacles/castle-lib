@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-1): overworld only until realms (phase 4)",
+  "dimension": "minecraft:overworld",
+  "enabled": true
+}

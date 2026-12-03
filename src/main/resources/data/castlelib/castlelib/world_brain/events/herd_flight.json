@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-5, wb-7, wb-8, wb-9, wb-10, wb-11, wb-12): every number in this file is provisional. cooldown_ticks is the per-256-block-region cooldown (wb-8)",
+  "kind": "castlelib:herd_flight",
+  "enabled": true,
+  "roles": {
+    "threat": "castlelib:world_brain/predators"
+  },
+  "cooldown_ticks": 40,
+  "numbers": {
+    "cast_radius": 16.0,
+    "sprint_range": 12.0,
+    "walk_range": 6.0,
+    "sneak_range": 0.0,
+    "flee_min": 20.0,
+    "flee_max": 40.0,
+    "delay_min": 4.0,
+    "delay_max": 30.0,
+    "delay_per_block": 1.0,
+    "delay_spread": 10.0,
+    "herd_cooldown_ticks": 600.0,
+    "window_ticks": 2.0,
+    "order_ticks": 200.0,
+    "run_spread_deg": 15.0,
+    "scatter_spread_deg": 150.0,
+    "max_members": 32.0,
+    "speed/default": 1.3
+  }
+}

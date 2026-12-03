@@ -1,0 +1,422 @@
+package dev.movingcastle.castlelib.world.brain;
+
+import it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.HashSet;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+
+/**
+ * The derived index (RULING Q2): per server level, chunk -> ids of the entities whose type has a mode other than {@code none}.
+ * In memory only, never saved, never built by scanning: it changes only on join, leave and a chunk-changing section crossing,
+ * all on the server thread. Cleared when the level unloads. An entity that joined while the brain was off is not indexed.
+ */
+public final class BrainIndex {
+    /** One level's index. */
+    static final class LevelIndex {
+        final Long2ObjectOpenHashMap<IntOpenHashSet> chunks = new Long2ObjectOpenHashMap<>();
+        final Int2LongOpenHashMap where = new Int2LongOpenHashMap();
+        final Int2ByteOpenHashMap modeOf = new Int2ByteOpenHashMap();
+        final int[] byMode = new int[BrainMode.values().length];
+        /**
+         * The parallel herd-only entries (far-fauna council, point 3): chunk -> group ids, and the entries by group id. Empty in
+         * phase 1: nothing adds a herd yet. Kept apart so the entity-id sets above are never widened.
+         */
+        final Long2ObjectOpenHashMap<LongOpenHashSet> herdsByChunk = new Long2ObjectOpenHashMap<>();
+        final Long2ObjectOpenHashMap<HerdEntry> herdEntries = new Long2ObjectOpenHashMap<>();
+
+        void addHerd(HerdEntry e) {
+            removeHerd(e.groupId());
+            herdEntries.put(e.groupId(), e);
+            herdsByChunk.computeIfAbsent(e.chunk(), c -> new LongOpenHashSet()).add(e.groupId());
+        }
+
+        void removeHerd(long groupId) {
+            HerdEntry old = herdEntries.remove(groupId);
+            if (old != null) {
+                LongOpenHashSet set = herdsByChunk.get(old.chunk());
+                if (set != null) {
+                    set.remove(groupId);
+                    if (set.isEmpty()) {
+                        herdsByChunk.remove(old.chunk());
+                    }
+                }
+            }
+        }
+
+        /** Drops the ids in this chunk whose entity is gone (a cancelling mod after our HIGHEST join, a missed leave). */
+        void purge(ServerLevel level, long chunk) {
+            IntOpenHashSet set = chunks.get(chunk);
+            if (set == null) {
+                return;
+            }
+            IntArrayList stale = null;
+            for (int id : set) {
+                Entity e = level.getEntity(id);
+                if (e == null || e.isRemoved()) {
+                    if (stale == null) {
+                        stale = new IntArrayList();
+                    }
+                    stale.add(id);
+                }
+            }
+            if (stale != null) {
+                for (int id : stale) {
+                    remove(id);
+                }
+                staleDropped += stale.size();
+            }
+        }
+
+        void add(int id, long chunk, BrainMode mode) {
+            where.put(id, chunk);
+            modeOf.put(id, (byte) mode.ordinal());
+            byMode[mode.ordinal()]++;
+            setFor(chunk).add(id);
+        }
+
+        /** The chunk's set, taking an emptied one from the free list when the chunk has none (part 1f). */
+        private IntOpenHashSet setFor(long chunk) {
+            IntOpenHashSet set = chunks.get(chunk);
+            if (set == null) {
+                long t0 = timing ? System.nanoTime() : 0L;
+                set = FREE_SETS.pollLast();
+                if (set == null) {
+                    set = new IntOpenHashSet();
+                }
+                chunks.put(chunk, set);
+                if (timing) {
+                    lifecycleNanos += System.nanoTime() - t0;
+                    lifecycleOps++;
+                }
+            }
+            return set;
+        }
+
+        /** Drops an emptied chunk set from the map and keeps it for the next chunk (at most {@link #FREE_SETS_CAP}). */
+        private void dropIfEmpty(long chunk, IntOpenHashSet set) {
+            if (set.isEmpty()) {
+                long t0 = timing ? System.nanoTime() : 0L;
+                chunks.remove(chunk);
+                if (FREE_SETS.size() < FREE_SETS_CAP) {
+                    FREE_SETS.addLast(set);
+                }
+                if (timing) {
+                    lifecycleNanos += System.nanoTime() - t0;
+                    lifecycleOps++;
+                }
+            }
+        }
+
+        void remove(int id) {
+            if (!where.containsKey(id)) {
+                return;
+            }
+            long chunk = where.remove(id);
+            byMode[modeOf.remove(id)]--;
+            IntOpenHashSet set = chunks.get(chunk);
+            if (set != null) {
+                set.remove(id);
+                dropIfEmpty(chunk, set);
+            }
+        }
+
+        void move(int id, long to) {
+            long from = where.get(id);
+            if (from == to) {
+                return;
+            }
+            IntOpenHashSet set = chunks.get(from);
+            if (set != null) {
+                set.remove(id);
+                dropIfEmpty(from, set);
+            }
+            where.put(id, to);
+            setFor(to).add(id);
+        }
+
+        int size() {
+            return where.size();
+        }
+    }
+
+    /** A herd-only index entry: the group id, its chunk and, when a member has a body, a reference to it. */
+    public record HerdEntry(long groupId, long chunk, OptionalInt mobId) {
+    }
+
+    /** PROVISIONAL(wb-20): emptied chunk sets kept for reuse (server thread only; every set in it is empty). */
+    static final int FREE_SETS_CAP = 64;
+    private static final java.util.ArrayDeque<IntOpenHashSet> FREE_SETS = new java.util.ArrayDeque<>();
+    /** Nanoseconds and count of chunk-set creations and removals inside timed crossings (the bench's split, part 1f). */
+    private static long lifecycleNanos;
+    private static long lifecycleOps;
+
+    private static final Map<ServerLevel, LevelIndex> INDEXES = new ConcurrentHashMap<>();
+    /**
+     * The "brain added this" marker (point 6): UUIDs of animals the brain itself is about to add with {@code addFreshEntity}.
+     * The join listener removes the marker on reading it and does not index the animal as a new wild one. Server thread only.
+     */
+    private static final Set<UUID> BRAIN_ADDED = new HashSet<>();
+    private static long markedJoins;
+    private static long loadedFromDiskJoins;
+    private static long staleDropped;
+    /** Section crossings that changed an indexed entity's chunk (kept always: one add). */
+    private static long crossings;
+    /** Nanoseconds spent in the crossing handler; counted only while {@link #timing} is on (debug and bench). */
+    private static long crossingNanos;
+    private static long timedCrossings;
+    private static volatile boolean timing = Boolean.getBoolean("castlelib.brain.timing");
+
+    private BrainIndex() {
+    }
+
+    static void init() {
+        // The one join listener (point 6), at HIGHEST: it runs before a mod that cancels the join, so an id can be indexed for an
+        // entity that never arrives. Reads therefore drop ids whose entity is gone ({@link LevelIndex#purge}). This replaces part
+        // 1a's LOWEST listener, which skipped cancelled joins.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, BrainIndex::onJoin);
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, BrainIndex::onLeave);
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, BrainIndex::onEnteringSection);
+    }
+
+    /** Marks an animal the brain is about to add itself (call before {@code addFreshEntity}); consumed by the join listener. */
+    public static void markBrainAdded(UUID uuid) {
+        BRAIN_ADDED.add(uuid);
+    }
+
+    public static boolean isMarkedBrainAdded(UUID uuid) {
+        return BRAIN_ADDED.contains(uuid);
+    }
+
+    /**
+     * The hook for an animal loading from disk (empty in phase 1). A later phase matches it to its herd by the member stamp
+     * ({@link BrainStamp}) here.
+     */
+    private static void onLoadedFromDisk(ServerLevel level, Entity entity) {
+    }
+
+    private static void onJoin(EntityJoinLevelEvent event) {
+        Entity entity = event.getEntity();
+        if (!BRAIN_ADDED.isEmpty() && BRAIN_ADDED.remove(entity.getUUID())) {
+            // the brain made this one: it is not a new wild animal and is not indexed as one
+            markedJoins++;
+            return;
+        }
+        if (!WorldBrain.switchOn() || !(event.getLevel() instanceof ServerLevel level) || !WorldBrain.active(level)) {
+            return;
+        }
+        if (event.loadedFromDisk()) {
+            loadedFromDiskJoins++;
+            onLoadedFromDisk(level, entity);
+        }
+        BrainMode mode = WorldBrainTables.modeOf(entity.getType());
+        if (mode == BrainMode.NONE) {
+            return;
+        }
+        INDEXES.computeIfAbsent(level, l -> new LevelIndex()).add(entity.getId(), entity.chunkPosition().toLong(), mode);
+        if (mode == BrainMode.DIRECTED) {
+            dev.movingcastle.castlelib.world.brain.event.HerdSampler.ensure();
+        }
+    }
+
+    private static void onLeave(EntityLeaveLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        LevelIndex index = INDEXES.get(level);
+        if (index == null) {
+            return;
+        }
+        Entity.RemovalReason reason = event.getEntity().getRemovalReason();
+        if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK) {
+            // The animal is only leaving with its chunk (the entity-unload path of far fauna, point 7). Today it is dropped as for
+            // any leave; a later phase may turn it into a herd-only entry here (see the herd index and ChunkEvents).
+            index.remove(event.getEntity().getId());
+        } else {
+            index.remove(event.getEntity().getId());
+        }
+    }
+
+    private static void onEnteringSection(EntityEvent.EnteringSection event) {
+        if (!event.didChunkChange() || !WorldBrain.switchOn()) {
+            return;
+        }
+        Entity entity = event.getEntity();
+        if (!(entity.level() instanceof ServerLevel level)) {
+            return;
+        }
+        LevelIndex index = INDEXES.get(level);
+        if (index == null || !index.where.containsKey(entity.getId())) {
+            return;
+        }
+        long t0 = timing ? System.nanoTime() : 0L;
+        index.move(entity.getId(), ChunkPos.asLong(event.getNewPos().x(), event.getNewPos().z()));
+        crossings++;
+        if (timing) {
+            crossingNanos += System.nanoTime() - t0;
+            timedCrossings++;
+        }
+    }
+
+    static void drop(ServerLevel level) {
+        INDEXES.remove(level);
+    }
+
+    // ---- reads (commands, tests) ----
+
+    static LevelIndex of(ServerLevel level) {
+        return INDEXES.get(level);
+    }
+
+    /** Entity ids indexed in the chunk, sorted; empty when none. */
+    public static int[] idsIn(ServerLevel level, long chunk) {
+        LevelIndex index = INDEXES.get(level);
+        if (index != null) {
+            index.purge(level, chunk);
+        }
+        IntOpenHashSet set = index == null ? null : index.chunks.get(chunk);
+        if (set == null) {
+            return new int[0];
+        }
+        int[] out = set.toIntArray();
+        java.util.Arrays.sort(out);
+        return out;
+    }
+
+    /** Calls {@code out} with each id indexed in the chunk (no copy, no sort). The set must not change during the call. */
+    public static void forEachIn(ServerLevel level, long chunk, java.util.function.IntConsumer out) {
+        LevelIndex index = INDEXES.get(level);
+        if (index != null) {
+            index.purge(level, chunk);
+        }
+        IntOpenHashSet set = index == null ? null : index.chunks.get(chunk);
+        if (set != null) {
+            set.forEach(out);
+        }
+    }
+
+    /** Whether any entity is indexed in the chunk. */
+    public static boolean anyIn(ServerLevel level, long chunk) {
+        LevelIndex index = INDEXES.get(level);
+        return index != null && index.chunks.containsKey(chunk);
+    }
+
+    /** The mode an indexed entity was indexed with; {@code none} when it is not indexed. */
+    public static BrainMode modeOf(ServerLevel level, int entityId) {
+        LevelIndex index = INDEXES.get(level);
+        if (index == null || !index.modeOf.containsKey(entityId)) {
+            return BrainMode.NONE;
+        }
+        return BrainMode.values()[index.modeOf.get(entityId)];
+    }
+
+    public static int count(ServerLevel level) {
+        LevelIndex index = INDEXES.get(level);
+        return index == null ? 0 : index.size();
+    }
+
+    public static int count(ServerLevel level, BrainMode mode) {
+        LevelIndex index = INDEXES.get(level);
+        return index == null ? 0 : index.byMode[mode.ordinal()];
+    }
+
+    public static boolean contains(ServerLevel level, int entityId) {
+        LevelIndex index = INDEXES.get(level);
+        return index != null && index.where.containsKey(entityId);
+    }
+
+    // ---- herd-only entries (declared; nothing in phase 1 adds one) ----
+
+    public static void addHerd(ServerLevel level, HerdEntry entry) {
+        INDEXES.computeIfAbsent(level, l -> new LevelIndex()).addHerd(entry);
+    }
+
+    public static void removeHerd(ServerLevel level, long groupId) {
+        LevelIndex index = INDEXES.get(level);
+        if (index != null) {
+            index.removeHerd(groupId);
+        }
+    }
+
+    /** Group ids that have a herd-only entry in the chunk, sorted; empty in phase 1. */
+    public static long[] herdsIn(ServerLevel level, long chunk) {
+        LevelIndex index = INDEXES.get(level);
+        LongOpenHashSet set = index == null ? null : index.herdsByChunk.get(chunk);
+        if (set == null) {
+            return new long[0];
+        }
+        long[] out = set.toLongArray();
+        java.util.Arrays.sort(out);
+        return out;
+    }
+
+    public static int herdEntryCount(ServerLevel level) {
+        LevelIndex index = INDEXES.get(level);
+        return index == null ? 0 : index.herdEntries.size();
+    }
+
+    /** Test seam: indexes an id with no entity behind it, as a cancelled join would leave it. */
+    static void injectForTest(ServerLevel level, int id, long chunk, BrainMode mode) {
+        INDEXES.computeIfAbsent(level, l -> new LevelIndex()).add(id, chunk, mode);
+    }
+
+    public static long markedJoins() {
+        return markedJoins;
+    }
+
+    public static long loadedFromDiskJoins() {
+        return loadedFromDiskJoins;
+    }
+
+    public static long staleDropped() {
+        return staleDropped;
+    }
+
+    public static long crossings() {
+        return crossings;
+    }
+
+    /** Mean nanoseconds per timed crossing, or -1 when none were timed. */
+    public static long meanCrossingNanos() {
+        return timedCrossings == 0 ? -1 : crossingNanos / timedCrossings;
+    }
+
+    /** Mean nanoseconds of chunk-set creation or removal per timed crossing (all crossings in the divisor), or -1. */
+    public static long meanLifecycleNanosPerCrossing() {
+        return timedCrossings == 0 ? -1 : lifecycleNanos / timedCrossings;
+    }
+
+    /** Chunk-set creations and removals counted in timed crossings (some crossings make none, some two). */
+    public static long lifecycleOps() {
+        return lifecycleOps;
+    }
+
+    static void setTiming(boolean on) {
+        timing = on;
+        if (on) {
+            crossingNanos = 0;
+            timedCrossings = 0;
+            lifecycleNanos = 0;
+            lifecycleOps = 0;
+        }
+    }
+
+    static boolean timing() {
+        return timing;
+    }
+}

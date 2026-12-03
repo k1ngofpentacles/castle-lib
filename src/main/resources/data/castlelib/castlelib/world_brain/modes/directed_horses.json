@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-2, wb-3): horses run together (no herd_with set: each type is its own herd); flee_speed is the vanilla panic speed",
+  "types": ["minecraft:horse", "minecraft:donkey", "minecraft:mule", "minecraft:llama"],
+  "mode": "directed",
+  "priority": 0,
+  "brain_goal_priority": 2,
+  "flight_mode": "RUN",
+  "flee_speed": 1.2
+}

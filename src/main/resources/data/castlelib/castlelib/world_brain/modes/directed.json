@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-2, wb-3): brain goal priority = the panic priority + 1. flee_speed = the type's own panic speed (vanilla), flight_mode per PROVISIONAL(wb-2)",
+  "types": ["minecraft:cow", "minecraft:mooshroom"],
+  "mode": "directed",
+  "priority": 0,
+  "brain_goal_priority": 2,
+  "flight_mode": "RUN",
+  "flee_speed": 2.0
+}

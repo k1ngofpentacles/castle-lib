@@ -1,0 +1,6 @@
+{
+  "_note": "PROVISIONAL(physiology-band-pose): flag HOT, spec 6.2: breathing bob +0.1 Hz (modelled as its own faint wave at 0.1 Hz; amplitudes GUESS)",
+  "bob_hz": 0.1,
+  "bob_waist_deg": 0.4,
+  "bob_shoulder_px": 0.1
+}

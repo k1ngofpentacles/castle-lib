@@ -1,0 +1,11 @@
+{
+  "_note": "PROVISIONAL(physiology-band-pose): spec 6.2: both arms droop 18, weapon tip down 12, elbow +20, bob 0.4 Hz, head down 5; bob amplitudes GUESS",
+  "main_arm_flexion": -18,
+  "off_arm_flexion": -18,
+  "item_pitch": 12,
+  "elbow_flexion": 20,
+  "head_flexion": 5,
+  "bob_hz": 0.4,
+  "bob_waist_deg": 1.5,
+  "bob_shoulder_px": 0.4
+}

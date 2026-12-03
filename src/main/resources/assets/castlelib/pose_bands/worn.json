@@ -1,0 +1,8 @@
+{
+  "_note": "PROVISIONAL(physiology-band-pose): spec 6.2: idle weapon arm droops 8, elbow +10, slower idle bob; bob numbers GUESS",
+  "main_arm_flexion": -8,
+  "elbow_flexion": 10,
+  "bob_hz": 0.2,
+  "bob_waist_deg": 0.6,
+  "bob_shoulder_px": 0.15
+}

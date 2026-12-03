@@ -1,0 +1,7 @@
+{
+  "_note": "PROVISIONAL(physiology-band-pose): spec 6.2: both arms droop 22, elbow +20, head down 8; the tremor itself is tremor.json (the TREMOR flag)",
+  "main_arm_flexion": -22,
+  "off_arm_flexion": -22,
+  "elbow_flexion": 20,
+  "head_flexion": 8
+}

@@ -1,0 +1,8 @@
+{
+  "_note": "PROVISIONAL(physiology-band-pose): flag COLD, spec 6.2: arms in 6, shiver 1 at 10 Hz, elbow +15",
+  "main_arm_abduction": -6,
+  "off_arm_abduction": -6,
+  "elbow_flexion": 15,
+  "tremor_hz": 10,
+  "tremor_deg": 1
+}

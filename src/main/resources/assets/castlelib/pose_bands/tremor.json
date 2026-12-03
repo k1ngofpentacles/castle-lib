@@ -1,0 +1,5 @@
+{
+  "_note": "PROVISIONAL(physiology-band-pose): flag TREMOR (the crash tremor running, BodyBand.TREMOR), spec 6.2: 1-2 degrees at 8-10 Hz on the forearm; 1.5 at 9",
+  "tremor_hz": 9,
+  "tremor_deg": 1.5
+}

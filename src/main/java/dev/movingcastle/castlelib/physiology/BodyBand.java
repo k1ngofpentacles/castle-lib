@@ -26,6 +26,24 @@ public final class BodyBand {
     private static volatile int localId = Integer.MIN_VALUE;
     private static volatile byte local = FRESH;
     private static final Map<Integer, Byte> OTHERS = new ConcurrentHashMap<>();
+    private static final Map<Integer, Stamp> STAMPS = new ConcurrentHashMap<>();
+
+    /**
+     * Rig P4c: one entity's last change, immutable: the band byte before it, the byte now, and {@link System#nanoTime()} at
+     * the change (0 when first seen with no change). The pose blend reads it; no client type is named.
+     */
+    public record Stamp(byte previous, byte current, long changedNanos) {
+    }
+
+    /** Client: the entity's last change, or null when the server never told us about it (it reads {@link #FRESH}). */
+    public static Stamp stamp(int entityId) {
+        return STAMPS.get(entityId);
+    }
+
+    /** Client debug (the {@code /castlelib band} command): the same path as a received byte, for the local player. */
+    public static void debugSetLocal(int entityId, byte value) {
+        receive(entityId, true, value);
+    }
 
     private BodyBand() {
     }
@@ -77,6 +95,12 @@ public final class BodyBand {
             Byte prev = OTHERS.put(entityId, value);
             old = prev == null ? FRESH : prev;
         }
+        Stamp last = STAMPS.get(entityId);
+        if (old != value) {
+            STAMPS.put(entityId, new Stamp(old, value, System.nanoTime()));
+        } else if (last == null) {
+            STAMPS.put(entityId, new Stamp(value, value, 0L));
+        }
         if (old != value) {
             NeoForge.EVENT_BUS.post(new BodyBandEvent(entityId, isLocal, old, value));
         }
@@ -87,5 +111,6 @@ public final class BodyBand {
         localId = Integer.MIN_VALUE;
         local = FRESH;
         OTHERS.clear();
+        STAMPS.clear();
     }
 }

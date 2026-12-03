@@ -148,6 +148,13 @@ public final class RigMath {
             work[h + 3] = theta;
             work[h + 4] = ux;
             work[h + 5] = uz;
+            // twist spread over a span (spec 2 step 5): the angle (0 = the hinge-plane rule above), and the bend-only far
+            // matrix in the plane slot (a ring past the zone turns by the bend, then carries w * twist)
+            work[h + 6] = zones.hasTwist(i) ? twist : 0F;
+            if (work[h + 6] != 0F) {
+                hinge(cx, hy, cz, bx, bz, 0F, work, temp);
+                mul(work, i * 12, work, temp, work, (RigChain.MAX_HINGES + 1 + i) * 12);
+            }
             float[] share = zones.shares[i];
             for (int j = 0; j < m; j++) {
                 int ring = i * ZRINGS + j;
@@ -166,24 +173,42 @@ public final class RigMath {
                 }
             }
         }
+        float lastD = Float.NaN, lastC = 1F, lastS = 0F; // the last ring's span twist (rings are 4 vertices in a row)
+        int lastI = -1;
         for (int v = 0; v < count; v++) {
             int p = v * 3;
             float x = in[p], y = in[p + 1], z = in[p + 2];
             int slot = 0;
             int zi = -1, zj = 0;
+            int tsi = -1; // hinge whose twist span holds this vertex outside its zone (rigid, twisted by w)
+            float twd = 0F; // distance past that hinge's plane
             for (int i = 0; i < n; i++) {
                 float d = chain.past(i, y);
                 if (zones.has(i)) {
                     float far = zones.farPx[i], root = zones.rootPx[i];
+                    boolean act = work[ZH + i * 8 + 6] != 0F;
                     if (d > far + PLANE_EPSILON) {
+                        if (act && d < zones.twTo[i] - PLANE_EPSILON) {
+                            slot = (RigChain.MAX_HINGES + 1 + i) * 12;
+                            tsi = i;
+                            twd = d;
+                            break;
+                        }
                         slot = (i + 1) * 12;
                         continue;
                     }
-                    if (d < -root - PLANE_EPSILON) break;
+                    if (d < -root - PLANE_EPSILON) {
+                        if (act && d > zones.twFrom[i] + PLANE_EPSILON) {
+                            tsi = i;
+                            twd = d;
+                        }
+                        break;
+                    }
                     int m = zones.steps[i];
                     zj = Math.round((d + root) * m / (root + far));
-                    zi = Math.max(0, Math.min(m, zj)) == m ? -2 - i : i; // -2 - i: the zone's far ring
+                    zi = Math.max(0, Math.min(m, zj)) == m && !act ? -2 - i : i; // -2 - i: the zone's far ring
                     zj = Math.max(0, Math.min(m, zj));
+                    twd = d;
                     break;
                 }
                 if (d > PLANE_EPSILON) {
@@ -192,6 +217,21 @@ public final class RigMath {
                     if (d >= -PLANE_EPSILON) slot = (RigChain.MAX_HINGES + 1 + i) * 12;
                     break;
                 }
+            }
+            if (tsi >= 0) { // in a twist span, outside the zone: rigid piece, its corners twisted by w * twist first
+                if (!(twd == lastD && tsi == lastI)) {
+                    float a = work[ZH + tsi * 8 + 6] * zones.twistWeight(tsi, twd);
+                    lastC = a == 0F ? 1F : (float) Math.cos(a);
+                    lastS = a == 0F ? 0F : (float) Math.sin(a);
+                    lastD = twd;
+                    lastI = tsi;
+                }
+                float rx = x - cx, rz = z - cz;
+                float qx = cx + lastC * rx + lastS * rz, qz = cz - lastS * rx + lastC * rz;
+                out[p] = work[slot] * qx + work[slot + 1] * y + work[slot + 2] * qz + work[slot + 3];
+                out[p + 1] = work[slot + 4] * qx + work[slot + 5] * y + work[slot + 6] * qz + work[slot + 7];
+                out[p + 2] = work[slot + 8] * qx + work[slot + 9] * y + work[slot + 10] * qz + work[slot + 11];
+                continue;
             }
             if (zi == -1) { // not in a zone: today's transform
                 out[p] = work[slot] * x + work[slot + 1] * y + work[slot + 2] * z + work[slot + 3];
@@ -208,6 +248,18 @@ public final class RigMath {
             }
             int i = zi, j = zj, ring = i * ZRINGS + j;
             float ct = work[ZT + ring * 2], st = work[ZT + ring * 2 + 1];
+            float spanTwist = work[ZH + i * 8 + 6];
+            if (spanTwist != 0F) {
+                if (!(twd == lastD && i == lastI)) {
+                    float a = spanTwist * zones.twistWeight(i, twd);
+                    lastC = a == 0F ? 1F : (float) Math.cos(a);
+                    lastS = a == 0F ? 0F : (float) Math.sin(a);
+                    lastD = twd;
+                    lastI = i;
+                }
+                ct = lastC;
+                st = lastS;
+            }
             float rx = x - cx, rz = z - cz;
             float tx = ct * rx + st * rz, tz = -st * rx + ct * rz; // the twist at this ring, about the centre line
             int h = ZH + i * 8;
@@ -223,7 +275,9 @@ public final class RigMath {
             float s = -(tx * nx + tz * nz); // positive outside the bend
             float yy = y;
             int mslot = i * 12;
-            if (j > 0 && theta > 0F && s < -1.0E-6F) { // inside corner: on the crease point, clamped at the root end
+            if (spanTwist != 0F && j == zones.steps[i]) { // the zone's far ring: the bend-only far frame
+                mslot = (RigChain.MAX_HINGES + 1 + i) * 12;
+            } else if (j > 0 && theta > 0F && s < -1.0E-6F) { // inside corner: on the crease point, clamped at the root end
                 yy = chain.hingeY(i) - sgnY * Math.min(zones.rootPx[i], -s * work[h + 2]);
             } else if (j > 0) {
                 mslot = ZM + ring * 12;

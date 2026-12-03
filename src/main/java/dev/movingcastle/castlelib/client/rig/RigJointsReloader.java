@@ -38,6 +38,7 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
     @SubscribeEvent
     public static void onRegister(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(new RigJointsReloader());
+        event.registerReloadListener(new RigPoses.Reloader()); // rig P4a: assets/*/rig/poses
     }
 
     /** The published table (never null). */

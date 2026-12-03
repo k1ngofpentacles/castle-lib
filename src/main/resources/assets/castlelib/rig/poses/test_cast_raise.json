@@ -1,0 +1,4 @@
+{"mode": "set", "view": "both",
+ "channels": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 60},
+              {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 40},
+              {"joint": "wrist", "axis": "flexion", "side": "main", "deg": -30}]}

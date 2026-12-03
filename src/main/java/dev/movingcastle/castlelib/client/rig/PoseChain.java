@@ -43,6 +43,12 @@ final class PoseChain<M> {
 
     /** Adds the callback; true when this made the chain non-empty. */
     synchronized boolean add(int priority, M m) {
+        for (Entry e : entries) {
+            if (e.m == m) { // the same callback twice would run twice and survive one remove
+                LOGGER.warn("[castlelib] rig {}: {} is already registered; ignored", hook, m.getClass().getName());
+                return false;
+            }
+        }
         boolean wasEmpty = entries.length == 0;
         Entry[] n = Arrays.copyOf(entries, entries.length + 1);
         n[n.length - 1] = new Entry(priority, seq++, m);

@@ -99,15 +99,28 @@ public final class RigJoints {
         }
     }
 
+    /**
+     * One entry of the file's {@code rules}: {@code coupled_limit} (the {@code then} / {@code else} max applies to
+     * {@code thenJoint.thenAxis} by whether {@code whenJoint.whenAxis} {@code whenOp} {@code whenValue}) or
+     * {@code ellipse} (the two {@code axes} of {@code joint} jointly, each limit taken on the side its value falls on).
+     * Fields a type does not use are null / NaN.
+     */
+    public record Rule(String id, String type, String joint, List<String> axes, String whenJoint, String whenAxis,
+                       String whenOp, double whenValue, String thenJoint, String thenAxis, double thenMax,
+                       double elseMax, boolean sameSide) {
+    }
+
     private final int version;
+    private final List<Rule> rules;
     private final Map<String, Joint> joints;
     private final Map<String, List<String>> chains;
     private final Map<String, String> overlayOf;
     private final Set<Channel> mirrorFlip;
 
     private RigJoints(int version, Map<String, Joint> joints, Map<String, List<String>> chains, Map<String, String> overlayOf,
-                      Set<Channel> mirrorFlip) {
+                      Set<Channel> mirrorFlip, List<Rule> rules) {
         this.version = version;
+        this.rules = rules;
         this.joints = joints;
         this.chains = chains;
         this.overlayOf = overlayOf;
@@ -116,6 +129,11 @@ public final class RigJoints {
 
     public int version() {
         return version;
+    }
+
+    /** The coupled and ellipse rules, in file order. */
+    public List<Rule> rules() {
+        return rules;
     }
 
     /** Joints in file order. */
@@ -213,10 +231,31 @@ public final class RigJoints {
                         List.copyOf(axes)));
             }
             return new RigJoints(version, Collections.unmodifiableMap(joints), Collections.unmodifiableMap(chains),
-                    Collections.unmodifiableMap(overlay), mirrorFlip);
+                    Collections.unmodifiableMap(overlay), mirrorFlip, parseRules(root));
         } catch (RuntimeException e) {
             throw new IllegalArgumentException(source + ": " + e.getMessage(), e);
         }
+    }
+
+    private static List<Rule> parseRules(JsonObject root) {
+        List<Rule> out = new ArrayList<>();
+        if (!root.has("rules")) return List.copyOf(out);
+        for (JsonElement re : root.getAsJsonArray("rules")) {
+            JsonObject r = re.getAsJsonObject();
+            String type = r.get("type").getAsString();
+            String id = r.get("id").getAsString();
+            if ("ellipse".equals(type)) {
+                out.add(new Rule(id, type, r.get("joint").getAsString(), strings(r.getAsJsonArray("axes")), null, null, null,
+                        Double.NaN, null, null, Double.NaN, Double.NaN, false));
+            } else if ("coupled_limit".equals(type)) {
+                JsonObject w = r.getAsJsonObject("when"), t = r.getAsJsonObject("then"), e = r.getAsJsonObject("else");
+                out.add(new Rule(id, type, null, List.of(), w.get("joint").getAsString(), w.get("axis").getAsString(),
+                        w.get("op").getAsString(), w.get("value").getAsDouble(), t.get("joint").getAsString(),
+                        t.get("axis").getAsString(), t.get("max").getAsDouble(), e.get("max").getAsDouble(),
+                        !r.has("same_side") || r.get("same_side").getAsBoolean()));
+            }
+        }
+        return List.copyOf(out);
     }
 
     private static List<String> strings(JsonArray a) {

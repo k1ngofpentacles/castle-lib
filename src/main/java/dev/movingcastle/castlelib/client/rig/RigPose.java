@@ -535,6 +535,7 @@ public final class RigPose {
             e.reset(model, entity, partialTick, firstPerson, RigJointsReloader.current());
             NeoForge.EVENT_BUS.post(e);
             if (!PoseModifiers.isEmpty()) PoseModifiers.run(model, entity, e); // rig P4b: after every source, before the clamp
+            if (e.written() != 0L) RigPoseLimits.apply(e.joints(), e, e.written()); // rig P4d: rules of joints.json on what we set
             return e.touched();
         } catch (RuntimeException ex) {
             LOGGER.warn("[castlelib] rig: a RigPoseEvent listener failed ({})", ex.toString());

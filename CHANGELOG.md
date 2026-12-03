@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.9.8 (2026-12-03, rig P4: pose states, modifiers, body bands, runtime limits; not installed live)
+
+- Pose states and modifiers (P4b): `PoseStates` (named 0..1 values per entity) and `PoseModifiers` (a priority chain
+  that adds to whatever pose is set, after the pose event; a modifier that throws three times is dropped). Nothing runs
+  while the chain is empty.
+- Body bands on the pose (P4c): a worn, spent, surging or crashing player (and cold or hot) now shows it: arms and held
+  item droop, breathing, a forearm tremor, blended over half a second on a change; first person shows it on a held item
+  (not on a Thaumaturge wand, which the host draws). Values in `assets/castlelib/pose_bands/` (F3+T), all provisional.
+  Debug: `/castlelib band <band> [cold] [hot]`. A fresh player costs one lookup.
+- Runtime limits (P4d): the two-axis joint rules of `rig/joints.json` (wrist and waist ellipses) and the hip limit
+  that needs a bent knee now act in game, on channels Castle Lib wrote only; vanilla and other mods' poses are never
+  limited. The lint and the game read the same rules.
+- Needs in-game testing: the band look in third and first person (signs and pivot are guesses), a full cast in a band.
+
 ## 0.7.9.7 (2026-12-03, structure palette processor; not installed live)
 
 - Structure palettes (lq-195, feature `structure_palettes`, opt-in): processor `castlelib:palette`

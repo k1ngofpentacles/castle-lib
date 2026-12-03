@@ -16,7 +16,8 @@
     "CubeDeformationAccessor",
     "LivingEntityRendererRigMixin",
     "PlayerRendererRigMixin",
-    "ItemInHandLayerRigMixin"
+    "ItemInHandLayerRigMixin",
+    "BeamAnchorCastTipMixin"
   ],
   "injectors": {
     "defaultRequire": 1

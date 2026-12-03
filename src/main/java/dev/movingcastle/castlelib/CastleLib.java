@@ -16,6 +16,9 @@ public final class CastleLib {
     public CastleLib(IEventBus modBus, ModContainer container) {
         CastleLibFixes.init(modBus, container);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, dev.movingcastle.castlelib.combat.dodge.client.DodgeClientConfig.SPEC);
+        // Dynamic keybinds: the owner-synced flag attachment (common) and the client-only config file for the keys.
+        dev.movingcastle.castlelib.keys.KeyFlags.init(modBus);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, dev.movingcastle.castlelib.keys.KeysConfig.SPEC, dev.movingcastle.castlelib.keys.KeysConfig.FILE);
         dev.movingcastle.castlelib.mobcast.CastRegistries.init(modBus);
         // Split S1b: electrum, silver ores and combat windows load only when a dependent calls CastleLibFeatures.require.
         dev.movingcastle.castlelib.feature.CastleLibFeatures.init(modBus);

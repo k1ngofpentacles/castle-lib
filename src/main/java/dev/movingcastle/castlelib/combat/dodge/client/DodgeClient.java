@@ -55,7 +55,9 @@ public final class DodgeClient {
 
         @SubscribeEvent
         public static void onKeys(RegisterKeyMappingsEvent event) {
-            event.register(DODGE_KEY);
+            // Dodge is leaving Castle Lib; its real availability rule moves with it. Until then: always available.
+            dev.movingcastle.castlelib.keys.client.CastleKeys.register(event, DODGE_KEY,
+                    dev.movingcastle.castlelib.keys.KeyRule.always());
         }
     }
 

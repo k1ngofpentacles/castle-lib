@@ -4,6 +4,6 @@
   "package": "dev.movingcastle.castlelib.mixin.client",
   "plugin": "dev.movingcastle.castlelib.mixin.CastleLibMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["EntryDetailScreenMixin", "ResearchConstructCategoryMixin", "RecipeDisplayWidgetMixin"],
+  "client": ["EntryDetailScreenMixin", "ResearchConstructCategoryMixin", "RecipeDisplayWidgetMixin", "KeyEntryConflictMixin"],
   "injectors": { "defaultRequire": 1 }
 }

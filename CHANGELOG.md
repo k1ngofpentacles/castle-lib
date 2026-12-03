@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.9.0 (2026-12-02, dynamic keybinds part 1: API, gated keys, Controls filter; not installed)
+- Keys from Castle Lib's mods can now be gated by a rule (equipment, a Curios slot, research, a server flag). A key is
+  available only when it would do something. Unavailable keys are hidden from the Controls screen and take no part in
+  conflicts, so they never mark another key red; their saved bindings are kept.
+- Controls screen: a "Show unavailable keys" button shows the hidden keys again until the game restarts.
+- Client config `castlelib-keys-client.toml`: `keybinds.showLegacyMenuKeys` (off) shows the old per-menu keys.
+- At start-up Castle Lib warns about any key from our mods that is not gated (the ports switch theirs in their own steps).
+
 ## 0.7.8.1 (2026-12-02, split S1: shared helpers in, opt-in features; demo pack)
 - Shared helpers moved in from the ports (`castlelib.shared`): the claw target API (Gadomancy, LGPL), the add-on aspect
   pack helper (Gadomancy, LGPL), the Botania mana helper (Forbidden Magic and Concilium ports, MIT) and the Neo Vitae LP

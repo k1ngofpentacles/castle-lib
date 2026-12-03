@@ -52,6 +52,11 @@ public final class ClawTargets {
         ownerLookup = lookup == null ? (level, pos) -> null : lookup;
     }
 
+    /** The lookup now in force (never null), so a caller that swaps it can put the previous one back. */
+    public static BiFunction<Level, BlockPos, UUID> ownerLookup() {
+        return ownerLookup;
+    }
+
     /**
      * The owner of the Infusion Claw working on the target at {@code targetPos} (the claw sits directly above it), or null when no claw is
      * there or it has no owner. A target's {@link ClawTarget#click} may use it to credit the job to the owner; the fake player's own UUID

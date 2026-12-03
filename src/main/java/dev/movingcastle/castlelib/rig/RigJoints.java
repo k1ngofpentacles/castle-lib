@@ -5,6 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -110,12 +113,73 @@ public final class RigJoints {
                        double elseMax, boolean sameSide) {
     }
 
+    /**
+     * One bend zone (file {@code zones.<joint>}, smooth joints spec section 8): {@code rootPx} / {@code farPx} the zone's
+     * length each side of the hinge, {@code steps} rings steps, {@code bulge}, {@code twistShare} (NaN = absent),
+     * {@code extraRingsPx}, {@code weights} (empty = even), {@code twistFromPx}/{@code twistToPx} (NaN = absent).
+     * PROVISIONAL(smooth-joints). Nothing draws from it yet (part 2).
+     */
+    public record Zone(float rootPx, float farPx, int steps, float bulge, float twistShare, List<Float> extraRingsPx,
+                       List<Float> weights, float twistFromPx, float twistToPx) {
+    }
+
+    /**
+     * One seat (file {@code seats.<shoulder|hip>}): the zone each side of the part's origin plus the absorb range, the
+     * dead band and the snap, all degrees. PROVISIONAL(smooth-joints).
+     */
+    public record Seat(float rootPx, float farPx, int steps, float absorbFromDeg, float absorbToDeg, float deadBandFromDeg,
+                       float deadBandToDeg, float snapDeg, float twistFromPx, float twistToPx, boolean firstPerson) {
+    }
+
+    /** {@code seats.players}: which players get the seat mesh. */
+    public record SeatPlayers(float withinBlocks, int nearest, float fadeBlocks) {
+    }
+
+    /** {@code zone_lod}: where the smooth mesh gives way to the lean one, with hysteresis. */
+    public record ZoneLod(float smoothWithinBlocks, float hysteresisBlocks) {
+    }
+
+    // PROVISIONAL(smooth-joints): a missing optional key in seats.players / zone_lod takes the spec's value.
+    private static final float DEFAULT_WITHIN = 24F, DEFAULT_FADE = 2F, DEFAULT_HYSTERESIS = 2F;
+    private static final int DEFAULT_NEAREST = 16;
+    private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
+
     private final int version;
     private final List<Rule> rules;
     private final Map<String, Joint> joints;
     private final Map<String, List<String>> chains;
     private final Map<String, String> overlayOf;
     private final Set<Channel> mirrorFlip;
+    private Map<String, Zone> zones = Map.of();
+    private Map<String, Seat> seats = Map.of();
+    private SeatPlayers seatPlayers;
+    private ZoneLod zoneLod;
+    private List<String> warnings = List.of();
+
+    /** The bend zones by joint id; empty when the file has no (valid) {@code zones} block. */
+    public Map<String, Zone> zones() {
+        return zones;
+    }
+
+    /** The seats by id ({@code shoulder}, {@code hip}); empty when absent or invalid. */
+    public Map<String, Seat> seats() {
+        return seats;
+    }
+
+    /** {@code seats.players}, or null when absent or invalid (seats off). */
+    public SeatPlayers seatPlayers() {
+        return seatPlayers;
+    }
+
+    /** {@code zone_lod}, or null when absent or invalid (smooth meshes disabled). */
+    public ZoneLod zoneLod() {
+        return zoneLod;
+    }
+
+    /** The WARNs the smooth-joint blocks logged while parsing (one per bad block). */
+    public List<String> warnings() {
+        return warnings;
+    }
 
     private RigJoints(int version, Map<String, Joint> joints, Map<String, List<String>> chains, Map<String, String> overlayOf,
                       Set<Channel> mirrorFlip, List<Rule> rules) {
@@ -230,11 +294,163 @@ public final class RigJoints {
                 joints.put(je.getKey(), new Joint(je.getKey(), kind, hingePx, Collections.unmodifiableMap(parts),
                         List.copyOf(axes)));
             }
-            return new RigJoints(version, Collections.unmodifiableMap(joints), Collections.unmodifiableMap(chains),
+            RigJoints out = new RigJoints(version, Collections.unmodifiableMap(joints), Collections.unmodifiableMap(chains),
                     Collections.unmodifiableMap(overlay), mirrorFlip, parseRules(root));
+            out.parseSmooth(root, source);
+            return out;
         } catch (RuntimeException e) {
             throw new IllegalArgumentException(source + ": " + e.getMessage(), e);
         }
+    }
+
+    /** Smooth joints blocks: each block is read alone; a bad value logs one WARN and that block is treated as absent. */
+    private void parseSmooth(JsonObject root, String source) {
+        List<String> warn = new ArrayList<>();
+        try {
+            if (root.has("zones")) {
+                Map<String, Zone> m = new LinkedHashMap<>();
+                for (var e : root.getAsJsonObject("zones").entrySet()) m.put(e.getKey(), parseZone(e.getValue().getAsJsonObject()));
+                zones = Collections.unmodifiableMap(m);
+            }
+        } catch (RuntimeException e) {
+            warn(warn, source, "zones", e);
+        }
+        try {
+            if (root.has("seats")) {
+                Map<String, Seat> m = new LinkedHashMap<>();
+                SeatPlayers players = null;
+                for (var e : root.getAsJsonObject("seats").entrySet()) {
+                    if ("players".equals(e.getKey())) players = parsePlayers(e.getValue().getAsJsonObject());
+                    else m.put(e.getKey(), parseSeat(e.getValue().getAsJsonObject()));
+                }
+                seats = Collections.unmodifiableMap(m);
+                seatPlayers = players;
+            }
+        } catch (RuntimeException e) {
+            seats = Map.of();
+            seatPlayers = null;
+            warn(warn, source, "seats", e);
+        }
+        try {
+            if (root.has("zone_lod")) zoneLod = parseLod(root.getAsJsonObject("zone_lod"));
+        } catch (RuntimeException e) {
+            warn(warn, source, "zone_lod", e);
+        }
+        warnings = List.copyOf(warn);
+    }
+
+    private static void warn(List<String> warn, String source, String block, RuntimeException e) {
+        String line = source + ": " + block + " ignored: " + e.getMessage();
+        warn.add(line);
+        LOGGER.warn("[castlelib rig] {}", line);
+    }
+
+    private static Zone parseZone(JsonObject o) {
+        float[] zp = zonePx(o);
+        int steps = steps(o);
+        float bulge = o.has("bulge") ? number(o, "bulge", 0, Float.MAX_VALUE) : 0F;
+        float share = o.has("twist_share") ? number(o, "twist_share", 0, 1) : Float.NaN;
+        List<Float> extra = new ArrayList<>();
+        if (o.has("extra_rings_px")) for (JsonElement e : o.getAsJsonArray("extra_rings_px")) extra.add(finite(e, "extra_rings_px"));
+        List<Float> weights = new ArrayList<>();
+        if (o.has("weights")) {
+            for (JsonElement e : o.getAsJsonArray("weights")) {
+                float w = finite(e, "weights");
+                if (w <= 0) throw new IllegalArgumentException("weights must be positive");
+                weights.add(w);
+            }
+            if (weights.size() != steps) throw new IllegalArgumentException("weights needs " + steps + " numbers");
+        }
+        float[] span = span(o);
+        return new Zone(zp[0], zp[1], steps, bulge, share, List.copyOf(extra), List.copyOf(weights), span[0], span[1]);
+    }
+
+    private static Seat parseSeat(JsonObject o) {
+        float[] zp = zonePx(o);
+        int steps = steps(o);
+        float[] absorb = pair(o, "absorb_deg");
+        if (!(0 < absorb[0] && absorb[0] < absorb[1])) throw new IllegalArgumentException("absorb_deg must rise from above 0");
+        float[] dead = pair(o, "dead_band_deg");
+        if (!(0 <= dead[0] && dead[0] < dead[1] && dead[1] <= 90)) throw new IllegalArgumentException("dead_band_deg must rise inside 0..90");
+        float snap = finite(o.get("snap_deg"), "snap_deg");
+        if (snap <= 0) throw new IllegalArgumentException("snap_deg must be above 0");
+        float[] span = span(o);
+        boolean fp = false;
+        if (o.has("first_person")) {
+            JsonElement f = o.get("first_person");
+            if (!f.isJsonPrimitive() || !f.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("first_person must be true or false");
+            fp = f.getAsBoolean();
+        }
+        return new Seat(zp[0], zp[1], steps, absorb[0], absorb[1], dead[0], dead[1], snap, span[0], span[1], fp);
+    }
+
+    private static SeatPlayers parsePlayers(JsonObject o) {
+        float within = o.has("within_blocks") ? number(o, "within_blocks", 0, Float.MAX_VALUE) : DEFAULT_WITHIN;
+        if (within <= 0) throw new IllegalArgumentException("within_blocks must be above 0");
+        int nearest = DEFAULT_NEAREST;
+        if (o.has("nearest")) {
+            float n = number(o, "nearest", 1, Integer.MAX_VALUE);
+            if (n != Math.rint(n)) throw new IllegalArgumentException("nearest must be a whole number");
+            nearest = (int) n;
+        }
+        float fade = o.has("fade_blocks") ? number(o, "fade_blocks", 0, Float.MAX_VALUE) : DEFAULT_FADE;
+        if (fade > within) throw new IllegalArgumentException("fade_blocks is more than within_blocks");
+        return new SeatPlayers(within, nearest, fade);
+    }
+
+    private static ZoneLod parseLod(JsonObject o) {
+        float within = o.has("smooth_within_blocks") ? number(o, "smooth_within_blocks", 0, Float.MAX_VALUE) : DEFAULT_WITHIN;
+        float hyst = o.has("hysteresis_blocks") ? number(o, "hysteresis_blocks", 0, Float.MAX_VALUE) : DEFAULT_HYSTERESIS;
+        return new ZoneLod(within, hyst);
+    }
+
+    private static float[] zonePx(JsonObject o) {
+        JsonElement z = o.get("zone_px");
+        if (z == null) throw new IllegalArgumentException("zone_px missing");
+        if (z.isJsonArray()) {
+            JsonArray a = z.getAsJsonArray();
+            if (a.size() != 2) throw new IllegalArgumentException("zone_px must be a number or [root, far]");
+            float r = finite(a.get(0), "zone_px"), f = finite(a.get(1), "zone_px");
+            if (r < 0 || f < 0) throw new IllegalArgumentException("zone_px must not be negative");
+            return new float[]{r, f};
+        }
+        float v = finite(z, "zone_px");
+        if (v < 0) throw new IllegalArgumentException("zone_px must not be negative");
+        return new float[]{v, v};
+    }
+
+    private static int steps(JsonObject o) {
+        float s = number(o, "steps", 1, 6);
+        if (s != Math.rint(s)) throw new IllegalArgumentException("steps must be a whole number 1..6");
+        return (int) s;
+    }
+
+    /** {@code twist_span_px} as [from, to], or [NaN, NaN] when absent. */
+    private static float[] span(JsonObject o) {
+        if (!o.has("twist_span_px")) return new float[]{Float.NaN, Float.NaN};
+        float[] s = pair(o, "twist_span_px");
+        if (!(s[0] < s[1])) throw new IllegalArgumentException("twist_span_px must rise");
+        return s;
+    }
+
+    private static float[] pair(JsonObject o, String key) {
+        JsonElement e = o.get(key);
+        if (e == null || !e.isJsonArray() || e.getAsJsonArray().size() != 2) throw new IllegalArgumentException(key + " must be [a, b]");
+        JsonArray a = e.getAsJsonArray();
+        return new float[]{finite(a.get(0), key), finite(a.get(1), key)};
+    }
+
+    private static float number(JsonObject o, String key, float min, float max) {
+        float v = finite(o.get(key), key);
+        if (v < min || v > max) throw new IllegalArgumentException(key + " " + v + " outside " + min + ".." + max);
+        return v;
+    }
+
+    private static float finite(JsonElement e, String key) {
+        if (e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) throw new IllegalArgumentException(key + " must be a number");
+        float f = e.getAsFloat();
+        if (Float.isNaN(f) || Float.isInfinite(f)) throw new IllegalArgumentException(key + " not finite");
+        return f;
     }
 
     private static List<Rule> parseRules(JsonObject root) {

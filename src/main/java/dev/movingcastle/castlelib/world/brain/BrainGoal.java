@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -17,6 +18,11 @@ import net.minecraft.world.phys.Vec3;
 public final class BrainGoal extends Goal {
     private static final int MAX_REQUESTS = 4;
     private static final double ARRIVE_SQR = 2.25;
+    /** PROVISIONAL(wb-21): flee targets tried when no path is found (straight away, then 45 degrees either side,
+     *  shorter), like vanilla panic trying several points; each try is one ration token. */
+    static final int FLEE_TRIES = 3;
+    /** A ground mob in the air cannot plan a path (vanilla canUpdatePath); wait at most this long for it to land. */
+    private static final int AIRBORNE_WAIT = 40;
 
     private final Mob mob;
     Order order;
@@ -27,6 +33,7 @@ public final class BrainGoal extends Goal {
     private int requests;
     private long firstRequestTick = -1;
     private boolean flightDone;
+    private int airborne;
 
     BrainGoal(Mob mob) {
         this.mob = mob;
@@ -42,6 +49,7 @@ public final class BrainGoal extends Goal {
         this.requests = 0;
         this.firstRequestTick = -1;
         this.flightDone = false;
+        this.airborne = 0;
     }
 
     /** The tick the first path request of the current order started, or -1. */
@@ -112,6 +120,7 @@ public final class BrainGoal extends Goal {
     public void start() {
         flightDone = false;
         requests = 0;
+        airborne = 0;
     }
 
     @Override
@@ -165,7 +174,11 @@ public final class BrainGoal extends Goal {
     }
 
     private void tickFlee(ServerLevel level, Order o) {
-        if (requests == 0) {
+        boolean retry = requests > 0 && !flightDone && requests < FLEE_TRIES && mob.getNavigation().isDone();
+        if (requests == 0 || retry) {
+            if (!canPathNow()) {
+                return; // in the air (a hopping rabbit, a fresh spawn): a request now would fail; ask again next tick
+            }
             Vec3 dir = o.heading();
             if (dir == null || dir.horizontalDistanceSqr() < 1.0E-6) {
                 dir = mob.position().subtract(o.pos());
@@ -176,7 +189,14 @@ public final class BrainGoal extends Goal {
                 dir = new Vec3(Math.cos(a), 0.0, Math.sin(a));
             }
             dir = dir.normalize();
-            Vec3 target = new Vec3(o.pos().x + dir.x * o.amount(), mob.getY(), o.pos().z + dir.z * o.amount());
+            double dist = o.amount();
+            if (requests > 0) {
+                // a wall or a drop at the first point: turn 45 degrees (one side, then the other) and run a bit less far
+                double a = (requests % 2 == 1 ? 1.0 : -1.0) * Math.PI / 4.0;
+                dir = new Vec3(dir.x * Math.cos(a) - dir.z * Math.sin(a), 0.0, dir.x * Math.sin(a) + dir.z * Math.cos(a));
+                dist *= 0.7;
+            }
+            Vec3 target = new Vec3(o.pos().x + dir.x * dist, mob.getY(), o.pos().z + dir.z * dist);
             // with no ration token the request is not made and requests stays 0: asked again next tick
             request(level, ground(level, target), o.speed());
             return;
@@ -184,6 +204,14 @@ public final class BrainGoal extends Goal {
         if (mob.getNavigation().isDone()) {
             finish(flightDone ? "fled" : "nopath");
         }
+    }
+
+    /** Whether the navigation can plan now: a ground mob must stand, swim or ride (vanilla canUpdatePath). */
+    private boolean canPathNow() {
+        if (!(mob.getNavigation() instanceof GroundPathNavigation) || mob.onGround() || mob.isInLiquid() || mob.isPassenger()) {
+            return true;
+        }
+        return ++airborne > AIRBORNE_WAIT;
     }
 
     private void tickStay(ServerLevel level, Order o) {

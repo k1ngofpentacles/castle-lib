@@ -229,6 +229,11 @@ public final class BrainOrders {
         return HELD.size();
     }
 
+    /** Server stopped: each held goal references its mob, so the weak keys never expire on their own (step triage, item 5). */
+    static void clearAll() {
+        HELD.clear();
+    }
+
     /** One path-request token per call, up to the per-tick ration for the whole server. */
     static boolean takeRation(ServerLevel level) {
         long t = level.getServer().getTickCount();

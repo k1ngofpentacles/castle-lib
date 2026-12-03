@@ -277,6 +277,12 @@ public final class BrainIndex {
         INDEXES.remove(level);
     }
 
+    /** Server stopped: nothing carries into the next world of this JVM (step triage, item 3). */
+    static void clearAll() {
+        INDEXES.clear();
+        BRAIN_ADDED.clear();
+    }
+
     // ---- reads (commands, tests) ----
 
     static LevelIndex of(ServerLevel level) {

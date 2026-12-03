@@ -8,6 +8,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.gametest.GameTestHooks;
 
 /**
@@ -36,6 +37,15 @@ public final class WorldBrain {
         dev.movingcastle.castlelib.world.brain.event.EventRunner.init();
         BrainCommands.init();
         NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, WorldBrain::onLevelUnload);
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, WorldBrain::onServerStopped);
+    }
+
+    /** Clears every static map, so cooldowns, counters, held goals and markers never carry into the next world (step triage). */
+    private static void onServerStopped(ServerStoppedEvent event) {
+        TEST_ON.clear();
+        BrainIndex.clearAll();
+        BrainOrders.clearAll();
+        dev.movingcastle.castlelib.world.brain.event.EventRunner.reset();
     }
 
     /** The config switch (with the test override). */

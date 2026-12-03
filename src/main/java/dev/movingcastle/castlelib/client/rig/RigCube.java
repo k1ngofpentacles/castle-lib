@@ -10,6 +10,7 @@ package dev.movingcastle.castlelib.client.rig;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.movingcastle.castlelib.rig.RigJoints;
 import dev.movingcastle.castlelib.rig.math.RigChain;
 import dev.movingcastle.castlelib.rig.math.RigMath;
 import dev.movingcastle.castlelib.rig.math.RigMesh;
@@ -17,26 +18,42 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.Direction;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Set;
 
 /**
  * Rig P1: a hinged cube baked into an opted-in layer ({@link RigLayers}). Straight (every hinge value below
- * {@link RigMath#EPSILON}, or the part never had hinges set): vanilla {@code super.compile}. Bent: the {@link RigMesh}
+ * {@link RigMath#EPSILON}, or the part never had hinges set): vanilla {@code super.compile}. Bent: a {@link RigMesh}
  * positions deformed by {@link RigMath#deform} into a cached array, normals per quad, then the quads. Rig P2: the cache
  * is keyed by the entity being drawn ({@link RigMeshCache}, 16 keys LRU, 4..64 set at bake for a skeleton layer), rebuilt only when that entity's hinge values
- * change. Render thread only.
+ * change. Smooth joints part 5: three meshes a cube ({@link RigMeshLevels}: seat, smooth, lean), the level chosen per bent
+ * draw by distance (smooth within {@code zone_lod}, lean beyond, always smooth in the own view) and part of what the cache
+ * slot was built for; {@link RigMeshCounters} count rebuilds, quads and nanoseconds. Render thread only.
  */
 public final class RigCube extends ModelPart.Cube {
+    private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
+
+    private static final RigJoints.ZoneLod ALWAYS_SMOOTH = new RigJoints.ZoneLod(Float.MAX_VALUE, 0F);
+
     private final RigPart owner;
     private final RigChain chain;
-    private final RigMesh mesh;
     private final int hingeFloats;
     private final float[] padded;
-    /** Rig P2: deformed positions, normals and the hinge values they were built from, per entity being drawn. */
-    private final RigMeshCache cache;
+    private final int cacheCapacity;
     private final float[] work = new float[RigMath.WORK_SIZE];
     private final Vector3f scratch = new Vector3f();
+    // what the meshes are rebuilt from when joints.json changes (F3+T)
+    private final int texU, texV, mask;
+    private final float growX, growY, growZ, texWidth, texHeight;
+    private final boolean mirror;
+    /** The part whose zones the table gives this cube (null = no table wiring: today's mesh, or the explicit zones). */
+    private final String zonePart;
+    private RigMeshLevels levels;
+    private RigJoints builtFrom;
+    /** Rig P2: deformed positions, normals and the hinge values they were built from, per entity being drawn. */
+    private RigMeshCache cache;
 
     public RigCube(RigPart owner, RigChain chain, int texU, int texV, float originX, float originY, float originZ,
                    float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
@@ -50,28 +67,82 @@ public final class RigCube extends ModelPart.Cube {
                    float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
                    float texWidth, float texHeight, Set<Direction> visibleFaces, int cacheCapacity) {
         this(owner, chain, texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror, texWidth,
-                texHeight, visibleFaces, cacheCapacity, null);
+                texHeight, visibleFaces, cacheCapacity, (RigMesh.Zones) null);
     }
 
-    /** Smooth joints part 3: {@code zones} (null = today's rings) cut bend zones into the mesh; nothing passes them yet. */
+    /** Smooth joints part 3: {@code zones} (null = today's rings) cut bend zones into the mesh (the smooth mesh only). */
     public RigCube(RigPart owner, RigChain chain, int texU, int texV, float originX, float originY, float originZ,
                    float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
                    float texWidth, float texHeight, Set<Direction> visibleFaces, int cacheCapacity, RigMesh.Zones zones) {
+        this(owner, chain, texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror, texWidth,
+                texHeight, visibleFaces, cacheCapacity, zones, null);
+    }
+
+    /**
+     * Smooth joints part 5: the zones, twist spans and seat rings of base or overlay part {@code zonePart} come from
+     * joints.json ({@link RigMeshLevels#build}), rebuilt when the table is reloaded. Null {@code zonePart} = today's mesh.
+     * RigLayers' {@code cube} passes the part's name here (the one line of wiring; see the part 5 notes).
+     */
+    public RigCube(RigPart owner, RigChain chain, int texU, int texV, float originX, float originY, float originZ,
+                   float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
+                   float texWidth, float texHeight, Set<Direction> visibleFaces, int cacheCapacity, String zonePart) {
+        this(owner, chain, texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror, texWidth,
+                texHeight, visibleFaces, cacheCapacity, null, zonePart);
+    }
+
+    private RigCube(RigPart owner, RigChain chain, int texU, int texV, float originX, float originY, float originZ,
+                    float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
+                    float texWidth, float texHeight, Set<Direction> visibleFaces, int cacheCapacity, RigMesh.Zones zones,
+                    String zonePart) {
         super(texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror, texWidth, texHeight,
                 visibleFaces);
         this.owner = owner;
         this.chain = chain;
-        int mask = 0;
-        for (Direction d : visibleFaces) mask |= 1 << d.ordinal(); // RigMesh face bits are in Direction ordinal order
-        this.mesh = RigMesh.build(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask, zones);
+        int m = 0;
+        for (Direction d : visibleFaces) m |= 1 << d.ordinal(); // RigMesh face bits are in Direction ordinal order
+        this.mask = m;
+        this.texU = texU;
+        this.texV = texV;
+        this.growX = growX;
+        this.growY = growY;
+        this.growZ = growZ;
+        this.texWidth = texWidth;
+        this.texHeight = texHeight;
+        this.mirror = mirror;
+        this.zonePart = zonePart;
+        this.cacheCapacity = cacheCapacity;
         this.hingeFloats = chain.hingeCount() * 3;
         this.padded = new float[hingeFloats];
-        int normalFloats = mesh.zoned() ? mesh.quadCount() * RigQuadNormals.ZONED_STRIDE : mesh.quadCount() * 3;
-        this.cache = new RigMeshCache(mesh.positions.length, normalFloats, hingeFloats, cacheCapacity);
+        if (zonePart != null) {
+            buildLevels(RigJointsReloader.current());
+        } else {
+            this.levels = RigMeshLevels.explicit(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask, zones);
+            this.builtFrom = null;
+            this.cache = new RigMeshCache(levels.maxPositionFloats(), levels.maxNormalFloats(), hingeFloats, cacheCapacity);
+        }
+    }
+
+    /** (Re)builds the three meshes from {@code joints}; a zone the cube cannot hold leaves this cube on today's mesh (one WARN). */
+    private void buildLevels(RigJoints joints) {
+        RigMeshLevels built;
+        try {
+            built = RigMeshLevels.build(joints, zonePart, chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("[castlelib] rig: zones of part {} left out ({})", zonePart, e.getMessage());
+            built = RigMeshLevels.build(null, zonePart, chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
+        }
+        this.levels = built;
+        this.builtFrom = joints;
+        this.cache = new RigMeshCache(built.maxPositionFloats(), built.maxNormalFloats(), hingeFloats, cacheCapacity);
     }
 
     public RigChain chain() {
         return chain;
+    }
+
+    /** The cube's three meshes (tests, debug). */
+    public RigMeshLevels levels() {
+        return levels;
     }
 
     @Override
@@ -86,18 +157,27 @@ public final class RigCube extends ModelPart.Cube {
             super.compile(pose, buffer, packedLight, packedOverlay, color);
             return;
         }
-        int s = cache.slot(RigMeshCache.drawing());
-        float[] moved = cache.moved(s), normals = cache.normals(s), lastParams = cache.params(s);
-        if (!cache.hit() || changed(params, lastParams)) {
-            RigMath.deform(mesh.positions, moved, mesh.positionCount(), chain, params, work, mesh.zones);
-            if (mesh.zoned()) RigQuadNormals.computeZoned(moved, mesh, normals);
-            else RigQuadNormals.compute(moved, mesh.quads, mesh.quadCount(), normals);
-            System.arraycopy(params, 0, lastParams, 0, hingeFloats);
+        long t0 = System.nanoTime();
+        RigJoints.ZoneLod lod = ALWAYS_SMOOTH; // explicit zones (no table): the smooth mesh at any distance, as part 3 drew
+        if (zonePart != null) {
+            RigJoints joints = RigJointsReloader.current();
+            if (joints != builtFrom) buildLevels(joints); // F3+T changed the table
+            lod = joints.zoneLod();
         }
         Matrix4f m = pose.pose();
+        int key = RigMeshCache.drawing();
+        // the own view (first-person pass: the complement of the id) and anything with no entity is always near
+        boolean near = key == RigMeshCache.NO_ENTITY || key < 0;
+        float dist = 0F;
+        if (!near && lod != null && lod != ALWAYS_SMOOTH) dist = (float) Math.sqrt(m.m30() * m.m30() + m.m31() * m.m31() + m.m32() * m.m32());
+        int level = levels.prepare(cache, key, near, dist, lod, chain, params, hingeFloats, work);
+        int s = levels.slot();
+        RigMesh mesh = levels.mesh(level);
+        float[] moved = cache.moved(s), normals = cache.normals(s);
         Vector3f v = scratch;
         int[] quads = mesh.quads;
         float[] uvs = mesh.uvs;
+        RigMeshCounters.quads(mesh.quadCount());
         if (mesh.zoned()) {
             int nq = mesh.quadCount(), base = nq * 3;
             for (int q = 0; q < nq; q++) {
@@ -112,6 +192,7 @@ public final class RigCube extends ModelPart.Cube {
                             packedLight, nx, ny, nz);
                 }
             }
+            RigMeshCounters.nanos(System.nanoTime() - t0);
             return;
         }
         for (int q = 0, n = mesh.quadCount(); q < n; q++) {
@@ -124,12 +205,6 @@ public final class RigCube extends ModelPart.Cube {
                         packedLight, nx, ny, nz);
             }
         }
-    }
-
-    private boolean changed(float[] params, float[] lastParams) {
-        for (int i = 0; i < hingeFloats; i++) {
-            if (params[i] != lastParams[i]) return true;
-        }
-        return false;
+        RigMeshCounters.nanos(System.nanoTime() - t0);
     }
 }

@@ -161,6 +161,11 @@ public final class RigMesh {
         }
     }
 
+    /** True when two meshes have the same layout (used by tests of the mesh levels). */
+    public int ringCount() {
+        return positions.length / 12;
+    }
+
     public int positionCount() {
         return positions.length / 3;
     }
@@ -185,6 +190,18 @@ public final class RigMesh {
      */
     public static RigMesh build(RigChain chain, float texU, float texV, float growX, float growY, float growZ,
                                 boolean mirror, float texWidth, float texHeight, int faceMask, Zones zones) {
+        return build(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, faceMask, zones, null, false);
+    }
+
+    /**
+     * Smooth joints part 5 (mesh levels): as above, plus {@code staticRings} (part-space y, px: the seat zone's rings,
+     * undeformed by the hinges, merged with any ring at the same height, outside the cube ignored) and
+     * {@code noHingeRings} (no ring at a hinge plane or in a zone: the seat mesh, spec section 7 rule 4).
+     */
+    public static RigMesh build(RigChain chain, float texU, float texV, float growX, float growY, float growZ,
+                                boolean mirror, float texWidth, float texHeight, int faceMask, Zones zones,
+                                float[] staticRings, boolean noHingeRings) {
+        if (noHingeRings) zones = null;
         if (zones != null && !zones.any()) zones = null;
         if (zones != null && zones.hingeCount() != chain.hingeCount())
             throw new IllegalArgumentException("zones for " + zones.hingeCount() + " hinges, chain has " + chain.hingeCount());
@@ -197,7 +214,7 @@ public final class RigMesh {
         }
         float z0 = chain.minZ - growZ, z1 = chain.maxZ + growZ;
         int n = chain.hingeCount();
-        int cap = 2 + n * (zones == null ? 1 : ENTRIES);
+        int cap = 2 + n * (zones == null ? 1 : ENTRIES) + (staticRings == null ? 0 : staticRings.length);
         float[] ys = new float[cap];
         float[] vs = new float[cap]; // texture v offset of each ring along the side faces
         boolean[] ringSmooth = new boolean[cap]; // the ring belongs to a zone
@@ -209,6 +226,7 @@ public final class RigMesh {
         for (int kk = 0; kk < n; kk++) {
             int i = chain.farIsMaxY ? kk : n - 1 - kk; // increasing y
             float h = chain.hingeY(i);
+            if (noHingeRings) continue;
             if (zones == null || !zones.has(i)) {
                 ys[rings] = h;
                 vs[rings++] = h - chain.minY;
@@ -249,6 +267,25 @@ public final class RigMesh {
         } else {
             ys[rings] = chain.maxY + growY;
             vs[rings++] = dimY;
+        }
+        if (staticRings != null) { // the seat zone's rings, sorted into place; a ring within 1e-4 of another merges
+            float[] sorted = staticRings.clone();
+            java.util.Arrays.sort(sorted);
+            for (float y : sorted) {
+                if (y <= ys[0] + 1.0E-4F || y >= ys[rings - 1] - 1.0E-4F) continue;
+                int at = 1;
+                while (at < rings - 1 && ys[at] < y - 1.0E-4F) at++;
+                if (Math.abs(ys[at] - y) <= 1.0E-4F) continue;
+                System.arraycopy(ys, at, ys, at + 1, rings - at);
+                System.arraycopy(vs, at, vs, at + 1, rings - at);
+                System.arraycopy(ringSmooth, at, ringSmooth, at + 1, rings - at);
+                System.arraycopy(gapBelow, at, gapBelow, at + 1, rings - at);
+                ys[at] = y;
+                vs[at] = y - chain.minY;
+                ringSmooth[at] = true;
+                gapBelow[at] = false;
+                rings++;
+            }
         }
         float[] cx = {x0, x1, x1, x0};
         float[] cz = {z0, z0, z1, z1};

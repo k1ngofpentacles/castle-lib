@@ -23,5 +23,6 @@ public final class RigDebugEvents {
         RigDebug.closeDump();
         RigMeshCache.clearAll(); // rig P2: the per-entity mesh caches key by entity id, which a new world reuses
         RigPose.clearSelfCollisionCache(); // lq-49: keyed by entity id too
+        PoseStates.clear(); // rig P4b: the per-source state caches key by entity id too
     }
 }

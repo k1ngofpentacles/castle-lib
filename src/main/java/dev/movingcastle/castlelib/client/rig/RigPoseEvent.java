@@ -40,6 +40,12 @@ public class RigPoseEvent extends Event implements RigChannels {
     private long written; // rig P4d: channels a setter wrote this frame (RigPoseLimits.bit)
     private boolean writeHinges;
     private final float[] shift = new float[RigHingeTable.PARTS.length];
+    private final float[] roll = new float[RigHingeTable.PARTS.length]; // twist chain A1: roll channel values (radians)
+    private int rollMask; // bit per base part that had a roll written this frame
+    private final float[] shiftZ = new float[RigHingeTable.PARTS.length]; // twist chain C: shoulder glide (px along z)
+    private final float[] shiftX = new float[RigHingeTable.PARTS.length]; // twist chain F: clavicle arc, pivot moves in toward the spine (px, applied)
+    private static final float[] ROLL_ANG = new float[3];
+    private static final double[] ROLL_SOCKET = new double[9];
 
     RigPoseEvent() {
     }
@@ -55,6 +61,56 @@ public class RigPoseEvent extends Event implements RigChannels {
         this.written = 0L;
         this.writeHinges = RigLayers.active();
         java.util.Arrays.fill(shift, 0F);
+        java.util.Arrays.fill(shiftZ, 0F);
+        java.util.Arrays.fill(shiftX, 0F);
+        if (rollMask != 0) java.util.Arrays.fill(roll, 0F);
+        this.rollMask = 0;
+    }
+
+    /**
+     * Twist chain A1: turns each part with a non-zero roll about its own length ({@link RigRoll}), after the limits and
+     * before the waist follow. The twist cap reads the body's rotation as the socket. Does nothing (and costs one int
+     * test) when no roll was written. An arm's angles are marked as set, so the first-person pass keeps them.
+     */
+    void applyRolls() {
+        if (rollMask == 0) return;
+        RigRoll.Limits lim = joints == null ? null : RigRoll.limits(joints);
+        RigWaistFollow.toMatrix(model.body.xRot, model.body.yRot, model.body.zRot, ROLL_SOCKET);
+        for (int p = 0; p < roll.length; p++) {
+            if ((rollMask & (1 << p)) == 0 || roll[p] == 0F) continue;
+            ModelPart part = part(p);
+            ROLL_ANG[0] = part.xRot;
+            ROLL_ANG[1] = part.yRot;
+            ROLL_ANG[2] = part.zRot;
+            RigRoll.apply(ROLL_ANG, roll[p], ROLL_SOCKET, lim == null ? Float.NaN : lim.lo()[p], lim == null ? Float.NaN : lim.hi()[p]);
+            part.xRot = ROLL_ANG[0];
+            part.yRot = ROLL_ANG[1];
+            part.zRot = ROLL_ANG[2];
+            if (p == 2 || p == 3) shoulderMask |= 7 << ((p - 2) * 3);
+        }
+    }
+
+    /**
+     * Twist chain C: the shoulder slides with an arm a Castle Lib source posed this frame ({@link RigGlideCoupling}):
+     * forward past 60 degrees of flexion, back with extension, up with the raise. A source that wrote {@code glide} or
+     * {@code elevation} for that arm wins (nothing is added); an arm no source wrote (vanilla idle, walking) is untouched.
+     * Runs after the limits, before the rolls.
+     */
+    void applyShoulderGlide() {
+        RigGlideCoupling.apply(joints, this, written);
+    }
+
+    /**
+     * Twist chain F: the pivot rides a clavicle arc, so any forward (z) or up (y) shift also moves it in toward the spine
+     * ({@link dev.movingcastle.castlelib.rig.RigShoulderGlide#inwardPx}). The shoulder may recess into the torso: no test.
+     */
+    private void clavicleIn(int p, ModelPart part) {
+        if (p != 2 && p != 3) return;
+        float in = (float) dev.movingcastle.castlelib.rig.RigShoulderGlide.inwardPx(-shiftZ[p], -shift[p]);
+        float dx = p == 2 ? in : -in; // the right arm pivot sits at -x, the left at +x
+        float old = shiftX[p];
+        part.x += dx - old;
+        shiftX[p] = dx;
     }
 
     void release() {
@@ -136,6 +192,8 @@ public class RigPoseEvent extends Event implements RigChannels {
             case Y_ROT -> part.yRot;
             case Z_ROT -> part.zRot;
             case SHIFT_Y -> shift[p];
+            case ROLL -> roll[p];
+            case SHIFT_Z -> shiftZ[p];
             default -> {
                 float[] h = ((RigPart) (Object) part).castlelib$hinges();
                 yield h == null ? 0F : h[hinge * 3 + channel.hingeSlot()];
@@ -159,6 +217,16 @@ public class RigPoseEvent extends Event implements RigChannels {
             case SHIFT_Y -> {
                 part.y += value - shift[p];
                 shift[p] = value;
+                clavicleIn(p, part);
+            }
+            case SHIFT_Z -> { // twist chain C: the shoulder glide, applied like the shrug
+                part.z += value - shiftZ[p];
+                shiftZ[p] = value;
+                clavicleIn(p, part);
+            }
+            case ROLL -> { // twist chain A1: stored, applied by applyRolls after the limits
+                roll[p] = value;
+                rollMask |= 1 << p;
             }
             default -> {
                 if (!writeHinges) return; // Bendable Cuboids loaded: no hinge push

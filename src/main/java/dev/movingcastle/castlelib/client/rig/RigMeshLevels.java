@@ -238,6 +238,8 @@ public final class RigMeshLevels {
         String base = RigChains.basePart(joints, part);
         java.util.List<String> ids = joints.chains().get(base);
         if (ids == null || joints.zones().isEmpty()) return null;
+        RigJoints.Joint spreadJoint = chain.spread() ? joints.spreadJoint(base) : null;
+        if (spreadJoint != null) ids = spreadJoint.spread().zones(); // twist chain B: one zone key per hinge of the back
         int n = chain.hingeCount();
         RigMesh.Zones zones = new RigMesh.Zones(n);
         float dir = chain.farIsMaxY ? 1F : -1F;
@@ -277,7 +279,10 @@ public final class RigMeshLevels {
             if (!(to > from)) continue;
             float[] extra = new float[z.extraRingsPx().size()];
             for (int k = 0; k < extra.length; k++) extra[k] = dir * (z.extraRingsPx().get(k) - h);
-            zones.setTwist(i, from, to, extra, maxTwistDeg(joints, base, i));
+            float maxTw = spreadJoint != null
+                    ? maxTwistDeg(joints, base, 0) * chain.shareTwist(i) // the back: this hinge takes its share of the whole twist
+                    : maxTwistDeg(joints, base, i);
+            zones.setTwist(i, from, to, extra, maxTw);
         }
         return any ? zones : null;
     }

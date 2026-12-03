@@ -12,6 +12,8 @@ public final class RigChannelArray implements RigChannels {
     private static final int N = RigHingeTable.PARTS.length;
     private final float[] angle = new float[N * 3];
     private final float[] shift = new float[N];
+    private final float[] roll = new float[N];
+    private final float[] shiftZ = new float[N];
     private final float[] hinge = new float[N * RigHingeTable.MAX_HINGES * 3];
     private long written;
 
@@ -25,6 +27,8 @@ public final class RigChannelArray implements RigChannels {
         return switch (channel) {
             case X_ROT, Y_ROT, Z_ROT -> angle[part * 3 + channel.ordinal()];
             case SHIFT_Y -> shift[part];
+            case ROLL -> roll[part];
+            case SHIFT_Z -> shiftZ[part];
             default -> this.hinge[(part * RigHingeTable.MAX_HINGES + hinge) * 3 + channel.hingeSlot()];
         };
     }
@@ -35,6 +39,8 @@ public final class RigChannelArray implements RigChannels {
         switch (channel) {
             case X_ROT, Y_ROT, Z_ROT -> angle[part * 3 + channel.ordinal()] = value;
             case SHIFT_Y -> shift[part] = value;
+            case ROLL -> roll[part] = value;
+            case SHIFT_Z -> shiftZ[part] = value;
             default -> this.hinge[(part * RigHingeTable.MAX_HINGES + hinge) * 3 + channel.hingeSlot()] = value;
         }
     }
@@ -48,6 +54,8 @@ public final class RigChannelArray implements RigChannels {
         written = 0L;
         Arrays.fill(angle, 0F);
         Arrays.fill(shift, 0F);
+        Arrays.fill(roll, 0F);
+        Arrays.fill(shiftZ, 0F);
         Arrays.fill(hinge, 0F);
     }
 }

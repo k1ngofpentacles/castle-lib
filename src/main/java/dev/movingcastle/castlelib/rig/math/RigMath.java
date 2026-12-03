@@ -67,6 +67,7 @@ public final class RigMath {
      */
     public static void deform(float[] in, float[] out, int count, RigChain chain, float[] params, float[] work,
                               RigMesh.Zones zones) {
+        params = effective(chain, params);
         int n = chain.hingeCount();
         if (zones != null && zones.any() && !isStraight(n, params)) {
             deformZoned(in, out, count, chain, params, work, zones);
@@ -300,6 +301,7 @@ public final class RigMath {
      */
     public static void farFrame(RigChain chain, int segment, float[] params, float[] m16, float[] work) {
         if (segment < 0 || segment > chain.hingeCount()) throw new IllegalArgumentException("segment " + segment);
+        params = effective(chain, params);
         int temp = PLAIN_WORK - 12;
         identity(work, 0);
         for (int i = 0; i < segment; i++) {
@@ -328,7 +330,21 @@ public final class RigMath {
 
     /** True when every bend and twist of the chain is below {@link #EPSILON}: the straight cube, vanilla's path. */
     public static boolean isStraight(RigChain chain, float[] params) {
-        return isStraight(chain.hingeCount(), params);
+        return isStraight(chain.hingeCount(), effective(chain, params));
+    }
+
+    private static final ThreadLocal<float[]> SPREAD = ThreadLocal.withInitial(() -> new float[RigChain.MAX_HINGES * 3]);
+
+    /**
+     * Twist chain B: the per-hinge params of {@code chain}. A plain chain: {@code params} itself. A spread chain: its first
+     * triple (the whole value) spread by the shares into a per-thread array (valid until the next call on this thread).
+     * The result is never kept by the callers.
+     */
+    private static float[] effective(RigChain chain, float[] params) {
+        if (!chain.spread()) return params;
+        float[] e = SPREAD.get();
+        chain.expand(params, e);
+        return e;
     }
 
     private static boolean isStraight(int n, float[] params) {

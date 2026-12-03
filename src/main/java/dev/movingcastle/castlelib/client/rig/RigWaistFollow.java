@@ -7,7 +7,7 @@ import dev.movingcastle.castlelib.rig.math.RigMath;
  * Rig P3: the head and the arms ride the body's upper half (design {@code castle-lib-rig.md} §2, joints.json
  * {@code waist.follows_upper_half}). Pure (no Minecraft classes; doubles for the rotations), one instance per thread.
  *
- * <p>The body's waist frame {@code F = RigMath.farFrame(bodyChain, 1, hinges)} lives in the body part's frame. Head and
+ * <p>The body's waist frame {@code F = RigMath.farFrame(bodyChain, bodyChain.hingeCount(), hinges)} (the top of the three back bends since the twist chain, part B) lives in the body part's frame. Head and
  * arms are the body's siblings (root parts), so the motion in the model root frame is {@code M = B F B^-1} with
  * {@code B = T(body pivot) R(body angles)}: the body's own vanilla rotation (sneak, swim, attack yaw) stays as vanilla
  * draws it, and a part fixed to the upper half moves as the body's upper-half vertices do. A part drawn at
@@ -43,7 +43,7 @@ public final class RigWaistFollow {
         if (body == null || hinges == null || body.hingeCount() < 1) return false;
         if (Math.abs(hinges[0]) < RigMath.EPSILON && Math.abs(hinges[1]) < RigMath.EPSILON
                 && Math.abs(hinges[2]) < RigMath.EPSILON) return false;
-        RigMath.farFrame(body, 1, hinges, m16, work);
+        RigMath.farFrame(body, body.hingeCount(), hinges, m16, work);
         toMatrix(bxRot, byRot, bzRot, rb);
         // F's rotation, row-major from the column-major m16
         double[] f = tmp;
@@ -79,15 +79,25 @@ public final class RigWaistFollow {
         if (body == null || hinges == null || body.hingeCount() < 1) return false;
         if (Math.abs(hinges[0]) < RigMath.EPSILON && Math.abs(hinges[1]) < RigMath.EPSILON
                 && Math.abs(hinges[2]) < RigMath.EPSILON) return false;
-        RigMath.farFrame(body, 1, hinges, m16, work);
+        RigMath.farFrame(body, body.hingeCount(), hinges, m16, work);
         out[0] = m16[0]; out[1] = m16[4]; out[2] = m16[8];
         out[3] = m16[1]; out[4] = m16[5]; out[5] = m16[9];
         out[6] = m16[2]; out[7] = m16[6]; out[8] = m16[10];
         return true;
     }
 
+    /** Twist chain A2: the last {@link #frame}'s rotation {@code Rb F Rb^T} (row-major, root frame) into {@code out}; identity when it was straight. */
+    public void rotation(double[] out) {
+        if (!ready) {
+            out[0] = out[4] = out[8] = 1;
+            out[1] = out[2] = out[3] = out[5] = out[6] = out[7] = 0;
+            return;
+        }
+        System.arraycopy(rot, 0, out, 0, 9);
+    }
+
     /**
-     * Moves one part with the last {@link #frame}: {@code p} = {x, y, z, xRot, yRot, zRot} (px, radians), in and out.
+     * Moves one part with the last {@link #frame}:{@code p} = {x, y, z, xRot, yRot, zRot} (px, radians), in and out.
      * Does nothing unless the last frame returned true.
      */
     public void apply(float[] p) {

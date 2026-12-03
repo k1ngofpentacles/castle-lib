@@ -100,22 +100,32 @@ public final class RigPose {
         boolean slim = player && ((RigPlayerModel) hm).castlelib$slim();
         boolean guard = selfCollision && !hm.young;
         if (guard) snapshot(hm, VANILLA);
+        LOOK_VANILLA[0] = hm.head.xRot; // twist chain A2: the head as setupAnim left it is the look
+        LOOK_VANILLA[1] = hm.head.yRot;
+        LOOK_VANILLA[2] = hm.head.zRot;
         boolean posed = fire && post(hm, entity, partialTick, false);
+        float yaw = 0F;
         if (fire) {
             // lq-197 part 2: a cast pose's body turn about the feet = vanilla's body rotation (YP in the flipped frame adds to yBodyRot)
-            float yaw = RigPoses.takeBodyYaw();
-            if (yaw != 0F && stack != null) {
-                stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
-                // harness read (lq-197 part 4): the turn and where the model's front points in the world afterwards
-                org.joml.Vector3f f = LAST_FRONT.set(0F, 0F, -1F);
-                stack.last().pose().transformDirection(f);
-                lastBodyYawEntity = entity.getId();
-                lastBodyYawDeg = yaw;
-            }
+            yaw = RigPoses.takeBodyYaw();
+            if (yaw != 0F && stack == null) yaw = 0F;
+            if (posed && RigLook.stanceGated(entity)) yaw = passToBack(hm, yaw, RigLook.noTrunkTurn(entity)); // twist chain A2 (4.3)
         }
+        // twist chain A2: a Castle Lib trunk turn replaces vanilla's attack swing turn (the trunk must not turn twice)
+        if (posed && hm.attackTime > 0F && trunk(hm, yaw)) undoSwing(hm, guard);
         if (dbg) posed |= RigDebug.onRender(hm, entity, player, slim);
         if (posed && guard) clampSelfCollision(hm, entity, slim);
         if (dbg) RigDebug.afterPose(hm, entity, player, slim);
+        lookActive = false;
+        if (posed && trunk(hm, yaw)) yaw = keepLook(hm, yaw); // twist chain A2 (4.2)
+        if (yaw != 0F && stack != null) {
+            stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+            // harness read (lq-197 part 4): the turn and where the model's front points in the world afterwards
+            org.joml.Vector3f f = LAST_FRONT.set(0F, 0F, -1F);
+            stack.last().pose().transformDirection(f);
+            lastBodyYawEntity = entity.getId();
+            lastBodyYawDeg = yaw;
+        }
         if (posed) {
             followWaist(hm);
             finish(hm, player);
@@ -360,19 +370,93 @@ public final class RigPose {
      * back at {@link #endDraw(EntityModel)}.
      */
     private static void followWaist(HumanoidModel<?> m) {
-        float[] h = ((RigPart) (Object) m.body).castlelib$hinges();
-        if (h == null || (h[0] == 0F && h[1] == 0F && h[2] == 0F) || !RigLayers.active()) return;
+        boolean bent = waistBent(m);
+        if (!bent && !lookActive) return;
         if (saved >= MAX_SAVED) return; // nested renders deeper than any vanilla path: draw unfollowed
         ModelPart b = m.body;
-        if (!FOLLOW.frame(chainOf(b), h, b.x, b.y, b.z, b.xRot, b.yRot, b.zRot)) return;
+        float[] h = ((RigPart) (Object) b).castlelib$hinges();
+        boolean moved = FOLLOW.frame(bent ? chainOf(b) : null, h, b.x, b.y, b.z, b.xRot, b.yRot, b.zRot);
+        if (!moved && !lookActive) return;
         float[] s = SAVED[saved];
         SAVED_MODEL[saved++] = m;
-        follow(m.head, s, 0);
-        follow(m.rightArm, s, 6);
-        follow(m.leftArm, s, 12);
+        follow(m.head, s, 0, lookActive ? LOOK_HEAD : null);
+        follow(m.rightArm, s, 6, null);
+        follow(m.leftArm, s, 12, null);
     }
 
-    private static void follow(ModelPart p, float[] save, int o) {
+    // ---- twist chain A2: the look is kept, the stance turn is gated, the swing is not doubled ----
+
+    private static final float[] LOOK_VANILLA = new float[3], LOOK_POSED = new float[3], LOOK_HEAD = new float[3], LOOK_HINGES = new float[6], LOOK_BODY = new float[6];
+    private static final double[] LOOK_STANCE = new double[1];
+    private static boolean lookActive;
+
+    private static boolean waistBent(HumanoidModel<?> m) {
+        float[] h = ((RigPart) (Object) m.body).castlelib$hinges();
+        return h != null && (h[0] != 0F || h[1] != 0F || h[2] != 0F) && RigLayers.active();
+    }
+
+    /** Spec 4.3: the stance turn of a gated state passes to the back (the waist twist, held in its range); returns the new stance turn, 0. */
+    private static float passToBack(HumanoidModel<?> m, float yaw, boolean blocking) {
+        float[] h = ((RigPart) (Object) m.body).castlelib$hinges();
+        if (h == null || !RigLayers.active()) return 0F;
+        if (yaw == 0F && !blocking) return 0F;
+        RigLook.Limits lim = RigLook.limits(RigJointsReloader.current());
+        ((RigPart) (Object) m.body).castlelib$setHinge(0, h[0], h[1], RigLook.twistAfterGate(blocking, yaw, h[2], lim.twLo(), lim.twHi()));
+        return 0F;
+    }
+
+    /**
+     * Vanilla's attack swing (HumanoidModel.setupAttackAnimation) turns the body and moves the arm pivots: put them back when a
+     * trunk turn of ours is on this frame. The guard's vanilla snapshot follows.
+     */
+    private static void undoSwing(HumanoidModel<?> m, boolean guard) {
+        float[] s = SWING;
+        RigLook.undoSwing(s);
+        m.body.yRot = s[0];
+        m.rightArm.x = s[1];
+        m.rightArm.z = s[2];
+        m.leftArm.x = s[3];
+        m.leftArm.z = s[4];
+        if (guard) {
+            VANILLA[RigSelfCollision.BODY * RigSelfCollision.PART + 4] = s[0];
+            VANILLA[RigSelfCollision.RIGHT * RigSelfCollision.PART] = s[1];
+            VANILLA[RigSelfCollision.RIGHT * RigSelfCollision.PART + 2] = s[2];
+            VANILLA[RigSelfCollision.LEFT * RigSelfCollision.PART] = s[3];
+            VANILLA[RigSelfCollision.LEFT * RigSelfCollision.PART + 2] = s[4];
+        }
+    }
+
+    private static final float[] SWING = new float[5];
+
+    private static boolean trunk(HumanoidModel<?> m, float yaw) {
+        return RigLook.trunkTurn(yaw, RigLayers.active() ? ((RigPart) (Object) m.body).castlelib$hinges() : null);
+    }
+
+    /** Spec 4.2: solves the head against the world look (cutting the trunk's turn at the neck's limit); returns the stance turn kept. */
+    private static float keepLook(HumanoidModel<?> m, float yaw) {
+        ModelPart b = m.body;
+        RigPart rp = (RigPart) (Object) b;
+        float[] h = rp.castlelib$hinges();
+        boolean bent = waistBent(m);
+        for (int i = 0; i < 6; i++) LOOK_HINGES[i] = bent && i < h.length ? h[i] : 0F;
+        LOOK_BODY[0] = b.x;
+        LOOK_BODY[1] = b.y;
+        LOOK_BODY[2] = b.z;
+        LOOK_BODY[3] = b.xRot;
+        LOOK_BODY[4] = b.yRot;
+        LOOK_BODY[5] = b.zRot;
+        LOOK_STANCE[0] = yaw;
+        LOOK_POSED[0] = m.head.xRot; // the pose's neck rows ride on the look as an offset
+        LOOK_POSED[1] = m.head.yRot;
+        LOOK_POSED[2] = m.head.zRot;
+        boolean cut = RigLook.solve(FOLLOW, bent ? chainOf(b) : null, LOOK_HINGES, LOOK_BODY, LOOK_VANILLA, LOOK_POSED,
+                RigLook.limits(RigJointsReloader.current()), LOOK_STANCE, LOOK_HEAD);
+        lookActive = true;
+        if (cut && bent && LOOK_HINGES[2] != h[2]) rp.castlelib$setHinge(0, h[0], h[1], LOOK_HINGES[2]);
+        return (float) LOOK_STANCE[0];
+    }
+
+    private static void follow(ModelPart p, float[] save, int o, float[] angles) {
         float[] v = PART;
         v[0] = save[o] = p.x;
         v[1] = save[o + 1] = p.y;
@@ -380,6 +464,11 @@ public final class RigPose {
         v[3] = save[o + 3] = p.xRot;
         v[4] = save[o + 4] = p.yRot;
         v[5] = save[o + 5] = p.zRot;
+        if (angles != null) {
+            v[3] = angles[0];
+            v[4] = angles[1];
+            v[5] = angles[2];
+        }
         FOLLOW.apply(v);
         p.x = v[0];
         p.y = v[1];
@@ -541,6 +630,8 @@ public final class RigPose {
             NeoForge.EVENT_BUS.post(e);
             if (!PoseModifiers.isEmpty()) PoseModifiers.run(model, entity, e); // rig P4b: after every source, before the clamp
             if (e.written() != 0L) RigPoseLimits.apply(e.joints(), e, e.written(), entity != null && !entity.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).isEmpty()); // rig P4d: rules of joints.json on what we set
+            e.applyShoulderGlide(); // twist chain C: the shoulder slides with an arm a source posed (a source's own glide or elevation wins)
+            e.applyRolls(); // twist chain A1: the roll channel, after the limits, before the self-collision guard and the waist follow
             return e.touched();
         } catch (RuntimeException ex) {
             LOGGER.warn("[castlelib] rig: a RigPoseEvent listener failed ({})", ex.toString());

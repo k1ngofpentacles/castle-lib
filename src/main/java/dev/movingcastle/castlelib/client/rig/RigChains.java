@@ -42,6 +42,19 @@ public final class RigChains {
         String base = basePart(joints, part);
         List<String> chain = joints.chains().get(base);
         if (chain == null || chain.isEmpty()) return null;
+        RigJoints.Joint sj = joints.spreadJoint(base);
+        if (sj != null) { // twist chain B: the back, one whole-back joint spread over three hinges
+            RigJoints.Spread s = sj.spread();
+            int n = s.hinges().size();
+            float[] hy = new float[n], tw = new float[n], bx = new float[n], bz = new float[n];
+            for (int i = 0; i < n; i++) {
+                hy[i] = s.hinges().get(i);
+                tw[i] = s.twist().get(i);
+                bx[i] = s.bendX().get(i);
+                bz[i] = s.bendZ().get(i);
+            }
+            return RigChain.ofSpread(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hy, tw, bx, bz);
+        }
         float[] hinges = new float[chain.size()];
         for (int i = 0; i < hinges.length; i++) {
             RigJoints.Joint j = joints.joint(chain.get(i));

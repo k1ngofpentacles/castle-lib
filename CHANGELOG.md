@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.9 (2026-12-03, twist chain step 1; demo pack only)
+
+- Twists spread over several joints instead of one (groundwork for combat animations):
+  - shoulder and hip `roll` axes;
+  - the back turns over three bends (low, mid, upper: 5 / 10 / 15 of a 30 turn);
+  - the shoulder slides forward, back and up with the arm (about 1 px; a pose's own slide or shrug wins);
+  - the look is solved against the world look and wins over the trunk; the trunk turn is gated while swimming,
+    gliding, sleeping, crawling, riding or blocking.
+- Ankle inversion is capped only when the feet are side by side; lunges and wide stances keep the full range, and the
+  cap fades out smoothly as the feet part.
+- Pose tools: motions (`hand_roll`, `trunk_turn`, `arm_raise`, `reach`, `trunk_bend`, `foot_turn_out`) expand into
+  joint rows in `tools/rig` (`gen_motion_poses.py`), with a Java twin checked on a shared fixture (not used at run
+  time yet). A pose's `feet` is `planted` (default: the legs absorb the hip turn) or `pivot` (the feet swivel).
+- Proof poses `chain_demo/windup` and `chain_demo/handroll`.
+
 ## 0.8.5 (2026-12-03, port split leftovers; demo pack only)
 
 - Mob casting trimmed to what the ports use: the `when` move conditions (registry `castlelib:cast_condition_type`) are

@@ -14,6 +14,9 @@ SKETCH = os.path.join(ROOT, "..", "..", "docs", "consults", "cast-look-audit", "
 JOINTS = os.path.join(ROOT, "src", "main", "resources", "assets", "castlelib", "rig", "joints.json")
 OUT = os.path.join(ROOT, "src", "main", "resources", "assets", "castlelib", "rig", "poses", "cast")
 NAMES = ["point_windup", "point_hold", "point_release"]
+# twist chain A2 (user ruling T3): the head keeps the look through a trunk turn and pose neck rows are an offset on it, so the
+# hold's neck row that cancelled its stance turn by hand (stance -32, neck +32) would now double: it is left out.
+DROP = {"point_windup": {"neck.rotation_right"}, "point_hold": {"neck.rotation_right"}, "point_release": {"neck.rotation_right"}}
 
 
 def main():
@@ -23,6 +26,8 @@ def main():
     for name, panel in zip(NAMES, sketch["panels"]):
         rows = []
         for key, deg in panel["pose"].items():
+            if key in DROP.get(name, ()):
+                continue
             parts = key.split(".")
             joint, axis = parts[0], parts[1]
             side = parts[2] if len(parts) > 2 else None

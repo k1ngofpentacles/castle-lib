@@ -30,7 +30,7 @@ public final class RigPoseLimits {
 
     /** Bit of one channel of one base part ({@link RigHingeTable#PARTS} index) in a written mask. */
     public static long bit(int part, RigJoints.Channel channel) {
-        return 1L << (part * 7 + channel.ordinal());
+        return 1L << (part * 9 + channel.ordinal()); // 9 channels per part since twist chain C (6 parts: 54 bits)
     }
 
     /** A joint axis resolved to where its value lives. */
@@ -55,7 +55,14 @@ public final class RigPoseLimits {
     }
 
     /** lq-226: one ankle's inversion slot, its leg part, the hinge height and the axis maximum, for {@link RigAnkleStance}. */
-    private record Stance(Slot inversion, int leg, boolean left, double hingePx, double maxDeg) {
+    private record Stance(Slot inversion, int leg, boolean left, double hingePx, double maxDeg, Slot hip, Slot knee,
+                          int other) {
+        /** Ankle z of this leg, from its hip and knee flexion (null slots: straight leg). */
+        double ankleZ(RigChannels c) {
+            double f = hip == null ? 0.0 : hip.anatomical(c);
+            double k = knee == null ? 0.0 : knee.anatomical(c);
+            return RigAnkleStance.ankleZ(f, k, hingePx);
+        }
     }
 
     private record Compiled(RigJoints joints, Coupled[] coupled, Ellipse[] ellipses, Stance[] stances) {
@@ -82,7 +89,17 @@ public final class RigPoseLimits {
             for (String side : ankle.parts().keySet()) {
                 Slot s = slot(joints, "ankle", "inversion", side);
                 if (s != null && s.channel == RigJoints.Channel.BEND_Z && s.axis.max() > 0) {
-                    sl.add(new Stance(s, s.part, RigJoints.LEFT.equals(side), ankle.hingePx(), s.axis.max()));
+                    sl.add(new Stance(s, s.part, RigJoints.LEFT.equals(side), ankle.hingePx(), s.axis.max(),
+                            slot(joints, "hip", "flexion", side), slot(joints, "knee", "flexion", side), -1));
+                }
+            }
+            for (int i = 0; i < sl.size(); i++) { // pair each ankle with the other side's
+                for (int j = 0; j < sl.size(); j++) {
+                    Stance a = sl.get(i);
+                    if (j != i && sl.get(j).left != a.left) {
+                        sl.set(i, new Stance(a.inversion, a.leg, a.left, a.hingePx, a.maxDeg, a.hip, a.knee, j));
+                        break;
+                    }
                 }
             }
         }
@@ -176,7 +193,8 @@ public final class RigPoseLimits {
             double inv = st.inversion.anatomical(c);
             if (inv <= TOL) continue; // eversion and rest are never capped
             double out = Math.toDegrees(c.channel(st.leg, RigJoints.Channel.Z_ROT, -1));
-            double cap = RigAnkleStance.maxInversion(st.left ? -out : out, st.hingePx, boots, st.maxDeg);
+            double gap = st.other < 0 ? 0.0 : st.ankleZ(c) - k.stances[st.other].ankleZ(c);
+            double cap = RigAnkleStance.maxInversion(st.left ? -out : out, st.hingePx, boots, st.maxDeg, gap);
             if (inv > cap + TOL) st.inversion.write(c, cap);
         }
     }

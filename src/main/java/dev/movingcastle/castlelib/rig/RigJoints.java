@@ -38,7 +38,11 @@ public final class RigJoints {
     /** Channels of the table (file {@code conventions.channels}). */
     public enum Channel {
         X_ROT("xRot", false), Y_ROT("yRot", false), Z_ROT("zRot", false), SHIFT_Y("shift_y", false),
-        BEND_X("bend_x", true), BEND_Z("bend_z", true), TWIST("twist", true);
+        BEND_X("bend_x", true), BEND_Z("bend_z", true), TWIST("twist", true),
+        /** twist chain A1: a turn about the part's own length, applied at run time ({@code RigRoll}); not a vanilla field, not a hinge. */
+        ROLL("roll", false),
+        /** twist chain C: pivot translation along z in px (the shoulder glide); the face looks along -z, so forward is negative. */
+        SHIFT_Z("shift_z", false);
 
         public final String id;
         /** A hinge channel (bend_x, bend_z, twist): stored per hinge, not a vanilla part field. */
@@ -86,10 +90,24 @@ public final class RigJoints {
     }
 
     /**
+     * Twist chain B: a hinge joint whose value is the WHOLE value of several hinges (the back). {@code hinges}: px of each
+     * hinge, root out; {@code zones}: the {@code zones} key of each; {@code twist}, {@code bendX}, {@code bendZ}: the share
+     * of the whole value each hinge takes (each sums to 1). The joint's value is stored in hinge 0 of its part and spread
+     * over the hinges by {@code RigChain.expand}.
+     */
+    public record Spread(List<Float> hinges, List<String> zones, List<Float> twist, List<Float> bendX, List<Float> bendZ) {
+    }
+
+    /**
      * One joint. {@code parts}: side ({@code right}, {@code left} or {@code center}) to the part names it moves, base part
      * first, overlays after. {@code hingePx} is NaN for joints that are not hinges.
      */
-    public record Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes) {
+    public record Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes,
+                        Spread spread) {
+        public Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes) {
+            this(id, kind, hingePx, parts, axes, null);
+        }
+
         public Axis axis(String axisId) {
             for (Axis a : axes) {
                 if (a.id.equals(axisId)) return a;
@@ -236,6 +254,17 @@ public final class RigJoints {
         return j != null && "twist".equals(j.kind) ? 0 : -1;
     }
 
+    /** The spread joint of {@code part}'s chain (twist chain B: the back), or null when the part has none. */
+    public Joint spreadJoint(String part) {
+        List<String> chain = chains.get(part);
+        if (chain == null) return null;
+        for (String id : chain) {
+            Joint j = joints.get(id);
+            if (j != null && j.spread() != null) return j;
+        }
+        return null;
+    }
+
     /** Anatomical degrees (or px) to the channel value; throws on an unknown joint, axis or side. */
     public float channelValue(String jointId, String axisId, String side, double value) {
         Joint j = joints.get(jointId);
@@ -291,8 +320,9 @@ public final class RigJoints {
                             ch, a.get("sign").getAsInt(), a.get("min").getAsDouble(), a.get("max").getAsDouble(), px,
                             flip.contains(ch)));
                 }
+                Spread spread = j.has("spread") ? parseSpread(j.getAsJsonObject("spread")) : null;
                 joints.put(je.getKey(), new Joint(je.getKey(), kind, hingePx, Collections.unmodifiableMap(parts),
-                        List.copyOf(axes)));
+                        List.copyOf(axes), spread));
             }
             RigJoints out = new RigJoints(version, Collections.unmodifiableMap(joints), Collections.unmodifiableMap(chains),
                     Collections.unmodifiableMap(overlay), mirrorFlip, parseRules(root));
@@ -471,6 +501,30 @@ public final class RigJoints {
                         !r.has("same_side") || r.get("same_side").getAsBoolean()));
             }
         }
+        return List.copyOf(out);
+    }
+
+    private static Spread parseSpread(JsonObject s) {
+        List<Float> hinges = floats(s, "hinges");
+        List<Float> twist = floats(s, "twist"), bx = floats(s, "bend_x"), bz = floats(s, "bend_z");
+        if (!s.has("zones") || !s.get("zones").isJsonArray()) throw new IllegalArgumentException("spread: zones (array) missing");
+        List<String> zones = strings(s.getAsJsonArray("zones"));
+        int n = hinges.size();
+        if (n < 1 || n > 6 || zones.size() != n || twist.size() != n || bx.size() != n || bz.size() != n)
+            throw new IllegalArgumentException("spread: hinges, zones, twist, bend_x and bend_z need the same length (1..6)");
+        for (List<Float> l : List.of(twist, bx, bz)) {
+            float sum = 0F;
+            for (float v : l) sum += v;
+            if (Math.abs(sum - 1F) > 1.0E-4F) throw new IllegalArgumentException("spread shares must sum to 1, not " + sum);
+        }
+        return new Spread(hinges, zones, twist, bx, bz);
+    }
+
+    private static List<Float> floats(JsonObject o, String key) {
+        JsonElement e = o.get(key);
+        if (e == null || !e.isJsonArray()) throw new IllegalArgumentException(key + " must be a list of numbers");
+        List<Float> out = new ArrayList<>();
+        for (JsonElement x : e.getAsJsonArray()) out.add(finite(x, key));
         return List.copyOf(out);
     }
 

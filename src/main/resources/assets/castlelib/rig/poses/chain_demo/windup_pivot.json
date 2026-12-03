@@ -1,0 +1,14 @@
+{"generated_from": "tools/rig/motion_poses/chain_demo/windup_pivot.json", "mode": "set", "view": "third", "mirror_yaw": true, "feet": "pivot", "body": {"yaw": -20.0},
+ "channels": [
+  {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": -35.0},
+  {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 35.0},
+  {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 95.0},
+  {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 40.0},
+  {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 30.0},
+  {"joint": "hip", "axis": "flexion", "side": "main", "deg": -10.0},
+  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 12.0},
+  {"joint": "hip", "axis": "flexion", "side": "off", "deg": 18.0},
+  {"joint": "knee", "axis": "flexion", "side": "off", "deg": 20.0},
+  {"joint": "waist", "axis": "rotation_right", "deg": -30.0},
+  {"joint": "waist", "axis": "flexion", "deg": 8.0}
+ ]}

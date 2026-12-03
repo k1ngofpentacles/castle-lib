@@ -21,8 +21,22 @@ public final class RigChain {
     public final float centreX, centreZ;
     public final boolean farIsMaxY;
     private final float[] hinges;
+    /**
+     * Twist chain B: shares of one whole-back value (twist, bend_x, bend_z, each {@code hingeCount()} long) or null. A chain
+     * with shares is a spread chain: callers hand the maths ONE triple (bend_x, bend_z, twist) in the first three floats of
+     * the params and {@link RigMath} spreads it over the hinges ({@link #expand}); without shares params are one triple per hinge.
+     */
+    private final float[] shareTwist, shareX, shareZ;
 
     private RigChain(float minX, float minY, float minZ, float maxX, float maxY, float maxZ, boolean farIsMaxY, float[] hinges) {
+        this(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges, null, null, null);
+    }
+
+    private RigChain(float minX, float minY, float minZ, float maxX, float maxY, float maxZ, boolean farIsMaxY, float[] hinges,
+                     float[] shareTwist, float[] shareX, float[] shareZ) {
+        this.shareTwist = shareTwist;
+        this.shareX = shareX;
+        this.shareZ = shareZ;
         this.minX = minX;
         this.minY = minY;
         this.minZ = minZ;
@@ -51,6 +65,57 @@ public final class RigChain {
             last = h;
         }
         return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges.clone());
+    }
+
+    /**
+     * A spread chain (twist chain B, the back): the hinges as {@link #of}, plus the shares of one whole value each hinge
+     * takes (each array as long as {@code hinges}, each summing to 1 within 1e-4).
+     */
+    public static RigChain ofSpread(float minX, float minY, float minZ, float maxX, float maxY, float maxZ, boolean farIsMaxY,
+                                    float[] hinges, float[] twist, float[] bendX, float[] bendZ) {
+        RigChain base = of(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges);
+        for (float[] s : new float[][] {twist, bendX, bendZ}) {
+            if (s == null || s.length != hinges.length) throw new IllegalArgumentException("a share list needs one value per hinge");
+            float sum = 0F;
+            for (float v : s) sum += v;
+            if (Math.abs(sum - 1F) > 1.0E-4F) throw new IllegalArgumentException("the shares of a spread must sum to 1, not " + sum);
+        }
+        return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, base.hinges, twist.clone(), bendX.clone(), bendZ.clone());
+    }
+
+    public boolean spread() {
+        return shareTwist != null;
+    }
+
+    /** The share of the whole twist (or bend_x, bend_z) hinge {@code i} takes; chain must be {@link #spread()}. */
+    public float shareTwist(int i) {
+        return shareTwist[i];
+    }
+
+    public float shareBendX(int i) {
+        return shareX[i];
+    }
+
+    public float shareBendZ(int i) {
+        return shareZ[i];
+    }
+
+    /**
+     * Spreads one whole value {@code whole = {bendX, bendZ, twist}} (the first three floats) over the hinges into
+     * {@code out} (three per hinge, root out). A chain with no shares copies {@code hingeCount() * 3} floats.
+     */
+    public void expand(float[] whole, float[] out) {
+        int n = hinges.length;
+        if (shareTwist == null) {
+            System.arraycopy(whole, 0, out, 0, n * 3);
+            return;
+        }
+        float bx = whole[0], bz = whole[1], tw = whole[2];
+        for (int i = 0; i < n; i++) {
+            out[3 * i] = bx * shareX[i];
+            out[3 * i + 1] = bz * shareZ[i];
+            out[3 * i + 2] = tw * shareTwist[i];
+        }
     }
 
     /**

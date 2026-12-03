@@ -52,6 +52,8 @@ public final class RigDebug {
     private static final boolean[] rotSet = new boolean[N * 3];
     private static final float[] shift = new float[N];
     private static final boolean[] shiftSet = new boolean[N];
+    private static final float[] shiftZ = new float[N];
+    private static final boolean[] shiftZSet = new boolean[N];
     private static final RigHingeTable HINGES = new RigHingeTable();
     private static final float[] HINGE_SCRATCH = new float[MAX_HINGES * 3];
     private static final boolean[] partSet = new boolean[N];
@@ -116,6 +118,11 @@ public final class RigDebug {
                 shift[p] = v;
                 shiftSet[p] = true;
             }
+            case SHIFT_Z -> {
+                shiftZ[p] = v;
+                shiftZSet[p] = true;
+            }
+            case ROLL -> throw new IllegalArgumentException("axis " + axis.id() + " is a roll channel: set it through RigPoseEvent (no debug override yet)");
             default -> {
                 HINGES.put(joints, p, joint.id(), ch, v);
             }
@@ -136,6 +143,8 @@ public final class RigDebug {
         java.util.Arrays.fill(rotSet, false);
         java.util.Arrays.fill(shift, 0F);
         java.util.Arrays.fill(shiftSet, false);
+        java.util.Arrays.fill(shiftZ, 0F);
+        java.util.Arrays.fill(shiftZSet, false);
         HINGES.clear();
         java.util.Arrays.fill(partSet, false);
         overrides = false;
@@ -254,6 +263,7 @@ public final class RigDebug {
             if (rotSet[i + 1]) part.yRot = rot[i + 1];
             if (rotSet[i + 2]) part.zRot = rot[i + 2];
             if (shiftSet[p]) part.y += shift[p];
+            if (shiftZSet[p]) part.z += shiftZ[p];
         }
         if (partSet[HEAD]) m.hat.copyFrom(m.head);
         if (RigLayers.active()) {

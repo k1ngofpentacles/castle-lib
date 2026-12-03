@@ -1,6 +1,5 @@
 {"mode": "set", "view": "third", "mirror_yaw": true, "body": {"yaw": -32}, "item": {"aim": true},
  "channels": [
-  {"joint": "neck", "axis": "rotation_right", "deg": 32},
   {"joint": "waist", "axis": "flexion", "deg": 7},
   {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 74},
   {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": -30},

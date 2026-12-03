@@ -44,6 +44,36 @@ public final class RigMeshCache {
         moved = new float[this.capacity][];
         normals = new float[this.capacity][];
         params = new float[this.capacity][];
+        levels = new int[this.capacity];
+        far = new boolean[this.capacity];
+    }
+
+    /**
+     * Smooth joints part 5: the mesh level (a {@link RigMeshLevels} constant) each slot's arrays were built for, and the
+     * entity's lean-or-smooth state (the hysteresis). The level is part of the key in effect: a draw at another level
+     * rebuilds the slot once ({@link #level(int, int)} says so), and a fresh slot starts at -1.
+     */
+    private final int[] levels;
+    private final boolean[] far;
+
+    /** Sets slot {@code s} to {@code level}; true when it was built for another (the arrays are stale, rebuild). */
+    public boolean level(int s, int level) {
+        if (levels[s] == level) return false;
+        levels[s] = level;
+        return true;
+    }
+
+    /** True while slot {@code s} has no state yet (fresh or recycled): the next lean-or-smooth choice is by plain range. */
+    public boolean fresh(int s) {
+        return levels[s] == -1;
+    }
+
+    public boolean far(int s) {
+        return far[s];
+    }
+
+    public void far(int s, boolean value) {
+        far[s] = value;
     }
 
     public static int clampCapacity(int capacity) {
@@ -103,6 +133,8 @@ public final class RigMeshCache {
         }
         keys[s] = key;
         used[s] = now;
+        levels[s] = -1;
+        far[s] = false;
         hit = false;
         return s;
     }

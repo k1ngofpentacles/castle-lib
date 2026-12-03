@@ -213,7 +213,10 @@ public final class PaletteSwap {
             for (Map<String, ResourceLocation> file : rt.all().values()) {
                 for (Map.Entry<String, ResourceLocation> role : file.entrySet()) {
                     for (Map.Entry<String, Block> e : expand(role.getValue()).entrySet()) {
-                        idx.placeholders.put(e.getValue(), idx.slot(role.getKey(), e.getKey()));
+                        Slot was = idx.placeholders.put(e.getValue(), idx.slot(role.getKey(), e.getKey()));
+                        if (was != null && !was.role.equals(role.getKey())) {
+                            LOG.warn("palette roles: block {} is a placeholder for both {} and {}; {} wins", e.getValue(), was.role, role.getKey(), role.getKey());
+                        }
                     }
                 }
             }

@@ -534,6 +534,7 @@ public final class RigPose {
         try {
             e.reset(model, entity, partialTick, firstPerson, RigJointsReloader.current());
             NeoForge.EVENT_BUS.post(e);
+            if (!PoseModifiers.isEmpty()) PoseModifiers.run(model, entity, e); // rig P4b: after every source, before the clamp
             return e.touched();
         } catch (RuntimeException ex) {
             LOGGER.warn("[castlelib] rig: a RigPoseEvent listener failed ({})", ex.toString());

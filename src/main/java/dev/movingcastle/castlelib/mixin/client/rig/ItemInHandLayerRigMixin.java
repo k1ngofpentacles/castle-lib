@@ -29,4 +29,14 @@ public abstract class ItemInHandLayerRigMixin {
                                         PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
         RigPose.onArmWithItem(((ItemInHandLayer<?, ?>) (Object) this).getParentModel(), arm, pose);
     }
+
+    /** lq-197 part 2: just before the item is drawn (the hand's frame, inside the layer's push), a cast pose may aim it along the look. */
+    @Inject(method = "renderArmWithItem", require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;"
+                    + "Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Z"
+                    + "Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
+    private void castlelib$castAim(LivingEntity entity, ItemStack stack, ItemDisplayContext context, HumanoidArm arm,
+                                   PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+        dev.movingcastle.castlelib.client.cast.CastItemAim.apply(entity, stack, arm, pose);
+    }
 }

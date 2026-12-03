@@ -1,4 +1,4 @@
-{"mode": "set", "view": "third",
+{"mode": "set", "view": "third", "mirror_yaw": true, "body": {"yaw": -32}, "item": {"aim": true},
  "channels": [
   {"joint": "neck", "axis": "rotation_right", "deg": 32},
   {"joint": "waist", "axis": "flexion", "deg": 7},

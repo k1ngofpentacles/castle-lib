@@ -84,7 +84,7 @@ public final class RigPose {
     // ---- hooks (called from the mixins) ----
 
     /** After {@code setupAnim} in {@code LivingEntityRenderer.render}. */
-    public static void afterSetupAnim(EntityModel<?> model, LivingEntity entity, float partialTick) {
+    public static void afterSetupAnim(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
         RigMeshCache.drawing(entity.getId());
         boolean fire = firing, dbg = RigDebug.isActive();
         if (!fire && !dbg) return;
@@ -97,6 +97,11 @@ public final class RigPose {
         boolean guard = selfCollision && !hm.young;
         if (guard) snapshot(hm, VANILLA);
         boolean posed = fire && post(hm, entity, partialTick, false);
+        if (fire) {
+            // lq-197 part 2: a cast pose's body turn about the feet = vanilla's body rotation (YP in the flipped frame adds to yBodyRot)
+            float yaw = RigPoses.takeBodyYaw();
+            if (yaw != 0F && stack != null) stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+        }
         if (dbg) posed |= RigDebug.onRender(hm, entity, player, slim);
         if (posed && guard) clampSelfCollision(hm, entity, slim);
         if (dbg) RigDebug.afterPose(hm, entity, player, slim);

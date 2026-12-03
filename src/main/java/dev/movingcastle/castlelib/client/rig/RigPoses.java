@@ -192,7 +192,36 @@ public final class RigPoses {
         drop(e.getEntity().getId());
     }
 
+    /** Body yaw (degrees) the sources added in the event just fired; read and zeroed by {@link #takeBodyYaw()}. */
+    private static float bodyYawAcc;
+
+    /** Rig lq-197 part 2: the body turn the last pose event summed (weight x pose yaw, mirrored); zeroes it. Third person only. */
+    public static float takeBodyYaw() {
+        float y = bodyYawAcc;
+        bodyYawAcc = 0F;
+        return y;
+    }
+
+    /**
+     * The strongest weight (0 to 1) of a playing pose with {@code "item": {"aim": true}} on {@code entity} at
+     * {@code partialTick}; 0 when none. One map miss for an entity nobody posed.
+     */
+    public static float aimWeight(LivingEntity entity, float partialTick) {
+        if (PLAYING.isEmpty()) return 0F;
+        Holder h = PLAYING.get(entity.getId());
+        if (h == null) return 0F;
+        double t = entity.tickCount + partialTick;
+        double best = 0;
+        for (int i = 0, n = h.list.size(); i < n; i++) {
+            Playback p = h.list.get(i);
+            if (!p.def.itemAim() || !p.def.view().shows(false) || p.line.expired(t)) continue;
+            best = Math.max(best, p.line.weight(t));
+        }
+        return (float) Math.min(1.0, best);
+    }
+
     private static void onPose(RigPoseEvent e) {
+        bodyYawAcc = 0F;
         sweep();
         LivingEntity entity = e.entity();
         Holder h = PLAYING.get(entity.getId());
@@ -209,6 +238,7 @@ public final class RigPoses {
             double w = p.line.weight(t);
             if (w <= 0 || !p.def.view().shows(e.firstPerson())) continue;
             apply(e, p, w, left);
+            if (!e.firstPerson()) bodyYawAcc += (float) (w * p.def.bodyYaw(left));
         }
         if (l.isEmpty()) drop(entity.getId());
     }
@@ -234,12 +264,13 @@ public final class RigPoses {
         boolean add = p.def.mode() == RigPoseDef.Mode.ADD;
         for (RigPoseDef.Row r : p.def.rows()) {
             try {
+                double deg = p.def.degFor(r, left);
                 String side = RigPoseDef.resolveSide(r.side(), left);
                 if (RigPoseDef.BOTH.equals(side)) {
-                    one(e, r, RigJoints.RIGHT, w, add);
-                    one(e, r, RigJoints.LEFT, w, add);
+                    one(e, r, RigJoints.RIGHT, w, add, deg);
+                    one(e, r, RigJoints.LEFT, w, add, deg);
                 } else {
-                    one(e, r, side, w, add);
+                    one(e, r, side, w, add, deg);
                 }
             } catch (IllegalArgumentException ex) {
                 if (WARNED_ROW.add(p.id + "/" + r)) LOGGER.warn("[castlelib] rig pose {}: row {} failed ({}); skipped", p.id, r, ex.getMessage());
@@ -247,9 +278,9 @@ public final class RigPoses {
         }
     }
 
-    private static void one(RigPoseEvent e, RigPoseDef.Row r, String side, double w, boolean add) {
-        double delta = add ? RigPoseTimeline.blendAdd(w, r.deg())
-                : RigPoseTimeline.setDelta(RigPoseMath.read(e.joints(), e, r.joint(), r.axis(), side), w, r.deg());
+    private static void one(RigPoseEvent e, RigPoseDef.Row r, String side, double w, boolean add, double deg) {
+        double delta = add ? RigPoseTimeline.blendAdd(w, deg)
+                : RigPoseTimeline.setDelta(RigPoseMath.read(e.joints(), e, r.joint(), r.axis(), side), w, deg);
         e.add(r.joint(), r.axis(), side, delta); // the event clamps only what is added
     }
 

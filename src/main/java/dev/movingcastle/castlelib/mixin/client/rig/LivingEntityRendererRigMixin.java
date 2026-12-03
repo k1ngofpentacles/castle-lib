@@ -24,7 +24,7 @@ public abstract class LivingEntityRendererRigMixin {
                     shift = At.Shift.AFTER))
     private void castlelib$rigPose(LivingEntity entity, float yaw, float partialTick, PoseStack pose,
                                    MultiBufferSource buffers, int light, CallbackInfo ci) {
-        RigPose.afterSetupAnim(((LivingEntityRenderer<?, ?>) (Object) this).getModel(), entity, partialTick);
+        RigPose.afterSetupAnim(((LivingEntityRenderer<?, ?>) (Object) this).getModel(), entity, partialTick, pose);
     }
 
     @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",

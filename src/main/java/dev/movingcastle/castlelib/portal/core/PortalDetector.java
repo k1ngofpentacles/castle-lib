@@ -18,6 +18,9 @@ import java.util.List;
 import java.util.UUID;
 
 public final class PortalDetector {
+    /** Forces the upstream block search (tests flip it by reflection; never set in play). */
+    static volatile boolean FORCE_UPSTREAM = false;
+
     private PortalDetector() {}
 
     public static void scan(ServerLevel level) {
@@ -25,7 +28,10 @@ public final class PortalDetector {
         if (container == null) return;
 
         List<ServerSubLevel> subs = container.getAllSubLevels();
-        if (subs.isEmpty()) return;
+        if (subs.isEmpty()) {
+            PortalIndex.forgetShips(level);
+            return;
+        }
 
         PortalScanPlan plan = AeroPortalsApi.scanPlan();
         if (plan.isEmpty()) return;
@@ -33,6 +39,17 @@ public final class PortalDetector {
         long now = level.getServer().getTickCount();
         double maxVolume = AeroPortalsConfig.MAX_SUBLEVEL_AABB_VOLUME.get();
 
+        PortalIndex.LevelIndex index = (PortalIndex.isActive() && !FORCE_UPSTREAM) ? PortalIndex.forLevel(level, plan) : null;
+        if (index != null) PortalIndex.beginScan(index);
+        try {
+            scanShips(level, subs, plan, index, now, maxVolume);
+        } finally {
+            if (index != null) PortalIndex.endScan(index);
+        }
+    }
+
+    private static void scanShips(ServerLevel level, List<ServerSubLevel> subs, PortalScanPlan plan,
+                                  PortalIndex.LevelIndex index, long now, double maxVolume) {
         for (ServerSubLevel sub : subs) {
             if (sub.isRemoved()) continue;
 
@@ -46,7 +63,17 @@ public final class PortalDetector {
                 continue;
             }
 
-            PortalBlockSearch.Hit hit = PortalBlockSearch.find(level, aabb, plan);
+            PortalBlockSearch.Hit hit;
+            if (index != null) {
+                if (PortalIndex.canSkip(index, id, aabb)) {
+                    PortalIndex.touch(index, id);
+                    continue;
+                }
+                hit = PortalIndex.find(level, index, aabb, plan);
+                PortalIndex.remember(index, id, aabb, hit != null);
+            } else {
+                hit = PortalBlockSearch.find(level, aabb, plan);
+            }
             if (hit == null) {
                 PortalCooldown.noteAwayFromPortal(id, aabb.getCenter());
                 continue;

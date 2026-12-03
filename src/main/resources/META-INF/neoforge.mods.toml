@@ -81,6 +81,10 @@ config = "castlelib.rig.mixins.json"
 [[mixins]]
 config = "castlelib.background.mixins.json"
 
+# Portal index (common side, optional config, applied only with Sable): keeps the per-chunk portal block index current.
+[[mixins]]
+config = "castlelib.portal.mixins.json"
+
 # Combat gaps no event covers (common side, optional config): a perfect block keeps the shield up against an axe.
 [[mixins]]
 config = "castlelib.combat.mixins.json"

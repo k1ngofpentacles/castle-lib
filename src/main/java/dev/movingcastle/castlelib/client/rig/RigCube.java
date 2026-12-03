@@ -49,16 +49,25 @@ public final class RigCube extends ModelPart.Cube {
     public RigCube(RigPart owner, RigChain chain, int texU, int texV, float originX, float originY, float originZ,
                    float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
                    float texWidth, float texHeight, Set<Direction> visibleFaces, int cacheCapacity) {
+        this(owner, chain, texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror, texWidth,
+                texHeight, visibleFaces, cacheCapacity, null);
+    }
+
+    /** Smooth joints part 3: {@code zones} (null = today's rings) cut bend zones into the mesh; nothing passes them yet. */
+    public RigCube(RigPart owner, RigChain chain, int texU, int texV, float originX, float originY, float originZ,
+                   float dimX, float dimY, float dimZ, float growX, float growY, float growZ, boolean mirror,
+                   float texWidth, float texHeight, Set<Direction> visibleFaces, int cacheCapacity, RigMesh.Zones zones) {
         super(texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror, texWidth, texHeight,
                 visibleFaces);
         this.owner = owner;
         this.chain = chain;
         int mask = 0;
         for (Direction d : visibleFaces) mask |= 1 << d.ordinal(); // RigMesh face bits are in Direction ordinal order
-        this.mesh = RigMesh.build(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
+        this.mesh = RigMesh.build(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask, zones);
         this.hingeFloats = chain.hingeCount() * 3;
         this.padded = new float[hingeFloats];
-        this.cache = new RigMeshCache(mesh.positions.length, mesh.quadCount() * 3, hingeFloats, cacheCapacity);
+        int normalFloats = mesh.zoned() ? mesh.quadCount() * RigQuadNormals.ZONED_STRIDE : mesh.quadCount() * 3;
+        this.cache = new RigMeshCache(mesh.positions.length, normalFloats, hingeFloats, cacheCapacity);
     }
 
     public RigChain chain() {
@@ -80,14 +89,31 @@ public final class RigCube extends ModelPart.Cube {
         int s = cache.slot(RigMeshCache.drawing());
         float[] moved = cache.moved(s), normals = cache.normals(s), lastParams = cache.params(s);
         if (!cache.hit() || changed(params, lastParams)) {
-            RigMath.deform(mesh.positions, moved, mesh.positionCount(), chain, params, work);
-            RigQuadNormals.compute(moved, mesh.quads, mesh.quadCount(), normals);
+            RigMath.deform(mesh.positions, moved, mesh.positionCount(), chain, params, work, mesh.zones);
+            if (mesh.zoned()) RigQuadNormals.computeZoned(moved, mesh, normals);
+            else RigQuadNormals.compute(moved, mesh.quads, mesh.quadCount(), normals);
             System.arraycopy(params, 0, lastParams, 0, hingeFloats);
         }
         Matrix4f m = pose.pose();
         Vector3f v = scratch;
         int[] quads = mesh.quads;
         float[] uvs = mesh.uvs;
+        if (mesh.zoned()) {
+            int nq = mesh.quadCount(), base = nq * 3;
+            for (int q = 0; q < nq; q++) {
+                if (!RigQuadNormals.drawn(normals, q)) continue; // zero area or turned inside out
+                for (int i = 0; i < 4; i++) {
+                    int p = quads[q * 4 + i] * 3;
+                    int nb = base + q * 12 + i * 3;
+                    pose.transformNormal(normals[nb], normals[nb + 1], normals[nb + 2], v);
+                    float nx = v.x(), ny = v.y(), nz = v.z();
+                    m.transformPosition(moved[p] / 16.0F, moved[p + 1] / 16.0F, moved[p + 2] / 16.0F, v);
+                    buffer.addVertex(v.x(), v.y(), v.z(), color, uvs[q * 8 + i * 2], uvs[q * 8 + i * 2 + 1], packedOverlay,
+                            packedLight, nx, ny, nz);
+                }
+            }
+            return;
+        }
         for (int q = 0, n = mesh.quadCount(); q < n; q++) {
             pose.transformNormal(normals[q * 3], normals[q * 3 + 1], normals[q * 3 + 2], v);
             float nx = v.x(), ny = v.y(), nz = v.z();

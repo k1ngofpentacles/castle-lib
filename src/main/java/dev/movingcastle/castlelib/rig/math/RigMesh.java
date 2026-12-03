@@ -31,11 +31,98 @@ public final class RigMesh {
     /** The face bit each quad belongs to. */
     public final int[] faces;
 
-    private RigMesh(float[] positions, int[] quads, float[] uvs, int[] faces) {
+    /** The zone layout this mesh was built with, or null (today's one ring per hinge). Read by {@link RigMath#deform}. */
+    public final Zones zones;
+    /** Zoned meshes only (else null): per quad the quad of the same face just below / above it along the limb when the
+     *  ring between them lies in a zone (smooth normals, spec 2 step 6), else -1. */
+    public final int[] below, above;
+    /** Zoned meshes only: per quad +1 / -1 = the winding sign of a zone side quad of the straight mesh (the side its
+     *  normal must keep, spec 2 step 7), 0 = not a zone quad. */
+    public final float[] zoneSign;
+
+    private RigMesh(float[] positions, int[] quads, float[] uvs, int[] faces, Zones zones, int[] below, int[] above,
+                    float[] zoneSign) {
         this.positions = positions;
         this.quads = quads;
         this.uvs = uvs;
         this.faces = faces;
+        this.zones = zones;
+        this.below = below;
+        this.above = above;
+        this.zoneSign = zoneSign;
+    }
+
+    /** True when this mesh has bend zones (normals per vertex, quads that can be skipped). */
+    public boolean zoned() {
+        return zones != null;
+    }
+
+    /**
+     * The bend zones of a chain, one optional record per hinge (spec section 2): {@code rootPx} and {@code farPx} the
+     * zone's length each side of the hinge plane, {@code steps} 1..{@link #MAX_STEPS} (m, so m + 1 rings), optional
+     * {@code weights} (m values; the share of ring j is their running sum over their total, default j / m) and the side
+     * swell {@code bulge}. Plain arrays, built once at bake.
+     */
+    public static final class Zones {
+        public static final int MAX_STEPS = 6;
+        final float[] rootPx, farPx, bulge;
+        final int[] steps;
+        final float[][] shares; // per hinge: m + 1 shares, share[0] = 0 and share[m] = 1 exactly
+
+        public Zones(int hingeCount) {
+            rootPx = new float[hingeCount];
+            farPx = new float[hingeCount];
+            bulge = new float[hingeCount];
+            steps = new int[hingeCount];
+            shares = new float[hingeCount][];
+        }
+
+        /** Sets hinge {@code i}'s zone; {@code weights} may be null. Returns this. */
+        public Zones set(int i, float rootPx, float farPx, int steps, float[] weights, float bulge) {
+            if (steps < 1 || steps > MAX_STEPS) throw new IllegalArgumentException("steps " + steps);
+            if (!(rootPx >= 0F && farPx >= 0F && rootPx + farPx > 0F)) throw new IllegalArgumentException("zone_px");
+            float[] sh = new float[steps + 1];
+            if (weights != null && weights.length > 0) {
+                if (weights.length != steps) throw new IllegalArgumentException("weights need " + steps + " values");
+                float tot = 0F;
+                for (float w : weights) {
+                    if (!(w > 0F)) throw new IllegalArgumentException("weights must be positive");
+                    tot += w;
+                }
+                float acc = 0F;
+                for (int j = 0; j < steps; j++) {
+                    acc += weights[j];
+                    sh[j + 1] = acc / tot;
+                }
+            } else {
+                for (int j = 0; j <= steps; j++) sh[j] = (float) j / steps;
+            }
+            sh[steps] = 1F;
+            this.rootPx[i] = rootPx;
+            this.farPx[i] = farPx;
+            this.steps[i] = steps;
+            this.shares[i] = sh;
+            this.bulge[i] = bulge;
+            return this;
+        }
+
+        public int hingeCount() {
+            return steps.length;
+        }
+
+        public boolean has(int i) {
+            return steps[i] > 0;
+        }
+
+        public boolean any() {
+            for (int s : steps) if (s > 0) return true;
+            return false;
+        }
+
+        /** Distance (px) of ring {@code j} past the hinge plane toward the far end (negative on the root side). */
+        public float ringPast(int i, int j) {
+            return -rootPx[i] + j * (rootPx[i] + farPx[i]) / steps[i];
+        }
     }
 
     public int positionCount() {
@@ -52,6 +139,19 @@ public final class RigMesh {
      */
     public static RigMesh build(RigChain chain, float texU, float texV, float growX, float growY, float growZ,
                                 boolean mirror, float texWidth, float texHeight, int faceMask) {
+        return build(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, faceMask, null);
+    }
+
+    /**
+     * As above with bend zones (spec section 2): a hinge with a zone gets {@code steps + 1} rings over the zone instead
+     * of one ring at its plane; rings that land on the same height merge. {@code zones} null (or none set) = today's
+     * layout exactly.
+     */
+    public static RigMesh build(RigChain chain, float texU, float texV, float growX, float growY, float growZ,
+                                boolean mirror, float texWidth, float texHeight, int faceMask, Zones zones) {
+        if (zones != null && !zones.any()) zones = null;
+        if (zones != null && zones.hingeCount() != chain.hingeCount())
+            throw new IllegalArgumentException("zones for " + zones.hingeCount() + " hinges, chain has " + chain.hingeCount());
         float dimX = chain.maxX - chain.minX, dimY = chain.maxY - chain.minY, dimZ = chain.maxZ - chain.minZ;
         float x0 = chain.minX - growX, x1 = chain.maxX + growX;
         if (mirror) {
@@ -61,18 +161,46 @@ public final class RigMesh {
         }
         float z0 = chain.minZ - growZ, z1 = chain.maxZ + growZ;
         int n = chain.hingeCount();
-        int rings = n + 2;
-        float[] ys = new float[rings];
-        float[] vs = new float[rings]; // texture v offset of each ring along the side faces
-        ys[0] = chain.minY - growY;
-        vs[0] = 0F;
-        ys[rings - 1] = chain.maxY + growY;
-        vs[rings - 1] = dimY;
-        for (int i = 0; i < n; i++) {
+        int cap = 2 + n * (zones == null ? 1 : Zones.MAX_STEPS + 1);
+        float[] ys = new float[cap];
+        float[] vs = new float[cap]; // texture v offset of each ring along the side faces
+        boolean[] ringSmooth = new boolean[cap]; // the ring belongs to a zone
+        boolean[] gapBelow = new boolean[cap];   // the strip between this ring and the one below lies inside a zone
+        int rings = 0;
+        ys[rings] = chain.minY - growY;
+        vs[rings++] = 0F;
+        float dir = chain.farIsMaxY ? 1F : -1F;
+        for (int kk = 0; kk < n; kk++) {
+            int i = chain.farIsMaxY ? kk : n - 1 - kk; // increasing y
             float h = chain.hingeY(i);
-            int r = chain.farIsMaxY ? i + 1 : n - i;
-            ys[r] = h;
-            vs[r] = h - chain.minY;
+            if (zones == null || !zones.has(i)) {
+                ys[rings] = h;
+                vs[rings++] = h - chain.minY;
+                continue;
+            }
+            int m = zones.steps[i];
+            for (int jj = 0; jj <= m; jj++) {
+                int zj = chain.farIsMaxY ? jj : m - jj;
+                float y = h + dir * zones.ringPast(i, zj);
+                if (y < chain.minY - 1.0E-4F || y > chain.maxY + 1.0E-4F)
+                    throw new IllegalArgumentException("zone of hinge " + i + " leaves the cube");
+                if (Math.abs(y - ys[rings - 1]) < 1.0E-4F) {
+                    ringSmooth[rings - 1] = true;
+                    continue;
+                }
+                ys[rings] = y;
+                vs[rings] = y - chain.minY;
+                ringSmooth[rings] = true;
+                gapBelow[rings] = jj > 0;
+                rings++;
+            }
+        }
+        if (zones != null && Math.abs(chain.maxY + growY - ys[rings - 1]) < 1.0E-4F) {
+            ringSmooth[rings - 1] = true; // a zone ending on the far cap: that ring is the cap ring
+            vs[rings - 1] = dimY;
+        } else {
+            ys[rings] = chain.maxY + growY;
+            vs[rings++] = dimY;
         }
         float[] cx = {x0, x1, x1, x0};
         float[] cz = {z0, z0, z1, z1};
@@ -105,7 +233,17 @@ public final class RigMesh {
             put(quads, uvs, faces, at, DOWN, 2, 3, 0, 1, 0, 0, k, p, l, q, texWidth, texHeight, mirror);
         if ((faceMask & UP) != 0) // {v2, v3, v6}
             put(quads, uvs, faces, at, UP, 1, 0, 3, 2, last, last, l, q, m, p, texWidth, texHeight, mirror);
+        int[] below = zones == null ? null : new int[count];
+        int[] above = zones == null ? null : new int[count];
+        float[] zoneSign = zones == null ? null : new float[count];
+        if (zones != null) {
+            java.util.Arrays.fill(below, -1);
+            java.util.Arrays.fill(above, -1);
+        }
+        int[] prevOfFace = new int[6];
+        java.util.Arrays.fill(prevOfFace, -1);
         for (int s = 0; s < last; s++) {
+            int firstOfStrip = at[0];
             float va = q + vs[s], vb = q + vs[s + 1];
             if ((faceMask & WEST) != 0) // {v0, v4, v3}
                 put(quads, uvs, faces, at, WEST, 0, 3, 3, 0, s, s + 1, j, va, k, vb, texWidth, texHeight, mirror);
@@ -115,8 +253,53 @@ public final class RigMesh {
                 put(quads, uvs, faces, at, EAST, 2, 1, 1, 2, s, s + 1, l, va, nn, vb, texWidth, texHeight, mirror);
             if ((faceMask & SOUTH) != 0) // {v4, v5, v7}
                 put(quads, uvs, faces, at, SOUTH, 3, 2, 2, 3, s, s + 1, nn, va, o, vb, texWidth, texHeight, mirror);
+            if (zones != null) {
+                for (int qi = firstOfStrip; qi < at[0]; qi++) {
+                    int f = Integer.numberOfTrailingZeros(faces[qi]); // the face bit's index, 2..5 for side faces
+                    int prev = prevOfFace[f];
+                    if (ringSmooth[s] && prev >= 0) {
+                        below[qi] = prev;
+                        above[prev] = qi;
+                    }
+                    prevOfFace[f] = qi;
+                    if (gapBelow[s + 1]) zoneSign[qi] = windingSign(pos, quads, qi, s, s + 1);
+                }
+            }
         }
-        return new RigMesh(pos, quads, uvs, faces);
+        return new RigMesh(pos, quads, uvs, faces, zones, below, above, zoneSign);
+    }
+
+    /**
+     * +1 or -1: the side of the quad's own outward direction (quad centre minus the middle of its two rings) its
+     * diagonal-cross normal (v0 - v2) x (v1 - v3) falls on in this (straight) mesh.
+     */
+    private static float windingSign(float[] pos, int[] quads, int qi, int ra, int rb) {
+        float mx = 0F, my = 0F, mz = 0F;
+        for (int r = ra; r <= rb; r++) {
+            for (int c = 0; c < 4; c++) {
+                mx += pos[(r * 4 + c) * 3];
+                my += pos[(r * 4 + c) * 3 + 1];
+                mz += pos[(r * 4 + c) * 3 + 2];
+            }
+        }
+        mx /= 8F;
+        my /= 8F;
+        mz /= 8F;
+        float cx = 0F, cy = 0F, cz = 0F;
+        for (int i = 0; i < 4; i++) {
+            int p = quads[qi * 4 + i] * 3;
+            cx += pos[p];
+            cy += pos[p + 1];
+            cz += pos[p + 2];
+        }
+        cx = cx / 4F - mx;
+        cy = cy / 4F - my;
+        cz = cz / 4F - mz;
+        int a = quads[qi * 4] * 3, b = quads[qi * 4 + 1] * 3, c = quads[qi * 4 + 2] * 3, d = quads[qi * 4 + 3] * 3;
+        float ax = pos[a] - pos[c], ay = pos[a + 1] - pos[c + 1], az = pos[a + 2] - pos[c + 2];
+        float bx = pos[b] - pos[d], by = pos[b + 1] - pos[d + 1], bz = pos[b + 2] - pos[d + 2];
+        float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+        return nx * cx + ny * cy + nz * cz >= 0F ? 1F : -1F;
     }
 
     /**

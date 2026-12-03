@@ -94,6 +94,10 @@ public final class Dodge {
                 || stunnedBeyondSlack(player)) {
             return false;
         }
+        // lq-266: a crafted NaN or infinite request is refused outright; zero stays the client's buffered panic roll
+        if (!Double.isFinite(dx) || !Double.isFinite(dz)) {
+            return false;
+        }
         Vec3 dir = direction(player, dx, dz);
         int ticks = iframeTicks(player);
         // Already scaled by iframeScale; openExact skips windowScale.

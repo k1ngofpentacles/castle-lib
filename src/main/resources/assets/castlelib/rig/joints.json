@@ -193,9 +193,9 @@
         {"id": "dorsiflexion", "negative": "plantarflexion", "channel": "bend_x", "sign": -1, "min": -50, "max": 30,
          "tag": "USER", "source": "card C6 (2026-12-03): dorsiflexion 30, Luttgens 30 (CDC 12.7 / 13.8 and Mheducation 20 are measured with the foot free; a planted foot under weight reaching 30 to 40 is a recollection, on the cite-check backlog); plantarflexion CDC M 54.6 / F 62.1, Mheducation 40, Luttgens 20, design takes 50",
          "sign_basis": "CODE: a leg leaning forward (shin xRot + hip and knee) is undone by a foot turned the other way: the ankle at minus the lean levels the sole (spec check 8); the foot's toes drop with positive bend_x, as the knee's shin goes back"},
-        {"id": "inversion", "negative": "eversion", "channel": "bend_z", "sign": 1, "min": -20, "max": 30,
+        {"id": "inversion", "negative": "eversion", "channel": "bend_z", "sign": -1, "min": -20, "max": 30,
          "tag": "SOURCE", "source": "Mheducation foot inversion 0-30, eversion 0-20",
-         "sign_basis": "GUESS: positive bend_z turns the sole inward on the right leg (zones.py ANKLE); waits for a harness shot"}
+         "sign_basis": "CODE: harness shot rig_p8c_ankle_inv_20_d10 (2026-12-03, castlelib 0.8.6): with sign 1, inversion +20 lifted the right foot outer edge (eversion); so positive bend_z turns the sole OUTWARD on the right leg and inversion takes sign -1"}
       ]
     }
   },

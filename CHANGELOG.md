@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.9.7 (2026-12-03, structure palette processor; not installed live)
+
+- Structure palettes (lq-195, feature `structure_palettes`, opt-in): processor `castlelib:palette`
+  (`{"palettes": [{"palette", "weight"}], "cell": 4}`) swaps placeholder blocks for a faction palette's blocks, the
+  same palette over each cell of the structure, picked deterministically. Palettes live in the patchable table
+  `castlelib/palettes` (roles to block families, explicit `blocks` overrides); roles in `castlelib/palette_roles`
+  (default hull, frame, metal, accent). Code entry `PaletteSwap.swap`. Costs nothing unless a structure uses it.
+
 ## 0.7.9.6 (2026-12-03, shared cast layer step 1: the Cooling hold; listener guard; patchable data tables; not installed)
 
 - Cast layer (lq-197): a player channelling a Thaumaturge wand spell now poses. Wind-up, hold and let-go poses

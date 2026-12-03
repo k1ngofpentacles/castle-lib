@@ -7,7 +7,8 @@ import net.minecraft.util.StringRepresentable;
 public enum Feature implements StringRepresentable {
     COMBAT_WINDOWS("combat_windows"),
     ELECTRUM("electrum"),
-    SILVER_ORES("silver_ores");
+    SILVER_ORES("silver_ores"),
+    STRUCTURE_PALETTES("structure_palettes");
 
     public static final Codec<Feature> CODEC = StringRepresentable.fromEnum(Feature::values);
 

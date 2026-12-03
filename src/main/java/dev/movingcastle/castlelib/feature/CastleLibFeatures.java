@@ -82,12 +82,18 @@ public final class CastleLibFeatures {
                 NeoForge.EVENT_BUS.register(CombatWindows.class);
                 NeoForge.EVENT_BUS.register(PerfectBlock.class);
             }
+            if (SET.enabled(Feature.STRUCTURE_PALETTES)) {
+                dev.movingcastle.castlelib.structure.PaletteSwap.registerTables();
+            }
         }
         if (SET.enabled(Feature.ELECTRUM)) {
             ElectrumContent.register(event);
         }
         if (SET.enabled(Feature.SILVER_ORES)) {
             SilverOreContent.register(event);
+        }
+        if (SET.enabled(Feature.STRUCTURE_PALETTES)) {
+            dev.movingcastle.castlelib.structure.PaletteSwap.register(event);
         }
     }
 }

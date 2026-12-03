@@ -23,5 +23,6 @@
   "item.castlelib.fortified_wine_bottle": "Bottle of Fortified Wine",
   "item.castlelib.fortified_wine_bucket": "Bucket of Fortified Wine",
   "block.castlelib.fortified_wine": "Fortified Wine",
-  "fluid_type.castlelib.fortified_wine": "Fortified Wine"
+  "fluid_type.castlelib.fortified_wine": "Fortified Wine",
+  "castlelib.configuration.rig_seats": "Seated limb roots (rig_seats)"
 }

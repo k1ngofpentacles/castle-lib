@@ -87,7 +87,11 @@ public final class RigPose {
     public static void afterSetupAnim(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
         RigMeshCache.drawing(entity.getId());
         boolean fire = firing, dbg = RigDebug.isActive();
-        if (!fire && !dbg) return;
+        if (!fire && !dbg) {
+            // smooth joints part 6: the seats are on for every player in every animation, ahead of the firing gate
+            if (model instanceof HumanoidModel<?> plain && RigLayers.active()) RigSeats.apply(plain, entity, false, false);
+            return;
+        }
         if (!(model instanceof HumanoidModel<?> hm)) {
             if (fire) postBone(model, entity, partialTick); // bone chain part 3: skeleton layers
             return;
@@ -116,6 +120,7 @@ public final class RigPose {
             followWaist(hm);
             finish(hm, player);
         }
+        if (RigLayers.active()) RigSeats.apply(hm, entity, posed, saved > 0 && SAVED_MODEL[saved - 1] == hm);
     }
 
     // ---- rig lq-49: self-collision clamp ----

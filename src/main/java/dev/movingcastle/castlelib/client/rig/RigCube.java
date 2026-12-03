@@ -41,6 +41,8 @@ public final class RigCube extends ModelPart.Cube {
     private final RigChain chain;
     private final int hingeFloats;
     private final float[] padded;
+    /** The hinge values and the seat floats after them, as the cache compares them (part 6). */
+    private final float[] withSeat;
     private final int cacheCapacity;
     private final float[] work = new float[RigMath.WORK_SIZE];
     private final Vector3f scratch = new Vector3f();
@@ -113,12 +115,13 @@ public final class RigCube extends ModelPart.Cube {
         this.cacheCapacity = cacheCapacity;
         this.hingeFloats = chain.hingeCount() * 3;
         this.padded = new float[hingeFloats];
+        this.withSeat = new float[hingeFloats + 3];
         if (zonePart != null) {
             buildLevels(RigJointsReloader.current());
         } else {
             this.levels = RigMeshLevels.explicit(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask, zones);
             this.builtFrom = null;
-            this.cache = new RigMeshCache(levels.maxPositionFloats(), levels.maxNormalFloats(), hingeFloats, cacheCapacity);
+            this.cache = new RigMeshCache(levels.maxPositionFloats(), levels.maxNormalFloats(), hingeFloats + 3, cacheCapacity);
         }
     }
 
@@ -133,7 +136,7 @@ public final class RigCube extends ModelPart.Cube {
         }
         this.levels = built;
         this.builtFrom = joints;
-        this.cache = new RigMeshCache(built.maxPositionFloats(), built.maxNormalFloats(), hingeFloats, cacheCapacity);
+        this.cache = new RigMeshCache(built.maxPositionFloats(), built.maxNormalFloats(), hingeFloats + 3, cacheCapacity);
     }
 
     public RigChain chain() {
@@ -153,7 +156,15 @@ public final class RigCube extends ModelPart.Cube {
             java.util.Arrays.fill(padded, params.length, hingeFloats, 0F);
             params = padded;
         }
-        if (params == null ||RigMath.isStraight(chain, params)) {
+        boolean bent = params != null && !RigMath.isStraight(chain, params);
+        int key = RigMeshCache.drawing();
+        // part 6: the seat's three floats (hinge array slot 5); never in the own view or with no entity (no body to sit on)
+        boolean seat = false;
+        if (key >= 0 && params != null && levels.seatCapable() && params.length >= RigSeatMath.FLOAT_AT + 3) {
+            seat = params[RigSeatMath.FLOAT_AT] != 0F || params[RigSeatMath.FLOAT_AT + 1] != 0F
+                    || params[RigSeatMath.FLOAT_AT + 2] != 0F;
+        }
+        if (!bent && !seat) {
             super.compile(pose, buffer, packedLight, packedOverlay, color);
             return;
         }
@@ -163,14 +174,24 @@ public final class RigCube extends ModelPart.Cube {
             RigJoints joints = RigJointsReloader.current();
             if (joints != builtFrom) buildLevels(joints); // F3+T changed the table
             lod = joints.zoneLod();
+            if (seat && !levels.seatCapable()) { // the reloaded table has no seat for this part
+                seat = false;
+                if (!bent) {
+                    super.compile(pose, buffer, packedLight, packedOverlay, color);
+                    return;
+                }
+            }
         }
+        // the cache compares the hinge values and the seat's three floats after them
+        System.arraycopy(params, 0, withSeat, 0, hingeFloats);
+        if (seat) System.arraycopy(params, RigSeatMath.FLOAT_AT, withSeat, hingeFloats, 3);
+        else java.util.Arrays.fill(withSeat, hingeFloats, hingeFloats + 3, 0F);
         Matrix4f m = pose.pose();
-        int key = RigMeshCache.drawing();
         // the own view (first-person pass: the complement of the id) and anything with no entity is always near
         boolean near = key == RigMeshCache.NO_ENTITY || key < 0;
         float dist = 0F;
         if (!near && lod != null && lod != ALWAYS_SMOOTH) dist = (float) Math.sqrt(m.m30() * m.m30() + m.m31() * m.m31() + m.m32() * m.m32());
-        int level = levels.prepare(cache, key, near, dist, lod, chain, params, hingeFloats, work);
+        int level = levels.prepare(cache, key, near, dist, lod, chain, withSeat, hingeFloats + 3, work, bent, seat ? hingeFloats : -1);
         int s = levels.slot();
         RigMesh mesh = levels.mesh(level);
         float[] moved = cache.moved(s), normals = cache.normals(s);

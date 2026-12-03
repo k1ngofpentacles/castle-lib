@@ -27,6 +27,18 @@ public final class RigMeshLevels {
     /** The zones the smooth mesh was cut with (null = none for this part). */
     public final RigMesh.Zones zones;
 
+    /** The seat's {rootPx, farPx, twistFromPx, twistToPx} (part 6), or null when the part has no seat in the table. */
+    private float[] seatGeom;
+
+    /** True when this cube draws a seated root (a seat in the table; the seat mesh is then distinct from the lean one). */
+    public boolean seatCapable() {
+        return seatGeom != null;
+    }
+
+    public float[] seatGeom() {
+        return seatGeom;
+    }
+
     private RigMeshLevels(RigMesh seat, RigMesh smooth, RigMesh lean, RigMesh.Zones zones) {
         this.seat = seat;
         this.smooth = smooth;
@@ -76,7 +88,11 @@ public final class RigMeshLevels {
                 seatRings, false);
         RigMesh seat = RigMesh.build(chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, faceMask, null,
                 seatRings, true);
-        return new RigMeshLevels(seat, smooth, lean, zones);
+        RigMeshLevels out = new RigMeshLevels(seat, smooth, lean, zones);
+        String seatId = seatOf(RigChains.basePart(joints, part));
+        RigJoints.Seat sc = seatId == null ? null : joints.seats().get(seatId);
+        if (sc != null && seatRings != null) out.seatGeom = new float[] {sc.rootPx(), sc.farPx(), sc.twistFromPx(), sc.twistToPx()};
+        return out;
     }
 
     // ------------------------------------------------------------------------------------------------ the choice
@@ -107,6 +123,7 @@ public final class RigMeshLevels {
     // ------------------------------------------------------------------------------------------------ one bent draw
 
     private int slot;
+    private static final float[] SEAT_TMP = new float[4];
 
     /** The cache slot {@link #prepare} used. */
     public int slot() {
@@ -121,6 +138,20 @@ public final class RigMeshLevels {
      */
     public int prepare(RigMeshCache cache, int key, boolean nearAlways, float distBlocks, RigJoints.ZoneLod lod, RigChain chain,
                        float[] params, int hingeFloats, float[] work) {
+        return prepare(cache, key, nearAlways, distBlocks, lod, chain, params, hingeFloats, work, true, -1);
+    }
+
+    /**
+     * {@link #prepare} with the seat (part 6): {@code bent} = some hinge of the chain is bent (else the straight limb);
+     * {@code seatAt} = index in {@code params} of the three seat floats (swing x, swing z, twist; radians; they are part
+     * of the {@code hingeFloats} the cache compares), or -1. A straight limb with seat values draws the seat mesh; a bent
+     * one the smooth mesh (the lean one beyond range, which has no seat rings: the seat is then left out); the seat is
+     * applied after the hinge deform ({@link RigSeatMath#apply}). Returns the level.
+     */
+    public int prepare(RigMeshCache cache, int key, boolean nearAlways, float distBlocks, RigJoints.ZoneLod lod, RigChain chain,
+                       float[] params, int hingeFloats, float[] work, boolean bent, int seatAt) {
+        boolean seatOn = seatAt >= 0 && seatGeom != null
+                && (params[seatAt] != 0F || params[seatAt + 1] != 0F || params[seatAt + 2] != 0F);
         int s = cache.slot(key);
         slot = s;
         boolean far;
@@ -134,8 +165,10 @@ public final class RigMeshLevels {
             far = far(distBlocks, lod.smoothWithinBlocks(), lod.hysteresisBlocks(), cache.far(s));
         }
         cache.far(s, far);
-        int level = pick(true, false, far);
-        if (smooth == lean) level = LEAN; // no zones for this part: one mesh, nothing to switch
+        int level = pick(bent, seatOn, far);
+        if (level == VANILLA) throw new IllegalStateException("prepare of a straight limb with no seat");
+        if (bent && smooth == lean) level = LEAN; // no zones for this part: one mesh, nothing to switch
+        if (level == LEAN) seatOn = false;
         boolean stale = cache.level(s, level);
         float[] lastParams = cache.params(s);
         if (!cache.hit() || stale || changed(params, lastParams, hingeFloats)) {
@@ -143,6 +176,18 @@ public final class RigMeshLevels {
             float[] moved = cache.moved(s), normals = cache.normals(s);
             dev.movingcastle.castlelib.rig.math.RigMath.deform(mesh.positions, moved, mesh.positionCount(), chain, params, work,
                     mesh.zones);
+            if (seatOn) {
+                float[] g = seatGeom;
+                if (Float.isNaN(g[2]) || Float.isNaN(g[3])) {
+                    g = SEAT_TMP;
+                    g[0] = seatGeom[0];
+                    g[1] = seatGeom[1];
+                    g[2] = -seatGeom[0];
+                    g[3] = seatGeom[1];
+                }
+                RigSeatMath.apply(moved, mesh.positions, mesh.positionCount(), g, params[seatAt], params[seatAt + 1],
+                        params[seatAt + 2]);
+            }
             if (mesh.zoned()) RigQuadNormals.computeZoned(moved, mesh, normals);
             else RigQuadNormals.compute(moved, mesh.quads, mesh.quadCount(), normals);
             System.arraycopy(params, 0, lastParams, 0, hingeFloats);

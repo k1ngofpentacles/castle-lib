@@ -340,10 +340,29 @@ public final class RigLayers {
             return null;
         }
         if (chain == null) return null;
-        return cubeWith(part, chain, def, texW, texH, RigMeshCache.CAPACITY);
+        RigCube cube = cubeWith(part, chain, def, texW, texH, RigMeshCache.CAPACITY, name);
+        growForSeat(part, name);
+        return cube;
+    }
+
+    /**
+     * Smooth joints part 6: a limb's hinge array is grown to the seat's slot at bake (the humanoid arrays keep 2 hinges
+     * otherwise), so {@code copyHinges} never cuts the seat floats off when it copies into a part whose array is shorter.
+     */
+    private static void growForSeat(ModelPart part, String name) {
+        String base = RigChains.basePart(joints(), name);
+        if (!base.endsWith("_arm") && !base.endsWith("_leg")) return;
+        RigPart rp = (RigPart) (Object) part;
+        rp.castlelib$setHinge(RigSeatMath.HINGE, 1F, 0F, 0F);
+        rp.castlelib$setHinge(RigSeatMath.HINGE, 0F, 0F, 0F);
     }
 
     private static RigCube cubeWith(ModelPart part, RigChain chain, CubeDefinition def, int texW, int texH, int capacity) {
+        return cubeWith(part, chain, def, texW, texH, capacity, null);
+    }
+
+    private static RigCube cubeWith(ModelPart part, RigChain chain, CubeDefinition def, int texW, int texH, int capacity,
+                                    String zonePart) {
         CubeDefinitionAccessor c = (CubeDefinitionAccessor) (Object) def;
         Vector3f o = c.castlelib$origin(), d = c.castlelib$dimensions();
         CubeDeformationAccessor g = (CubeDeformationAccessor) c.castlelib$grow();
@@ -351,7 +370,7 @@ public final class RigLayers {
         return new RigCube((RigPart) (Object) part, chain, (int) c.castlelib$texCoord().u(), (int) c.castlelib$texCoord().v(),
                 o.x(), o.y(), o.z(), d.x(), d.y(), d.z(), g.castlelib$growX(), g.castlelib$growY(), g.castlelib$growZ(),
                 c.castlelib$mirror(), (float) texW * c.castlelib$texScale().u(), (float) texH * c.castlelib$texScale().v(),
-                c.castlelib$visibleFaces(), capacity);
+                c.castlelib$visibleFaces(), capacity, zonePart);
     }
 
     /** HEAD of HumanoidModel.setupAnim: zero the chained base parts' hinges, so a pose sets them each frame. */

@@ -21,6 +21,8 @@ public final class KeysConfig {
     public static final ModConfigSpec.IntValue DEAD_ZONE_PX;
     public static final ModConfigSpec.IntValue CLAMP_PX;
     public static final ModConfigSpec.DoubleValue HYSTERESIS_DEG;
+    /** Smooth joints part 6: {@code rig.rig_seats}, one of always (default) / posed / off. */
+    public static final ModConfigSpec.ConfigValue<String> RIG_SEATS;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -46,6 +48,10 @@ public final class KeysConfig {
                 .defineInRange("clampPx", 48, 1, 400);
         HYSTERESIS_DEG = b.comment("A change to a neighbouring slot needs the direction past the shared edge by this many degrees.")
                 .defineInRange("hysteresisDeg", 4.0, 0.0, 45.0);
+        b.pop();
+        b.push("rig");
+        RIG_SEATS = b.comment("Seated limb roots (shoulder and hip) on every player you can see: always (default), posed (only on a limb a Castle Lib pose moves), off (vanilla limbs; a switch for a clash with another mod).")
+                .define("rig_seats", "always", o -> o instanceof String s && (s.equals("always") || s.equals("posed") || s.equals("off")));
         b.pop();
         SPEC = b.build();
     }

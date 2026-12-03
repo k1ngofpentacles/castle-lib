@@ -8,8 +8,8 @@ package dev.movingcastle.castlelib.client.rig;
  * {@link #lastQuads()} and {@link #lastNanos()} beside its existing frame line.
  */
 public final class RigMeshCounters {
-    private static long rebuilds, quads, nanos;
-    private static long lastRebuilds, lastQuads, lastNanos;
+    private static long rebuilds, quads, nanos, splits;
+    private static long lastRebuilds, lastQuads, lastNanos, lastSplits;
 
     private RigMeshCounters() {
     }
@@ -17,6 +17,19 @@ public final class RigMeshCounters {
     /** One mesh rebuild (deform and normals) happened. */
     public static void rebuild() {
         rebuilds++;
+    }
+
+    /** One seat swing-twist split was made (part 6). */
+    public static void split() {
+        splits++;
+    }
+
+    public static long lastSplits() {
+        return lastSplits;
+    }
+
+    public static long splits() {
+        return splits;
     }
 
     /** {@code n} rig quads were written to the buffer. */
@@ -34,6 +47,8 @@ public final class RigMeshCounters {
         lastRebuilds = rebuilds;
         lastQuads = quads;
         lastNanos = nanos;
+        lastSplits = splits;
+        splits = 0;
         rebuilds = 0;
         quads = 0;
         nanos = 0;
@@ -41,8 +56,8 @@ public final class RigMeshCounters {
 
     /** Zeroes everything (tests). */
     public static void clear() {
-        rebuilds = quads = nanos = 0;
-        lastRebuilds = lastQuads = lastNanos = 0;
+        rebuilds = quads = nanos = splits = 0;
+        lastRebuilds = lastQuads = lastNanos = lastSplits = 0;
     }
 
     public static long rebuilds() {

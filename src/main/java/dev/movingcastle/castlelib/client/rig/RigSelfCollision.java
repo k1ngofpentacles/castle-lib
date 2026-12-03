@@ -1,14 +1,13 @@
 package dev.movingcastle.castlelib.client.rig;
 
 import dev.movingcastle.castlelib.rig.math.RigChain;
-import dev.movingcastle.castlelib.rig.math.RigMath;
 import dev.movingcastle.castlelib.rig.math.RigObb;
 import dev.movingcastle.castlelib.rig.math.RigObbFit;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 /**
- * Rig lq-49: the held item and the forearms never pass through the head, the upper body or the other arm (user, q-71).
+ * Rig lq-49: a held item never passes through the holder's own head (user, q-71; narrowed to that one case in part 9).
  * Pure (JOML and the pure rig classes only); one instance holds scratch, so one thread per instance (the render thread).
  *
  * <p>Clamp by blend-back (design rule R3: only what Castle Lib adds is changed): the four parts' states after
@@ -19,14 +18,12 @@ import org.joml.Quaternionf;
  * A pair that already overlaps in the vanilla pose (an arm hanging against an armoured body) may get deeper by at most
  * {@link #CONTACT_SLACK} before it counts (fix tight boxes: with none, a hair of extra depth from any pose returned 0).
  *
- * <p>Tested pairs, per arm A (other arm O): A's forearm and hand segments against the head and the upper body (the upper
- * arm meets the body at the shoulder and is not tested); A's held item against the head, the upper body and every
- * segment of O. The item is up to {@link RigObbFit#MAX_SEGMENTS} boxes (fix tight boxes) and every one is tested.
- * Everything in the model root frame, px (y down).
- *
- * <p>Growth (fix 2): every volume is grown by its armour and {@link #MARGIN}, except A's own forearm and hand against the
- * body, which are bare (vanilla draws the chestplate sleeve flush against the chest piece, so grown against grown
- * overlapped at the side seam whenever the hand rose), and the head against an item, grown by {@link #FACE_MARGIN}.
+ * <p>Tested pairs (part 9, user 2026-12-03: "the anti clipping guard might be true strict a rule for just that one
+ * context"): ONLY each arm's held item against the holder's own head, grown by its armour and {@link #FACE_MARGIN}. The
+ * item is up to {@link RigObbFit#MAX_SEGMENTS} boxes (fix tight boxes) and every one is tested. Limb against limb, limb
+ * against body or head, and the item against the body or the other arm are no longer tested (before part 9 the forearms
+ * against the head and body, and the item against the body and the other arm, were: they held a side elbow bend at
+ * 12-31 % and a forward raise at 80 deg bare, 55 deg in a chestplate). Everything in the model root frame, px (y down).
  *
  * <p>State layout ({@link #STATE} floats): per part ({@link #HEAD}, {@link #BODY}, {@link #RIGHT}, {@link #LEFT}),
  * {@link #PART} floats: x, y, z, xRot, yRot, zRot, then two hinges of (bendX, bendZ, twist) (radians, as RigPart).
@@ -37,12 +34,10 @@ public final class RigSelfCollision {
     public static final int STATE = 4 * PART;
     /** Binary search steps (brief lq-49). */
     public static final int STEPS = 6;
-    /** Margin added to every body volume (px); for an item against the head {@link #FACE_MARGIN} instead. */
+    /** Before part 9: the margin added to every body volume (px). Kept for callers; the guard now uses {@link #FACE_MARGIN}. */
     public static final float MARGIN = 0.25F;
     /** Fix 2 (lane call): the head's margin against a held item (px), so a blade or mace head never sits at the face. */
     public static final float FACE_MARGIN = 1.0F;
-    /** A chainless arm is split where the elbow would be: 5 of 12 (card R2a). */
-    private static final float ELBOW_FRACTION = 5F / 12F;
     /** Depth tolerance for a pair clear in the vanilla pose (px): any overlap past it counts. */
     private static final float EPS = 1.0E-3F;
     /** Extra depth a pair already overlapping in the vanilla pose may gain before it counts (px; fix tight boxes). */
@@ -88,21 +83,15 @@ public final class RigSelfCollision {
     private final float[] part = new float[6];
     private final float[] hinge = new float[6];
     private final float[] m16 = new float[16];
-    private final float[] work = new float[RigMath.WORK_SIZE];
-    private final Matrix4f mat = new Matrix4f(), seg = new Matrix4f(), hand = new Matrix4f();
+    private final Matrix4f mat = new Matrix4f(), hand = new Matrix4f();
     private final Quaternionf q = new Quaternionf();
     private final RigWaistFollow follow = new RigWaistFollow();
     private final RigHandFrame handFrame = new RigHandFrame();
-    private final float[] head = new float[RigObb.SIZE], faceHead = new float[RigObb.SIZE], body = new float[RigObb.SIZE];
-    private final float[][] rightSeg = new float[3][RigObb.SIZE], leftSeg = new float[3][RigObb.SIZE];
-    /** The arms' segments bare (no armour, no margin): own forearm and hand against the body (fix 2). */
-    private final float[][] rightBare = new float[3][RigObb.SIZE], leftBare = new float[3][RigObb.SIZE];
-    private int rightSegs, leftSegs;
+    private final float[] faceHead = new float[RigObb.SIZE];
     private final float[] item = new float[RigObb.SIZE];
     private final float[] base = new float[MAX_PAIRS], depth = new float[MAX_PAIRS];
     private final int[] pairs = new int[MAX_PAIRS];
     private int limit = -1;
-    private boolean hasHead;
 
     // ---- cache: entity id -> (hash, s), 16 keys, LRU by a use counter ----
     private final int[] ids = new int[CACHE];
@@ -300,7 +289,7 @@ public final class RigSelfCollision {
         System.arraycopy(arr, 0, state, 0, STATE);
         depthsOfState(sh, depth);
         for (int i = 0; i < n; i++) {
-            if (armOf(pairs[i] >> 4 & 15) == arm && depth[i] > allowed(base[i])) return true;
+            if (armOf(pairs[i] >> 4 & 15) == arm && depth[i] > allowedAt(i)) return true;
         }
         return false;
     }
@@ -308,7 +297,7 @@ public final class RigSelfCollision {
     private boolean anyOver(Shape sh, float[] arr, int n) {
         System.arraycopy(arr, 0, state, 0, STATE);
         depthsOfState(sh, depth);
-        for (int i = 0; i < n; i++) if (depth[i] > allowed(base[i])) return true;
+        for (int i = 0; i < n; i++) if (depth[i] > allowedAt(i)) return true;
         return false;
     }
 
@@ -333,7 +322,7 @@ public final class RigSelfCollision {
         limit = pairs[first];
         armHit[0] = armHit[1] = false;
         for (int i = 0; i < n; i++) {
-            if (depth[i] > allowed(base[i])) armHit[armOf(pairs[i] >> 4 & 15)] = true;
+            if (depth[i] > allowedAt(i)) armHit[armOf(pairs[i] >> 4 & 15)] = true;
         }
         boolean fallback = false;
         for (int a = 0; a < 2 && !fallback; a++) {
@@ -376,7 +365,7 @@ public final class RigSelfCollision {
     public float[] debugLimitDepth(Shape sh, float[] drawn) {
         System.arraycopy(drawn, 0, state, 0, STATE);
         int n = depthsOfState(sh, depth);
-        for (int i = 0; i < n; i++) if (pairs[i] == limit) return new float[]{depth[i], allowed(base[i]), base[i]};
+        for (int i = 0; i < n; i++) if (pairs[i] == limit) return new float[]{depth[i], allowedAt(i), base[i]};
         return new float[]{Float.NaN, Float.NaN, Float.NaN};
     }
 
@@ -386,9 +375,9 @@ public final class RigSelfCollision {
         int n = depthsOfState(sh, depth);
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < n; i++) {
-            if (depth[i] > allowed(base[i])) {
+            if (depth[i] > allowedAt(i)) {
                 b.append(NAMES[pairs[i] >> 4 & 15]).append('/').append(NAMES[pairs[i] & 15]).append(" d=").append(depth[i])
-                        .append(" a=").append(allowed(base[i])).append(" b=").append(base[i]).append("; ");
+                        .append(" a=").append(allowedAt(i)).append(" b=").append(base[i]).append("; ");
             }
         }
         return b.toString();
@@ -506,7 +495,7 @@ public final class RigSelfCollision {
     private int over(Shape shape, float[] vanilla, float[] posed, float s, int n) {
         depths(shape, vanilla, posed, s, depth);
         for (int i = 0; i < n; i++) {
-            if (depth[i] > allowed(base[i])) return i;
+            if (depth[i] > allowedAt(i)) return i;
         }
         return -1;
     }
@@ -517,6 +506,10 @@ public final class RigSelfCollision {
      */
     public static float allowed(float vanillaDepth) {
         return vanillaDepth > -EPS ? Math.max(vanillaDepth, 0F) + CONTACT_SLACK : EPS;
+    }
+
+    private float allowedAt(int i) {
+        return allowed(base[i]);
     }
 
     /** Fills {@code out} with the depth of every tested pair at blend s; returns the pair count (same order each call). */
@@ -536,53 +529,28 @@ public final class RigSelfCollision {
             followPart(RIGHT);
             followPart(LEFT);
         }
-        hasHead = sh.headBox != null;
-        if (hasHead) {
-            float[] h = sh.headBox;
-            RigObb.box(h[0], h[1], h[2], h[3], h[4], h[5], sh.headGrow + MARGIN, head);
-            RigObb.box(h[0], h[1], h[2], h[3], h[4], h[5], sh.headGrow + FACE_MARGIN, faceHead);
-            partMatrix(HEAD, 0F);
-            mat.get(m16);
-            RigObb.transform(m16, head, head);
-            RigObb.transform(m16, faceHead, faceHead);
-        }
-        if (sh.hasBody) bodyUpper(sh);
-        rightSegs = sh.hasRight ? segments(sh, RIGHT, sh.rightBox, sh.rightChain, sh.armGrow + MARGIN, rightSeg) : 0;
-        leftSegs = sh.hasLeft ? segments(sh, LEFT, sh.leftBox, sh.leftChain, sh.armGrow + MARGIN, leftSeg) : 0;
-        if (sh.hasBody) {
-            if (sh.hasRight) segments(sh, RIGHT, sh.rightBox, sh.rightChain, 0F, rightBare);
-            if (sh.hasLeft) segments(sh, LEFT, sh.leftBox, sh.leftChain, 0F, leftBare);
-        }
+        // part 9 (user, 2026-12-03): the guard's one case is a held item through the holder's own head
+        if (sh.headBox == null) return 0;
+        float[] h = sh.headBox;
+        RigObb.box(h[0], h[1], h[2], h[3], h[4], h[5], sh.headGrow + FACE_MARGIN, faceHead);
+        partMatrix(HEAD, 0F);
+        mat.get(m16);
+        RigObb.transform(m16, faceHead, faceHead);
         int n = 0;
-        n = armPairs(sh, RIGHT, out, n);
-        n = armPairs(sh, LEFT, out, n);
+        if (sh.hasRight) n = itemPairs(sh, RIGHT, out, n);
+        if (sh.hasLeft) n = itemPairs(sh, LEFT, out, n);
         return n;
     }
 
-    private int armPairs(Shape sh, int arm, float[] out, int n) {
+    private int itemPairs(Shape sh, int arm, float[] out, int n) {
         boolean right = arm == RIGHT;
-        float[][] own = right ? rightSeg : leftSeg, other = right ? leftSeg : rightSeg;
-        float[][] bare = right ? rightBare : leftBare;
-        int ownN = right ? rightSegs : leftSegs, otherN = right ? leftSegs : rightSegs;
-        int ownName = N_ARM + (right ? 0 : 3), otherName = N_ARM + (right ? 3 : 0);
-        for (int k = 1; k < ownN; k++) {
-            int a = (ownName + Math.min(k, 2)) << 4;
-            if (hasHead) n = put(out, n, RigObb.depth(own[k], head), a | N_HEAD);
-            // fix 2: the arm's own segment bare against the grown body (the armour seam)
-            if (sh.hasBody) n = put(out, n, RigObb.depth(bare[k], body), a | N_BODY);
-        }
         float[] it = right ? sh.rightItem : sh.leftItem;
-        if (it != null && ownN > 0) {
-            int a = (N_ITEM + (right ? 0 : 1)) << 4;
-            int boxes = Math.min(it.length / RigObb.SIZE, RigObbFit.MAX_SEGMENTS);
-            for (int b = 0; b < boxes; b++) {
-                itemBox(sh, arm, it, b * RigObb.SIZE);
-                if (hasHead) n = put(out, n, RigObb.depth(item, faceHead), a | N_HEAD);
-                if (sh.hasBody) n = put(out, n, RigObb.depth(item, body), a | N_BODY);
-                for (int k = 0; k < otherN; k++) {
-                    n = put(out, n, RigObb.depth(item, other[k]), a | (otherName + Math.min(k, 2)));
-                }
-            }
+        if (it == null) return n;
+        int a = (N_ITEM + (right ? 0 : 1)) << 4;
+        int boxes = Math.min(it.length / RigObb.SIZE, RigObbFit.MAX_SEGMENTS);
+        for (int k = 0; k < boxes; k++) {
+            itemBox(sh, arm, it, k * RigObb.SIZE);
+            n = put(out, n, RigObb.depth(item, faceHead), a | N_HEAD);
         }
         return n;
     }
@@ -610,48 +578,6 @@ public final class RigSelfCollision {
         int o = p * PART;
         mat.translation(state[o] + shiftX, state[o + 1], state[o + 2])
                 .rotate(q.rotationZYX(state[o + 5], state[o + 4], state[o + 3]));
-    }
-
-    private void bodyUpper(Shape sh) {
-        float[] bx = sh.bodyBox;
-        RigChain c = sh.bodyChain;
-        float cut = c != null ? c.hingeY(0) : (bx[1] + bx[4]) * 0.5F;
-        // the upper half: y from the top of the box to the waist (y grows downward)
-        RigObb.box(bx[0], bx[1], bx[2], bx[3], cut, bx[5], sh.bodyGrow + MARGIN, body);
-        partMatrix(BODY, 0F);
-        if (c != null) {
-            RigMath.farFrame(c, 1, hingesOf(BODY * PART), m16, work);
-            mat.mul(seg.set(m16));
-        }
-        mat.get(m16);
-        RigObb.transform(m16, body, body);
-    }
-
-    /** The arm's segments (root out) as boxes in the root frame; returns the count. */
-    private int segments(Shape sh, int arm, float[] bx, RigChain c, float grow, float[][] out) {
-        int o = arm * PART;
-        float[] h = hingesOf(o);
-        int count = c != null ? c.hingeCount() + 1 : 2;
-        for (int k = 0; k < count; k++) {
-            float y0, y1;
-            if (c != null) {
-                y0 = k == 0 ? bx[1] : c.hingeY(k - 1);
-                y1 = k == count - 1 ? bx[4] : c.hingeY(k);
-            } else {
-                float cut = bx[1] + (bx[4] - bx[1]) * ELBOW_FRACTION;
-                y0 = k == 0 ? bx[1] : cut;
-                y1 = k == 0 ? cut : bx[4];
-            }
-            RigObb.box(bx[0], y0, bx[2], bx[3], y1, bx[5], grow, out[k]);
-            partMatrix(arm, 0F);
-            if (c != null && k > 0) {
-                RigMath.farFrame(c, k, h, m16, work);
-                mat.mul(seg.set(m16));
-            }
-            mat.get(m16);
-            RigObb.transform(m16, out[k], out[k]);
-        }
-        return count;
     }
 
     /**

@@ -29,16 +29,22 @@ public final class CastItemAim {
     private static final Vector3f TIP = new Vector3f(), GRIP = new Vector3f(), LOOK = new Vector3f();
     private static final Quaternionf FRAME = new Quaternionf(), TURN = new Quaternionf(), EASED = new Quaternionf();
     private static final Quaternionf IDENTITY = new Quaternionf();
+    private static final Matrix4f DISPLAY = new Matrix4f();
     private static boolean broken;
 
     private CastItemAim() {
     }
 
     public static void apply(LivingEntity entity, ItemStack stack, HumanoidArm arm, PoseStack pose) {
-        if (broken || arm != entity.getMainArm() || !(stack.getItem() instanceof ItemWand)) return;
+        if (broken || !(stack.getItem() instanceof ItemWand)) return;
+        dev.movingcastle.castlelib.cast.CastState st = CastPoseDriver.state(entity);
+        if (st == null) return; // not casting: one map lookup
+        net.minecraft.world.InteractionHand hand = arm == entity.getMainArm()
+                ? net.minecraft.world.InteractionHand.MAIN_HAND : net.minecraft.world.InteractionHand.OFF_HAND;
         float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-        float w = RigPoses.aimWeight(entity, pt);
-        if (w <= 0F) return;
+        float w = hand == net.minecraft.world.InteractionHand.MAIN_HAND ? RigPoses.aimWeight(entity, pt) : 0F;
+        boolean sample = st.hand() == hand; // lq-197 part 3: the tip of the wand in the casting hand
+        if (w <= 0F && !sample) return;
         try {
             boolean left = arm == HumanoidArm.LEFT;
             float tipY = WandItemSpecialRenderer.tipModelY(WandItemSpecialRenderer.extract(stack));
@@ -47,17 +53,20 @@ public final class CastItemAim {
             SCRATCH.pushPose();
             SCRATCH.setIdentity();
             model.applyTransform(context, SCRATCH, left);
-            Matrix4f display = SCRATCH.last().pose();
+            Matrix4f display = DISPLAY.set(SCRATCH.last().pose());
             // the host draws its wand turned half round x: its point (0, y, 0) is (0, -y, 0) in the display frame
             display.transformPosition(TIP.set(0.0F, -tipY, 0.0F));
             display.transformPosition(GRIP.set(0.0F, -(tipY + 1.0F), 0.0F));
             SCRATCH.popPose();
-            TIP.sub(GRIP).normalize();
-            Vec3 look = entity.getViewVector(pt);
-            LOOK.set((float) look.x, (float) look.y, (float) look.z);
-            pose.last().normal().getNormalizedRotation(FRAME);
-            RigAim.turn(FRAME, TIP, LOOK, TURN);
-            pose.mulPose(EASED.set(IDENTITY).slerp(TURN, w));
+            if (w > 0F) {
+                TIP.sub(GRIP).normalize();
+                Vec3 look = entity.getViewVector(pt);
+                LOOK.set((float) look.x, (float) look.y, (float) look.z);
+                pose.last().normal().getNormalizedRotation(FRAME);
+                RigAim.turn(FRAME, TIP, LOOK, TURN);
+                pose.mulPose(EASED.set(IDENTITY).slerp(TURN, w));
+            }
+            if (sample) CastTip.record(entity, hand, pose, display, tipY);
         } catch (LinkageError changed) {
             broken = true; // the host changed under us: draw as vanilla
         }

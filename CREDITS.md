@@ -22,3 +22,5 @@
   relicensed here under MIT.
 - Homeostatic (MIT, Wendall Cada): drink, fluid, biome-category and cave-tag data in Homeostatic's formats; the optional climate bridge calls our fork (forks/homeostatic, branch castle).
 - Structure palette swap, patchable data tables and the listener guard: ideas from Oculifelis's Fundamentum; Castle Lib's own design and code (no Fundamentum code or data used).
+- `assets/castlelib/textures/gui/inventory_tabs.png` (menu index tabs): original work by the project's look worker for Castle Lib, consult round 2 (MIT with the mod); no host or third-party pixels.
+- `assets/castlelib/textures/gui/menu_radial/astrolabe/*.png` and `assets/castlelib/gui/menu_wheel_layout.json` (menu wheel dial): original work by the project's look worker for Castle Lib, consult rounds 2 and 3 (MIT with the mod); no host or third-party pixels. `keystone_cancel.png` is round 3's red stone, marked PROVISIONAL(wheel-stop-stone-dark): the user ruled a dark stone with a white cross, to be replaced.

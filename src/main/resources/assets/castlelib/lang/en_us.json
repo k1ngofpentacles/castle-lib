@@ -4,6 +4,7 @@
   "block.castlelib.electrum_block": "Block of Electrum",
   "key.categories.castlelib": "Castle Lib",
   "key.castlelib.dodge": "Dodge",
+  "key.castlelib.menu": "Menu",
   "castlelib.keys.show_unavailable": "Show unavailable keys",
   "castlelib.keys.show_unavailable.short": "Show all",
   "castlelib.keys.hide_unavailable": "Hide unavailable keys",

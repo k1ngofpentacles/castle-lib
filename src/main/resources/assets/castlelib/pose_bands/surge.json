@@ -1,0 +1,9 @@
+{
+  "_note": "PROVISIONAL(physiology-band-pose): spec 6.2: guard up, weapon arm pitch -10 (spec sign: xRot, so raised = +10 flexion here), off arm in, elbow +25, bob 0.8 Hz; the off arm 8 degrees in and the amplitudes are GUESS",
+  "main_arm_flexion": 10,
+  "off_arm_abduction": -8,
+  "elbow_flexion": 25,
+  "bob_hz": 0.8,
+  "bob_waist_deg": 1.2,
+  "bob_shoulder_px": 0.3
+}

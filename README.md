@@ -2,7 +2,7 @@
 
 A shared library for [Thaumaturge](https://www.curseforge.com/minecraft/mc-mods/thaumaturge) add-ons on NeoForge 1.21.1:
 host bug fixes, research-book hooks, helpers and APIs for mod authors. It is a library, not a port of an older mod.
-Version 0.7.8.1, Minecraft 1.21.1, NeoForge. MIT licence.
+Version 0.8.5, Minecraft 1.21.1, NeoForge. MIT licence.
 
 Castle Lib mixes into Thaumaturge at runtime. It contains none of Thaumaturge's code or assets. Players normally install
 it only because another mod asks for it.
@@ -76,6 +76,7 @@ matching recipes and tags out otherwise. Nothing idle is registered or ticked.
 
 These systems are still inside this jar but are being moved to Interstice, a separate content mod. They are unfinished:
 their tuning numbers are provisional, and they will leave Castle Lib in a later version. Do not build new mods on them.
+Interstice is not public yet; it ships in a later release.
 
 - Poise, stagger and hitstun (with moveset data)
 - Dodge (Left Alt or double tap)
@@ -106,8 +107,19 @@ side = "BOTH"
 [Thaumic Horizons](https://github.com/k1ngofpentacles/thaumic-horizons) and
 [Thaumic Bases](https://github.com/k1ngofpentacles/thaumic-bases). Install Castle Lib next to them.
 
+## Looks still owed
+
+The mechanics work; these visual pieces are still being made:
+
+- Every existing casting and held-item animation (third and first person) is being rebuilt on the new smooth joints.
+- Casting poses for Thaumaturge's own spells, with a matching first-person view.
+- Combat cues: a clear sign when a spell fizzles, and the stagger, dodge roll, flinch and perfect-block cues.
+- Casting mobs do not move their bodies yet when they cast.
+- The frozen, golden and withered heart looks on the new health instrument.
+
 ## Download
 
+The current pre-release is [0.8.5](https://github.com/k1ngofpentacles/castle-lib/releases/tag/v0.8.5).
 Get the newest build from the [Releases page](https://github.com/k1ngofpentacles/castle-lib/releases). Builds marked
 **pre-release** have passed the automated tests but not yet the in-game test sweep. The `main` branch is development
 and may be ahead of the newest release.

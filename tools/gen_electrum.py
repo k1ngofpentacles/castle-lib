@@ -75,6 +75,11 @@ write(f"assets/{M}/lang/en_us.json", {
     # combat P4 dodge (the module's only lang file is written here)
     "key.categories.castlelib": "Castle Lib",
     "key.castlelib.dodge": "Dodge",
+    # dynamic keybinds P1: the Controls screen button (keys/client/ControlsFilter)
+    "castlelib.keys.show_unavailable": "Show unavailable keys",
+    "castlelib.keys.show_unavailable.short": "Show all",
+    "castlelib.keys.hide_unavailable": "Hide unavailable keys",
+    "castlelib.keys.hide_unavailable.short": "Hide",
 })
 
 # loot

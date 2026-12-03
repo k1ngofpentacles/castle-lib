@@ -42,6 +42,14 @@ versionRange = "[2.12.1,)"
 ordering = "AFTER"
 side = "BOTH"
 
+# Key rules (`keys/CuriosRules`) read Curios slots only when Curios is present.
+[[dependencies.castlelib]]
+modId = "curios"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"
+
 # Shared helpers `shared.botania` and `shared.neovitae` load only when these mods are present (ports guard the calls).
 [[dependencies.castlelib]]
 modId = "botania"

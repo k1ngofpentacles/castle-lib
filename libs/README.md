@@ -13,6 +13,9 @@ For the ship portal crossing (`portal/`), from the demo pack's `mods` folder:
 
 No other jar is needed: the JEI category is targeted by class name, so JEI is not on the compile path.
 
+For the dynamic key rules (`keys/CuriosRules`, loaded only when `curios` is loaded), from `mods/thaumic-bases/libs/`:
+- `curios-neoforge-9.6.1-1.21.1.jar` (Curios, compile-only).
+
 For the shared helpers (`shared/botania`, `shared/neovitae`), from `mods/thaumic-concilium/libs/`:
 - `Botania-Revived-1.21.1-2.0.4-NeoForge.jar` (Botania License, compile-only).
 - `neovitae-1.21.1-1.1.54.jar` (Neo Vitae, MIT, compile-only).

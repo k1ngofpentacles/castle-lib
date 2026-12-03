@@ -31,6 +31,7 @@ public final class CastleLibClient {
             RigLayers.register(ModelLayers.PLAYER_SLIM_INNER_ARMOR);
             RigLayers.register(ModelLayers.PLAYER_SLIM_OUTER_ARMOR);
             event.enqueueWork(() -> {
+                dev.movingcastle.castlelib.keys.client.GateCheck.run();
                 // Defining the class (no initialisation) runs the mixin transformer, so the plugin has judged the hook by now.
                 try {
                     Class.forName(CastleLibMixinPlugin.RECIPE_DISPLAY_WIDGET, false, CastleLibClient.class.getClassLoader());

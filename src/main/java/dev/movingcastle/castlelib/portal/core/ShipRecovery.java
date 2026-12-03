@@ -7,6 +7,7 @@ import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -23,15 +24,40 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class ShipRecovery {
+    /** Ticks Sable gets to load the ship once its chunk has loaded. */
     private static final long WAIT_TICKS = 200L;
+    /** castle-lib C1p3: the woken chunk loads asynchronously; give up only if it has not loaded within this many ticks. */
+    private static final long CHUNK_LOAD_CAP_TICKS = 1200L;
     private static final int WAKE_CHUNK_RADIUS = 4;
 
     private static final List<Pending> pending = Collections.synchronizedList(new ArrayList<>());
 
-    private record Pending(UUID uuid, ServerLevel level, Vec3 wakePos, Vec3 target, long deadlineTick,
-                           Consumer<Component> feedback) {}
+    private static final class Pending {
+        final UUID uuid;
+        final ServerLevel level;
+        final Vec3 wakePos;
+        final Vec3 target;
+        final long capTick;
+        final Consumer<Component> feedback;
+        /** Set when the woken chunk is first seen loaded; -1 until then. */
+        long deadlineTick = -1L;
+
+        Pending(UUID uuid, ServerLevel level, Vec3 wakePos, Vec3 target, long capTick, Consumer<Component> feedback) {
+            this.uuid = uuid;
+            this.level = level;
+            this.wakePos = wakePos;
+            this.target = target;
+            this.capTick = capTick;
+            this.feedback = feedback;
+        }
+    }
 
     private ShipRecovery() {}
+
+    /** castle-lib C1p3: drop pending recoveries of a level that unloads (a stale level must never be ticked). */
+    public static void forget(ServerLevel level) {
+        pending.removeIf(p -> p.level == level);
+    }
 
     public static boolean start(ServerLevel level, UUID uuid, Vec3 target, Consumer<Component> feedback) {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
@@ -51,7 +77,7 @@ public final class ShipRecovery {
         PortalTeleport.holdDestinationChunks(level, entry.position(), WAKE_CHUNK_RADIUS);
         level.getChunk(entry.chunk().x, entry.chunk().z);
         pending.add(new Pending(uuid, level, entry.position(), target,
-                level.getServer().getTickCount() + WAIT_TICKS, feedback));
+                level.getServer().getTickCount() + CHUNK_LOAD_CAP_TICKS, feedback));
         feedback.accept(Component.literal("Waking airship " + uuid + " where it was stored at "
                 + format(entry.position()) + "; it will be brought to you once it loads")
                 .withStyle(ChatFormatting.AQUA));
@@ -82,7 +108,10 @@ public final class ShipRecovery {
                     it.remove();
                     continue;
                 }
-                if (now >= p.deadlineTick) {
+                if (p.deadlineTick < 0L && p.level.isPositionEntityTicking(BlockPos.containing(p.wakePos))) {
+                    p.deadlineTick = now + WAIT_TICKS;
+                }
+                if (p.deadlineTick >= 0L ? now >= p.deadlineTick : now >= p.capTick) {
                     p.feedback.accept(Component.literal("Airship " + p.uuid + " did not load; its stored data is at "
                             + format(p.wakePos) + ". Check the server log for why it would not load.")
                             .withStyle(ChatFormatting.RED));

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.9.1 (2026-12-03, portals part 3: ship recovery; not installed)
+- `/castlelib portals ships` and `recover` now find an airship whose chunk unloaded since the last save. Before this
+  fix, such a ship was missing from the list until the next autosave.
+- Recovery waits for the ship's chunk to load before its 10-second wait starts, so a slow disk or a busy server no
+  longer makes it give up early (it still gives up after a minute).
+
 ## 0.7.9.0 (2026-12-02, dynamic keybinds part 1: API, gated keys, Controls filter; not installed)
 - Keys from Castle Lib's mods can now be gated by a rule (equipment, a Curios slot, research, a server flag). A key is
   available only when it would do something. Unavailable keys are hidden from the Controls screen and take no part in

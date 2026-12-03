@@ -9,6 +9,7 @@ import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.storage.HoldingSubLevel;
 import dev.ryanhcode.sable.sublevel.storage.holding.SavedSubLevelPointer;
+import dev.ryanhcode.sable.sublevel.storage.holding.SubLevelHoldingChunkMap;
 import dev.ryanhcode.sable.sublevel.storage.holding.SubLevelHoldingChunk;
 import dev.ryanhcode.sable.sublevel.storage.serialization.SubLevelData;
 import dev.ryanhcode.sable.sublevel.storage.serialization.SubLevelStorage;
@@ -18,9 +19,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +72,49 @@ public final class ShipDirectory {
             }
         }
 
+        // castle-lib C1p3: a ship whose chunk unloaded since the last save is held in memory only; the region files
+        // above do not have it yet, so the directory (and recovery) missed it until the next autosave.
+        for (HoldingSubLevel held : heldInMemory(container)) {
+            SubLevelData data = held.data();
+            if (data == null || entries.containsKey(data.uuid())) continue;
+            BoundingBox3dc bounds = data.bounds();
+            Vec3 centre = new Vec3(
+                    (bounds.minX() + bounds.maxX()) / 2.0,
+                    (bounds.minY() + bounds.maxY()) / 2.0,
+                    (bounds.minZ() + bounds.maxZ()) / 2.0);
+            entries.put(data.uuid(), new Entry(data.uuid(), State.HELD, centre, null,
+                    new ChunkPos((int) Math.floor(centre.x) >> 4, (int) Math.floor(centre.z) >> 4)));
+        }
+
         return new ArrayList<>(entries.values());
+    }
+
+    private static volatile Field heldField;
+    private static volatile boolean heldFieldFailed;
+
+    /** Sable keeps unsaved held ships in a private map with no getter (SubLevelHoldingChunkMap.allHoldingSubLevels). */
+    private static Collection<HoldingSubLevel> heldInMemory(ServerSubLevelContainer container) {
+        if (heldFieldFailed) return List.of();
+        try {
+            Field f = heldField;
+            if (f == null) {
+                f = SubLevelHoldingChunkMap.class.getDeclaredField("allHoldingSubLevels");
+                f.setAccessible(true);
+                heldField = f;
+            }
+            Object map = f.get(container.getHoldingChunkMap());
+            if (!(map instanceof Map<?, ?> m)) return List.of();
+            List<HoldingSubLevel> out = new ArrayList<>(m.size());
+            for (Object v : m.values()) {
+                if (v instanceof HoldingSubLevel h) out.add(h);
+            }
+            return out;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            heldFieldFailed = true;
+            PortalBootstrap.LOGGER.warn("[CastleLib/portals] cannot read Sable's unsaved held airships ({}); the ship list shows saved ones only until the next save",
+                    e.toString());
+            return List.of();
+        }
     }
 
     public static Entry find(ServerLevel level, UUID uuid) {

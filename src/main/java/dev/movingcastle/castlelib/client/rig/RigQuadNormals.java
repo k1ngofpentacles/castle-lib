@@ -30,6 +30,21 @@ public final class RigQuadNormals {
      * turned against the side of the limb it faces in the straight mesh (past the crease limit, spec 2 step 7).
      */
     public static void computeZoned(float[] pos, RigMesh mesh, float[] out) {
+        computeZoned(pos, mesh, out, false);
+    }
+
+    /** Ring corners a rectangle to within this fraction of its size count as one rigid (twist-only) ring. */
+    private static final float RIGID_TOL = 1.0E-3F;
+
+    /**
+     * As {@link #computeZoned(float[], RigMesh, float[])}. With {@code twisted} (some hinge of the part carries a twist) a
+     * smooth ring whose four corners are still a rigid rectangle takes, for each side face, that ring's own frame axis
+     * (the face's rest normal turned about the limb by exactly the ring's twist) instead of the average of the two
+     * neighbouring quad normals: a twisted side quad is a ruled surface, and averaging quads of unequal length (the span's
+     * ends) put up to 5 degrees of the wrong turn on the ring, a bright strip. Bent (mitre, fan) rings are not rectangles
+     * and keep the average. {@code twisted} false is the old rule exactly.
+     */
+    public static void computeZoned(float[] pos, RigMesh mesh, float[] out, boolean twisted) {
         int[] quads = mesh.quads;
         int n = mesh.quadCount();
         float[] sign = mesh.zoneSign;
@@ -76,6 +91,13 @@ public final class RigQuadNormals {
             out[q * 3 + 2] = nz;
         }
         int base = n * 3;
+        float[] frames = null; // per ring: [state 0 unknown / 1 rigid / -1 not, x axis xyz, z axis xyz], filled on first use
+        if (twisted) {
+            frames = FRAMES.get();
+            int need = mesh.positionCount() / 4 * 7;
+            if (frames.length < need) FRAMES.set(frames = new float[need]);
+            java.util.Arrays.fill(frames, 0, need, 0F);
+        }
         for (int q = 0; q < n; q++) {
             if (!drawn(out, q)) continue;
             int ra = Math.min(Math.min(quads[q * 4], quads[q * 4 + 1]), Math.min(quads[q * 4 + 2], quads[q * 4 + 3])) >> 2;
@@ -90,11 +112,58 @@ public final class RigQuadNormals {
                         ny = sy / len;
                         nz = sz / len;
                     }
+                    if (twisted) { // a twisted limb: a rigid ring's face normal is the ring frame's own axis (see class note)
+                        int ring = quads[q * 4 + i] >> 2;
+                        if (frames[ring * 7] == 0F) rigidFrame(pos, ring, frames);
+                        if (frames[ring * 7] > 0F) {
+                            int f = ring * 7;
+                            float xx = frames[f + 1], xy = frames[f + 2], xz = frames[f + 3];
+                            float zx = frames[f + 4], zy = frames[f + 5], zz = frames[f + 6];
+                            float dxn = xx * nx + xy * ny + xz * nz, dzn = zx * nx + zy * ny + zz * nz;
+                            float ex, ey, ez, d;
+                            if (Math.abs(dxn) >= Math.abs(dzn)) {
+                                float sg = dxn < 0F ? -1F : 1F;
+                                ex = xx * sg; ey = xy * sg; ez = xz * sg; d = Math.abs(dxn);
+                            } else {
+                                float sg = dzn < 0F ? -1F : 1F;
+                                ex = zx * sg; ey = zy * sg; ez = zz * sg; d = Math.abs(dzn);
+                            }
+                            if (d > 0.7F) { // within about 45 degrees: the face this vertex belongs to
+                                nx = ex;
+                                ny = ey;
+                                nz = ez;
+                            }
+                        }
+                    }
                 }
                 out[base + q * 12 + i * 3] = nx;
                 out[base + q * 12 + i * 3 + 1] = ny;
                 out[base + q * 12 + i * 3 + 2] = nz;
             }
+        }
+    }
+
+    private static final ThreadLocal<float[]> FRAMES = ThreadLocal.withInitial(() -> new float[16 * 7]);
+
+    /** Fills ring {@code ring}'s slot in {@code f}: state 1 and the unit edge axes when its four corners are a rigid rectangle, else -1. */
+    private static void rigidFrame(float[] pos, int ring, float[] f) {
+        int r4 = ring * 4 * 3, o = ring * 7;
+        float xx = pos[r4 + 3] - pos[r4], xy = pos[r4 + 4] - pos[r4 + 1], xz = pos[r4 + 5] - pos[r4 + 2];
+        float zx = pos[r4 + 9] - pos[r4], zy = pos[r4 + 10] - pos[r4 + 1], zz = pos[r4 + 11] - pos[r4 + 2];
+        float xl = (float) Math.sqrt(xx * xx + xy * xy + xz * xz), zl = (float) Math.sqrt(zx * zx + zy * zy + zz * zz);
+        float dx = pos[r4 + 6] - (pos[r4 + 3] + zx), dy = pos[r4 + 7] - (pos[r4 + 4] + zy), dz = pos[r4 + 8] - (pos[r4 + 5] + zz);
+        float tol = RIGID_TOL * Math.max(xl, zl);
+        if (xl > 1.0E-3F && zl > 1.0E-3F && Math.abs(xx * zx + xy * zy + xz * zz) <= tol * Math.min(xl, zl)
+                && Math.abs(dx) + Math.abs(dy) + Math.abs(dz) <= tol) {
+            f[o] = 1F;
+            f[o + 1] = xx / xl;
+            f[o + 2] = xy / xl;
+            f[o + 3] = xz / xl;
+            f[o + 4] = zx / zl;
+            f[o + 5] = zy / zl;
+            f[o + 6] = zz / zl;
+        } else {
+            f[o] = -1F;
         }
     }
 

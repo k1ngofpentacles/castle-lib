@@ -188,7 +188,13 @@ public final class RigMeshLevels {
                 RigSeatMath.apply(moved, mesh.positions, mesh.positionCount(), g, params[seatAt], params[seatAt + 1],
                         params[seatAt + 2]);
             }
-            if (mesh.zoned()) RigQuadNormals.computeZoned(moved, mesh, normals);
+            if (mesh.zoned()) {
+                boolean twisted = false;
+                for (int h = 0, hc = chain.hingeCount(); h < hc && !twisted; h++) {
+                    twisted = Math.abs(params[3 * h + 2]) >= dev.movingcastle.castlelib.rig.math.RigMath.EPSILON;
+                }
+                RigQuadNormals.computeZoned(moved, mesh, normals, twisted);
+            }
             else RigQuadNormals.compute(moved, mesh.quads, mesh.quadCount(), normals);
             System.arraycopy(params, 0, lastParams, 0, hingeFloats);
             RigMeshCounters.rebuild();

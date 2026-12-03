@@ -54,7 +54,11 @@ public final class RigPoseLimits {
     private record Ellipse(Slot a, Slot b) {
     }
 
-    private record Compiled(RigJoints joints, Coupled[] coupled, Ellipse[] ellipses) {
+    /** lq-226: one ankle's inversion slot, its leg part, the hinge height and the axis maximum, for {@link RigAnkleStance}. */
+    private record Stance(Slot inversion, int leg, boolean left, double hingePx, double maxDeg) {
+    }
+
+    private record Compiled(RigJoints joints, Coupled[] coupled, Ellipse[] ellipses, Stance[] stances) {
     }
 
     private static volatile Compiled cache;
@@ -72,7 +76,17 @@ public final class RigPoseLimits {
                         "[castlelib] rig joints.json rule {} compiled to nothing (unknown joint, axis or type); it is not applied in game", r);
             }
         }
-        c = new Compiled(joints, cl.toArray(new Coupled[0]), el.toArray(new Ellipse[0]));
+        List<Stance> sl = new ArrayList<>();
+        RigJoints.Joint ankle = joints.joint("ankle");
+        if (ankle != null && !Float.isNaN(ankle.hingePx())) {
+            for (String side : ankle.parts().keySet()) {
+                Slot s = slot(joints, "ankle", "inversion", side);
+                if (s != null && s.channel == RigJoints.Channel.BEND_Z && s.axis.max() > 0) {
+                    sl.add(new Stance(s, s.part, RigJoints.LEFT.equals(side), ankle.hingePx(), s.axis.max()));
+                }
+            }
+        }
+        c = new Compiled(joints, cl.toArray(new Coupled[0]), el.toArray(new Ellipse[0]), sl.toArray(new Stance[0]));
         cache = c;
         return c;
     }
@@ -125,6 +139,11 @@ public final class RigPoseLimits {
      * both (the other is zero unless Castle Lib set it: hinge channels are never vanilla's).
      */
     public static void apply(RigJoints joints, RigChannels c, long written) {
+        apply(joints, c, written, false);
+    }
+
+    /** As {@link #apply(RigJoints, RigChannels, long)}; {@code boots}: the outer armour layer grows the feet (stance cap). */
+    public static void apply(RigJoints joints, RigChannels c, long written, boolean boots) {
         if (written == 0L || joints == null) return;
         Compiled k = compiled(joints);
         for (Coupled r : k.coupled) {
@@ -151,6 +170,14 @@ public final class RigPoseLimits {
             double s = 1.0 / Math.sqrt(n2);
             e.a.write(c, va * s);
             e.b.write(c, vb * s);
+        }
+        for (Stance st : k.stances) { // lq-226: inversion stops before the feet touch, while they stand side by side
+            if ((written & st.inversion.bit()) == 0L) continue;
+            double inv = st.inversion.anatomical(c);
+            if (inv <= TOL) continue; // eversion and rest are never capped
+            double out = Math.toDegrees(c.channel(st.leg, RigJoints.Channel.Z_ROT, -1));
+            double cap = RigAnkleStance.maxInversion(st.left ? -out : out, st.hingePx, boots, st.maxDeg);
+            if (inv > cap + TOL) st.inversion.write(c, cap);
         }
     }
 }

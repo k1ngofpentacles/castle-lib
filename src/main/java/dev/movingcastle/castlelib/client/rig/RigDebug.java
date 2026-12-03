@@ -167,6 +167,7 @@ public final class RigDebug {
     static void onFrame() {
         if (!dumpOn) return;
         frame++;
+        RigMeshCounters.endFrame(); // smooth joints part 5/6: the last frame's counts, printed on this frame's lines
         due = frame % dumpEvery == 0;
         long now = System.nanoTime();
         if (writer != null && now - lastFlushNs >= FLUSH_NS) {
@@ -288,6 +289,11 @@ public final class RigDebug {
             b.setLength(0);
             b.append("{\"frame\": ").append(frame);
             b.append(", \"t\": ").append((System.nanoTime() - startNs) / 1_000_000.0);
+            // smooth joints parts 5 and 6: last frame's rig counters (rebuilds, quads, ns inside the bent compile, seat splits)
+            b.append(", \"rig_rebuilds\": ").append(RigMeshCounters.lastRebuilds());
+            b.append(", \"rig_quads\": ").append(RigMeshCounters.lastQuads());
+            b.append(", \"rig_ns\": ").append(RigMeshCounters.lastNanos());
+            b.append(", \"seat_splits\": ").append(RigMeshCounters.lastSplits());
             b.append(", \"entity\": ");
             str(b, EntityType.getKey(e.getType()).toString());
             b.append(", \"id\": ").append(e.getId());

@@ -70,6 +70,23 @@ public final class RigWaistFollow {
     }
 
     /**
+     * Smooth joints part 6: the rotation of the waist's far frame (row-major 3x3, the {@code F} of the class note) into
+     * {@code out}; false (identity written) when the waist is straight. The arms' seat socket is {@code Rb * F}.
+     */
+    public boolean farRotation(RigChain body, float[] hinges, double[] out) {
+        out[0] = out[4] = out[8] = 1;
+        out[1] = out[2] = out[3] = out[5] = out[6] = out[7] = 0;
+        if (body == null || hinges == null || body.hingeCount() < 1) return false;
+        if (Math.abs(hinges[0]) < RigMath.EPSILON && Math.abs(hinges[1]) < RigMath.EPSILON
+                && Math.abs(hinges[2]) < RigMath.EPSILON) return false;
+        RigMath.farFrame(body, 1, hinges, m16, work);
+        out[0] = m16[0]; out[1] = m16[4]; out[2] = m16[8];
+        out[3] = m16[1]; out[4] = m16[5]; out[5] = m16[9];
+        out[6] = m16[2]; out[7] = m16[6]; out[8] = m16[10];
+        return true;
+    }
+
+    /**
      * Moves one part with the last {@link #frame}: {@code p} = {x, y, z, xRot, yRot, zRot} (px, radians), in and out.
      * Does nothing unless the last frame returned true.
      */

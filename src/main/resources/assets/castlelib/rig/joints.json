@@ -243,7 +243,7 @@
     }
   ],
   "zones": {
-    "elbow": {"zone_px": [1.5, 1.5], "steps": 4, "bulge": 0.0, "twist_share": 0.81, "extra_rings_px": [5.4]},
+    "elbow": {"zone_px": [1.5, 1.5], "steps": 4, "bulge": 0.0, "twist_share": 0.8125, "extra_rings_px": [5.4]},
     "knee": {"zone_px": [2, 2], "steps": 4, "bulge": 0.0},
     "wrist": {"zone_px": [0.75, 0.75], "steps": 2},
     "ankle": {"zone_px": [0.75, 0.75], "steps": 2},

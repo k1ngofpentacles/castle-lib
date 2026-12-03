@@ -168,7 +168,9 @@ public final class RigCube extends ModelPart.Cube {
             super.compile(pose, buffer, packedLight, packedOverlay, color);
             return;
         }
-        long t0 = System.nanoTime();
+        // part 8 (triage row 8): the clock runs only while the rig debug is on (dump or override), the counters' only reader
+        boolean timed = RigDebug.isActive();
+        long t0 = timed ? System.nanoTime() : 0L;
         RigJoints.ZoneLod lod = ALWAYS_SMOOTH; // explicit zones (no table): the smooth mesh at any distance, as part 3 drew
         if (zonePart != null) {
             RigJoints joints = RigJointsReloader.current();
@@ -198,11 +200,11 @@ public final class RigCube extends ModelPart.Cube {
         Vector3f v = scratch;
         int[] quads = mesh.quads;
         float[] uvs = mesh.uvs;
-        RigMeshCounters.quads(mesh.quadCount());
         if (mesh.zoned()) {
-            int nq = mesh.quadCount(), base = nq * 3;
+            int nq = mesh.quadCount(), base = nq * 3, drawn = 0;
             for (int q = 0; q < nq; q++) {
                 if (!RigQuadNormals.drawn(normals, q)) continue; // zero area or turned inside out
+                drawn++;
                 for (int i = 0; i < 4; i++) {
                     int p = quads[q * 4 + i] * 3;
                     int nb = base + q * 12 + i * 3;
@@ -213,9 +215,11 @@ public final class RigCube extends ModelPart.Cube {
                             packedLight, nx, ny, nz);
                 }
             }
-            RigMeshCounters.nanos(System.nanoTime() - t0);
+            RigMeshCounters.quads(drawn); // part 8 (triage row 7): drawn quads only, skipped ones not counted
+            if (timed) RigMeshCounters.nanos(System.nanoTime() - t0);
             return;
         }
+        RigMeshCounters.quads(mesh.quadCount());
         for (int q = 0, n = mesh.quadCount(); q < n; q++) {
             pose.transformNormal(normals[q * 3], normals[q * 3 + 1], normals[q * 3 + 2], v);
             float nx = v.x(), ny = v.y(), nz = v.z();
@@ -226,6 +230,6 @@ public final class RigCube extends ModelPart.Cube {
                         packedLight, nx, ny, nz);
             }
         }
-        RigMeshCounters.nanos(System.nanoTime() - t0);
+        if (timed) RigMeshCounters.nanos(System.nanoTime() - t0);
     }
 }

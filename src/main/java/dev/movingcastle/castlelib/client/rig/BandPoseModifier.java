@@ -29,6 +29,7 @@ public final class BandPoseModifier implements PoseModifier {
     public static void register() {
         PoseStates.register(STATE, (e, pt) -> BodyBand.band(BodyBand.of(e.getId())) / 4.0F);
         PoseModifiers.register(PRIORITY, INSTANCE);
+        table(); // read the bundled files now (client setup), never on the render thread's first banded frame
     }
 
     public static BandPose.Table table() {

@@ -12,7 +12,7 @@ import java.util.List;
  * <p>Clamp (card R3, clamp only what Castle Lib adds): {@code set} clamps the value to [min, max]. {@code add} adds to the
  * current value (vanilla's angle, or what an earlier listener wrote) and clamps only the added part: the result may not
  * pass a limit the current value had not already passed (a vanilla pose beyond the table stays where vanilla put it).
- * The coupled and ellipse rules of {@code joints.json} (hip/knee, waist and wrist ellipses) are not applied at run time.
+ * The coupled and ellipse rules of {@code joints.json} (hip/knee, waist and wrist ellipses) are applied after the event by {@link RigPoseLimits} (P4d), not here.
  */
 public final class RigPoseMath {
     private RigPoseMath() {

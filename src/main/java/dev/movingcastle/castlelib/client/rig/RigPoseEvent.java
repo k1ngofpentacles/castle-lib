@@ -37,6 +37,7 @@ public class RigPoseEvent extends Event implements RigChannels {
     private RigJoints joints;
     private boolean touched;
     private int shoulderMask;
+    private long written; // rig P4d: channels a setter wrote this frame (RigPoseLimits.bit)
     private boolean writeHinges;
     private final float[] shift = new float[RigHingeTable.PARTS.length];
 
@@ -51,6 +52,7 @@ public class RigPoseEvent extends Event implements RigChannels {
         this.joints = joints;
         this.touched = false;
         this.shoulderMask = 0;
+        this.written = 0L;
         this.writeHinges = RigLayers.active();
         java.util.Arrays.fill(shift, 0F);
     }
@@ -104,6 +106,11 @@ public class RigPoseEvent extends Event implements RigChannels {
         return touched;
     }
 
+    /** Rig P4d: the channels written this frame, for {@link RigPoseLimits#apply}. */
+    long written() {
+        return written;
+    }
+
     /** Rig lq-47: the arm angle channels written ({@link RigPose#firstPersonShoulder()} bit layout). */
     int shoulderMask() {
         return shoulderMask;
@@ -141,6 +148,7 @@ public class RigPoseEvent extends Event implements RigChannels {
     public void channel(int p, RigJoints.Channel channel, int hinge, float value) {
         ModelPart part = part(p);
         touched = true;
+        written |= RigPoseLimits.bit(p, channel);
         if ((p == 2 || p == 3) && channel.ordinal() <= RigJoints.Channel.Z_ROT.ordinal()) {
             shoulderMask |= 1 << ((p - 2) * 3 + channel.ordinal()); // lq-47: right/left arm xRot, yRot, zRot
         }

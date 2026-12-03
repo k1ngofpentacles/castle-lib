@@ -13,6 +13,12 @@ public final class RigChannelArray implements RigChannels {
     private final float[] angle = new float[N * 3];
     private final float[] shift = new float[N];
     private final float[] hinge = new float[N * RigHingeTable.MAX_HINGES * 3];
+    private long written;
+
+    /** Rig P4d: the channels written since the last {@link #clear} ({@link RigPoseLimits#bit}), as {@link RigPoseEvent} keeps. */
+    public long written() {
+        return written;
+    }
 
     @Override
     public float channel(int part, RigJoints.Channel channel, int hinge) {
@@ -25,6 +31,7 @@ public final class RigChannelArray implements RigChannels {
 
     @Override
     public void channel(int part, RigJoints.Channel channel, int hinge, float value) {
+        written |= RigPoseLimits.bit(part, channel);
         switch (channel) {
             case X_ROT, Y_ROT, Z_ROT -> angle[part * 3 + channel.ordinal()] = value;
             case SHIFT_Y -> shift[part] = value;
@@ -38,6 +45,7 @@ public final class RigChannelArray implements RigChannels {
     }
 
     public void clear() {
+        written = 0L;
         Arrays.fill(angle, 0F);
         Arrays.fill(shift, 0F);
         Arrays.fill(hinge, 0F);

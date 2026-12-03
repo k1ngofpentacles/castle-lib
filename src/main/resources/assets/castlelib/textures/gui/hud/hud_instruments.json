@@ -1,0 +1,232 @@
+{
+ "texel_per_px": 2,
+ "tube": [
+  142,
+  14
+ ],
+ "glass": {
+  "x0": 8,
+  "x1": 134,
+  "width": 126,
+  "rows": [
+   2,
+   11
+  ],
+  "row_count": 10
+ },
+ "atlas": {
+  "l_step": 0.05,
+  "l_count": 33,
+  "l_max": 1.6,
+  "a_steps": [
+   0,
+   0.25,
+   0.5,
+   0.75,
+   1
+  ],
+  "strip_height": 10,
+  "strip_width": 126,
+  "order": "a-major: strip = a_index * l_count + l_index",
+  "armor_strips": 1,
+  "strip_indexed_by": "distance from the filling end (right-side kinds mirror at run time)"
+ },
+ "kinds": {
+  "health": {
+   "file": "health",
+   "side": "left",
+   "halo": "#e23c26",
+   "lit": [
+    226,
+    60,
+    38
+   ],
+   "period": null
+  },
+  "hunger": {
+   "file": "hunger",
+   "side": "right",
+   "halo": "#e0a634",
+   "lit": [
+    224,
+    166,
+    52
+   ],
+   "period": 11
+  },
+  "thirst": {
+   "file": "water",
+   "side": "right",
+   "halo": "#74c0da",
+   "lit": [
+    116,
+    192,
+    218
+   ],
+   "period": 13
+  },
+  "air": {
+   "file": "air",
+   "side": "right",
+   "halo": "#d6e6ea",
+   "lit": [
+    214,
+    230,
+    234
+   ],
+   "period": 9
+  },
+  "armor": {
+   "file": "armor",
+   "side": "left",
+   "halo": "#a8aeb8",
+   "lit": [
+    168,
+    174,
+    184
+   ],
+   "period": null
+  }
+ },
+ "lamp": {
+  "a": [
+   255,
+   150,
+   50
+  ],
+  "b": [
+   255,
+   56,
+   30
+  ],
+  "unlit": [
+   30,
+   14,
+   10
+  ],
+  "spark": [
+   255,
+   255,
+   255
+  ],
+  "socket": [
+   14,
+   11,
+   8
+  ],
+  "cap_texels": {
+   "x": [
+    3,
+    4
+   ],
+   "y": [
+    5,
+    6
+   ]
+  },
+  "inner_cap": "left kinds: right cap; right kinds: left cap"
+ },
+ "needle": [
+  196,
+  186,
+  160
+ ],
+ "needle_shade": [
+  5,
+  4,
+  4
+ ],
+ "air_needle_shade_next": 0.6,
+ "edge_lighten": 0.3,
+ "edge_texels": 1,
+ "air_fade_texels": 6,
+ "periods": {
+  "hunger": 11,
+  "thirst": 13,
+  "air": 9
+ },
+ "sheen": {
+  "colour": [
+   205,
+   220,
+   235
+  ],
+  "alpha": 0.16
+ },
+ "look": {
+  "surge_seconds": 0.8,
+  "surge_glow": 0.4,
+  "surge_stale_seconds": 1.0,
+  "light": {
+   "base": 0.78,
+   "warn_drop": 0.34,
+   "throb_base": 0.05,
+   "throb_warn": 0.19,
+   "breath_dim": 0.45,
+   "swell": 0.035,
+   "flicker": 0.3,
+   "flicker_rate": 3.1,
+   "flicker_floor": 0.55,
+   "flicker_span": 0.45
+  },
+  "throb": {
+   "bpm_calm": 50,
+   "bpm_worst": 100,
+   "miss_above": 0.6,
+   "miss_chance": 0.2,
+   "peak1_at": 0.08,
+   "peak1_width": 0.07,
+   "peak2_at": 0.3,
+   "peak2_width": 0.08,
+   "peak2_gain": 0.6
+  },
+  "breath": {
+   "cycle_seconds": 8,
+   "cycle_ratio": 0.15,
+   "warn_scale": 0.85
+  },
+  "strain": {
+   "air_from": 0.3,
+   "air_amp": 1.4,
+   "thirst_from": 0.7,
+   "thirst_amp": 0.8,
+   "min_depth": 0.35,
+   "hz_a": 8.3,
+   "hz_b": 7.1,
+   "mix_a": 0.6,
+   "mix_b": 0.4,
+   "phase_b": 1.3
+  },
+  "lamp_glow": {
+   "base": 0.35,
+   "gain": 0.65,
+   "breath_floor": 0.35,
+   "breath_gain": 0.65,
+   "spark_gain": 0.35,
+   "spark_floor": 0.06,
+   "halo": 0.45,
+   "halo_min": 0.02,
+   "halo_radius": 7
+  },
+  "tube_halo": {
+   "base": 0.03,
+   "gain": 0.09,
+   "breath_floor": 0.4,
+   "breath_gain": 0.6,
+   "count": 8,
+   "radius": 14
+  }
+ },
+ "textures": {
+  "frame": "castlelib:textures/gui/hud/frame_{file}.png",
+  "fill": "castlelib:textures/gui/hud/fill_{file}.png",
+  "over": "castlelib:textures/gui/hud/over_{file}.png",
+  "label": "castlelib:textures/gui/hud/label_{file}.png",
+  "halo": "castlelib:textures/gui/hud/halo.png"
+ },
+ "provisional": {
+  "hud-p1-1": "frame glass ungrimed (grime lives in over_)",
+  "hud-p1-2": "over_ = grime then sheen on top (sketch order)",
+  "hud-heart-tip": "heart point ends in the heart reds, lighter shadow edge under it"
+ }
+}

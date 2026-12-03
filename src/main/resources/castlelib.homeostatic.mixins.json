@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.movingcastle.castlelib.mixin.homeostatic",
+  "plugin": "dev.movingcastle.castlelib.mixin.homeostatic.HomeostaticMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["OverlayManagerWaterMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

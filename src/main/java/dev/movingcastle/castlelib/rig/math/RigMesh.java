@@ -65,9 +65,14 @@ public final class RigMesh {
      */
     public static final class Zones {
         public static final int MAX_STEPS = 6;
+        /** The lint's rule (spec section 4): no step between neighbouring rings above this many degrees of twist. */
+        public static final float MAX_TWIST_STEP_DEG = 28F; // PROVISIONAL(smooth-joints)
         final float[] rootPx, farPx, bulge;
         final int[] steps;
         final float[][] shares; // per hinge: m + 1 shares, share[0] = 0 and share[m] = 1 exactly
+        /** Twist span per hinge, px past the hinge plane (negative on the root side); {@code twTo > twFrom} = a span. */
+        final float[] twFrom, twTo, twMaxDeg;
+        final float[][] twExtra; // extra ring places, px past the hinge plane
 
         public Zones(int hingeCount) {
             rootPx = new float[hingeCount];
@@ -75,6 +80,37 @@ public final class RigMesh {
             bulge = new float[hingeCount];
             steps = new int[hingeCount];
             shares = new float[hingeCount][];
+            twFrom = new float[hingeCount];
+            twTo = new float[hingeCount];
+            twMaxDeg = new float[hingeCount];
+            twExtra = new float[hingeCount][];
+        }
+
+        /**
+         * Spreads hinge {@code i}'s twist over a span (spec section 4) instead of the hinge plane: a ring {@code past}
+         * px beyond the plane carries {@code w * twist}, {@code w} rising linearly 0 to 1 from {@code fromPast} to
+         * {@code toPast}. {@code extraPast} (may be null) adds rings at those places outside the zone; {@code
+         * maxTwistDeg} (the largest twist the hinge can take) lets the mesh add a ring wherever a step between
+         * neighbouring rings would exceed {@link #MAX_TWIST_STEP_DEG}. The hinge needs a zone first. Returns this.
+         */
+        public Zones setTwist(int i, float fromPast, float toPast, float[] extraPast, float maxTwistDeg) {
+            if (steps[i] < 1) throw new IllegalStateException("a twist span needs the hinge's zone");
+            if (!(toPast > fromPast)) throw new IllegalArgumentException("twist span");
+            twFrom[i] = fromPast;
+            twTo[i] = toPast;
+            twMaxDeg[i] = Math.abs(maxTwistDeg);
+            twExtra[i] = extraPast == null ? new float[0] : extraPast.clone();
+            return this;
+        }
+
+        public boolean hasTwist(int i) {
+            return twTo[i] > twFrom[i];
+        }
+
+        /** The share of hinge {@code i}'s twist a ring {@code past} px beyond its plane carries. */
+        public float twistWeight(int i, float past) {
+            float w = (past - twFrom[i]) / (twTo[i] - twFrom[i]);
+            return w < 0F ? 0F : (w > 1F ? 1F : w);
         }
 
         /** Sets hinge {@code i}'s zone; {@code weights} may be null. Returns this. */
@@ -161,7 +197,7 @@ public final class RigMesh {
         }
         float z0 = chain.minZ - growZ, z1 = chain.maxZ + growZ;
         int n = chain.hingeCount();
-        int cap = 2 + n * (zones == null ? 1 : Zones.MAX_STEPS + 1);
+        int cap = 2 + n * (zones == null ? 1 : ENTRIES);
         float[] ys = new float[cap];
         float[] vs = new float[cap]; // texture v offset of each ring along the side faces
         boolean[] ringSmooth = new boolean[cap]; // the ring belongs to a zone
@@ -179,19 +215,31 @@ public final class RigMesh {
                 continue;
             }
             int m = zones.steps[i];
-            for (int jj = 0; jj <= m; jj++) {
-                int zj = chain.farIsMaxY ? jj : m - jj;
-                float y = h + dir * zones.ringPast(i, zj);
-                if (y < chain.minY - 1.0E-4F || y > chain.maxY + 1.0E-4F)
-                    throw new IllegalArgumentException("zone of hinge " + i + " leaves the cube");
+            // this hinge's rings by distance past its plane (ascending): the zone's, then twist rings
+            float[] entP = new float[ENTRIES];
+            int[] entZ = new int[ENTRIES]; // zone ring index, or -1 for a twist ring
+            int ne = 0;
+            for (int zj = 0; zj <= m; zj++) {
+                entP[ne] = zones.ringPast(i, zj);
+                entZ[ne++] = zj;
+            }
+            if (zones.hasTwist(i)) ne = twistRings(zones, i, chain, h, dir, entP, entZ, ne);
+            for (int e = 0; e < ne; e++) {
+                int idx = chain.farIsMaxY ? e : ne - 1 - e;
+                float y = h + dir * entP[idx];
+                boolean zoneRing = entZ[idx] >= 0;
+                if (y < chain.minY - 1.0E-4F || y > chain.maxY + 1.0E-4F) {
+                    if (zoneRing) throw new IllegalArgumentException("zone of hinge " + i + " leaves the cube");
+                    continue;
+                }
                 if (Math.abs(y - ys[rings - 1]) < 1.0E-4F) {
-                    ringSmooth[rings - 1] = true;
+                    if (zoneRing || zones.hasTwist(i)) ringSmooth[rings - 1] = true;
                     continue;
                 }
                 ys[rings] = y;
                 vs[rings] = y - chain.minY;
                 ringSmooth[rings] = true;
-                gapBelow[rings] = jj > 0;
+                gapBelow[rings] = zoneRing && (chain.farIsMaxY ? entZ[idx] > 0 : entZ[idx] < m);
                 rings++;
             }
         }
@@ -267,6 +315,58 @@ public final class RigMesh {
             }
         }
         return new RigMesh(pos, quads, uvs, faces, zones, below, above, zoneSign);
+    }
+
+    /** Most rings one hinge's zone and twist span may cut. */
+    private static final int ENTRIES = 48;
+
+    /**
+     * Adds hinge {@code i}'s twist rings to the sorted entries: the extra rings, the span's two ends (outside the zone
+     * and the cube), then rings so no step between neighbours carries more than {@link Zones#MAX_TWIST_STEP_DEG} of
+     * twist (a step between two zone rings is the zone's and is left). Returns the new count.
+     */
+    private static int twistRings(Zones zones, int i, RigChain chain, float h, float dir, float[] p, int[] z, int ne) {
+        float lo = -zones.rootPx[i] - 1.0E-4F, hi = zones.farPx[i] + 1.0E-4F;
+        float[] cand = new float[zones.twExtra[i].length + 2];
+        System.arraycopy(zones.twExtra[i], 0, cand, 0, cand.length - 2);
+        cand[cand.length - 2] = zones.twFrom[i];
+        cand[cand.length - 1] = zones.twTo[i];
+        for (float c : cand) {
+            float y = h + dir * c;
+            if (c >= lo && c <= hi) continue;
+            if (y <= chain.minY + 1.0E-4F || y >= chain.maxY - 1.0E-4F) continue;
+            int at = 0;
+            boolean dup = false;
+            while (at < ne && p[at] < c - 1.0E-4F) at++;
+            if (at < ne && Math.abs(p[at] - c) <= 1.0E-4F) dup = true;
+            if (dup) continue;
+            if (ne >= ENTRIES) throw new IllegalArgumentException("too many twist rings on hinge " + i);
+            System.arraycopy(p, at, p, at + 1, ne - at);
+            System.arraycopy(z, at, z, at + 1, ne - at);
+            p[at] = c;
+            z[at] = -1;
+            ne++;
+        }
+        float[] np = new float[ENTRIES];
+        int[] nz = new int[ENTRIES];
+        int k = 0;
+        for (int e = 0; e < ne; e++) {
+            if (e > 0 && !(z[e] >= 0 && z[e - 1] >= 0)) {
+                float step = zones.twMaxDeg[i] * Math.abs(zones.twistWeight(i, p[e]) - zones.twistWeight(i, p[e - 1]));
+                int extra = (int) Math.ceil(step / Zones.MAX_TWIST_STEP_DEG - 1.0E-4) - 1;
+                for (int x = 1; x <= extra; x++) {
+                    if (k >= ENTRIES - 1) throw new IllegalArgumentException("too many twist rings on hinge " + i);
+                    np[k] = p[e - 1] + (p[e] - p[e - 1]) * x / (extra + 1);
+                    nz[k++] = -1;
+                }
+            }
+            if (k >= ENTRIES) throw new IllegalArgumentException("too many twist rings on hinge " + i);
+            np[k] = p[e];
+            nz[k++] = z[e];
+        }
+        System.arraycopy(np, 0, p, 0, k);
+        System.arraycopy(nz, 0, z, 0, k);
+        return k;
     }
 
     /**

@@ -62,18 +62,8 @@ public final class CastleLibFeatures {
         modBus.addListener(EventPriority.HIGHEST, CastleLibFeatures::onRegister);
         ElectrumContent.initTabs(modBus);
         SilverOreContent.initTabs(modBus);
-        bridge();
-    }
-
-    /**
-     * SPLIT BRIDGE: remove when the Concilium and Horizons ports declare {@code require(COMBAT_WINDOWS)} themselves
-     * (their own split steps). Until then Castle Lib asks on their behalf.
-     */
-    private static void bridge() {
-        var mods = net.neoforged.fml.ModList.get();
-        if (mods.isLoaded("thaumicconcilium") || mods.isLoaded("thaumichorizons")) {
-            SET.require(Feature.COMBAT_WINDOWS);
-        }
+        // The split bridge is gone (0.8.5, lq-263): Concilium 0.43.0 and Interstice's Horizons port require
+        // COMBAT_WINDOWS themselves; Horizons 0.13.1 no longer uses it.
     }
 
     private static void onRegister(RegisterEvent event) {

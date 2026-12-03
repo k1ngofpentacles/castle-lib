@@ -110,14 +110,7 @@ public final class CastKitGoal extends Goal {
             if (move.weight() <= 0 || distance < move.minRange() || distance > move.maxRange()) {
                 continue;
             }
-            boolean ok = true;
-            for (CastCondition condition : move.when()) {
-                if (!condition.test(mob, target)) {
-                    ok = false;
-                    break;
-                }
-            }
-            if (!ok || !affordable(move, target, now, true)) {
+            if (!affordable(move, target, now, true)) {
                 continue;
             }
             float weight = move.weight() * move.preference().map(tag -> kit.preference().getOrDefault(tag, 1f)).orElse(1f);

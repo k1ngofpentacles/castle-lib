@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.5 (2026-12-03, port split leftovers; demo pack only)
+
+- Mob casting trimmed to what the ports use: the `when` move conditions (registry `castlelib:cast_condition_type`) are
+  gone. No shipped kit used them; a `when` key left in a kit file is now ignored (the move always qualifies).
+- The split bridge is gone: combat windows switch on only when a mod asks (Concilium 0.43.0 and Interstice do; Horizons 0.13.1 no longer needs them).
+- `ClawTargets.ownerLookup()` returns the lookup in force, so callers can restore it.
+
 ## 0.7.9.8 (2026-12-03, rig P4: pose states, modifiers, body bands, runtime limits; not installed live)
 
 - Pose states and modifiers (P4b): `PoseStates` (named 0..1 values per entity) and `PoseModifiers` (a priority chain

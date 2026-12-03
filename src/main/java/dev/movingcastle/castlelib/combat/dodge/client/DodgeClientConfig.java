@@ -11,6 +11,12 @@ public final class DodgeClientConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue DOUBLE_TAP;
     public static final ModConfigSpec.IntValue DOUBLE_TAP_TICKS;
+    public static final ModConfigSpec.BooleanValue CAST_POSES_DEFAULT;
+
+    /** {@code castPoses.thaumaturgeDefault}: true until the config has loaded (the default). */
+    public static boolean castPosesDefault() {
+        return !SPEC.isLoaded() || CAST_POSES_DEFAULT.get();
+    }
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -20,6 +26,11 @@ public final class DodgeClientConfig {
                 .define("doubleTap", false);
         DOUBLE_TAP_TICKS = b.comment("Most ticks between the two taps of a double tap (GUESS).")
                 .defineInRange("doubleTapTicks", 7, 2, 20);
+        b.pop();
+        // lq-197 (card C-2, USER): Thaumaturge's own channelled wand spells get the pointing pose too (third person only).
+        b.push("castPoses");
+        CAST_POSES_DEFAULT = b.comment("Channelled wand spells with no casts file get the pointing pose (third person only).")
+                .define("thaumaturgeDefault", true);
         b.pop();
         SPEC = b.build();
     }

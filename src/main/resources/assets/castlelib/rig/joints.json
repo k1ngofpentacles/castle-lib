@@ -49,8 +49,8 @@
     "body": ["waist"],
     "right_arm": ["elbow", "wrist"],
     "left_arm": ["elbow", "wrist"],
-    "right_leg": ["knee"],
-    "left_leg": ["knee"]
+    "right_leg": ["knee", "ankle"],
+    "left_leg": ["knee", "ankle"]
   },
   "joints": {
     "neck": {
@@ -181,6 +181,22 @@
          "tag": "SOURCE", "source": "CDC knee flexion M 137.7 / F 141.9 (Mheducation 150, Luttgens 150); extension 0 (CDC lack of extension M 1.0 / F 1.6)",
          "sign_basis": "GUESS: the shin goes back (+z), opposite to the elbow, so positive bend; waits for T0 RigMath"}
       ]
+    },
+    "ankle": {
+      "shown_by": "leg hinge, 10 px below the pivot (second hinge of the leg chain; smooth joints spec section 6, card C5 ruled 2026-12-03): the leg is thigh 6, shin 4, foot 2",
+      "kind": "hinge",
+      "hinge_px": 10,
+      "hinge_px_tag": "USER card C5 (2026-12-03): a foot 2 px tall, the ankle 2 px above the sole; with a boot painted on the bottom 3 px the fold lies inside the boot, 1 px under its top edge",
+      "bend_plane": "any direction (card C5): bend_x (dorsiflexion / plantarflexion) and bend_z (inversion / eversion), limited jointly by the ellipse rule ankle_ellipse. No twist: the foot's turn comes from the hip",
+      "parts": {"right": ["right_leg", "right_pants"], "left": ["left_leg", "left_pants"]},
+      "axes": [
+        {"id": "dorsiflexion", "negative": "plantarflexion", "channel": "bend_x", "sign": -1, "min": -50, "max": 30,
+         "tag": "USER", "source": "card C6 (2026-12-03): dorsiflexion 30, Luttgens 30 (CDC 12.7 / 13.8 and Mheducation 20 are measured with the foot free; a planted foot under weight reaching 30 to 40 is a recollection, on the cite-check backlog); plantarflexion CDC M 54.6 / F 62.1, Mheducation 40, Luttgens 20, design takes 50",
+         "sign_basis": "CODE: a leg leaning forward (shin xRot + hip and knee) is undone by a foot turned the other way: the ankle at minus the lean levels the sole (spec check 8); the foot's toes drop with positive bend_x, as the knee's shin goes back"},
+        {"id": "inversion", "negative": "eversion", "channel": "bend_z", "sign": 1, "min": -20, "max": 30,
+         "tag": "SOURCE", "source": "Mheducation foot inversion 0-30, eversion 0-20",
+         "sign_basis": "GUESS: positive bend_z turns the sole inward on the right leg (zones.py ANKLE); waits for a harness shot"}
+      ]
     }
   },
   "rules": [
@@ -214,12 +230,23 @@
       "limit_by_sign": true,
       "tag": "GUESS",
       "source": "lane executive 2026-12-01; the four limits are the SOURCE wrist rows, the ellipse shape between them is GUESS (no combined-motion row in the ROM note)"
+    },
+    {
+      "id": "ankle_ellipse",
+      "type": "ellipse",
+      "what": "the ankle bends in any direction inside an ellipse: (flex / flex_limit)^2 + (inv / inv_limit)^2 <= 1, each limit taken on the side its value falls on (dorsiflexion 30 or plantarflexion 50; inversion 30 or eversion 20)",
+      "joint": "ankle",
+      "axes": ["dorsiflexion", "inversion"],
+      "limit_by_sign": true,
+      "tag": "GUESS",
+      "source": "smooth joints spec section 6; the four limits are the SOURCE ankle rows (dorsiflexion USER card C6), the ellipse shape between them is GUESS (as the wrist's)"
     }
   ],
   "zones": {
     "elbow": {"zone_px": [1.5, 1.5], "steps": 4, "bulge": 0.0, "twist_share": 0.81, "extra_rings_px": [5.4]},
     "knee": {"zone_px": [2, 2], "steps": 4, "bulge": 0.0},
     "wrist": {"zone_px": [0.75, 0.75], "steps": 2},
+    "ankle": {"zone_px": [0.75, 0.75], "steps": 2},
     "waist": {"zone_px": [2, 2], "steps": 4, "twist_span_px": [4, 8]}
   },
   "seats": {
@@ -230,20 +257,11 @@
     "players": {"within_blocks": 24, "nearest": 16, "fade_blocks": 2}
   },
   "zone_lod": {"smooth_within_blocks": 24, "hysteresis_blocks": 2},
-  "zones_note": "PROVISIONAL(smooth-joints), spec docs/design/castle-lib-smooth-joints-spec.md section 8 Data. zones.ankle waits for card C5 with the ankle joint (no ankle joint yet, so no ankle zone).",
+  "zones_note": "PROVISIONAL(smooth-joints), spec docs/design/castle-lib-smooth-joints-spec.md section 8 Data. zones.ankle came with the ankle joint (part 7, cards C5 and C6 ruled 2026-12-03).",
   "not_in_table": [
     "Body collision: shoulder adduction across the chest and hip adduction past the other leg are limited by the boxes, not the table (pose-check box model, design section 3)."
   ],
   "dropped": {
-    "ankle": {
-      "reason": "card R1 (user, 2026-12-01). The leg cube has no foot: a hinge 2 px from the sole bends a 4x2x4 stub that reads as a broken shin, not a foot. Ranges kept for a later boot or foot model.",
-      "recorded_for_later": [
-        {"id": "dorsiflexion", "max": 20, "tag": "SOURCE", "source": "CDC ankle dorsiflexion M 12.7 / F 13.8; Mheducation 0-20; Luttgens 30 (three-way disagreement)"},
-        {"id": "plantarflexion", "max": 50, "tag": "SOURCE", "source": "CDC ankle plantarflexion M 54.6 / F 62.1; Mheducation 0-40; Luttgens 20 (disagree)"},
-        {"id": "inversion", "max": 30, "tag": "SOURCE", "source": "Mheducation foot inversion 0-30"},
-        {"id": "eversion", "max": 20, "tag": "SOURCE", "source": "Mheducation foot eversion 0-20"}
-      ]
-    },
     "fingers": {"reason": "no geometry for them (fingers, toes)"},
     "knee_twist": {"reason": "tibial rotation is a few degrees, invisible on a 4x4 shin (GUESS)"},
     "split_spine": {"reason": "one head cube, one body cube: no geometry for a split spine or neck"},

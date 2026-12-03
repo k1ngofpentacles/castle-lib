@@ -14,7 +14,8 @@ import org.joml.Quaternionf;
  * <p>Clamp by blend-back (design rule R3: only what Castle Lib adds is changed): the four parts' states after
  * {@code setupAnim} ({@code vanilla}) and after the pose sources ({@code posed}) are blended
  * {@code vanilla + s (posed - vanilla)} per channel; {@link #solve} returns the largest {@code s} in [0, 1] (binary
- * search, {@link #STEPS} steps, resolution 1/64) for which no tested pair overlaps where it was clear at {@code s = 0}.
+ * search, {@link #STEPS} steps, resolution 1/64; the staged clamp {@link #solveStaged} searches the same grid from the top,
+ * hinted by last frame's result, because the depth is not monotonic in the scale) for which no tested pair overlaps where it was clear at {@code s = 0}.
  * A pair that already overlaps in the vanilla pose (an arm hanging against an armoured body) may get deeper by at most
  * {@link #CONTACT_SLACK} before it counts (fix tight boxes: with none, a hair of extra depth from any pose returned 0).
  *
@@ -214,6 +215,32 @@ public final class RigSelfCollision {
     private final float[] stageS = {1F, 1F};
     private float wholeS = 1F;
     private final boolean[] armHit = new boolean[2];
+    /** Staged clamp: the scale grid (resolution of {@link #STEPS} bisection steps). */
+    private static final int GRID = 1 << STEPS;
+    /** Staged clamp: last frame's stage and grid step per arm for the entity being solved (-1 = none), set by the cache. */
+    private final int[] hintStage = {-1, -1}, hintK = {-1, -1};
+
+    private boolean clearAt(Shape sh, float[] vanilla, float[] posed, float[] out, int arm, int st, int k, int n) {
+        composeArm(vanilla, posed, arm, st, (float) k / GRID, out);
+        return !armOver(sh, out, arm, n);
+    }
+
+    /** The largest grid step k in [0, GRID) whose scale k / GRID leaves {@code arm} clear (0 when none above 0 is). */
+    private int scanDown(Shape sh, float[] vanilla, float[] posed, float[] out, int arm, int st, int n, int hint) {
+        int k;
+        if (hint >= 1) {
+            k = Math.min(GRID - 1, hint + 2);
+            if (clearAt(sh, vanilla, posed, out, arm, st, k, n)) {
+                while (k + 1 < GRID && clearAt(sh, vanilla, posed, out, arm, st, k + 1, n)) k++;
+                return k;
+            }
+            k--;
+        } else {
+            k = GRID - 1;
+        }
+        for (; k > 0; k--) if (clearAt(sh, vanilla, posed, out, arm, st, k, n)) return k;
+        return 0;
+    }
     private int stage3Count;
     private final int[] cStage = new int[CACHE];
     private final float[] cRight = new float[CACHE], cLeft = new float[CACHE], cWhole = new float[CACHE];
@@ -321,13 +348,12 @@ public final class RigSelfCollision {
                     break;
                 }
             }
-            float lo = 0F, hi = 1F;
-            for (int i = 0; i < STEPS; i++) {
-                float mid = (lo + hi) * 0.5F;
-                composeArm(vanilla, posed, a, st, mid, out);
-                if (armOver(sh, out, a, n)) hi = mid;
-                else lo = mid;
-            }
+            // The arm can graze another part part-way and clear again (depth not monotonic in the scale: with the idle sway
+            // forearm_r/body grazed at mid scales and a bisection collapsed a raised arm, watch item 2026-12-03). So the
+            // largest clear scale on the 1/64 grid is searched from the top; with last frame's result for this arm and
+            // stage as a hint (the sway changes the hash every frame) the search starts just above it: about 3 checks per
+            // frame while a pose is held, a full scan (<= 63) only on the first frame.
+            float lo = (float) scanDown(sh, vanilla, posed, out, a, st, n, hintStage[a] == st ? hintK[a] : -1) / GRID;
             if (st == STAGE_HINGES && lo <= 0F) {
                 // lq-107 triage 3: hinges fully at vanilla with the shoulder posed is the stage 2 state at scale 1
                 st = STAGE_SHOULDER;
@@ -344,6 +370,28 @@ public final class RigSelfCollision {
             blend(vanilla, posed, wholeS, out);
             stage[0] = stage[1] = STAGE_WHOLE;
         }
+    }
+
+    /** Debug (tests): {depth, allowed} of the last limiting pair at the drawn state {@code drawn}; allocates. */
+    public float[] debugLimitDepth(Shape sh, float[] drawn) {
+        System.arraycopy(drawn, 0, state, 0, STATE);
+        int n = depthsOfState(sh, depth);
+        for (int i = 0; i < n; i++) if (pairs[i] == limit) return new float[]{depth[i], allowed(base[i]), base[i]};
+        return new float[]{Float.NaN, Float.NaN, Float.NaN};
+    }
+
+    /** Debug (tests): every pair over its allowed depth at the drawn state, as text; allocates. */
+    public String debugOver(Shape sh, float[] drawn) {
+        System.arraycopy(drawn, 0, state, 0, STATE);
+        int n = depthsOfState(sh, depth);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            if (depth[i] > allowed(base[i])) {
+                b.append(NAMES[pairs[i] >> 4 & 15]).append('/').append(NAMES[pairs[i] & 15]).append(" d=").append(depth[i])
+                        .append(" a=").append(allowed(base[i])).append(" b=").append(base[i]).append("; ");
+            }
+        }
+        return b.toString();
     }
 
     public int stageOf(int arm) {
@@ -376,6 +424,11 @@ public final class RigSelfCollision {
                 }
                 free = i;
                 oldest = Long.MIN_VALUE;
+                // watch item 2026-12-03: last frame's result is the search hint (the idle sway misses every frame)
+                hintStage[0] = cStage[i] & 3;
+                hintStage[1] = cStage[i] >> 2;
+                hintK[0] = Math.round(cRight[i] * GRID);
+                hintK[1] = Math.round(cLeft[i] * GRID);
                 break;
             }
             if (used[i] < oldest) {
@@ -385,6 +438,7 @@ public final class RigSelfCollision {
         }
         misses++;
         solveStaged(sh, vanilla, posed, out);
+        hintStage[0] = hintStage[1] = hintK[0] = hintK[1] = -1;
         ids[free] = entityId;
         hashes[free] = hash;
         scales[free] = reportScale();

@@ -21,3 +21,4 @@
 - Code: k1ngofpentacles (MIT). The background maths was first written by the same author for the Gadomancy port and is
   relicensed here under MIT.
 - Homeostatic (MIT, Wendall Cada): drink, fluid, biome-category and cave-tag data in Homeostatic's formats; the optional climate bridge calls our fork (forks/homeostatic, branch castle).
+- Structure palette swap, patchable data tables and the listener guard: ideas from Oculifelis's Fundamentum; Castle Lib's own design and code (no Fundamentum code or data used).

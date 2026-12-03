@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.9.5 (2026-12-03, rig fix: self-collision clamp collapsed with the idle arm sway; not installed)
+
+- A pose the clamp pulls back (an arm raised near the head) could drop to almost vanilla on frames where vanilla's idle
+  arm sway peaked: the stage search bisected the scale, but the forearm grazes the body part-way up and clears again,
+  so a probe in the graze collapsed the arm. The largest clear scale on the 1/64 grid is now searched from the top,
+  starting just above last frame's result for the arm (the sway misses the cache every frame): about 3 checks per frame
+  while a pose is held, a full scan (at most 63) only on a pose's first frame. Test `castlelib_rig_clamp_sway_is_continuous`.
+
 ## 0.7.9.4 (2026-12-03, rig P4a: named poses; not installed)
 - Other mods can now name a player pose and play it. A pose is a list of joint angles (shoulder, elbow bend, forearm
   turn, wrist, waist, neck, hip, knee; sides right, left, both, or main and off, which follow the player's main arm),

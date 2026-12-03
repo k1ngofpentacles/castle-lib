@@ -30,9 +30,17 @@ public final class CastItemAim {
     private static final Quaternionf FRAME = new Quaternionf(), TURN = new Quaternionf(), EASED = new Quaternionf();
     private static final Quaternionf IDENTITY = new Quaternionf();
     private static final Matrix4f DISPLAY = new Matrix4f();
+    private static final Vector3f AXIS = new Vector3f();
     private static boolean broken;
+    private static float lastAimErrorDeg = -1F, lastAimWeight;
+    private static int aimCalls;
 
     private CastItemAim() {
+    }
+
+    /** Debug read (harness): {@code {calls so far, last weight, wand axis to look angle in degrees (-1 before any)}}. */
+    public static float[] debugAim() {
+        return new float[] {aimCalls, lastAimWeight, lastAimErrorDeg};
     }
 
     public static void apply(LivingEntity entity, ItemStack stack, HumanoidArm arm, PoseStack pose) {
@@ -65,6 +73,12 @@ public final class CastItemAim {
                 pose.last().normal().getNormalizedRotation(FRAME);
                 RigAim.turn(FRAME, TIP, LOOK, TURN);
                 pose.mulPose(EASED.set(IDENTITY).slerp(TURN, w));
+                // harness read (lq-197 part 4): the wand axis after the turn against the look, degrees, and the weight
+                Vector3f axis = AXIS.set(TIP);
+                pose.last().normal().transform(axis);
+                lastAimErrorDeg = (float) Math.toDegrees(Math.acos(Math.max(-1F, Math.min(1F, axis.normalize().dot(LOOK)))));
+                lastAimWeight = w;
+                aimCalls++;
             }
             if (sample) CastTip.record(entity, hand, pose, display, tipY);
         } catch (LinkageError changed) {

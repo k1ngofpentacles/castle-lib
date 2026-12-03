@@ -51,6 +51,8 @@ public final class CastPoseDriver {
         CastState current;
         ResourceLocation windup, hold, release;
         InteractionHand handUsed = InteractionHand.MAIN_HAND;
+        /** This use of the wand has no kind (no casts file and the default off, or bad pose ids): skip until it ends. */
+        boolean rejected;
 
         InteractionHand hand(Player p) {
             if (p.isUsingItem()) handUsed = p.getUsedItemHand(); // the release phase keeps the last hand of the cast
@@ -76,7 +78,7 @@ public final class CastPoseDriver {
             for (Iterator<Map.Entry<Integer, State>> it = STATES.entrySet().iterator(); it.hasNext(); ) {
                 Map.Entry<Integer, State> en = it.next();
                 Entity e = level.getEntity(en.getKey());
-                if (e == null || e.isRemoved() || en.getValue().phase.idle()) it.remove();
+                if (e == null || e.isRemoved() || (en.getValue().phase.idle() && !en.getValue().rejected)) it.remove();
             }
         }
     }
@@ -105,18 +107,26 @@ public final class CastPoseDriver {
             s = new State();
             STATES.put(p.getId(), s);
         }
-        if (casting && (s.phase.idle() || s.phase.phase() == CastPhase.Phase.RELEASE)) {
+        if (!casting) s.rejected = false; // the use ended: the next one is matched afresh
+        if (casting && s.rejected) {
+            casting = false; // matched once at the start of this use and found nothing: no per-tick re-match
+        } else if (casting && (s.phase.idle() || s.phase.phase() == CastPhase.Phase.RELEASE)) {
             CastKinds.Pick pick = pickKind(focus);
             CastKind k = pick == null ? null : CastKinds.kind(pick.kind());
-            if (k == null) {
+            // pose ids come from resource packs: a malformed one means no pose, never a throw in the client tick
+            ResourceLocation w = k == null ? null : ResourceLocation.tryParse(k.windupPose());
+            ResourceLocation h = k == null ? null : ResourceLocation.tryParse(k.holdPose());
+            ResourceLocation r = k == null ? null : ResourceLocation.tryParse(k.releasePose());
+            if (w == null || h == null || r == null) {
                 casting = false;
+                s.rejected = true;
             } else {
                 s.kind = k;
                 s.kindId = pick.kind();
                 s.matched = pick.matched();
-                s.windup = ResourceLocation.parse(k.windupPose());
-                s.hold = ResourceLocation.parse(k.holdPose());
-                s.release = ResourceLocation.parse(k.releasePose());
+                s.windup = w;
+                s.hold = h;
+                s.release = r;
                 s.phase.configure(k.windupTicks(), k.releaseTotal());
             }
         }

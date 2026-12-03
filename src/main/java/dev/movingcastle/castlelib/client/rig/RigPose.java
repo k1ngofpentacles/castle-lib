@@ -100,7 +100,14 @@ public final class RigPose {
         if (fire) {
             // lq-197 part 2: a cast pose's body turn about the feet = vanilla's body rotation (YP in the flipped frame adds to yBodyRot)
             float yaw = RigPoses.takeBodyYaw();
-            if (yaw != 0F && stack != null) stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+            if (yaw != 0F && stack != null) {
+                stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+                // harness read (lq-197 part 4): the turn and where the model's front points in the world afterwards
+                org.joml.Vector3f f = LAST_FRONT.set(0F, 0F, -1F);
+                stack.last().pose().transformDirection(f);
+                lastBodyYawEntity = entity.getId();
+                lastBodyYawDeg = yaw;
+            }
         }
         if (dbg) posed |= RigDebug.onRender(hm, entity, player, slim);
         if (posed && guard) clampSelfCollision(hm, entity, slim);
@@ -157,6 +164,20 @@ public final class RigPose {
      */
     public static String lastCollisionPair(net.minecraft.world.entity.Entity entity) {
         return SELF.lastPair(entity.getId());
+    }
+
+    private static final org.joml.Vector3f LAST_FRONT = new org.joml.Vector3f();
+    private static int lastBodyYawEntity = -1;
+    private static float lastBodyYawDeg;
+
+    /**
+     * Debug read (harness, lq-197 part 4): {@code {turn degrees, world front x, y, z}} of the model after the last cast body
+     * turn of {@code entity} (the model's front is its local -z, as vanilla's face cubes), or null when that entity was not
+     * the last turned. Render thread.
+     */
+    public static float[] lastBodyTurn(net.minecraft.world.entity.Entity entity) {
+        if (entity.getId() != lastBodyYawEntity) return null;
+        return new float[] {lastBodyYawDeg, LAST_FRONT.x, LAST_FRONT.y, LAST_FRONT.z};
     }
 
     /** Debug read (lq-107): the stage of the last clamp: "" posed, "R1"/"L2" arm hinges/shoulder, "whole" = stage 3. */

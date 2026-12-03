@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.9.6 (2026-12-03, shared cast layer step 1: the Cooling hold; listener guard; patchable data tables; not installed)
+
+- Cast layer (lq-197): a player channelling a Thaumaturge wand spell now poses. Wind-up, hold and let-go poses
+  of the kind "point" are drawn from the approved Cooling sketch; the body turns side-on, the head keeps facing the
+  aim, and the wand turns onto the aim line in third person. Left-handed casters mirror. Spells pick a kind through
+  `assets/<ns>/rig/casts/*.json` (Cooling: `thaumicconcilium:flurry`); other channelled spells get "point" behind the
+  client switch `castPoses.thaumaturgeDefault` (on). `CastPoseDriver.state(entity)` exposes the phase and timing for a
+  later first-person view. `CastTip.tip(entity, hand, partialTick)` gives the drawn wand's tip for effects (third and
+  first person); the host's channelled beams now start there. Idle cost: one isUsingItem check per player per tick.
+  The built look still needs the user's word; the Cooling effects at the tip are Concilium's.
+- `GuardedListeners` (lq-195): a callback another mod adds to a Castle Lib hook that throws three times is dropped and
+  logged with its mod.
+- `CastleTables` (lq-195): data tables other packs can patch (`castlelib:patch`, `null` removes, `castlelib:append`)
+  and gate by mod (`neoforge:conditions`). Nothing is hooked until a mod registers a table.
+
+Needs in-game testing: the Cooling hold seen from another player in multiplayer; feel of the turn and the aim.
+
 ## 0.7.9.5 (2026-12-03, rig fix: self-collision clamp collapsed with the idle arm sway; not installed)
 
 - A pose the clamp pulls back (an arm raised near the head) could drop to almost vanilla on frames where vanilla's idle

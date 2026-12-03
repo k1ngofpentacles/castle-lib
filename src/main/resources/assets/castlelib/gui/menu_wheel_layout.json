@@ -1,0 +1,520 @@
+{
+ "k": 2,
+ "pivot_up": 47,
+ "foot": 17,
+ "hub_r": 14.0,
+ "hub_w": 2.0,
+ "gauge_lift": 4,
+ "key_r": 16.0,
+ "plate_h": 11,
+ "plate_dy": 7,
+ "bar_gap": 1,
+ "lens": {
+  "std": {
+   "r": 11.0,
+   "g": 9.4,
+   "size": 24,
+   "lit_r": 14.0,
+   "lit_g": 12.0,
+   "lit_halo": 21.0,
+   "lit_size": 44,
+   "track": 13.5
+  },
+  "small": {
+   "r": 9.0,
+   "g": 7.6,
+   "size": 20,
+   "lit_r": 11.5,
+   "lit_g": 9.8,
+   "lit_halo": 17.0,
+   "lit_size": 36,
+   "track": 10.5
+  }
+ },
+ "rule": {
+  "len": 64,
+  "h": 6
+ },
+ "out_w": 3.2,
+ "in_w": 2.2,
+ "counts": {
+  "1": {
+   "shape": "fan",
+   "n": 1,
+   "R": 34,
+   "lens": "std",
+   "sector_deg": 180.0,
+   "edges": [
+    -90.0,
+    90.0
+   ],
+   "slots": [
+    {
+     "angle": 0.0,
+     "tx": 0,
+     "ty": -68
+    }
+   ],
+   "inner": true,
+   "frame": {
+    "file": "textures/gui/menu_radial/astrolabe/fan_1.png",
+    "w": 208,
+    "h": 140,
+    "px": 104,
+    "py": 104
+   },
+   "Ro": 47.5,
+   "Ri": 20.5,
+   "half": 52,
+   "push": 43,
+   "rule_len": 22
+  },
+  "2": {
+   "shape": "fan",
+   "n": 2,
+   "R": 34,
+   "lens": "std",
+   "sector_deg": 90.0,
+   "edges": [
+    -90.0,
+    0.0,
+    90.0
+   ],
+   "slots": [
+    {
+     "angle": -45.0,
+     "tx": -48,
+     "ty": -48
+    },
+    {
+     "angle": 45.0,
+     "tx": 48,
+     "ty": -48
+    }
+   ],
+   "inner": true,
+   "frame": {
+    "file": "textures/gui/menu_radial/astrolabe/fan_2.png",
+    "w": 208,
+    "h": 140,
+    "px": 104,
+    "py": 104
+   },
+   "Ro": 47.5,
+   "Ri": 20.5,
+   "half": 52,
+   "push": 43,
+   "rule_len": 22
+  },
+  "3": {
+   "shape": "fan",
+   "n": 3,
+   "R": 34,
+   "lens": "std",
+   "sector_deg": 60.0,
+   "edges": [
+    -90.0,
+    -30.0,
+    30.0,
+    90.0
+   ],
+   "slots": [
+    {
+     "angle": -60.0,
+     "tx": -59,
+     "ty": -34
+    },
+    {
+     "angle": 0.0,
+     "tx": 0,
+     "ty": -68
+    },
+    {
+     "angle": 60.0,
+     "tx": 59,
+     "ty": -34
+    }
+   ],
+   "inner": true,
+   "frame": {
+    "file": "textures/gui/menu_radial/astrolabe/fan_3.png",
+    "w": 208,
+    "h": 140,
+    "px": 104,
+    "py": 104
+   },
+   "Ro": 47.5,
+   "Ri": 20.5,
+   "half": 52,
+   "push": 43,
+   "rule_len": 22
+  },
+  "4": {
+   "shape": "fan",
+   "n": 4,
+   "R": 34,
+   "lens": "std",
+   "sector_deg": 45.0,
+   "edges": [
+    -90.0,
+    -45.0,
+    0.0,
+    45.0,
+    90.0
+   ],
+   "slots": [
+    {
+     "angle": -67.5,
+     "tx": -63,
+     "ty": -26
+    },
+    {
+     "angle": -22.5,
+     "tx": -26,
+     "ty": -63
+    },
+    {
+     "angle": 22.5,
+     "tx": 26,
+     "ty": -63
+    },
+    {
+     "angle": 67.5,
+     "tx": 63,
+     "ty": -26
+    }
+   ],
+   "inner": true,
+   "frame": {
+    "file": "textures/gui/menu_radial/astrolabe/fan_4.png",
+    "w": 208,
+    "h": 140,
+    "px": 104,
+    "py": 104
+   },
+   "Ro": 47.5,
+   "Ri": 20.5,
+   "half": 52,
+   "push": 43,
+   "rule_len": 22
+  },
+  "5": {
+   "shape": "fan",
+   "n": 5,
+   "R": 39,
+   "lens": "std",
+   "sector_deg": 36.0,
+   "edges": [
+    -90.0,
+    -54.0,
+    -18.0,
+    18.0,
+    54.0,
+    90.0
+   ],
+   "slots": [
+    {
+     "angle": -72.0,
+     "tx": -74,
+     "ty": -24
+    },
+    {
+     "angle": -36.0,
+     "tx": -46,
+     "ty": -63
+    },
+    {
+     "angle": 0.0,
+     "tx": 0,
+     "ty": -78
+    },
+    {
+     "angle": 36.0,
+     "tx": 46,
+     "ty": -63
+    },
+    {
+     "angle": 72.0,
+     "tx": 74,
+     "ty": -24
+    }
+   ],
+   "inner": true,
+   "frame": {
+    "file": "textures/gui/menu_radial/astrolabe/fan_5.png",
+    "w": 228,
+    "h": 150,
+    "px": 114,
+    "py": 114
+   },
+   "Ro": 52.5,
+   "Ri": 25.5,
+   "half": 57,
+   "push": 48,
+   "rule_len": 27
+  },
+  "6": {
+   "shape": "fan",
+   "n": 6,
+   "R": 39,
+   "lens": "small",
+   "sector_deg": 30.0,
+   "edges": [
+    -90.0,
+    -60.0,
+    -30.0,
+    0.0,
+    30.0,
+    60.0,
+    90.0
+   ],
+   "slots": [
+    {
+     "angle": -75.0,
+     "tx": -75,
+     "ty": -20
+    },
+    {
+     "angle": -45.0,
+     "tx": -55,
+     "ty": -55
+    },
+    {
+     "angle": -15.0,
+     "tx": -20,
+     "ty": -75
+    },
+    {
+     "angle": 15.0,
+     "tx": 20,
+     "ty": -75
+    },
+    {
+     "angle": 45.0,
+     "tx": 55,
+     "ty": -55
+    },
+    {
+     "angle": 75.0,
+     "tx": 75,
+     "ty": -20
+    }
+   ],
+   "inner": true,
+   "frame": {
+    "file": "textures/gui/menu_radial/astrolabe/fan_6.png",
+    "w": 216,
+    "h": 144,
+    "px": 108,
+    "py": 108
+   },
+   "Ro": 49.5,
+   "Ri": 28.5,
+   "half": 54,
+   "push": 45,
+   "rule_len": 30
+  },
+  "7": {
+   "shape": "fan",
+   "n": 7,
+   "R": 43,
+   "lens": "small",
+   "sector_deg": 25.714,
+   "edges": [
+    -90.0,
+    -64.286,
+    -38.571,
+    -12.857,
+    12.857,
+    38.571,
+    64.286,
+    90.0
+   ],
+   "slots": [
+    {
+     "angle": -77.143,
+     "tx": -84,
+     "ty": -19
+    },
+    {
+     "angle": -51.429,
+     "tx": -67,
+     "ty": -54
+    },
+    {
+     "angle": -25.714,
+     "tx": -37,
+     "ty": -77
+    },
+    {
+     "angle": 0.0,
+     "tx": 0,
+     "ty": -86
+    },
+    {
+     "angle": 25.714,
+     "tx": 37,
+     "ty": -77
+    },
+    {
+     "angle": 51.429,
+     "tx": 67,
+     "ty": -54
+    },
+    {
+     "angle": 77.143,
+     "tx": 84,
+     "ty": -19
+    }
+   ],
+   "inner": true,
+   "frame": {
+    "file": "textures/gui/menu_radial/astrolabe/fan_7.png",
+    "w": 232,
+    "h": 152,
+    "px": 116,
+    "py": 116
+   },
+   "Ro": 53.5,
+   "Ri": 32.5,
+   "half": 58,
+   "push": 49,
+   "rule_len": 34
+  },
+  "8": {
+   "shape": "fan",
+   "n": 8,
+   "R": 49,
+   "lens": "small",
+   "sector_deg": 22.5,
+   "edges": [
+    -90.0,
+    -67.5,
+    -45.0,
+    -22.5,
+    0.0,
+    22.5,
+    45.0,
+    67.5,
+    90.0
+   ],
+   "slots": [
+    {
+     "angle": -78.75,
+     "tx": -96,
+     "ty": -19
+    },
+    {
+     "angle": -56.25,
+     "tx": -81,
+     "ty": -54
+    },
+    {
+     "angle": -33.75,
+     "tx": -54,
+     "ty": -81
+    },
+    {
+     "angle": -11.25,
+     "tx": -19,
+     "ty": -96
+    },
+    {
+     "angle": 11.25,
+     "tx": 19,
+     "ty": -96
+    },
+    {
+     "angle": 33.75,
+     "tx": 54,
+     "ty": -81
+    },
+    {
+     "angle": 56.25,
+     "tx": 81,
+     "ty": -54
+    },
+    {
+     "angle": 78.75,
+     "tx": 96,
+     "ty": -19
+    }
+   ],
+   "inner": true,
+   "frame": {
+    "file": "textures/gui/menu_radial/astrolabe/fan_8.png",
+    "w": 256,
+    "h": 164,
+    "px": 128,
+    "py": 128
+   },
+   "Ro": 59.5,
+   "Ri": 38.5,
+   "half": 64,
+   "push": 55,
+   "rule_len": 40
+  }
+ },
+ "files": [
+  {
+   "file": "textures/gui/menu_radial/astrolabe/hub.png",
+   "w": 80,
+   "h": 80
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/keystone.png",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/keystone_cancel.png",
+   "w": 32,
+   "h": 32
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/plate.png",
+   "w": 24,
+   "h": 11
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/fan_1.png",
+   "w": 208,
+   "h": 140
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/fan_2.png",
+   "w": 208,
+   "h": 140
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/fan_3.png",
+   "w": 208,
+   "h": 140
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/fan_4.png",
+   "w": 208,
+   "h": 140
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/fan_5.png",
+   "w": 228,
+   "h": 150
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/fan_6.png",
+   "w": 216,
+   "h": 144
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/fan_7.png",
+   "w": 232,
+   "h": 152
+  },
+  {
+   "file": "textures/gui/menu_radial/astrolabe/fan_8.png",
+   "w": 256,
+   "h": 164
+  }
+ ]
+}

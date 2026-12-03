@@ -34,10 +34,43 @@ public final class ControlsFilter {
         for (var listener : event.getListenersList()) {
             if (listener instanceof KeyBindsList list) {
                 filter(list);
+                if (System.getProperty("castlelib.debug.menus") != null) debugClashLog(list);
                 break;
             }
         }
         event.addListener(button(screen));
+    }
+
+    /** Debug (castlelib.debug.controls=showall): the K3 state as the button would set it. */
+    public static void debugShowAll(boolean on) {
+        showUnavailable = on;
+    }
+
+    /** Debug: one line saying whether the visible sample key of a shared-default pair is marked as a clash. */
+    private static void debugClashLog(KeyBindsList list) {
+        net.minecraft.client.KeyMapping visible = null;
+        net.minecraft.client.KeyMapping hidden = null;
+        for (net.minecraft.client.KeyMapping m : Minecraft.getInstance().options.keyMappings) {
+            if (m.getName().equals("key.castlelib.debug_clash_visible")) visible = m;
+            if (m.getName().equals("key.castlelib.debug_clash_gated")) hidden = m;
+        }
+        net.minecraft.client.KeyMapping jump = Minecraft.getInstance().options.keyJump;
+        StringBuilder with = new StringBuilder();
+        for (net.minecraft.client.KeyMapping m : Minecraft.getInstance().options.keyMappings) {
+            if (m != jump && jump.same(m)) with.append(m.getName()).append(' ');
+        }
+        com.mojang.logging.LogUtils.getLogger().info("[castlelib] debug clash check: key.jump shares a key with: {}", with);
+        if (visible == null || hidden == null) {
+            return;
+        }
+        boolean listed = false;
+        for (KeyBindsList.Entry entry : list.children()) {
+            if (entry instanceof KeyBindsList.KeyEntry k && k.key == visible) listed = true;
+        }
+        // same test the KeyEntryConflictMixin applies in KeyEntry.refreshEntry
+        boolean clash = CastleKeys.isAvailable(visible) && CastleKeys.isAvailable(hidden) && visible.same(hidden);
+        com.mojang.logging.LogUtils.getLogger().info("[castlelib] debug clash check: visible key listed={}, gated key available={}, "
+                + "visible marked as clash={}", listed, CastleKeys.isAvailable(hidden), clash);
     }
 
     private static void filter(KeyBindsList list) {

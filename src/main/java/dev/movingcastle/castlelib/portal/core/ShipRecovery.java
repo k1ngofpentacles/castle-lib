@@ -6,8 +6,12 @@ import dev.movingcastle.castlelib.portal.util.AabbUtil;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.storage.HoldingSubLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -24,11 +28,18 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class ShipRecovery {
-    /** Ticks Sable gets to load the ship once its chunk has loaded. */
+    /** Ticks Sable gets to load the ship once every chunk it needs has loaded. */
     private static final long WAIT_TICKS = 200L;
-    /** castle-lib C1p3: the woken chunk loads asynchronously; give up only if it has not loaded within this many ticks. */
+    /**
+     * castle-lib C1p3: the woken chunks load asynchronously, so give up only when both this many ticks and
+     * {@link #CHUNK_LOAD_CAP_MILLIS} of real time have passed without them loading (the same 60 s at 20 ticks a second;
+     * a server ticking faster, like the GameTest server, still waits for the disk).
+     */
     private static final long CHUNK_LOAD_CAP_TICKS = 1200L;
+    private static final long CHUNK_LOAD_CAP_MILLIS = 60_000L;
     private static final int WAKE_CHUNK_RADIUS = 4;
+    /** A region ticket of radius r keeps chunks up to r - 2 from its centre entity-ticking. */
+    private static final int ENTITY_TICKING_MARGIN = 2;
 
     private static final List<Pending> pending = Collections.synchronizedList(new ArrayList<>());
 
@@ -37,17 +48,24 @@ public final class ShipRecovery {
         final ServerLevel level;
         final Vec3 wakePos;
         final Vec3 target;
+        /** The chunk the ship is filed under (its holding chunk or its saved pointer's chunk). */
+        final ChunkPos storedChunk;
         final long capTick;
+        final long capNanos;
         final Consumer<Component> feedback;
-        /** Set when the woken chunk is first seen loaded; -1 until then. */
+        /** Set when every chunk Sable needs is first seen loaded; -1 until then. */
         long deadlineTick = -1L;
+        int wakeRadius = WAKE_CHUNK_RADIUS;
 
-        Pending(UUID uuid, ServerLevel level, Vec3 wakePos, Vec3 target, long capTick, Consumer<Component> feedback) {
+        Pending(UUID uuid, ServerLevel level, Vec3 wakePos, ChunkPos storedChunk, Vec3 target, long capTick,
+                Consumer<Component> feedback) {
             this.uuid = uuid;
             this.level = level;
             this.wakePos = wakePos;
+            this.storedChunk = storedChunk;
             this.target = target;
             this.capTick = capTick;
+            this.capNanos = System.nanoTime() + CHUNK_LOAD_CAP_MILLIS * 1_000_000L;
             this.feedback = feedback;
         }
     }
@@ -76,7 +94,7 @@ public final class ShipRecovery {
 
         PortalTeleport.holdDestinationChunks(level, entry.position(), WAKE_CHUNK_RADIUS);
         level.getChunk(entry.chunk().x, entry.chunk().z);
-        pending.add(new Pending(uuid, level, entry.position(), target,
+        pending.add(new Pending(uuid, level, entry.position(), entry.chunk(), target,
                 level.getServer().getTickCount() + CHUNK_LOAD_CAP_TICKS, feedback));
         feedback.accept(Component.literal("Waking airship " + uuid + " where it was stored at "
                 + format(entry.position()) + "; it will be brought to you once it loads")
@@ -108,10 +126,13 @@ public final class ShipRecovery {
                     it.remove();
                     continue;
                 }
-                if (p.deadlineTick < 0L && p.level.isPositionEntityTicking(BlockPos.containing(p.wakePos))) {
+                if (p.deadlineTick < 0L && neededChunksLoaded(p, container)) {
                     p.deadlineTick = now + WAIT_TICKS;
                 }
-                if (p.deadlineTick >= 0L ? now >= p.deadlineTick : now >= p.capTick) {
+                boolean expired = p.deadlineTick >= 0L
+                        ? now >= p.deadlineTick
+                        : now >= p.capTick && System.nanoTime() - p.capNanos >= 0L;
+                if (expired) {
                     p.feedback.accept(Component.literal("Airship " + p.uuid + " did not load; its stored data is at "
                             + format(p.wakePos) + ". Check the server log for why it would not load.")
                             .withStyle(ChatFormatting.RED));
@@ -120,9 +141,39 @@ public final class ShipRecovery {
                     it.remove();
                     continue;
                 }
-                PortalTeleport.holdDestinationChunks(p.level, p.wakePos, WAKE_CHUNK_RADIUS);
+                PortalTeleport.holdDestinationChunks(p.level, p.wakePos, p.wakeRadius);
             }
         }
+    }
+
+    /**
+     * castle-lib C1p3: true once the stored chunk and every chunk Sable checks before it loads the ship are
+     * entity-ticking. Sable files a held ship under the first unloaded chunk its bounds (grown by one block) meet, which
+     * is often a neighbour of the centre chunk, and loads it only when that chunk is visible again and all chunks under
+     * the bounds are loaded (SubLevelHoldingChunk.canLoadSubLevel). Watching the centre chunk alone started the wait too
+     * early. Bounds are known while Sable holds the ship in memory; for a ship saved to disk they become known once its
+     * holding chunk is read back, so this is evaluated every tick. Also widens the wake ticket to cover the chunks.
+     */
+    private static boolean neededChunksLoaded(Pending p, ServerSubLevelContainer container) {
+        ChunkPos wake = new ChunkPos(BlockPos.containing(p.wakePos));
+        int minX = p.storedChunk.x, maxX = p.storedChunk.x, minZ = p.storedChunk.z, maxZ = p.storedChunk.z;
+        HoldingSubLevel held = container.getHoldingChunkMap().getHoldingSubLevel(p.uuid);
+        if (held != null && held.data() != null) {
+            BoundingBox3dc b = held.data().bounds();
+            minX = Math.min(minX, Mth.floor(b.minX() - 1.0) >> 4);
+            maxX = Math.max(maxX, Mth.floor(b.maxX() + 1.0) >> 4);
+            minZ = Math.min(minZ, Mth.floor(b.minZ() - 1.0) >> 4);
+            maxZ = Math.max(maxZ, Mth.floor(b.maxZ() + 1.0) >> 4);
+        }
+        int reach = Math.max(Math.max(Math.abs(minX - wake.x), Math.abs(maxX - wake.x)),
+                Math.max(Math.abs(minZ - wake.z), Math.abs(maxZ - wake.z)));
+        p.wakeRadius = Math.max(p.wakeRadius, reach + ENTITY_TICKING_MARGIN);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!p.level.isPositionEntityTicking(new BlockPos(x << 4, 0, z << 4))) return false;
+            }
+        }
+        return true;
     }
 
     private static void bring(ServerLevel level, ServerSubLevelContainer container, ServerSubLevel sub, Vec3 target) {

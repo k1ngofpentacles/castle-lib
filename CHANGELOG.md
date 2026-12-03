@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.9.2 (2026-12-03, portals part 3 fix: recovery near a chunk edge; not installed)
+- Recovering an airship no longer gives up too early when its chunks are slow to come back. Sable stores a ship under
+  the first chunk it meets that unloaded (often a neighbour of the centre chunk) and loads it only once every chunk under
+  it is loaded and active again, which can wait on generating the terrain around them (about 25 seconds in a fresh
+  nether area). Recovery used to start its 10-second wait as soon as the centre chunk loaded; it now waits for all of
+  those chunks first, and keeps them loaded.
+- The one-minute limit for the chunks to load is now also measured in real time, so a server that runs ticks faster
+  than normal still waits for the disk.
+
 ## 0.7.9.1 (2026-12-03, portals part 3: ship recovery; not installed)
 - `/castlelib portals ships` and `recover` now find an airship whose chunk unloaded since the last save. Before this
   fix, such a ship was missing from the list until the next autosave.

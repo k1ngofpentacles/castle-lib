@@ -131,10 +131,21 @@ public final class HitTiers {
                 && spellTier(attacker, PoiseData.hitstunRules()) != null;
     }
 
+    /** The smash predicate: the moveset names a smash tier and vanilla's own mace test holds. Shared with the strike wind-up (lq-344 S3a). */
+    public static boolean smashes(Player player, Moveset.Tiers tiers) {
+        return tiers.smash().isPresent() && MaceItem.canSmashAttack(player);
+    }
+
+    /** {@link #smashes} for the player's main-hand moveset (false when it has none or names no tiers). */
+    public static boolean smashClick(Player player) {
+        Optional<Moveset> m = Movesets.forItem(player.getMainHandItem());
+        return m.isPresent() && m.get().tiers().isPresent() && smashes(player, m.get().tiers().get());
+    }
+
     /** smash (mace rule), then crit (this tick), then sprint hit at full charge; null when none applies or none is named. */
     @Nullable
     private static HitTier kindTier(Player player, Moveset.Tiers tiers) {
-        if (tiers.smash().isPresent() && MaceItem.canSmashAttack(player)) {
+        if (smashes(player, tiers)) {
             return tiers.smash().get();
         }
         if (tiers.charged().isPresent() && critThisTick(player)) {

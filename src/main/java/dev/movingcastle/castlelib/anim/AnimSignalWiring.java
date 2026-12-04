@@ -16,8 +16,22 @@ import net.neoforged.fml.common.EventBusSubscriber;
 /**
  * Animation batch 0 part C: the combat events become animation signals, beside today's self-only messages (they stay: they
  * gate the player's input; the signal is for drawing). Server side only (the events are posted there), lowest priority and
- * not receiving cancelled events, so a mod that cancels or edits first decides. {@code strike} is registered and never sent
- * (its timing is the wind-up mechanic, lq-344).
+ * not receiving cancelled events, so a mod that cancels or edits first decides.
+ *
+ * <p><b>The strike signals</b> (lq-344 S3a, sent by {@code combat.strike.Strikes}; the clip lane builds against this). Both
+ * arguments share one layout: <b>{@code arg = variant | side << 3}</b>, 0..15: the low 3 bits are the variant, bit 3 the side
+ * (the side alternates per player with each queued strike; a miss at nothing never counts, a refusal does not advance it).
+ * Variants (see {@code StrikeVariant}): 0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 5 miss ({@code strike_land} only),
+ * 6 smash (a mace smash; beats crit; with {@code smash_windup} 0 the blow is instant: {@code strike} with duration
+ * {@link #ONE_SHOT_TICKS} and {@code strike_land} right after the vanilla attack, both arg 6 | side << 3). Args run 0..14.
+ * <ul>
+ *   <li>{@link #STRIKE} {@code castlelib:strike}: at the click, to the attacker's trackers only (never the attacker: its client
+ *       starts its own clip), duration = the wind-up W in ticks, variant = the blow as it stands at the click (charge, state,
+ *       target blocking): it picks the wind-up's look; the verdict is the landing's.</li>
+ *   <li>{@link #STRIKE_LAND} {@code castlelib:strike_land} (PROVISIONAL(strike-land-signal): the design sends nothing at the
+ *       landing; the clip lane's specials need to know which blow it was): at the landing, to the trackers and the attacker,
+ *       duration {@link #ONE_SHOT_TICKS}, variant = what the blow was, the same side as its {@code strike}.</li>
+ * </ul>
  */
 @EventBusSubscriber(modid = CastleLib.MODID)
 public final class AnimSignalWiring {
@@ -26,6 +40,8 @@ public final class AnimSignalWiring {
     public static final ResourceLocation DODGE = id("dodge");
     public static final ResourceLocation PERFECT_DODGE = id("perfect_dodge");
     public static final ResourceLocation FIZZLE = id("fizzle");
+    public static final ResourceLocation STRIKE = id("strike");
+    public static final ResourceLocation STRIKE_LAND = id("strike_land");
 
     /** Duration sent for a one-shot with no natural length (perfect dodge, fizzle): the clip's own length rules. */
     public static final int ONE_SHOT_TICKS = 1;

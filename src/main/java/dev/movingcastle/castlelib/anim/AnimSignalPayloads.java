@@ -43,9 +43,29 @@ public final class AnimSignalPayloads {
         /** The strike table (lq-344 S2). */
         default void strike(StrikePayload payload) {
         }
+
+        /** The server refused this player's strike click (lq-344 S3a). */
+        default void strikeRefused(StrikeRefusedPayload payload) {
+        }
     }
 
     private static volatile ClientSink clientSink;
+
+    /**
+     * {@code castlelib:strike_refused} (lq-344 S3a): the server refused this player's click (a {@code StrikeEvent.Start}
+     * cancel, a stun or stagger state, a strike already pending). {@code side} is the side bit the server's next queued
+     * strike will carry (its counter's low bit), so the client's own counter resyncs.
+     */
+    public record StrikeRefusedPayload(int side) implements CustomPacketPayload {
+        public static final Type<StrikeRefusedPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "strike_refused"));
+        public static final StreamCodec<ByteBuf, StrikeRefusedPayload> CODEC = StreamCodec.of(
+                (buf, p) -> buf.writeByte(p.side & 1), buf -> new StrikeRefusedPayload(buf.readUnsignedByte() & 1));
+
+        @Override
+        public Type<StrikeRefusedPayload> type() {
+            return TYPE;
+        }
+    }
 
     private AnimSignalPayloads() {
     }
@@ -245,6 +265,10 @@ public final class AnimSignalPayloads {
         registrar.playToClient(StrikePayload.TYPE, StrikePayload.CODEC, (payload, context) -> {
             ClientSink s = clientSink;
             if (s != null) s.strike(payload);
+        });
+        registrar.playToClient(StrikeRefusedPayload.TYPE, StrikeRefusedPayload.CODEC, (payload, context) -> {
+            ClientSink s = clientSink;
+            if (s != null) s.strikeRefused(payload);
         });
     }
 }

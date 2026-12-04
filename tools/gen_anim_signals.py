@@ -15,16 +15,23 @@ OUT = os.path.normpath(os.path.join(HERE, "..", "src", "main", "resources", "dat
 TELLS = {"stagger", "hitstun", "perfect_block", "guard_broken", "dodge", "perfect_dodge", "fizzle", "cast_telegraph"}
 HOLDS = {"stagger", "braced", "guard_broken"}
 NAMES = ["strike", "hitstun", "braced", "stagger", "stagger_end", "block_hit", "perfect_block", "guard_broken", "dodge",
-         "perfect_dodge", "fizzle", "cast_telegraph"]
+         "perfect_dodge", "fizzle", "cast_telegraph", "strike_land"]
 NOTES = {
-    "strike": "registered, never sent in batch 0: its timing is the wind-up mechanic (lq-344)",
+    "strike": "sent at the click of a queued strike (lq-344 S3a) to the attacker's trackers only, duration = the wind-up W, "
+              "arg = variant | side << 3 (variant 0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 6 smash; side bit 3 "
+              "alternates per player with each queued strike); an instant mace smash sends it too, duration ONE_SHOT_TICKS",
+    "strike_land": "PROVISIONAL(strike-land-signal): sent at the landing of a strike (lq-344 S3a) to trackers and the attacker, "
+                   "arg = variant | side << 3 (0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 5 miss, 6 smash; side bit 3 "
+                   "= the side of its strike)",
 }
+MAX_TICKS = {"strike_land": 40}
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name in NAMES:
-        note = "max_ticks 200 is a GUESS (lane call, batch 0 part C)"
+        ticks = MAX_TICKS.get(name, 200)
+        note = "max_ticks %d is a GUESS (lane call, batch 0 part C)" % ticks if ticks == 200 else "max_ticks %d is a GUESS" % ticks
         if name in NOTES:
             note = NOTES[name] + "; " + note
         obj = {
@@ -32,7 +39,7 @@ def main():
             "tell": name in TELLS,
             "hold": name in HOLDS,
             "cancels": ["gesture"] if name in TELLS else [],
-            "max_ticks": 200,
+            "max_ticks": ticks,
         }
         with open(os.path.join(OUT, name + ".json"), "w", newline="\n") as f:
             json.dump(obj, f, indent=2)

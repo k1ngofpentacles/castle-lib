@@ -29,7 +29,12 @@ import net.neoforged.bus.api.Event;
  * }</pre>
  * The event object is reused: do not keep it past the listener call.
  */
-public class RigPoseEvent extends Event implements RigChannels {
+public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.RootAcc {
+    /** Animation batch 0: the root joint's six values this frame (shift x, y, z in px; yaw, pitch, roll in radians). */
+    private final float[] root = new float[6];
+    private boolean rootAny;
+    private boolean rootHip;
+
     private HumanoidModel<?> model;
     private LivingEntity entity;
     private float partialTick;
@@ -65,6 +70,36 @@ public class RigPoseEvent extends Event implements RigChannels {
         java.util.Arrays.fill(shiftX, 0F);
         if (rollMask != 0) java.util.Arrays.fill(roll, 0F);
         this.rollMask = 0;
+        if (rootAny) java.util.Arrays.fill(root, 0F);
+        this.rootAny = false;
+        this.rootHip = false;
+    }
+
+    /** {@link RigPoseMath.RootAcc}: read by {@link RigPoseMath}; not for listeners. */
+    @Override
+    public float root(int i) {
+        return root[i];
+    }
+
+    /** {@link RigPoseMath.RootAcc}: written by {@link RigPoseMath}; not for listeners. */
+    @Override
+    public void root(int i, float value) {
+        root[i] = value;
+        rootAny = true;
+        touched = true;
+    }
+
+    /** Animation batch 0: a pose source that writes root rotations names the pivot they turn about (hip, else the feet). */
+    public void rootPivotHip(boolean hip) {
+        this.rootHip = hip;
+    }
+
+    /** Copies the six root values into {@code dest} (a read for the render hook); returns false when none was written (dest untouched). */
+    boolean copyRoot(float[] dest, boolean[] hipOut) {
+        if (!rootAny) return false;
+        System.arraycopy(root, 0, dest, 0, 6);
+        hipOut[0] = rootHip;
+        return true;
     }
 
     /**
@@ -186,6 +221,7 @@ public class RigPoseEvent extends Event implements RigChannels {
     /** {@link RigChannels}: read by {@link RigPoseMath}; not for listeners. */
     @Override
     public float channel(int p, RigJoints.Channel channel, int hinge) {
+        if (channel.isRoot()) return root[RigPoseMath.rootIndex(channel)];
         ModelPart part = part(p);
         return switch (channel) {
             case X_ROT -> part.xRot;
@@ -204,6 +240,10 @@ public class RigPoseEvent extends Event implements RigChannels {
     /** {@link RigChannels}: written by {@link RigPoseMath}; not for listeners. */
     @Override
     public void channel(int p, RigJoints.Channel channel, int hinge, float value) {
+        if (channel.isRoot()) {
+            root(RigPoseMath.rootIndex(channel), value);
+            return;
+        }
         ModelPart part = part(p);
         touched = true;
         written |= RigPoseLimits.bit(p, channel);

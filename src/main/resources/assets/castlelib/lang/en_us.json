@@ -26,5 +26,21 @@
   "fluid_type.castlelib.fortified_wine": "Fortified Wine",
   "castlelib.configuration.rig_seats": "Seated limb roots (rig_seats)",
   "research.castlelib.axe_of_the_stream.title": "Axe of the Stream",
-  "research.castlelib.axe_of_the_stream.stage_0": "I have learned that the axe of the stream does more than fell a tree from the top down. It unmakes the tree.<BR>When I strike a standing tree, the whole of it comes apart from the crown downward, and the leaves and the logs are kept whole. The tree gives up one seed, and the sapling is set back where the tree stood.<BR>If I sneak as I strike, the axe holds back its gift and cuts as a plain axe.<PAGE>§oThe Replanting§r<DIV>If I hold a seed or a sapling of another tree in my other hand as I strike, the site is replanted as that tree.<BR>The axe draws vis from the land by the kind of tree: a plain tree takes a mere drop, a greatwood a fair draught, and a silverwood the most.<BR>A silverwood will not take within twelve blocks of another. When the land refuses, the old sapling goes back and I keep the seed.<PAGE>§oThe Tending§r<DIV>If I hold the axe up and aim at a sapling, the vis of the land pours in, and the tree grows ring by ring until it stands as a young tree.<BR>A drained land refuses.<PAGE>§oThe Draw§r<DIV>The axe still draws loose things to me, even while I tend."
+  "research.castlelib.axe_of_the_stream.stage_0": "I have learned that the axe of the stream does more than fell a tree from the top down. It unmakes the tree.<BR>When I strike a standing tree, the whole of it comes apart from the crown downward, and the leaves and the logs are kept whole. The tree gives up one seed, and the sapling is set back where the tree stood.<BR>If I sneak as I strike, the axe holds back its gift and cuts as a plain axe.<PAGE>§oThe Replanting§r<DIV>If I hold a seed or a sapling of another tree in my other hand as I strike, the site is replanted as that tree.<BR>The axe draws vis from the land by the kind of tree: a plain tree takes a mere drop, a greatwood a fair draught, and a silverwood the most.<BR>A silverwood will not take within twelve blocks of another. When the land refuses, the old sapling goes back and I keep the seed.<PAGE>§oThe Tending§r<DIV>If I hold the axe up and aim at a sapling, the vis of the land pours in, and the tree grows ring by ring until it stands as a young tree.<BR>A drained land refuses.<PAGE>§oThe Draw§r<DIV>The axe still draws loose things to me, even while I tend.",
+  "castlelib.configuration.anim": "Animation",
+  "castlelib.configuration.anim.tooltip": "Castle Lib's animation clips: which groups play, and the small first-person eye motion.",
+  "castlelib.configuration.enabled": "Animation clips",
+  "castlelib.configuration.enabled.tooltip": "Master switch for Castle Lib's animation clips. Off = every clip fades out and vanilla poses show.",
+  "castlelib.configuration.locomotion": "Locomotion clips",
+  "castlelib.configuration.locomotion.tooltip": "Stand, walk, run, sneak, jump and fall clips. Off = the vanilla body motion.",
+  "castlelib.configuration.travel": "Travel clips",
+  "castlelib.configuration.travel.tooltip": "Climb, swim, ride, glide and rest clips. Off = the vanilla poses for those.",
+  "castlelib.configuration.hands": "Hand clips",
+  "castlelib.configuration.hands.tooltip": "Use, eat, tool and carry clips. Off = the vanilla arm poses.",
+  "castlelib.configuration.combat": "Combat clips",
+  "castlelib.configuration.combat.tooltip": "Tells, guard and strike clips. Off = vanilla (no tell, no guard or strike pose).",
+  "castlelib.configuration.casts": "Cast clips",
+  "castlelib.configuration.casts.tooltip": "Cast clips. Off = the vanilla pose while casting.",
+  "castlelib.configuration.view_cue": "First-person eye motion",
+  "castlelib.configuration.view_cue.tooltip": "The small first-person eye motion that clips can carry (a push, a dip, a roll). Off = no eye motion at all."
 }

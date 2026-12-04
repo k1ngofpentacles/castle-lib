@@ -42,7 +42,10 @@ public final class RigJoints {
         /** twist chain A1: a turn about the part's own length, applied at run time ({@code RigRoll}); not a vanilla field, not a hinge. */
         ROLL("roll", false),
         /** twist chain C: pivot translation along z in px (the shoulder glide); the face looks along -z, so forward is negative. */
-        SHIFT_Z("shift_z", false);
+        SHIFT_Z("shift_z", false),
+        /** animation batch 0: the whole-body root joint (never a model part, never a hinge): shifts in px, rotations in radians. Appended last: {@code RigPoseLimits.bit} counts 9 channels per part. */
+        ROOT_SHIFT_X("root_shift_x", false), ROOT_SHIFT_Y("root_shift_y", false), ROOT_SHIFT_Z("root_shift_z", false),
+        ROOT_YAW("root_yaw", false), ROOT_PITCH("root_pitch", false), ROOT_ROLL("root_roll", false);
 
         public final String id;
         /** A hinge channel (bend_x, bend_z, twist): stored per hinge, not a vanilla part field. */
@@ -58,6 +61,11 @@ public final class RigJoints {
                 if (c.id.equals(id)) return c;
             }
             throw new IllegalArgumentException("unknown channel " + id);
+        }
+
+        /** A root channel (the {@code root} joint's six axes): on no model part. */
+        public boolean isRoot() {
+            return ordinal() >= ROOT_SHIFT_X.ordinal();
         }
 
         /** Slot of a hinge channel in a hinge triple (bend_x, bend_z, twist); -1 for the vanilla channels. */
@@ -373,6 +381,7 @@ public final class RigJoints {
                             ch, a.get("sign").getAsInt(), a.get("min").getAsDouble(), a.get("max").getAsDouble(), px,
                             flip.contains(ch)));
                 }
+                checkRootKind(je.getKey(), kind, axes, parts);
                 Spread spread = j.has("spread") ? parseSpread(j.getAsJsonObject("spread")) : null;
                 boolean seam = false;
                 if (j.has("seam")) {
@@ -444,6 +453,20 @@ public final class RigJoints {
             return out;
         } catch (RuntimeException e) {
             throw new IllegalArgumentException(source + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** Kind {@code root} carries root channels only and no parts; root channels are refused on every other kind. */
+    private static void checkRootKind(String id, String kind, List<Axis> axes, Map<String, List<String>> parts) {
+        boolean root = "root".equals(kind);
+        if (root) {
+            for (List<String> names : parts.values())
+                if (!names.isEmpty()) throw new IllegalArgumentException(id + ": a root joint moves no model part");
+        }
+        for (Axis a : axes) {
+            if (root != a.channel().isRoot())
+                throw new IllegalArgumentException(id + ": axis " + a.id() + " uses channel " + a.channel().id
+                        + (root ? ", which a root joint may not (root channels only)" : ", a root channel on a " + kind + " joint"));
         }
     }
 

@@ -25,7 +25,13 @@
       "twist": "the far segment(s) of the part turned about its long axis, same sense as yRot (on a seam hinge, after its bend: see seam)",
       "roll": "a turn of the part about ITS OWN length, whatever its pose: the part's matrix Rz Ry Rx is multiplied on the right by Ry(roll) at run time (not a vanilla field; stored like a hinge value, applied after the limits and before the waist follow). On a hanging arm or leg it equals yRot; on a raised one yRot swings the limb about the vertical instead (twist chain spec 4.1)",
       "shift_y": "pivot translation along y in px (negative = up)",
-      "shift_z": "pivot translation along z in px (negative = forward: the model faces -z); the shoulder glide"
+      "shift_z": "pivot translation along z in px (negative = forward: the model faces -z); the shoulder glide",
+      "root_shift_x": "the root joint (animation batch 0): the whole drawn body shifted along its x in px; on no model part, applied by the pose stack",
+      "root_shift_y": "the root joint: the whole drawn body shifted up (positive) in px",
+      "root_shift_z": "the root joint: the whole drawn body shifted along its z in px",
+      "root_yaw": "the root joint: the whole drawn body turned about the vertical, degrees (stored as given)",
+      "root_pitch": "the root joint: the whole drawn body tipped forward (positive), degrees",
+      "root_roll": "the root joint: the whole drawn body tipped to its right (positive), degrees"
     },
     "held_item": "the held item rides the hand segment (the far segment of the arm chain, below the wrist hinge: the rigid hand piece since 0.8.11); there is no separate item frame channel.",
     "where_limits_act": "card R3 (user, 2026-12-01): the lints check every captured pose against this table and the rules; at run time only what Castle Lib adds (its poses' bends and twists, the state modifiers and bands) is clamped. Vanilla walking, looking, swimming and other mods' poses are never clamped (vanilla's head follows the camera to +-90 pitch, past the neck's 60 / 75).",
@@ -224,6 +230,31 @@
         {"id": "inversion", "negative": "eversion", "channel": "bend_z", "sign": -1, "min": -20, "max": 30,
          "tag": "SOURCE", "source": "Mheducation foot inversion 0-30, eversion 0-20",
          "sign_basis": "CODE: harness shot rig_p8c_ankle_inv_20_d10 (2026-12-03, castlelib 0.8.6): with sign 1, inversion +20 lifted the right foot outer edge (eversion); so positive bend_z turns the sole OUTWARD on the right leg and inversion takes sign -1"}
+      ]
+    },
+    "root": {
+      "shown_by": "the whole drawn body (pose stack), animation batch 0",
+      "kind": "root",
+      "parts": {"center": []},
+      "axes": [
+        {"id": "shift_x", "channel": "root_shift_x", "unit": "px", "sign": 1, "min": -2, "max": 2,
+         "tag": "GUESS", "source": "hitbox rule, castle-lib-anim-batch0 section 2",
+         "sign_basis": "GUESS: positive shifts the body toward its own right; Part B proves it in the drawn frame"},
+        {"id": "shift_y", "channel": "root_shift_y", "unit": "px", "sign": 1, "min": -24, "max": 2,
+         "tag": "GUESS", "source": "hitbox rule, castle-lib-anim-batch0 section 2",
+         "sign_basis": "GUESS: positive raises the body; Part B proves it in the drawn frame"},
+        {"id": "shift_z", "channel": "root_shift_z", "unit": "px", "sign": 1, "min": -4, "max": 2,
+         "tag": "CODE", "source": "vanilla's crouch moves the legs 4 px back (HumanoidModel.java:197-198, rightLeg.z = 4.0F); the drawn body stays inside vanilla's own sneak envelope; batch 1's sneak sets the hips 3.2 px back (animation council batch 1). The forward limit stays the hitbox tolerance, 2 px (castle-lib-anim-batch0 section 2)",
+         "sign_basis": "GUESS: positive shifts the body forward; Part B proves it in the drawn frame"},
+        {"id": "yaw", "channel": "root_yaw", "sign": 1, "min": -180, "max": 180,
+         "tag": "RULING", "source": "rotation is free, council anim-1 ruling 3",
+         "sign_basis": "GUESS: positive turns the body's front to its right; Part B proves it in the drawn frame"},
+        {"id": "pitch", "channel": "root_pitch", "sign": 1, "min": -180, "max": 180,
+         "tag": "RULING", "source": "rotation is free, council anim-1 ruling 3",
+         "sign_basis": "GUESS: positive tips the top forward; Part B proves it in the drawn frame"},
+        {"id": "roll", "channel": "root_roll", "sign": 1, "min": -180, "max": 180,
+         "tag": "RULING", "source": "rotation is free, council anim-1 ruling 3",
+         "sign_basis": "GUESS: positive tips the top to the body's right; Part B proves it in the drawn frame"}
       ]
     }
   },

@@ -1,0 +1,182 @@
+package dev.movingcastle.castlelib.anim;
+
+import dev.movingcastle.castlelib.CastleLib;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.VarInt;
+import net.minecraft.network.VarLong;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The three clientbound payloads of the animation signal (animation batch 0 part C): {@code castlelib:anim_signal_table}
+ * (the sorted signal ids with their flags, at login and after {@code /reload}), {@code castlelib:anim_signal} (one entity,
+ * every signal of one tick) and {@code castlelib:moveset_kinds} (item raw id to moveset kind). The handlers run on the
+ * client main thread (NeoForge's default for a registered handler) and call a {@link ClientSink} the client installs, so no
+ * common class names a client class.
+ */
+@EventBusSubscriber(modid = CastleLib.MODID, bus = EventBusSubscriber.Bus.MOD)
+public final class AnimSignalPayloads {
+    /** Most signals in one payload (a decode guard). */
+    public static final int MAX_ENTRIES = 256;
+    /** Most signal defs in the table payload (a decode guard). */
+    public static final int MAX_TABLE = 1024;
+    /** Most item entries in the kinds payload (a decode guard). */
+    public static final int MAX_KIND_ITEMS = 65536;
+
+    /** What the client does with the payloads; installed from client setup, null on a dedicated server. */
+    public interface ClientSink {
+        void table(TablePayload payload);
+
+        void signals(SignalPayload payload);
+
+        void kinds(KindsPayload payload);
+    }
+
+    private static volatile ClientSink clientSink;
+
+    private AnimSignalPayloads() {
+    }
+
+    public static void setClientSink(ClientSink sink) {
+        clientSink = sink;
+    }
+
+    /** One signal: table index, start game tick, duration in ticks (0 = release a hold), argument byte (0..255). */
+    public record Entry(int index, long start, int duration, int arg) {
+    }
+
+    /** {@code castlelib:anim_signal}: entity id, then the entries. */
+    public record SignalPayload(int entityId, List<Entry> entries) implements CustomPacketPayload {
+        public static final Type<SignalPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "anim_signal"));
+        public static final StreamCodec<ByteBuf, SignalPayload> CODEC = StreamCodec.of(SignalPayload::write, SignalPayload::read);
+
+        static void write(ByteBuf buf, SignalPayload p) {
+            VarInt.write(buf, p.entityId);
+            VarInt.write(buf, p.entries.size());
+            for (Entry e : p.entries) {
+                VarInt.write(buf, e.index);
+                VarLong.write(buf, e.start);
+                VarInt.write(buf, e.duration);
+                buf.writeByte(e.arg);
+            }
+        }
+
+        static SignalPayload read(ByteBuf buf) {
+            int id = VarInt.read(buf);
+            int n = VarInt.read(buf);
+            if (n < 0 || n > MAX_ENTRIES) throw new IllegalArgumentException("anim_signal: " + n + " entries");
+            List<Entry> out = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) {
+                int idx = VarInt.read(buf);
+                long start = VarLong.read(buf);
+                int dur = VarInt.read(buf);
+                int arg = buf.readUnsignedByte();
+                out.add(new Entry(idx, start, dur, arg));
+            }
+            return new SignalPayload(id, List.copyOf(out));
+        }
+
+        @Override
+        public Type<SignalPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** {@code castlelib:anim_signal_table}: every def, in index order (the client needs the flags without the server's data). */
+    public record TablePayload(List<AnimSignalDef> defs) implements CustomPacketPayload {
+        public static final Type<TablePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "anim_signal_table"));
+        public static final StreamCodec<ByteBuf, TablePayload> CODEC = StreamCodec.of(TablePayload::write, TablePayload::read);
+
+        static void write(ByteBuf buf, TablePayload p) {
+            VarInt.write(buf, p.defs.size());
+            for (AnimSignalDef d : p.defs) {
+                ResourceLocation.STREAM_CODEC.encode(buf, d.id());
+                buf.writeByte((d.tell() ? 1 : 0) | (d.hold() ? 2 : 0));
+                buf.writeByte(d.cancelMask());
+                VarInt.write(buf, d.maxTicks());
+            }
+        }
+
+        static TablePayload read(ByteBuf buf) {
+            int n = VarInt.read(buf);
+            if (n < 0 || n > MAX_TABLE) throw new IllegalArgumentException("anim_signal_table: " + n + " defs");
+            List<AnimSignalDef> out = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) {
+                ResourceLocation id = ResourceLocation.STREAM_CODEC.decode(buf);
+                int flags = buf.readUnsignedByte();
+                int cancels = buf.readUnsignedByte();
+                int max = VarInt.read(buf);
+                out.add(new AnimSignalDef(id, (flags & 1) != 0, (flags & 2) != 0, AnimSignalDef.layersOf(cancels), max));
+            }
+            return new TablePayload(List.copyOf(out));
+        }
+
+        @Override
+        public Type<TablePayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** {@code castlelib:moveset_kinds}: the kind strings, then (item raw id, kind index) pairs in item id order. */
+    public record KindsPayload(List<String> kinds, int[] items, int[] kindIndex) implements CustomPacketPayload {
+        public static final Type<KindsPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "moveset_kinds"));
+        public static final StreamCodec<ByteBuf, KindsPayload> CODEC = StreamCodec.of(KindsPayload::write, KindsPayload::read);
+
+        static void write(ByteBuf buf, KindsPayload p) {
+            VarInt.write(buf, p.kinds.size());
+            for (String k : p.kinds) ByteBufCodecs.STRING_UTF8.encode(buf, k);
+            VarInt.write(buf, p.items.length);
+            for (int i = 0; i < p.items.length; i++) {
+                VarInt.write(buf, p.items[i]);
+                VarInt.write(buf, p.kindIndex[i]);
+            }
+        }
+
+        static KindsPayload read(ByteBuf buf) {
+            int k = VarInt.read(buf);
+            if (k < 0 || k > 256) throw new IllegalArgumentException("moveset_kinds: " + k + " kinds");
+            List<String> kinds = new ArrayList<>(k);
+            for (int i = 0; i < k; i++) kinds.add(ByteBufCodecs.STRING_UTF8.decode(buf));
+            int n = VarInt.read(buf);
+            if (n < 0 || n > MAX_KIND_ITEMS) throw new IllegalArgumentException("moveset_kinds: " + n + " items");
+            int[] items = new int[n];
+            int[] idx = new int[n];
+            for (int i = 0; i < n; i++) {
+                items[i] = VarInt.read(buf);
+                idx[i] = VarInt.read(buf);
+                if (idx[i] < 0 || idx[i] >= k) throw new IllegalArgumentException("moveset_kinds: kind index " + idx[i]);
+            }
+            return new KindsPayload(List.copyOf(kinds), items, idx);
+        }
+
+        @Override
+        public Type<KindsPayload> type() {
+            return TYPE;
+        }
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("1");
+        registrar.playToClient(TablePayload.TYPE, TablePayload.CODEC, (payload, context) -> {
+            ClientSink s = clientSink;
+            if (s != null) s.table(payload);
+        });
+        registrar.playToClient(SignalPayload.TYPE, SignalPayload.CODEC, (payload, context) -> {
+            ClientSink s = clientSink;
+            if (s != null) s.signals(payload);
+        });
+        registrar.playToClient(KindsPayload.TYPE, KindsPayload.CODEC, (payload, context) -> {
+            ClientSink s = clientSink;
+            if (s != null) s.kinds(payload);
+        });
+    }
+}

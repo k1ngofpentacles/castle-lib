@@ -1,0 +1,323 @@
+package dev.movingcastle.castlelib.client.anim;
+
+import dev.movingcastle.castlelib.api.anim.AnimMarkerEvent;
+import dev.movingcastle.castlelib.client.rig.PoseStates;
+import dev.movingcastle.castlelib.client.rig.RigPose;
+import dev.movingcastle.castlelib.client.rig.RigPoseEvent;
+import dev.movingcastle.castlelib.client.rig.RigPoseMath;
+import dev.movingcastle.castlelib.client.rig.RigPoses;
+import dev.movingcastle.castlelib.rig.anim.AnimBodyYaw;
+import dev.movingcastle.castlelib.rig.RigPoseDef;
+import dev.movingcastle.castlelib.rig.RigPoseTimeline;
+import dev.movingcastle.castlelib.rig.anim.AnimClipDef;
+import dev.movingcastle.castlelib.rig.anim.AnimMask;
+import dev.movingcastle.castlelib.rig.anim.AnimStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
+
+/**
+ * Animation batch 0 part B: plays clips on the client through one {@link RigPoseEvent} listener at
+ * {@link EventPriority#LOW} (after {@code RigPoses}, so a tell beats a cast pose). Nothing is registered with the rig
+ * until something plays: {@link RigPose#activate} on the first playback, {@link RigPose#deactivate} when the last ends,
+ * leaves or logs out. An entity nobody animated costs one map miss (the listener returns at once), and while nothing plays
+ * the event does not fire at all.
+ *
+ * <p>Applied bottom to top: locomotion, gesture, action, tell (a {@code set} blends toward the sample from what is below,
+ * {@code add} adds weight x value), then offset (always additive), capped on the groups the tell layer holds. In the
+ * first-person pass only clips whose view shows there apply, and only their arm groups. Client thread only.
+ */
+public final class AnimPlayer {
+    private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
+    private static final Object SOURCE = new Object();
+    private static final AnimClipDef.Layer[] ORDER = {AnimClipDef.Layer.LOCOMOTION, AnimClipDef.Layer.GESTURE, AnimClipDef.Layer.ACTION,
+            AnimClipDef.Layer.TELL, AnimClipDef.Layer.OFFSET};
+    private static final int ARMS = AnimMask.G_MAIN_ARM | AnimMask.G_OFF_ARM;
+
+    private static final class Held {
+        final LivingEntity entity;
+        final AnimStack stack = new AnimStack();
+
+        Held(LivingEntity entity) {
+            this.entity = entity;
+        }
+    }
+
+    /** Per-playback client data, kept in {@link AnimStack.Playback#client}. */
+    private static final class Data {
+        final ResolvedClip resolved;
+        final ResourceLocation state;
+
+        Data(ResolvedClip resolved, ResourceLocation state) {
+            this.resolved = resolved;
+            this.state = state;
+        }
+    }
+
+    private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<Held> PLAYING = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(); // triage row 25: int keys, no boxing per pose event
+    private static final Set<ResourceLocation> WARNED_UNKNOWN = new HashSet<>();
+    private static final Set<ResourceLocation> WARNED_FAIL = new HashSet<>();
+    private static final float[] SCRATCH = new float[AnimClipDef.MAX_CHANNELS];
+    private static final double[] WEIGHT = new double[6];
+    private static final AnimMarkerEvent MARKER_EVENT = new AnimMarkerEvent();
+    private static LivingEntity markerEntity;
+    private static final AnimStack.MarkerSink SINK = AnimPlayer::fireMarker;
+    private static long lastSweep;
+    private static final long SWEEP_NS = 15_000_000L;
+    private static boolean initialised;
+
+    private AnimPlayer() {
+    }
+
+    /** Castle Lib's own client setup: adds the game-bus listeners. Idempotent. */
+    public static synchronized void init() {
+        if (initialised) return;
+        initialised = true;
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOW, RigPoseEvent.class, AnimPlayer::onPose);
+        NeoForge.EVENT_BUS.addListener(EntityLeaveLevelEvent.class, AnimPlayer::onLeave);
+        NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> clear());
+    }
+
+    // ---- control (the public facade is api.anim.Anim) ----
+
+    /**
+     * Starts a clip. {@code bySignal}: started by a server signal (part C); {@code predicted}: the local player's own
+     * predicted tell. Returns false when refused (unknown clip, a tell clip with neither flag or a predicted one for another
+     * entity, the group gate, or not the client).
+     */
+    public static boolean start(LivingEntity entity, ResourceLocation id, double startTicks, boolean bySignal, boolean predicted, boolean hold) {
+        if (!entity.level().isClientSide()) return false;
+        AnimClipDef def = AnimClips.get(id);
+        if (def == null) {
+            if (WARNED_UNKNOWN.add(id)) LOGGER.warn("[castlelib] anim clip {} is not registered; play ignored", id);
+            return false;
+        }
+        if (def.layer() == AnimClipDef.Layer.TELL && !bySignal) {
+            if (!predicted || entity != Minecraft.getInstance().player) {
+                if (WARNED_FAIL.add(id)) LOGGER.warn("[castlelib] anim clip {} is a tell clip: only a server signal (or the local player's predicted dodge) may start it; refused", id);
+                return false;
+            }
+        }
+        boolean wasEmpty = PLAYING.isEmpty();
+        Held h = PLAYING.computeIfAbsent(entity.getId(), k -> new Held(entity));
+        AnimStack.Playback p = h.stack.start(id, def, entity.getMainArm() == HumanoidArm.LEFT, entity.tickCount, startTicks, bySignal, predicted, hold);
+        if (p == null) {
+            if (h.stack.isEmpty()) drop(entity.getId());
+            return false;
+        }
+        p.client = new Data(AnimClips.resolved(def), def.phase().kind() == AnimClipDef.PhaseKind.STATE ? ResourceLocation.tryParse(def.phase().stateId()) : null);
+        if (wasEmpty) RigPose.activate(SOURCE);
+        if (entity == Minecraft.getInstance().player) AnimViewCue.arm(def);
+        return true;
+    }
+
+    /** The entity's stack, or null when nothing was started on it (read-only use: the eye motion, the commands). */
+    static AnimStack stackOf(LivingEntity entity) {
+        Held h = PLAYING.get(entity.getId());
+        return h == null ? null : h.stack;
+    }
+
+    /** Stops everything playing on the entity (blends out). Returns how many playbacks were still playing. */
+    public static int stopAll(LivingEntity entity) {
+        Held h = PLAYING.get(entity.getId());
+        if (h == null) return 0;
+        int n = 0;
+        for (AnimClipDef.Layer layer : AnimClipDef.Layer.values()) n += h.stack.stopLayer(layer, entity.tickCount);
+        return n;
+    }
+
+    private static final String[] GROUP_NAMES = {"head", "trunk", "main_arm", "off_arm", "legs", "root"};
+
+    /** The {@code layers} command: one line per playing clip, per layer (lowest first): its claimed groups and their weights now. */
+    public static java.util.List<String> describe(LivingEntity entity, float partialTick) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        Held h = PLAYING.get(entity.getId());
+        if (h == null) return out;
+        double now = entity.tickCount + partialTick;
+        for (int li = ORDER.length - 1; li >= 0; li--) {
+            AnimClipDef.Layer layer = ORDER[li];
+            int count = h.stack.count(layer);
+            for (int i = 0; i < count; i++) {
+                AnimStack.Playback p = h.stack.get(layer, i);
+                StringBuilder sb = new StringBuilder(layer.id).append(": ").append(p.id).append(" group ").append(p.def.group());
+                if (p.stopped()) sb.append(" (stopping)");
+                if (p.scrubbed()) sb.append(" (scrubbed)");
+                sb.append("  t=").append(String.format(java.util.Locale.ROOT, "%.1f", p.clipTime(now)));
+                for (int g = 0; g < GROUP_NAMES.length; g++) {
+                    if ((p.claimed & (1 << g)) == 0) continue;
+                    sb.append(' ').append(GROUP_NAMES[g]).append('=').append(String.format(java.util.Locale.ROOT, "%.2f", p.weight(1 << g, now)));
+                }
+                out.add(sb.toString());
+            }
+        }
+        return out;
+    }
+
+    public static void stop(LivingEntity entity, ResourceLocation id) {
+        Held h = PLAYING.get(entity.getId());
+        if (h != null) h.stack.stop(id, entity.tickCount);
+    }
+
+    public static void stopLayer(LivingEntity entity, AnimClipDef.Layer layer) {
+        Held h = PLAYING.get(entity.getId());
+        if (h != null) h.stack.stopLayer(layer, entity.tickCount);
+    }
+
+    public static boolean isBusy(LivingEntity entity, AnimClipDef.Layer layer, AnimMask mask) {
+        Held h = PLAYING.get(entity.getId());
+        return h != null && h.stack.isBusy(layer, mask.groups(), entity.tickCount);
+    }
+
+    public static boolean isPlaying(LivingEntity entity, ResourceLocation id) {
+        Held h = PLAYING.get(entity.getId());
+        return h != null && h.stack.isPlaying(id, entity.tickCount);
+    }
+
+    public static void scrub(LivingEntity entity, ResourceLocation id, double clipTick) {
+        Held h = PLAYING.get(entity.getId());
+        if (h != null) h.stack.scrub(id, clipTick);
+    }
+
+    private static void drop(int entityId) {
+        if (PLAYING.remove(entityId) != null && PLAYING.isEmpty()) RigPose.deactivate(SOURCE);
+    }
+
+    static synchronized void clear() {
+        if (!PLAYING.isEmpty()) {
+            PLAYING.clear();
+            RigPose.deactivate(SOURCE);
+        }
+    }
+
+    private static void onLeave(EntityLeaveLevelEvent e) {
+        if (PLAYING.isEmpty() || !e.getLevel().isClientSide()) return;
+        drop(e.getEntity().getId());
+    }
+
+    /** At most once per frame (a 15 ms wall-clock gate): drops finished playbacks and removed entities, including undrawn ones. */
+    private static void sweep() {
+        long now = System.nanoTime();
+        if (now - lastSweep < SWEEP_NS) return;
+        lastSweep = now;
+        for (Iterator<Held> it = PLAYING.values().iterator(); it.hasNext(); ) {
+            Held h = it.next();
+            if (h.entity.isRemoved() || h.stack.update(h.entity.tickCount) == 0) it.remove();
+        }
+        if (PLAYING.isEmpty()) RigPose.deactivate(SOURCE);
+    }
+
+    // ---- per frame ----
+
+    private static void onPose(RigPoseEvent e) {
+        if (PLAYING.isEmpty()) return;
+        sweep();
+        LivingEntity entity = e.entity();
+        Held h = PLAYING.get(entity.getId());
+        if (h == null) return;
+        double now = entity.tickCount + e.partialTick();
+        if (h.stack.update(now) == 0) {
+            drop(entity.getId());
+            return;
+        }
+        boolean fp = e.firstPerson();
+        int tell = -1;
+        double rootBest = 0;
+        boolean rootHip = false;
+        for (AnimClipDef.Layer layer : ORDER) {
+            int count = h.stack.count(layer);
+            for (int i = 0; i < count; i++) {
+                AnimStack.Playback p = h.stack.get(layer, i);
+                AnimClipDef def = p.def;
+                if (!def.view().shows(fp)) continue;
+                try {
+                    if (layer == AnimClipDef.Layer.OFFSET && tell < 0) tell = h.stack.tellHeld(now);
+                    double best = play(e, entity, p, now, fp, tell);
+                    if (best > rootBest) {
+                        rootBest = best;
+                        rootHip = def.rootHip();
+                    }
+                } catch (RuntimeException ex) {
+                    if (WARNED_FAIL.add(p.id)) LOGGER.warn("[castlelib] anim clip {} failed ({}); skipped", p.id, ex.toString());
+                }
+            }
+        }
+        if (rootBest > 0) e.rootPivotHip(rootHip);
+    }
+
+    /** Applies one playback. Returns its strongest weight on the root group (0 when none). */
+    private static double play(RigPoseEvent e, LivingEntity entity, AnimStack.Playback p, double now, boolean fp, int tell) {
+        Data data = (Data) p.client;
+        AnimClipDef def = p.def;
+        float partial = e.partialTick();
+        if (def.phase().kind() == AnimClipDef.PhaseKind.DISTANCE) {
+            double x = Mth.lerp(partial, entity.xo, entity.getX()), z = Mth.lerp(partial, entity.zo, entity.getZ());
+            if (p.positionKnown) p.distancePx += Math.hypot(x - p.lastX, z - p.lastZ) * 16.0;
+            p.positionKnown = true;
+            p.lastX = x;
+            p.lastZ = z;
+            p.phase(def.phase().stridePx() > 0 ? p.distancePx / def.phase().stridePx() * def.length() : 0);
+        } else if (def.phase().kind() == AnimClipDef.PhaseKind.STATE) {
+            p.phase(data.state == null ? 0 : PoseStates.value(data.state, entity, partial) * def.length());
+        }
+        double ct = p.clipTime(now);
+        if (!fp) {
+            markerEntity = entity;
+            p.markers(ct, SINK);
+        }
+        for (int g = 0; g < 6; g++) WEIGHT[g] = p.weight(1 << g, now);
+        if (def.bodyYawLook() && !fp) { // body_yaw: look: the drawn body turns toward the head (drawn only)
+            float headYaw = Mth.rotLerp(partial, entity.yHeadRotO, entity.yHeadRot), bodyYaw = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+            float d = AnimBodyYaw.delta(def, WEIGHT[Integer.numberOfTrailingZeros(AnimMask.G_TRUNK)], false, headYaw, bodyYaw);
+            if (d != 0F) RigPoses.addBodyYaw(d);
+        }
+        def.sample(ct, SCRATCH);
+        ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);
+        boolean offset = p.layer == AnimClipDef.Layer.OFFSET;
+        boolean add = offset || def.mode() == RigPoseDef.Mode.ADD;
+        double rootW = 0;
+        for (int i = 0; i < en.n; i++) {
+            int group = en.group[i];
+            if (fp && (group & ARMS) == 0) continue;
+            double w = WEIGHT[Integer.numberOfTrailingZeros(group)];
+            if (w <= 0) continue;
+            if (group == AnimMask.G_ROOT && w > rootW) rootW = w;
+            double v = SCRATCH[en.chan[i]];
+            double delta;
+            if (add) {
+                delta = RigPoseTimeline.blendAdd(w, v);
+                if (offset && en.angle[i]) delta = AnimStack.capOffset((float) delta, (tell & group) != 0);
+            } else {
+                double cur = RigPoseMath.readResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);
+                delta = RigPoseTimeline.setDelta(cur, w, v);
+            }
+            RigPoseMath.applyResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i], delta, true); // the event clamps only what is added
+        }
+        return rootW;
+    }
+
+    private static void fireMarker(AnimStack.Playback p, AnimClipDef.Marker m) {
+        try {
+            MARKER_EVENT.fill(markerEntity, p.id, m.id(), m.t());
+            NeoForge.EVENT_BUS.post(MARKER_EVENT);
+        } catch (RuntimeException ex) {
+            LOGGER.warn("[castlelib] anim: an AnimMarkerEvent listener failed ({})", ex.toString());
+        }
+    }
+
+    /** Debug (tests, harness): entities with anything playing. */
+    public static int playingEntities() {
+        return PLAYING.size();
+    }
+}

@@ -120,6 +120,13 @@ public final class RigPoses {
         if (CODE.putIfAbsent(id, def) != null) throw new IllegalStateException("rig pose " + id + " is already registered");
     }
 
+    /** The ids of every code and data pose, as a read-only snapshot (commands, tab completion). */
+    public static java.util.Set<ResourceLocation> ids() {
+        Set<ResourceLocation> all = new HashSet<>(CODE.keySet());
+        all.addAll(data.keySet());
+        return java.util.Collections.unmodifiableSet(all);
+    }
+
     /** The pose for an id (data first, then code), or null. */
     public static RigPoseDef get(ResourceLocation id) {
         RigPoseDef d = data.get(id);
@@ -200,6 +207,14 @@ public final class RigPoses {
         float y = bodyYawAcc;
         bodyYawAcc = 0F;
         return y;
+    }
+
+    /**
+     * Animation batch 1 needs: adds degrees to the body-yaw accumulator of the event being fired (one accumulator; the new
+     * stack's listener runs after this class's, which zeroes it at the start of each event). Third person only: the caller checks.
+     */
+    public static void addBodyYaw(float degrees) {
+        bodyYawAcc += degrees;
     }
 
     /**

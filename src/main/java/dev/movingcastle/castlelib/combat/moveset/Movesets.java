@@ -112,15 +112,63 @@ public final class Movesets {
                 .withId(id);
     }
 
+    /**
+     * Item raw id to moveset kind (animation batch 0 part C): {@code kinds} are the distinct kind strings in first-seen
+     * order, {@code items}/{@code kindIndex} the pairs for every item that has a moveset, in item id order.
+     */
+    public record KindTable(List<String> kinds, int[] items, int[] kindIndex) {
+    }
+
+    private static volatile KindTable kindTable;
+
+    /**
+     * The kind table, built once per data load and cached (one walk over {@link BuiltInRegistries#ITEM}, resolving each
+     * item against the loaded movesets without touching the per-item cache). Cleared when the data or the tags change.
+     */
+    public static KindTable kindTable() {
+        KindTable t = kindTable;
+        if (t != null) {
+            return t;
+        }
+        List<String> kinds = new ArrayList<>();
+        java.util.ArrayList<int[]> pairs = new java.util.ArrayList<>();
+        Collection<Moveset> candidates = all.values();
+        if (!candidates.isEmpty()) {
+            for (Item item : BuiltInRegistries.ITEM) {
+                Optional<Moveset> m = resolve(item, candidates);
+                if (m.isEmpty()) {
+                    continue;
+                }
+                int k = kinds.indexOf(m.get().kind());
+                if (k < 0) {
+                    k = kinds.size();
+                    kinds.add(m.get().kind());
+                }
+                pairs.add(new int[] {BuiltInRegistries.ITEM.getId(item), k});
+            }
+        }
+        int[] items = new int[pairs.size()];
+        int[] idx = new int[pairs.size()];
+        for (int i = 0; i < items.length; i++) {
+            items[i] = pairs.get(i)[0];
+            idx[i] = pairs.get(i)[1];
+        }
+        t = new KindTable(List.copyOf(kinds), items, idx);
+        kindTable = t;
+        return t;
+    }
+
     /** Replaces the loaded set and clears the per-item cache (the reload listener calls this). */
     public static void publish(Map<ResourceLocation, Moveset> movesets) {
         all = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(movesets));
         CACHE.clear();
+        kindTable = null;
     }
 
     /** Clears the per-item cache (tags changed). */
     public static void clearCache() {
         CACHE.clear();
+        kindTable = null;
     }
 
     /** Entries in the per-item cache (tests). */

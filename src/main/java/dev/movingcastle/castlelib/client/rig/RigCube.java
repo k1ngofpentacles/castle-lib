@@ -230,7 +230,7 @@ public final class RigCube extends ModelPart.Cube {
             return;
         }
         // part 8 (triage row 8): the clock runs only while the rig debug is on (dump or override), the counters' only reader
-        boolean timed = RigDebug.isActive();
+        boolean timed = RigDebug.isActive() || dev.movingcastle.castlelib.client.anim.AnimBench.ON; // part E: the crowd bench reads the nanos too
         long t0 = timed ? System.nanoTime() : 0L;
         RigJoints.ZoneLod lod = ALWAYS_SMOOTH; // explicit zones (no table): the smooth mesh at any distance, as part 3 drew
         if (zonePart != null) {

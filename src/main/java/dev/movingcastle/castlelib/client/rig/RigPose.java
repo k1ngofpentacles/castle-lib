@@ -85,6 +85,16 @@ public final class RigPose {
 
     /** After {@code setupAnim} in {@code LivingEntityRenderer.render}. */
     public static void afterSetupAnim(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
+        if (!dev.movingcastle.castlelib.client.anim.AnimBench.ON) { // part E: the bench off costs this one boolean test
+            afterSetupAnimBody(model, entity, partialTick, stack);
+            return;
+        }
+        long t0 = System.nanoTime();
+        afterSetupAnimBody(model, entity, partialTick, stack);
+        dev.movingcastle.castlelib.client.anim.AnimBench.rig(System.nanoTime() - t0, model instanceof HumanoidModel<?>);
+    }
+
+    private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
         RigMeshCache.drawing(entity.getId());
         boolean fire = firing, dbg = RigDebug.isActive();
         if (!fire && !dbg) {
@@ -98,7 +108,8 @@ public final class RigPose {
         }
         boolean player = hm instanceof PlayerModel<?>;
         boolean slim = player && ((RigPlayerModel) hm).castlelib$slim();
-        boolean guard = selfCollision && !hm.young;
+        // lq-292: the guard's one case is a held item through the own head; empty hands pay only the stack checks
+        boolean guard = selfCollision && !hm.young && HeldItemGate.any(entity);
         if (guard) snapshot(hm, VANILLA);
         LOOK_VANILLA[0] = hm.head.xRot; // twist chain A2: the head as setupAnim left it is the look
         LOOK_VANILLA[1] = hm.head.yRot;
@@ -134,11 +145,46 @@ public final class RigPose {
         }
         lastGroundId = entity.getId();
         lastGroundPx = ground;
+        if (fire && stack != null && postRootAny) applyRoot(stack, entity); // animation batch 0: the root, after the ground offset
+        else if (lastRootId == entity.getId()) lastRootId = -1;
         if (posed) {
             followWaist(hm);
             finish(hm, player);
         }
         if (RigLayers.active()) RigSeats.apply(hm, entity, posed, saved > 0 && SAVED_MODEL[saved - 1] == hm);
+    }
+
+    // ---- animation batch 0 part B: the root ----
+
+    private static boolean postRootAny;
+    private static final float[] POST_ROOT = new float[6];
+    private static final boolean[] POST_HIP = new boolean[1];
+    private static final org.joml.Matrix4f ROOT_M = new org.joml.Matrix4f();
+    private static final org.joml.Matrix3f ROOT_N = new org.joml.Matrix3f();
+    private static int lastRootId = -1;
+    private static final float[] LAST_ROOT = new float[6];
+
+    /** One compare for a zero root; otherwise one matrix multiply on the stack ({@code RigRootMath}: pivot, rotation, then shift). */
+    private static void applyRoot(com.mojang.blaze3d.vertex.PoseStack stack, LivingEntity entity) {
+        if (dev.movingcastle.castlelib.rig.math.RigRootMath.isZero(POST_ROOT)) {
+            if (lastRootId == entity.getId()) lastRootId = -1;
+            return;
+        }
+        dev.movingcastle.castlelib.rig.math.RigRootMath.fromChannels(POST_ROOT, POST_HIP[0], ROOT_M);
+        com.mojang.blaze3d.vertex.PoseStack.Pose top = stack.last();
+        top.pose().mul(ROOT_M);
+        top.normal().mul(dev.movingcastle.castlelib.rig.math.RigRootMath.normal(ROOT_M, ROOT_N));
+        lastRootId = entity.getId();
+        System.arraycopy(POST_ROOT, 0, LAST_ROOT, 0, 6);
+        for (int i = 3; i < 6; i++) LAST_ROOT[i] = (float) Math.toDegrees(LAST_ROOT[i]);
+    }
+
+    /**
+     * Debug read (harness, tests): the six root values drawn on {@code entity} in its last frame (shift x, y, z in px;
+     * yaw, pitch, roll in degrees, before the hitbox clamp), or null when no root was applied. Render thread.
+     */
+    public static float[] lastRoot(net.minecraft.world.entity.Entity entity) {
+        return entity.getId() == lastRootId ? LAST_ROOT : null;
     }
 
     // ---- rig review finding 1: ground contact ----
@@ -360,10 +406,8 @@ public final class RigPose {
 
     /** Sets the shape's item box for {@code arm}; returns an identity hash of the drawn model (0 = empty). */
     private static int item(LivingEntity entity, ItemStack stack, HumanoidArm arm, RigSelfCollision.Shape sh) {
-        if (stack.isEmpty()) return 0;
-        // PlayerItemInHandLayer draws a scoped spyglass at the head instead (:42): no hand item then
-        if (stack.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SPYGLASS_SCOPE)
-                && entity.getUseItem() == stack && entity.swingTime == 0) return 0;
+        // empty, or a scoped spyglass (PlayerItemInHandLayer draws it at the head, :42): no hand item
+        if (!HeldItemGate.draws(entity, stack)) return 0;
         net.minecraft.client.resources.model.BakedModel model = RigItemExtent.modelFor(entity, stack, arm);
         float[] box = RigItemExtent.boxFor(model, stack, arm);
         if (arm == HumanoidArm.RIGHT) sh.rightItem = box;
@@ -682,6 +726,7 @@ public final class RigPose {
         } finally {
             postShoulder = e.shoulderMask();
             postLegs = (e.written() & LEG_BITS) != 0L;
+            postRootAny = e.copyRoot(POST_ROOT, POST_HIP);
             e.release();
             if (mine) eventBusy = false;
         }

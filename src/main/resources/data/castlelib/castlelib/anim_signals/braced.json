@@ -1,0 +1,7 @@
+{
+  "_note": "max_ticks 200 is a GUESS (lane call, batch 0 part C)",
+  "tell": false,
+  "hold": true,
+  "cancels": [],
+  "max_ticks": 200
+}

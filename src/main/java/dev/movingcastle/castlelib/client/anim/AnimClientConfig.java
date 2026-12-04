@@ -1,0 +1,78 @@
+package dev.movingcastle.castlelib.client.anim;
+
+import dev.movingcastle.castlelib.rig.anim.AnimStack;
+import dev.movingcastle.castlelib.rig.anim.AnimSwitches;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+/**
+ * Animation batch 0 part D: the client settings {@code castlelib-anim-client.toml}, section {@code anim}. Each switch is on by
+ * default; off, its clips do not start, playing ones fade out and vanilla shows. The values are cached in one volatile bit set
+ * ({@link AnimSwitches}), refreshed when the file loads or reloads, so the gate reads no config per frame. Client only:
+ * {@code CastleLib} calls {@link #init} behind its dist check.
+ */
+public final class AnimClientConfig {
+    public static final String FILE = "castlelib-anim-client.toml";
+    public static final ModConfigSpec SPEC;
+    public static final ModConfigSpec.BooleanValue ENABLED, LOCOMOTION, TRAVEL, HANDS, COMBAT, CASTS, VIEW_CUE;
+
+    static {
+        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+        b.push(AnimSwitches.SECTION);
+        ENABLED = b.comment(AnimSwitches.COMMENTS[0]).define(AnimSwitches.KEYS[0], true);
+        LOCOMOTION = b.comment(AnimSwitches.COMMENTS[1]).define(AnimSwitches.KEYS[1], true);
+        TRAVEL = b.comment(AnimSwitches.COMMENTS[2]).define(AnimSwitches.KEYS[2], true);
+        HANDS = b.comment(AnimSwitches.COMMENTS[3]).define(AnimSwitches.KEYS[3], true);
+        COMBAT = b.comment(AnimSwitches.COMMENTS[4]).define(AnimSwitches.KEYS[4], true);
+        CASTS = b.comment(AnimSwitches.COMMENTS[5]).define(AnimSwitches.KEYS[5], true);
+        VIEW_CUE = b.comment(AnimSwitches.COMMENTS[6]).define(AnimSwitches.KEYS[6], true);
+        b.pop();
+        SPEC = b.build();
+    }
+
+    private static volatile int bits = AnimSwitches.ALL_ON;
+    private static boolean initialised;
+
+    private AnimClientConfig() {
+    }
+
+    /** Registers the file, the config screen (Mods > Castle Lib > Config) and the group gate. Call once, on the client. */
+    public static synchronized void init(IEventBus modBus, ModContainer container) {
+        if (initialised) return;
+        initialised = true;
+        container.registerConfig(ModConfig.Type.CLIENT, SPEC, FILE);
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ConfigurationScreen(mod, parent));
+        modBus.addListener(AnimClientConfig::onConfig);
+        AnimStack.setGate(AnimClientConfig::allows);
+    }
+
+    private static void onConfig(ModConfigEvent event) {
+        if (event.getConfig().getSpec() != SPEC) return;
+        if (!(event instanceof ModConfigEvent.Loading) && !(event instanceof ModConfigEvent.Reloading)) return;
+        bits = (ENABLED.get() ? AnimSwitches.B_ENABLED : 0) | (LOCOMOTION.get() ? AnimSwitches.B_LOCOMOTION : 0)
+                | (TRAVEL.get() ? AnimSwitches.B_TRAVEL : 0) | (HANDS.get() ? AnimSwitches.B_HANDS : 0)
+                | (COMBAT.get() ? AnimSwitches.B_COMBAT : 0) | (CASTS.get() ? AnimSwitches.B_CASTS : 0)
+                | (VIEW_CUE.get() ? AnimSwitches.B_VIEW_CUE : 0);
+    }
+
+    /** The gate {@link AnimStack#setGate} gets: reads the cached bits only. */
+    public static boolean allows(ResourceLocation group) {
+        return AnimSwitches.allows(bits, group);
+    }
+
+    /** True while the first-person eye motion is on (one volatile read). */
+    public static boolean viewCue() {
+        return (bits & AnimSwitches.B_VIEW_CUE) != 0;
+    }
+
+    /** The cached switch bits. */
+    public static int bits() {
+        return bits;
+    }
+}

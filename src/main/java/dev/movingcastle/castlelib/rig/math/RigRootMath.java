@@ -1,0 +1,90 @@
+package dev.movingcastle.castlelib.rig.math;
+
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
+/**
+ * Animation batch 0 part B: the root joint's transform, pure (JOML only), so a headless test can prove every sign.
+ *
+ * <p><b>Frame.</b> The matrix is multiplied onto the pose stack in the model frame the entity renderer leaves after
+ * {@code setupAnim}: x, y and z are the model's own axes in blocks, with y pointing DOWN (the renderer scales by (-1,-1,1))
+ * and the model's front along -z. The body's own right is therefore -x, up is -y and forward is -z.
+ *
+ * <p><b>Signs</b> (the table's {@code sign_basis} holds with sign +1 on all six axes):
+ * <ul>
+ * <li>{@code shift_x} positive = toward the body's own right: translate by -x. {@code shift_y} positive = up: translate by
+ * -y. {@code shift_z} positive = forward: translate by -z.</li>
+ * <li>{@code yaw} positive turns the front to the body's right: a rotation about +y by +yaw (front (0,0,-1) goes to
+ * (-sin, 0, -cos): toward -x).</li>
+ * <li>{@code pitch} positive tips the top forward: a rotation about +x by +pitch (the up vector (0,-1,0) goes to
+ * (0, -cos, -sin): toward -z).</li>
+ * <li>{@code roll} positive tips the top to the body's right: a rotation about +z by -roll (up (0,-1,0) goes to
+ * (-sin, -cos, 0): toward -x).</li>
+ * </ul>
+ * Rotation order is yaw, then pitch, then roll, each about the already-turned body axes (Ry * Rx * Rz). The transform is
+ * {@code T(shift) * T(pivot) * R * T(-pivot)}: the pivot is the foot plane (default) or the hip, and the shifts are applied
+ * outermost, so {@code shift_y} is exactly up whatever the tilt.
+ *
+ * <p>The shifts are clamped here as a second guard of the hitbox rule (spec section 5): x to +-2 px, z to [-4, +2] px (back limit {@link #BACK_LIMIT_PX}), y to [-24, +2] px.
+ */
+public final class RigRootMath {
+    /** The hitbox tolerance in px (GUESS; the kept minority wants 0). One constant for the three shift clamps. */
+    public static final float TOLERANCE_PX = 2F;
+    /**
+     * The back limit of {@code shift_z} in px: vanilla's crouch moves the legs 4 px back (HumanoidModel.java:197-198);
+     * batch 1's sneak sets the hips 3.2 px back. Mirrors {@code joints.json} root {@code shift_z.min} (this class keeps its
+     * own copy of the limits, as it did for the others). The forward limit stays {@link #TOLERANCE_PX}.
+     */
+    public static final float BACK_LIMIT_PX = 4F;
+    /** The lowest drawn shift (body down to the ground plane from the head height), px. */
+    public static final float MAX_DROP_PX = 24F;
+    /** Pivot heights in the model frame (y down, px): the foot plane and the hip. */
+    public static final float FEET_Y_PX = 24F, HIP_Y_PX = 12F;
+
+    private RigRootMath() {
+    }
+
+    /** True when all six root values are zero (a zero root touches no matrix). */
+    public static boolean isZero(float[] channels) {
+        return channels[0] == 0F && channels[1] == 0F && channels[2] == 0F && channels[3] == 0F && channels[4] == 0F && channels[5] == 0F;
+    }
+
+    public static float clampX(float px) {
+        return Math.max(-TOLERANCE_PX, Math.min(TOLERANCE_PX, px));
+    }
+
+    /** The forward shift: +2 px forward, {@link #BACK_LIMIT_PX} back. */
+    public static float clampZ(float px) {
+        return Math.max(-BACK_LIMIT_PX, Math.min(TOLERANCE_PX, px));
+    }
+
+    public static float clampY(float px) {
+        return Math.max(-MAX_DROP_PX, Math.min(TOLERANCE_PX, px));
+    }
+
+    /**
+     * Fills {@code out} with the root transform. Shifts in px and angles in degrees, as the table gives them (signs as in
+     * the class comment); {@code hip} selects the hip pivot, else the feet.
+     */
+    public static Matrix4f matrix(float shiftX, float shiftY, float shiftZ, float yawDeg, float pitchDeg, float rollDeg, boolean hip, Matrix4f out) {
+        float py = (hip ? HIP_Y_PX : FEET_Y_PX) / 16F;
+        out.identity();
+        out.translate(-clampX(shiftX) / 16F, -clampY(shiftY) / 16F, -clampZ(shiftZ) / 16F);
+        out.translate(0F, py, 0F);
+        out.rotateY((float) Math.toRadians(yawDeg));
+        out.rotateX((float) Math.toRadians(pitchDeg));
+        out.rotateZ((float) Math.toRadians(-rollDeg));
+        out.translate(0F, -py, 0F);
+        return out;
+    }
+
+    /** As {@link #matrix} from the six channel values the pose event accumulates: shifts in px, rotations in radians. */
+    public static Matrix4f fromChannels(float[] c, boolean hip, Matrix4f out) {
+        return matrix(c[0], c[1], c[2], (float) Math.toDegrees(c[3]), (float) Math.toDegrees(c[4]), (float) Math.toDegrees(c[5]), hip, out);
+    }
+
+    /** The rotation part of {@code m} for the stack's normal matrix. */
+    public static Matrix3f normal(Matrix4f m, Matrix3f out) {
+        return out.set(m);
+    }
+}

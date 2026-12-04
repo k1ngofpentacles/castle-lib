@@ -126,7 +126,7 @@ public final class StrikeClient {
         LocalPlayer player = (LocalPlayer) event.getEntity();
         ItemStack stack = player.getMainHandItem();
         if (StrikeClicks.fist(true, false, true, target.getType().is(Strikes.INSTANT_TARGETS), stack.isEmpty(), player.isFallFlying())) {
-            // lq-344 S3f, PROVISIONAL(bare-hand-strike-signal): a punch is an instant strike (vanilla attacks at once); the landing comes from the server
+            // lq-344 S3f, DECIDED(bare-hand-strike-signal): a punch is an instant strike (vanilla attacks at once); the landing comes from the server
             if (LOCAL.pending(player.level().getGameTime())) return;
             int side = LOCAL.instant();
             lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(variantOf(player, target, false), side));
@@ -235,7 +235,7 @@ public final class StrikeClient {
         LocalPlayer player = (LocalPlayer) event.getEntity();
         ItemStack stack = player.getMainHandItem();
         if (StrikeClicks.fist(true, false, true, false, stack.isEmpty(), player.isFallFlying())) {
-            // lq-344 S3f, PROVISIONAL(bare-hand-strike-signal): a punch at nothing, local only (the server sees a swing): strike now, its miss landing
+            // lq-344 S3f, DECIDED(bare-hand-strike-signal): a punch at nothing, local only (the server sees a swing): strike now, its miss landing
             // on the next tick. The counter is not advanced (the server never sees it) and nothing is marked pending.
             long now = player.level().getGameTime();
             if (LOCAL.pending(now)) return;

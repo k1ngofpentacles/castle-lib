@@ -44,7 +44,7 @@ import java.util.UUID;
  *   <li>{@link #STRIKE} {@code castlelib:strike}: at the click, to the attacker's trackers only (never the attacker: its client
  *       starts its own clip), duration = the wind-up W in ticks, variant = the blow as it stands at the click (charge, state,
  *       target blocking): it picks the wind-up's look; the verdict is the landing's.</li>
- *   <li>{@link #STRIKE_LAND} {@code castlelib:strike_land} (PROVISIONAL(strike-land-signal): the design sends nothing at the
+ *   <li>{@link #STRIKE_LAND} {@code castlelib:strike_land} (DECIDED(strike-land-signal): the design sends nothing at the
  *       landing; the clip lane's specials need to know which blow it was): at the landing, to the trackers and the attacker,
  *       duration {@link #ONE_SHOT_TICKS}, variant = what the blow was, the same side as its {@code strike}. A strike cancelled
  *       (any reason) sends no landing: the cut at the cancel already ended its clip.</li>
@@ -95,7 +95,7 @@ public final class AnimSignalWiring {
     public static final ResourceLocation STRIKE = id("strike");
     public static final ResourceLocation STRIKE_LAND = id("strike_land");
     /**
-     * lq-344 S3r (PROVISIONAL(release-signal), lane call): an item use that ended by release, sent by
+     * lq-344 S3r (DECIDED(release-signal), lane call): an item use that ended by release, sent by
      * {@code combat.use.UseReleaseSignals} to the player's trackers and delivered locally by the player's own client. Duration
      * {@link #ONE_SHOT_TICKS}; arg 0 nothing happened, 1 the item fired, 2 riptide (see {@code UseRelease}).
      */

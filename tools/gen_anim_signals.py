@@ -31,14 +31,14 @@ NOTES = {
     "strike": "sent at the click of a queued strike (lq-344 S3a) to the attacker's trackers only, duration = the wind-up W, "
               "arg = variant | side << 3 (variant 0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 6 smash; side bit 3 "
               "alternates per player with each queued strike); an instant mace smash sends it too, duration ONE_SHOT_TICKS, and so does a bare-hand punch at a living target "
-              "(PROVISIONAL(bare-hand-strike-signal), lq-344 S3f; variant 0, 1 or 2; the attack is vanilla's, at the click; digging sends nothing). "
+              "(DECIDED(bare-hand-strike-signal), lq-344 S3f; variant 0, 1 or 2; the attack is vanilla's, at the click; digging sends nothing). "
               "A cancelled strike (lq-344 S3c: feint, dodge, item switch, hit, stagger) repeats it with duration 0 and the strike's own "
               "arg, to the trackers and the attacker: the clip the arg binds is cut",
-    "strike_land": "PROVISIONAL(strike-land-signal): sent at the landing of a strike (lq-344 S3a) to trackers and the attacker, "
+    "strike_land": "DECIDED(strike-land-signal): sent at the landing of a strike (lq-344 S3a) to trackers and the attacker, "
                    "arg = variant | side << 3 (0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 5 miss, 6 smash; side bit 3 "
                    "= the side of its strike); an instant smash and a bare-hand punch (lq-344 S3f) send it right after their attack, "
                    "duration ONE_SHOT_TICKS (1); a punch at nothing lands as a miss (5) on the attacker's own client one tick later",
-    "release": "PROVISIONAL(release-signal): sent when an item use ends by release (lq-344 S3r) to the player's trackers; the "
+    "release": "DECIDED(release-signal): sent when an item use ends by release (lq-344 S3r) to the player's trackers; the "
                "player's own client delivers it locally; duration 1; arg 0 nothing happened (released early, or a riptide "
                "trident out of water and rain), 1 the item fired (trident thrown, arrow loosed, crossbow loaded, any other use), "
                "2 riptide; bit 4 'gone' (lq-344 S3t) is added to 1 when the item left the hand for good (a thrown trident of a "

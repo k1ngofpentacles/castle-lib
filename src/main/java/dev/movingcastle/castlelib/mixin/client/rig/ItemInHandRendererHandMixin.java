@@ -57,7 +57,7 @@ public abstract class ItemInHandRendererHandMixin {
     private static final String REEQUIP = "Lnet/neoforged/neoforge/client/ClientHooks;shouldCauseReequipAnimation(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;I)Z";
 
     /**
-     * lq-344 S3t (PROVISIONAL(release-signal)): {@code hide_item}, first person. {@code renderArmWithItem}'s stack argument (the only
+     * lq-344 S3t (DECIDED(release-signal)): {@code hide_item}, first person. {@code renderArmWithItem}'s stack argument (the only
      * ItemStack) reads empty while a {@code hide_item} clip hides this hand's item, so vanilla draws the bare arm the clip animates
      * (an empty off hand draws nothing, as in vanilla). The stack here is the renderer's cached one, tested as drawn.
      */

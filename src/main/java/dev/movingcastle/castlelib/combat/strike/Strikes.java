@@ -103,7 +103,7 @@ public final class Strikes {
     public static boolean intercept(ServerPlayer player, Entity target) {
         instantPlayer = null; // before any early return: a stale mark (a throwing attack) never sends a later landing
         ItemStack stack = player.getMainHandItem();
-        // lq-344 S3f, PROVISIONAL(bare-hand-strike-signal): a bare-hand punch is vanilla at once, but sends strike + strike_land like an
+        // lq-344 S3f, DECIDED(bare-hand-strike-signal): a bare-hand punch is vanilla at once, but sends strike + strike_land like an
         // instant smash (the clip lane tells a punch from digging by the signal). Never queued: no PendingStrike.
         if (StrikeClicks.fist(StrikeConfig.playersOn(), player instanceof FakePlayer, target instanceof LivingEntity,
                 target.getType().is(INSTANT_TARGETS), stack.isEmpty(), player.isFallFlying())) {

@@ -10,7 +10,7 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /**
- * lq-344 S3r (PROVISIONAL(release-signal), lane call): the argument of {@code castlelib:release}, what an item use that ended by
+ * lq-344 S3r (DECIDED(release-signal), lane call): the argument of {@code castlelib:release}, what an item use that ended by
  * release did. Pure (no client classes). Arg table: {@link #NOTHING} 0 (released early, or a riptide trident out of water and
  * rain), {@link #FIRED} 1 (the item fired: a thrown trident, a loosed arrow, a loaded crossbow, or any other use animation),
  * {@link #RIPTIDE} 2 (a riptide trident in water or rain: the player launches).
@@ -26,7 +26,7 @@ public final class UseRelease {
     public static final int FIRED = 1;
     public static final int RIPTIDE = 2;
     /**
-     * lq-344 S3t (PROVISIONAL(release-signal)): bit added to {@link #FIRED} when the item left the hand for good: a trident thrown by a
+     * lq-344 S3t (DECIDED(release-signal)): bit added to {@link #FIRED} when the item left the hand for good: a trident thrown by a
      * player without infinite materials ({@code TridentItem.releaseUsing} removes it only when {@code !player.hasInfiniteMaterials()},
      * javap offsets 188-200). A survival throw is 5, a creative throw 1.
      */

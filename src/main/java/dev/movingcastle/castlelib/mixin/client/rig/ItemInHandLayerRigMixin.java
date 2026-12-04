@@ -32,7 +32,7 @@ public abstract class ItemInHandLayerRigMixin {
     }
 
     /**
-     * lq-344 S3t (PROVISIONAL(release-signal)): {@code hide_item}, third person. {@code ItemInHandLayer.renderArmWithItem}'s stack argument
+     * lq-344 S3t (DECIDED(release-signal)): {@code hide_item}, third person. {@code ItemInHandLayer.renderArmWithItem}'s stack argument
      * (the only ItemStack, vanilla's {@code if (!stack.isEmpty())} guards the whole draw) reads empty while a {@code hide_item} clip hides
      * that hand's item. The hand is the arm's: the entity's main arm is the main hand.
      */

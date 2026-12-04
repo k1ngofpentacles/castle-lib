@@ -10,7 +10,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 
 /**
- * lq-344 S3r (PROVISIONAL(release-signal)): the user's own client delivers {@code castlelib:release} locally when its own item use
+ * lq-344 S3r (DECIDED(release-signal)): the user's own client delivers {@code castlelib:release} locally when its own item use
  * ends by release (the server never echoes it to the user), so both views start from one signal with no round trip. One listener,
  * nothing per tick. Registered from {@link StrikeClient#init()}.
  */

@@ -1,5 +1,5 @@
 {
-  "_note": "PROVISIONAL(strike-land-signal): sent at the landing of a strike (lq-344 S3a) to trackers and the attacker, arg = variant | side << 3 (0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 5 miss, 6 smash; side bit 3 = the side of its strike); an instant smash and a bare-hand punch (lq-344 S3f) send it right after their attack, duration ONE_SHOT_TICKS (1); a punch at nothing lands as a miss (5) on the attacker's own client one tick later; max_ticks 40 is a GUESS",
+  "_note": "DECIDED(strike-land-signal): sent at the landing of a strike (lq-344 S3a) to trackers and the attacker, arg = variant | side << 3 (0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 5 miss, 6 smash; side bit 3 = the side of its strike); an instant smash and a bare-hand punch (lq-344 S3f) send it right after their attack, duration ONE_SHOT_TICKS (1); a punch at nothing lands as a miss (5) on the attacker's own client one tick later; max_ticks 40 is a GUESS",
   "tell": false,
   "hold": false,
   "cancels": [],

@@ -10,7 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 
 /**
- * lq-344 S3r (PROVISIONAL(release-signal)): the server half of {@code castlelib:release}. {@code LivingEntity.releaseUsingItem}
+ * lq-344 S3r (DECIDED(release-signal)): the server half of {@code castlelib:release}. {@code LivingEntity.releaseUsingItem}
  * posts {@code LivingEntityUseItemEvent.Stop} (via {@code EventHooks.onUseItemStop}) and, if it is not cancelled, calls
  * {@code ItemStack.releaseUsing}. One listener, nothing per tick: the signal goes to the player's trackers only (the player's own
  * client delivers it locally, {@code ReleaseClient}). Players only; a cancelled Stop sends nothing.

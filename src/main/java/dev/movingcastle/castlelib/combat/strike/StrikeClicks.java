@@ -22,7 +22,7 @@ public final class StrikeClicks {
     }
 
     /**
-     * A bare-hand punch at a living target that sends the strike signals at once (lq-344 S3f, {@code PROVISIONAL(bare-hand-strike-signal)}):
+     * A bare-hand punch at a living target that sends the strike signals at once (lq-344 S3f, {@code DECIDED(bare-hand-strike-signal)}):
      * strikes on for players, a real player, a living target not in {@code castlelib:instant_strike_targets}, an empty main hand,
      * not gliding. Only signals: vanilla's attack still runs at the click. The server and the attacker's client both ask it.
      */

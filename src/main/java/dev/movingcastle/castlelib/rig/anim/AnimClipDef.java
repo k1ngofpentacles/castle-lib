@@ -247,13 +247,13 @@ public final class AnimClipDef {
      */
     public boolean suppressSwing() { return suppressSwing; }
     /**
-     * lq-344 S3t (PROVISIONAL(release-signal)): {@code "hide_item": "main" | "off" | "both"} as {@link #HIDE_MAIN} / {@link #HIDE_OFF}
+     * lq-344 S3t (DECIDED(release-signal)): {@code "hide_item": "main" | "off" | "both"} as {@link #HIDE_MAIN} / {@link #HIDE_OFF}
      * bits, 0 when absent. While the clip plays that hand's item is drawn as empty in both views (a thrown item has left the hand).
      * It ends with the clip, or when the hand's drawn stack is no longer the item it held at the clip's start.
      */
     public int hideItem() { return hideItem; }
     /**
-     * lq-344 S3t (PROVISIONAL(release-signal)): {@code "suppress_equip": true}: while the clip plays and holds the arm group, vanilla's
+     * lq-344 S3t (DECIDED(release-signal)): {@code "suppress_equip": true}: while the clip plays and holds the arm group, vanilla's
      * re-equip dip (the hand dropping out and rising with a changed item, first person) is not started for that hand.
      */
     public boolean suppressEquip() { return suppressEquip; }

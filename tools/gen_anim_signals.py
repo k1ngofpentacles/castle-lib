@@ -15,7 +15,7 @@ OUT = os.path.normpath(os.path.join(HERE, "..", "src", "main", "resources", "dat
 TELLS = {"stagger", "hitstun", "perfect_block", "guard_broken", "dodge", "perfect_dodge", "fizzle", "cast_telegraph"}
 HOLDS = {"stagger", "braced", "guard_broken"}
 NAMES = ["strike", "hitstun", "braced", "stagger", "stagger_end", "block_hit", "perfect_block", "guard_broken", "dodge",
-         "perfect_dodge", "fizzle", "cast_telegraph", "strike_land"]
+         "perfect_dodge", "fizzle", "cast_telegraph", "strike_land", "release"]
 NOTES = {
     "strike": "sent at the click of a queued strike (lq-344 S3a) to the attacker's trackers only, duration = the wind-up W, "
               "arg = variant | side << 3 (variant 0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 6 smash; side bit 3 "
@@ -23,8 +23,12 @@ NOTES = {
     "strike_land": "PROVISIONAL(strike-land-signal): sent at the landing of a strike (lq-344 S3a) to trackers and the attacker, "
                    "arg = variant | side << 3 (0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 5 miss, 6 smash; side bit 3 "
                    "= the side of its strike)",
+    "release": "PROVISIONAL(release-signal): sent when an item use ends by release (lq-344 S3r) to the player's trackers; the "
+               "player's own client delivers it locally; duration 1; arg 0 nothing happened (released early, or a riptide "
+               "trident out of water and rain), 1 the item fired (trident thrown, arrow loosed, crossbow loaded, any other use), "
+               "2 riptide",
 }
-MAX_TICKS = {"strike_land": 40}
+MAX_TICKS = {"strike_land": 40, "release": 40}
 
 
 def main():

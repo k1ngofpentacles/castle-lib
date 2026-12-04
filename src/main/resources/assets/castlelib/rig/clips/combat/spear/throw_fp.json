@@ -9,10 +9,10 @@
   "blend_in": 1,
   "blend_out": 3,
   "keys": [
-    {"t": 0, "ease": "out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 0}]},
-    {"t": 2, "ease": "in_out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 0}]},
-    {"t": 5, "ease": "in_out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 0}]},
-    {"t": 12, "ease": "linear", "rows": [{"joint": "waist", "axis": "flexion", "deg": 0}]}
+    {"t": 0, "ease": "out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},
+    {"t": 2, "ease": "in_out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},
+    {"t": 5, "ease": "in_out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},
+    {"t": 12, "ease": "linear", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]}
   ],
   "first_person": {
     "hand": [

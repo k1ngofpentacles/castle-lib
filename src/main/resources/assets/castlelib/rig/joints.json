@@ -59,7 +59,9 @@
   },
   "holds": {
     "_comment": "lq-406 G1b, PROVISIONAL(c80-hand-frame), sources USER decisions.md:809, :811. Keys: default, kind:wand, tag:<id>, item:<id> (precedence item, wand, tag, default). Entry: bone hand|forearm, grip_px [x,y,z] (item-frame point moved to the fist), rot_deg [x,y,z] (fixed rotation in the fist, Rz Ry Rx), handle [x,y,z] (the handle axis in the item frame, for the clip grip channel along_px). Only the identity default ships in G1b; G2 and G3 fill the trident and shield.",
-    "default": { "bone": "hand", "grip_px": [0, 0, 0], "rot_deg": [0, 0, 0], "handle": [0, 1, 0] }
+    "default": { "bone": "hand", "grip_px": [0, 0, 0], "rot_deg": [0, 0, 0], "handle": [0, 1, 0] },
+    "_trident": "lq-406 G2, PROVISIONAL(c80-hand-frame), USER decisions.md:807 (balance grip, shaft off screen), :809, :811. The trident pole (TridentModel y 2..27, tips at -4) is gripped at 0.575 of its length from the butt (pole model y 9.175); the fist closes round it at the middle of the hand (arm box x -1, y 8.75, z 0); the shaft stands upright on the screen, prongs up, the butt running off the bottom edge. grip_px and rot_deg are in the frame RigHold.local leaves (after the hand grip translate), fitted on client/rig/RigOwnViewScreen with the display transform of trident_in_hand.json thirdperson_righthand; rot_deg rounded to a degree, grip_px to a quarter pixel. handle: the shaft axis toward the prongs (the display flips the model y, so +y).",
+    "item:minecraft:trident": { "bone": "hand", "grip_px": [-1.75, 1.25, 1.75], "rot_deg": [-45, -33, -41], "handle": [0, 1, 0] }
   },
   "chains": {
     "body": ["waist"],

@@ -91,6 +91,11 @@ public final class AnimStateRows {
      */
     public static void watch(LivingEntity e, boolean firstPerson, float partial) {
         if (!(e instanceof Player)) return;
+        // the camera's own body is watched in its camera's view only: in first person its third-person draws (the inventory
+        // preview, an own-body mod) would otherwise watch it in both views on one tick, and view-scoped rows (castle-lib-anim's
+        // punch / punch_fp) would stop and start each other every tick (one record per entity)
+        if (!firstPerson && e == net.minecraft.client.Minecraft.getInstance().getCameraEntity()
+                && net.minecraft.client.Minecraft.getInstance().options.getCameraType().isFirstPerson()) return;
         long key = (e.level().getGameTime() << 1) | (firstPerson ? 1L : 0L);
         int id = e.getId();
         if (LAST.get(id) == key) return;

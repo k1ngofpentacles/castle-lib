@@ -1,9 +1,15 @@
 package dev.movingcastle.castlelib.mixin.client.rig;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.movingcastle.castlelib.client.anim.AnimFirstPersonHand;
 import dev.movingcastle.castlelib.client.anim.AnimHeldItem;
+import dev.movingcastle.castlelib.client.anim.AnimPlayer;
+import dev.movingcastle.castlelib.rig.anim.AnimMask;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.InteractionHand;
@@ -24,6 +30,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = ItemInHandRenderer.class, remap = false)
 public abstract class ItemInHandRendererHandMixin {
     private static final String RENDER_ARM = "renderArmWithItem(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
+
+    /**
+     * lq-344 S3b: swing suppression, first person. {@code renderArmWithItem}'s swing progress (the fifth argument, the third float:
+     * partialTicks, pitch, swingProgress, equippedProgress; vanilla ItemInHandRenderer.java:384, called with {@code f4} / {@code f6}
+     * from :338 / :345) reads 0 for a hand whose arm group a {@code suppress_swing} clip holds. A swing with no such clip keeps vanilla's.
+     */
+    @ModifyVariable(method = RENDER_ARM, at = @At("HEAD"), argsOnly = true, ordinal = 2)
+    private float castlelib$noSwing(float swing, AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand) {
+        if (swing != 0F && AnimPlayer.suppressesSwing(player, hand == InteractionHand.MAIN_HAND ? AnimMask.G_MAIN_ARM : AnimMask.G_OFF_ARM, true, partialTick)) return 0F;
+        return swing;
+    }
+
+    /**
+     * lq-344 S3b: the attack-strength dip hold. {@code ItemInHandRenderer.tick} (:556) moves {@code mainHandHeight} toward
+     * {@code f*f*f} with {@code f = localplayer.getAttackStrengthScale(1.0F)} (:574, 0.4 a tick at most). That read returns 1 while a
+     * {@code suppress_swing} clip holds the local player's main arm group, so the height stays full; the equip drop on an item change
+     * is the {@code requipM} term and is untouched. When the clip ends vanilla's own 0.4-a-tick limit takes over, so there is no pop.
+     */
+    @WrapOperation(method = "tick()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getAttackStrengthScale(F)F"))
+    private float castlelib$holdStrength(LocalPlayer player, float adjust, Operation<Float> original) {
+        if (AnimPlayer.suppressesSwing(player, AnimMask.G_MAIN_ARM, true, 1F)) return 1F;
+        return original.call(player, adjust);
+    }
 
     @Inject(method = RENDER_ARM, at = @At("HEAD"), cancellable = true)
     private void castlelib$hideHand(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,

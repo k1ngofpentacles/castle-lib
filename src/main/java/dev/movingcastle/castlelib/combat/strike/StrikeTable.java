@@ -41,7 +41,7 @@ public final class StrikeTable {
 
     /** The synced rows: distinct (W, D, tracking, smash) rows, and every item with a moveset to its row, in item id order. */
     public record Rows(List<Row> rows, int[] items, int[] rowIndex) {
-        public record Row(int windup, int delivery, float trackDeg, int smashWindup) {
+        public record Row(int windup, int delivery, float trackDeg, int smashWindup, boolean smashTier) {
         }
     }
 
@@ -143,7 +143,7 @@ public final class StrikeTable {
                 }
                 byItem.put(item, c);
                 StrikeSpec s = c.spec();
-                Rows.Row row = new Rows.Row(s.windup(), s.delivery(), (float) s.trackDeg(), s.smashWindup());
+                Rows.Row row = new Rows.Row(s.windup(), s.delivery(), (float) s.trackDeg(), s.smashWindup(), s.smashTier());
                 Integer idx = rowIndex.get(row);
                 if (idx == null) {
                     idx = rowList.size();

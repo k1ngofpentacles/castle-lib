@@ -119,11 +119,35 @@ public final class AnimPlayer {
         }
         p.client = new Data(AnimClips.resolved(def), def.phase().kind() == AnimClipDef.PhaseKind.STATE ? ResourceLocation.tryParse(def.phase().stateId()) : null);
         if (wasEmpty) RigPose.activate(SOURCE);
+        if (def.suppressSwing()) suppressSeen = true;
         if (entity == Minecraft.getInstance().player) {
             AnimViewCue.arm(def);
             AnimFirstPersonHand.arm(def);
         }
         return true;
+    }
+
+    /** True from the first start of a {@code suppress_swing} clip until nothing plays any more: the one boolean read of the swing hooks. */
+    private static volatile boolean suppressSeen;
+
+    /**
+     * lq-344 S3b: true while a {@code suppress_swing} clip of the entity holds the arm group {@code group} ({@code AnimMask.G_MAIN_ARM}
+     * or {@code G_OFF_ARM}) and shows in this view ({@code firstPerson}): started, not stopped, not expired. The swing hooks zero
+     * vanilla's attack swing for that body then. Idle: one volatile boolean read.
+     */
+    public static boolean suppressesSwing(LivingEntity entity, int group, boolean firstPerson, float partialTick) {
+        if (!suppressSeen) return false;
+        Held h = PLAYING.get(entity.getId());
+        if (h == null) return false;
+        double now = entity.tickCount + partialTick;
+        for (AnimClipDef.Layer layer : ORDER) {
+            int count = h.stack.count(layer);
+            for (int i = 0; i < count; i++) {
+                AnimStack.Playback p = h.stack.get(layer, i);
+                if (p.def.suppressSwing() && (p.claimed & group) != 0 && p.def.view().shows(firstPerson) && !p.stopped() && !p.expired(now)) return true;
+            }
+        }
+        return false;
     }
 
     /** True while any entity has a clip stack (the one-check idle test of the held-item hooks). */
@@ -211,12 +235,16 @@ public final class AnimPlayer {
     }
 
     private static void drop(int entityId) {
-        if (PLAYING.remove(entityId) != null && PLAYING.isEmpty()) RigPose.deactivate(SOURCE);
+        if (PLAYING.remove(entityId) != null && PLAYING.isEmpty()) {
+            suppressSeen = false;
+            RigPose.deactivate(SOURCE);
+        }
     }
 
     static synchronized void clear() {
         if (!PLAYING.isEmpty()) {
             PLAYING.clear();
+            suppressSeen = false;
             RigPose.deactivate(SOURCE);
         }
     }
@@ -235,7 +263,10 @@ public final class AnimPlayer {
             Held h = it.next();
             if (h.entity.isRemoved() || h.stack.update(h.entity.tickCount) == 0) it.remove();
         }
-        if (PLAYING.isEmpty()) RigPose.deactivate(SOURCE);
+        if (PLAYING.isEmpty()) {
+            suppressSeen = false;
+            RigPose.deactivate(SOURCE);
+        }
     }
 
     // ---- per frame ----

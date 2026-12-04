@@ -293,7 +293,8 @@ public final class AnimSignalNet {
 
     /** The strike table payload for the current movesets (lq-344 S2). */
     public static AnimSignalPayloads.StrikePayload strikePayload() {
-        return new AnimSignalPayloads.StrikePayload(dev.movingcastle.castlelib.combat.strike.StrikeTable.current().rows());
+        return new AnimSignalPayloads.StrikePayload(dev.movingcastle.castlelib.combat.strike.StrikeTable.current().rows(),
+                dev.movingcastle.castlelib.combat.strike.StrikeConfig.playersOn()); // lq-344 S3b: the mode rides the table
     }
 
     @SubscribeEvent

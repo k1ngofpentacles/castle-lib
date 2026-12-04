@@ -1,0 +1,237 @@
+package dev.movingcastle.castlelib.client.combat;
+
+import dev.movingcastle.castlelib.anim.AnimSignalWiring;
+import dev.movingcastle.castlelib.client.anim.AnimPlayer;
+import dev.movingcastle.castlelib.client.anim.AnimSignalClient;
+import dev.movingcastle.castlelib.client.anim.ClientStrikes;
+import dev.movingcastle.castlelib.client.anim.StrikeRefusedEvent;
+import dev.movingcastle.castlelib.combat.strike.StrikeClicks;
+import dev.movingcastle.castlelib.combat.strike.StrikeLocal;
+import dev.movingcastle.castlelib.combat.strike.StrikeSpec;
+import dev.movingcastle.castlelib.combat.strike.StrikeVariant;
+import dev.movingcastle.castlelib.combat.strike.Strikes;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+/**
+ * lq-344 S3b: the attacker's own client. The server never echoes {@code castlelib:strike} to the attacker (S3a), so this
+ * starts the own clip at the click, the same frame, through the same binding path a received signal takes
+ * ({@link AnimSignalClient#deliverLocal}); watchers get theirs from the server, so both views come from one clip.
+ *
+ * <ul>
+ *   <li>A click on a living target ({@link AttackEntityEvent}, client, lowest priority, not cancelled): the same queue rule as
+ *       the server ({@link StrikeClicks#instant}), the variant from {@link StrikeVariant}, the side from {@link StrikeLocal}.</li>
+ *   <li>A click on nothing ({@link PlayerInteractEvent.LeftClickEmpty}, fired from {@code Minecraft.startAttack}'s MISS branch):
+ *       the same start (side not advanced), then a local {@code strike_land} miss (variant 5) at W. Nothing is sent: the server
+ *       cannot tell it from digging.</li>
+ *   <li>A second attack press while the own strike is pending is dropped ({@link InputEvent.InteractionKeyMappingTriggered}
+ *       cancelled with {@code setSwingHand(false)}: no swing, no packet, no ticker reset).</li>
+ *   <li>The server's refusal ({@link StrikeRefusedEvent}) cuts the latest own strike clip and resyncs the side counter.</li>
+ * </ul>
+ * Idle: nothing runs per tick; the one tick listener is registered only while a local miss landing waits.
+ * Client thread only.
+ */
+public final class StrikeClient {
+    private static final StrikeLocal LOCAL = new StrikeLocal();
+    /** The clip the latest own strike started (the refusal cuts it); null when none. */
+    private static ResourceLocation lastClip;
+    /** A local miss landing waiting: due game time and argument. */
+    private static long landAt = -1;
+    private static int landArg;
+    private static Lander lander;
+
+    /** Entity id -> its tickCount at the last {@code strike} signal's arrival (the recharge of someone else). */
+    private static final Int2LongOpenHashMap STRIKE_AT = new Int2LongOpenHashMap();
+    /** Entity id -> the tickCount its latest vanilla swing began (read while it swings). */
+    private static final Int2LongOpenHashMap SWING_AT = new Int2LongOpenHashMap();
+    private static final int MAP_CAP = 512;
+
+    static {
+        STRIKE_AT.defaultReturnValue(Long.MIN_VALUE / 2);
+        SWING_AT.defaultReturnValue(Long.MIN_VALUE / 2);
+    }
+
+    private StrikeClient() {
+    }
+
+    /** Called once from {@link AnimSignalClient#init()}. */
+    public static void init() {
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, AttackEntityEvent.class, StrikeClient::onAttack);
+        NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.LeftClickEmpty.class, StrikeClient::onClickEmpty);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, InputEvent.InteractionKeyMappingTriggered.class, StrikeClient::onInput);
+        NeoForge.EVENT_BUS.addListener(StrikeRefusedEvent.class, StrikeClient::onRefused);
+        NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> clear());
+    }
+
+    static void clear() {
+        LOCAL.reset();
+        lastClip = null;
+        landAt = -1;
+        stopLander();
+        STRIKE_AT.clear();
+        SWING_AT.clear();
+    }
+
+    // ---- the click on a target ----
+
+    private static boolean own(Player p) {
+        Minecraft mc = Minecraft.getInstance();
+        return p.level().isClientSide() && p == mc.player && mc.level != null;
+    }
+
+    private static void onAttack(AttackEntityEvent event) {
+        if (!ClientStrikes.on() || !own(event.getEntity()) || !(event.getTarget() instanceof LivingEntity target)) return;
+        LocalPlayer player = (LocalPlayer) event.getEntity();
+        ItemStack stack = player.getMainHandItem();
+        StrikeSpec spec = ClientStrikes.specOf(stack);
+        if (StrikeClicks.instant(true, false, true, target.getType().is(Strikes.INSTANT_TARGETS), stack.isEmpty(),
+                stack.is(Strikes.INSTANT_ITEMS), spec == null ? 0 : spec.windup(), player.isFallFlying())) {
+            return;
+        }
+        boolean smash = smashClick(player, stack, spec);
+        int base = StrikeClicks.baseWindup(smash, spec.windup(), spec.smashWindup());
+        if (!smash && stack.getItem() instanceof MaceItem && MaceItem.canSmashAttack(player)) return; // a smash no moveset names: vanilla at once
+        long now = player.level().getGameTime();
+        if (LOCAL.pending(now)) return; // the server ignores a second click; the input hook normally drops it before this
+        if (StrikeClicks.instantSmash(smash, base)) {
+            int side = LOCAL.instant();
+            lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(StrikeVariant.SMASH, side));
+            return;
+        }
+        int windup = StrikeClicks.scaled(base, 1.0); // the server's windupScale is not synced: 1.0 here (a scaled server shows a longer wind-up to watchers)
+        int variant = variantOf(player, target, smash);
+        int side = LOCAL.queue(now, windup);
+        lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, StrikeVariant.arg(variant, side));
+    }
+
+    // ---- the click on nothing ----
+
+    private static void onClickEmpty(PlayerInteractEvent.LeftClickEmpty event) {
+        if (!ClientStrikes.on() || !own(event.getEntity())) return;
+        LocalPlayer player = (LocalPlayer) event.getEntity();
+        ItemStack stack = player.getMainHandItem();
+        StrikeSpec spec = ClientStrikes.specOf(stack);
+        if (spec == null || spec.windup() <= 0 || stack.isEmpty() || stack.is(Strikes.INSTANT_ITEMS) || player.isFallFlying()) return;
+        boolean smash = smashClick(player, stack, spec);
+        int base = StrikeClicks.baseWindup(smash, spec.windup(), spec.smashWindup());
+        if (base <= 0 || (!smash && stack.getItem() instanceof MaceItem && MaceItem.canSmashAttack(player))) return;
+        long now = player.level().getGameTime();
+        if (LOCAL.pending(now)) return;
+        int windup = StrikeClicks.scaled(base, 1.0);
+        int side = LOCAL.miss(now, windup);
+        lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, StrikeVariant.arg(variantOf(player, null, smash), side));
+        landAt = now + windup;
+        landArg = StrikeVariant.arg(StrikeVariant.MISS, side);
+        if (lander == null) {
+            lander = new Lander();
+            NeoForge.EVENT_BUS.register(lander);
+        }
+    }
+
+    /**
+     * A smash click exactly as the server reads it ({@code HitTiers.smashes}): the item's moveset names a smash tier (synced in the
+     * strike table, S3b review) and vanilla's own {@code MaceItem.canSmashAttack} holds now. Any item, as on the server.
+     */
+    private static boolean smashClick(Player player, ItemStack stack, StrikeSpec spec) {
+        return spec != null && spec.smashTier() && MaceItem.canSmashAttack(player);
+    }
+
+    private static int variantOf(Player player, LivingEntity target, boolean smash) {
+        return StrikeVariant.of(StrikeVariant.charged(player), player.isSprinting(), StrikeVariant.critConditions(player, target),
+                StrikeVariant.sweepConditions(player), StrikeVariant.guardBreak(player, target), smash);
+    }
+
+    // ---- the second click ----
+
+    private static void onInput(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isAttack() || !ClientStrikes.on()) return;
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null && LOCAL.pending(level.getGameTime())) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+        }
+    }
+
+    // ---- the refusal ----
+
+    private static void onRefused(StrikeRefusedEvent event) {
+        LOCAL.refused(event.getNextSide());
+        landAt = -1;
+        stopLander();
+        Minecraft mc = Minecraft.getInstance();
+        if (lastClip != null && mc.player != null) AnimPlayer.stop(mc.player, lastClip);
+        lastClip = null;
+    }
+
+    // ---- the miss landing (a client tick queue, registered only while one waits) ----
+
+    private static void stopLander() {
+        if (lander != null) {
+            NeoForge.EVENT_BUS.unregister(lander);
+            lander = null;
+        }
+    }
+
+    /** The tick listener of the local miss landing. */
+    public static final class Lander {
+        @SubscribeEvent
+        public void onTick(ClientTickEvent.Post event) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null || mc.player == null || landAt < 0) {
+                landAt = -1;
+                stopLander();
+                return;
+            }
+            if (mc.level.getGameTime() < landAt) return;
+            landAt = -1;
+            stopLander();
+            AnimSignalClient.deliverLocal(mc.player, AnimSignalWiring.STRIKE_LAND, AnimSignalWiring.ONE_SHOT_TICKS, landArg);
+        }
+    }
+
+    // ---- the recharge state (castlelib:recharge) ----
+
+    /** A {@code strike} signal reached this client for the entity: its recharge restarts now. */
+    public static void noteStrike(LivingEntity entity) {
+        if (STRIKE_AT.size() > MAP_CAP) STRIKE_AT.clear();
+        STRIKE_AT.put(entity.getId(), entity.tickCount);
+    }
+
+    /**
+     * {@code castlelib:recharge}: 0 right after a click, 1 when charged. The local player: vanilla's own
+     * {@code getAttackStrengthScale(partial)}. Anyone else (their ticker is not synced): ticks since the last restart (the
+     * {@code strike} signal's arrival or the vanilla swing's start, whichever is later) over {@code 20 / attack speed}; the attack
+     * speed attribute is syncable ({@code Attributes.ATTACK_SPEED.setSyncable(true)}), so it is the server's value. Non-players read 1.
+     */
+    public static float recharge(LivingEntity e, float partialTick) {
+        if (!(e instanceof Player player)) return 1F;
+        if (player == Minecraft.getInstance().player) return player.getAttackStrengthScale(partialTick);
+        int id = e.getId();
+        if (e.swinging) {
+            long begun = e.tickCount - e.swingTime;
+            if (begun > SWING_AT.get(id)) {
+                if (SWING_AT.size() > MAP_CAP) SWING_AT.clear();
+                SWING_AT.put(id, begun);
+            }
+        }
+        long last = StrikeLocal.lastRestart(STRIKE_AT.get(id), SWING_AT.get(id));
+        if (last < -1_000_000L) return 1F; // nothing seen: charged
+        return StrikeLocal.remote(e.tickCount + partialTick - last, e.getAttributeValue(Attributes.ATTACK_SPEED));
+    }
+}

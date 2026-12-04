@@ -1,0 +1,39 @@
+package dev.movingcastle.castlelib.combat.strike;
+
+/**
+ * The pure rules of a strike click that the server ({@link Strikes#intercept}) and the attacker's own client
+ * ({@code StrikeClient}, lq-344 S3b) share, so both queue the same clicks and read the same length. No Minecraft class.
+ */
+public final class StrikeClicks {
+    /** Longest wind-up in ticks (the server's clock ring has 32 buckets). */
+    public static final int MAX_WINDUP = 31;
+
+    private StrikeClicks() {
+    }
+
+    /**
+     * True when the click is vanilla at once (nothing queued): the mode is off, the attacker is a fake player, the target is
+     * not a living entity or is in {@code castlelib:instant_strike_targets}, the hand is empty or its item is in
+     * {@code castlelib:instant_strike}, the held item has no wind-up, or the attacker is gliding.
+     */
+    public static boolean instant(boolean modeOn, boolean fake, boolean livingTarget, boolean instantTarget, boolean emptyHand,
+                                  boolean instantItem, int windup, boolean gliding) {
+        return !modeOn || fake || !livingTarget || instantTarget || emptyHand || instantItem || windup <= 0 || gliding;
+    }
+
+    /** The wind-up before scaling: a smash click with a named smash wind-up (0 or more) uses it, every other click the item's W. */
+    public static int baseWindup(boolean smash, int windup, int smashWindup) {
+        return smash && smashWindup >= 0 ? smashWindup : windup;
+    }
+
+    /** {@code base x scale}, rounded and clamped to 1..{@link #MAX_WINDUP}. */
+    public static int scaled(int base, double scale) {
+        int w = Math.round((float) (base * scale));
+        return Math.max(1, Math.min(MAX_WINDUP, w));
+    }
+
+    /** An instant smash: a smash click whose base wind-up is 0 (the server attacks at once and sends strike + strike_land 6). */
+    public static boolean instantSmash(boolean smash, int baseWindup) {
+        return smash && baseWindup == 0;
+    }
+}

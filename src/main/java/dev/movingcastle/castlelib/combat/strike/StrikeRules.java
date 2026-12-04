@@ -137,7 +137,8 @@ public final class StrikeRules {
         int d = s.windupDelivery().map(v -> clamp(v, 1, 31)).orElse(s.windupTicks().isPresent() ? deliveryFor(w, p) : ruleD);
         int hold = s.windupHold().map(v -> clamp(v, 1, 31)).orElse(ruleHold);
         int smash = s.smashWindup().map(v -> clamp(v, 0, 31)).orElse(StrikeSpec.NO_SMASH);
-        return new Computed(new StrikeSpec(w, d, hold, tracking, smash, override), damage, stagger, step, reach, tracking,
+        boolean smashTier = moveset.tiers().map(t -> t.smash().isPresent()).orElse(false);
+        return new Computed(new StrikeSpec(w, d, hold, tracking, smash, override, smashTier), damage, stagger, step, reach, tracking,
                 ruleW, ruleD, ruleHold);
     }
 

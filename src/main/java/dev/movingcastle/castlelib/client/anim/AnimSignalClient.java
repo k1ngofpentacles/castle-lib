@@ -76,6 +76,12 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
         NeoForge.EVENT_BUS.post(new StrikeRefusedEvent(payload.side()));
     }
 
+    /** The server held off this player's item use from the strike's commit point (lq-344 S3c): drop the predicted use. */
+    @Override
+    public void strikeUseHeld(AnimSignalPayloads.StrikeUseHeldPayload payload) {
+        dev.movingcastle.castlelib.client.combat.StrikeClient.useHeld();
+    }
+
     @Override
     public void kinds(AnimSignalPayloads.KindsPayload payload) {
         MovesetKinds.set(payload);
@@ -102,7 +108,17 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
                 continue;
             }
             if (table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.STRIKE)) {
+                if (en.duration() == 0) {
+                    // lq-344 S3c: a cancelled strike. Stop the clip this entity's strike started (recorded below), never re-resolve the
+                    // binding: after an item switch the row would resolve against the new item. The own player cuts its latest own clip.
+                    if (entity == mc.player) dev.movingcastle.castlelib.client.combat.StrikeClient.cutOwn();
+                    dev.movingcastle.castlelib.client.combat.StrikeClient.cutWatched(entity);
+                    continue;
+                }
                 dev.movingcastle.castlelib.client.combat.StrikeClient.noteStrike(entity); // lq-344 S3b: the recharge restarts here
+                ResourceLocation started = deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson);
+                dev.movingcastle.castlelib.client.combat.StrikeClient.noteClip(entity, started);
+                continue;
             }
             deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson);
         }

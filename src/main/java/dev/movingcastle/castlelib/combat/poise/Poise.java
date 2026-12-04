@@ -225,6 +225,11 @@ public final class Poise {
         if (ticks <= 0) {
             return 0; // braced: damage and poise landed, no stun
         }
+        // lq-344 S3c (design 15.4): a hit shorter than the hold of the victim's loading strike is poised through, by the same braced path
+        // (the chain above has advanced and refreshed; no stun, no HitstunEvent). Only a victim with a strike loading is asked.
+        if (dev.movingcastle.castlelib.combat.strike.Strikes.poisedThrough(target, attacker, tier, ticks, n)) {
+            return 0;
+        }
         e.stunUntil = Math.max(e.stunUntil, now + ticks);
         NeoForge.EVENT_BUS.post(new HitstunEvent(target, attacker, tier, ticks, n));
         if (target instanceof ServerPlayer player && player.connection != null) {

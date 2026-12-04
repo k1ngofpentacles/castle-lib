@@ -1,0 +1,98 @@
+package dev.movingcastle.castlelib.combat.strike;
+
+import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.anim.AnimSignalNet;
+import dev.movingcastle.castlelib.anim.AnimSignalPayloads;
+import dev.movingcastle.castlelib.combat.dodge.DodgeEvent;
+import dev.movingcastle.castlelib.combat.hitstun.HitstunEvent;
+import dev.movingcastle.castlelib.combat.poise.StaggerEvent;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
+
+/**
+ * lq-344 S3c: what ends a strike during its wind-up (design castle-lib-strike-windup sections 6, 7, 15.4). Every hook is an
+ * event that already fires; each costs one map lookup ({@link Strikes#loading}) when it does, and nothing runs per tick.
+ * <ul>
+ *   <li>{@link LivingEntityUseItemEvent.Start} (shield raise, item use, a wand's cast: Thaumaturge's wands start a use,
+ *       {@code LivingEntity.startUsingItem}): before the commit point the strike is cancelled (FEINT) and the use goes ahead;
+ *       from the commit point the Start is cancelled (and the attacker is sent {@code StrikeUseHeldPayload}, whose handler drops the use its client predicted; a held
+ *       use key starts it again after the landing), so shield, use and cast wait for the landing.</li>
+ *   <li>{@link LivingEquipmentChangeEvent} on the main hand ({@code LivingEntity.detectEquipmentUpdates}, at the next entity tick
+ *       after {@code ServerGamePacketListenerImpl.handleSetCarriedItem}): a different item cancels (ITEM_CHANGED) at any point;
+ *       a changed count or damage of the same item does not. The landing's own check stays the backstop.</li>
+ *   <li>{@link DodgeEvent}: DODGE, at any point.</li>
+ *   <li>{@link HitstunEvent}: HIT (a stun of the hold or longer; a shorter one never gets here, {@code Poise.stun} poises it
+ *       through); {@link StaggerEvent}: STAGGER; {@link LivingDeathEvent}: DIED_OR_LEFT.</li>
+ * </ul>
+ * Server side only; mobs have no pending strike until S4.
+ */
+@EventBusSubscriber(modid = CastleLib.MODID)
+public final class StrikeCancels {
+    private StrikeCancels() {
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onUseStart(LivingEntityUseItemEvent.Start event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide()) {
+            return;
+        }
+        PendingStrike p = Strikes.loading(player);
+        if (p == null) {
+            return;
+        }
+        if (player.level().getGameTime() >= p.commitPoint()) {
+            event.setCanceled(true); // held off until the landing
+            // the server's use flag never changed, so the client that predicted the use keeps it: tell it to drop it (a held use key
+            // then starts the use again after the landing, the delivery being shorter than the key's retry delay)
+            AnimSignalNet.sendToPlayer(player, new AnimSignalPayloads.StrikeUseHeldPayload());
+        } else {
+            Strikes.cancel(player, StrikeEvent.Reason.FEINT);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEquipment(LivingEquipmentChangeEvent event) {
+        if (event.getSlot() != EquipmentSlot.MAINHAND || !(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        PendingStrike p = Strikes.loading(player);
+        if (p != null && !ItemStack.isSameItem(event.getTo(), p.stack())) {
+            Strikes.cancel(player, StrikeEvent.Reason.ITEM_CHANGED);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDodge(DodgeEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            Strikes.cancel(player, StrikeEvent.Reason.DODGE);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onHitstun(HitstunEvent event) {
+        if (event.getTarget() instanceof ServerPlayer player) {
+            Strikes.cancel(player, StrikeEvent.Reason.HIT);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onStagger(StaggerEvent event) {
+        if (event.getTarget() instanceof ServerPlayer player) {
+            Strikes.cancel(player, StrikeEvent.Reason.STAGGER);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            Strikes.cancel(player, StrikeEvent.Reason.DIED_OR_LEFT);
+        }
+    }
+}

@@ -19,7 +19,9 @@ NAMES = ["strike", "hitstun", "braced", "stagger", "stagger_end", "block_hit", "
 NOTES = {
     "strike": "sent at the click of a queued strike (lq-344 S3a) to the attacker's trackers only, duration = the wind-up W, "
               "arg = variant | side << 3 (variant 0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 6 smash; side bit 3 "
-              "alternates per player with each queued strike); an instant mace smash sends it too, duration ONE_SHOT_TICKS",
+              "alternates per player with each queued strike); an instant mace smash sends it too, duration ONE_SHOT_TICKS. "
+              "A cancelled strike (lq-344 S3c: feint, dodge, item switch, hit, stagger) repeats it with duration 0 and the strike's own "
+              "arg, to the trackers and the attacker: the clip the arg binds is cut",
     "strike_land": "PROVISIONAL(strike-land-signal): sent at the landing of a strike (lq-344 S3a) to trackers and the attacker, "
                    "arg = variant | side << 3 (0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 5 miss, 6 smash; side bit 3 "
                    "= the side of its strike)",

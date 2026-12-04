@@ -27,6 +27,14 @@ public final class AnimSignals {
         return AnimSignalNet.send(entity, signalId, durationTicks, arg, false);
     }
 
+    /**
+     * Sends the signal at once to the entity's trackers only, not to the entity itself (the attacker's own client starts its
+     * own clip: the {@code strike} signal). Not merged into the tick's payload. False when refused.
+     */
+    public static boolean sendToTrackers(Entity entity, ResourceLocation signalId, int durationTicks, int arg) {
+        return AnimSignalNet.sendToTrackers(entity, signalId, durationTicks, arg);
+    }
+
     /** Like {@link #send}, and keeps the signal on the entity whether or not it is registered as a hold. */
     public static boolean hold(Entity entity, ResourceLocation signalId, int durationTicks, int arg) {
         return AnimSignalNet.send(entity, signalId, durationTicks, arg, true);

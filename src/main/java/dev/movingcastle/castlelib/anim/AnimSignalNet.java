@@ -55,9 +55,19 @@ public final class AnimSignalNet {
         void toTrackers(Entity entity, CustomPacketPayload payload);
 
         void toPlayer(ServerPlayer player, CustomPacketPayload payload);
+
+        /** To everyone tracking the entity, never the entity itself (lq-344 S3a: the {@code strike} signal). Tests that do not tell the two apart may leave the default. */
+        default void toTrackersOnly(Entity entity, CustomPacketPayload payload) {
+            toTrackers(entity, payload);
+        }
     }
 
     private static final Sink NEOFORGE = new Sink() {
+        @Override
+        public void toTrackersOnly(Entity entity, CustomPacketPayload payload) {
+            PacketDistributor.sendToPlayersTrackingEntity(entity, payload);
+        }
+
         @Override
         public void toTrackers(Entity entity, CustomPacketPayload payload) {
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, payload);
@@ -113,6 +123,29 @@ public final class AnimSignalNet {
             keep(entity, new Hold(index, start, start + duration, a));
         }
         return true;
+    }
+
+    /**
+     * Sends one signal at once, to the entity's trackers only (never the entity: lq-344 S3a, the attacker's own client starts
+     * its own clip). Not queued and not held: one payload with one entry. False when refused (a client entity, an unknown id).
+     */
+    public static boolean sendToTrackers(Entity entity, ResourceLocation id, int durationTicks, int arg) {
+        if (entity == null || entity.level().isClientSide()) {
+            return false;
+        }
+        int index = AnimSignalRegistry.index(id);
+        if (index < 0) {
+            if (WARNED.add(id)) LOG.warn("Castle Lib: anim signal {} is not registered; send ignored", id);
+            return false;
+        }
+        int duration = Mth.clamp(durationTicks, 1, AnimSignalRegistry.def(index).maxTicks());
+        sink.toTrackersOnly(entity, new SignalPayload(entity.getId(), List.of(new Entry(index, entity.level().getGameTime(), duration, arg & 0xFF))));
+        return true;
+    }
+
+    /** One payload to one player (the strike refusal). */
+    public static void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+        sink.toPlayer(player, payload);
     }
 
     /** Ends a hold: forgets it and tells watchers (an entry of duration 0). Returns false when nothing was held. */

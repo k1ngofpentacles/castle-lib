@@ -437,6 +437,10 @@ public final class Poise {
                 || !(source.getEntity() instanceof LivingEntity attacker)) {
             return;
         }
+        // a strike landing on this tick was checked before any blow of the tick: two fighters trade (lq-344 S3a)
+        if (dev.movingcastle.castlelib.combat.strike.Strikes.tradesNow(attacker)) {
+            return;
+        }
         if (isStunned(attacker) || (PoiseData.staggerRules().blockMelee() && isStaggered(attacker))) {
             event.setCanceled(true);
         }

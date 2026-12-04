@@ -37,6 +37,11 @@ public final class CombatHooks {
     private static volatile ToDoubleFunction<LivingEntity> meleeDamageScale = e -> 1.0;
     private static volatile ToDoubleFunction<LivingEntity> drawTimeScale = e -> 1.0;
 
+    private static volatile ToDoubleFunction<LivingEntity> windupScale = e -> 1.0;
+
+    /** Ceiling of {@link #windupScale} (lq-344 S3a; PROVISIONAL(strike-windup-scale): a GUESS, the brief names 1.0 to 1.3). */
+    public static final double WINDUP_SCALE_CEILING = 1.3;
+
     /** Floor of {@link #attackRechargeScale} (physiology §6.3). */
     public static final double ATTACK_RECHARGE_FLOOR = 0.7;
     /** Floor of {@link #meleeDamageScale} (physiology §6.3). */
@@ -112,6 +117,15 @@ public final class CombatHooks {
     /** Bow and crossbow draw time multiplier, clamped to [1, {@link #DRAW_TIME_CEILING}]. */
     public static double drawTimeScale(LivingEntity e) {
         return Math.max(1.0, Math.min(DRAW_TIME_CEILING, drawTimeScale.applyAsDouble(e)));
+    }
+
+    /** Strike wind-up length multiplier, clamped to [1, {@link #WINDUP_SCALE_CEILING}]: a tired body winds up slower, never faster. */
+    public static double windupScale(LivingEntity e) {
+        return Math.max(1.0, Math.min(WINDUP_SCALE_CEILING, windupScale.applyAsDouble(e)));
+    }
+
+    public static void setWindupScale(ToDoubleFunction<LivingEntity> f) {
+        windupScale = Objects.requireNonNull(f);
     }
 
     public static void setAttackRechargeScale(ToDoubleFunction<LivingEntity> f) {

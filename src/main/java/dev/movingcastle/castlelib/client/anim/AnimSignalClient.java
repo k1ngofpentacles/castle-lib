@@ -68,6 +68,12 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
         AnimBindings.setSignals(payload.defs());
     }
 
+    /** The server refused this player's strike click: posts {@link StrikeRefusedEvent} (S3b's clip and counter answer it). */
+    @Override
+    public void strikeRefused(AnimSignalPayloads.StrikeRefusedPayload payload) {
+        NeoForge.EVENT_BUS.post(new StrikeRefusedEvent(payload.side()));
+    }
+
     @Override
     public void kinds(AnimSignalPayloads.KindsPayload payload) {
         MovesetKinds.set(payload);

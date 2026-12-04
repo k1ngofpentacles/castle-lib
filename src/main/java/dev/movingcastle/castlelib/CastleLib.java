@@ -31,6 +31,8 @@ public final class CastleLib {
         dev.movingcastle.castlelib.physiology.Physiology.init(modBus);
         // World brain phase 1a: switch, tables, index, commands (SERVER config castlelib-server.toml).
         dev.movingcastle.castlelib.world.brain.WorldBrain.init(modBus, container);
+        // Strike wind-up (lq-344 S3a): SERVER config combat.strikeWindup, default off.
+        dev.movingcastle.castlelib.combat.strike.StrikeConfig.init(container);
         // Axe of the Stream shared core (compat/stream): tier data reload; Dynamic Trees and Sable Trees types stay behind gates.
         dev.movingcastle.castlelib.compat.stream.StreamBootstrap.init();
         var mods = net.neoforged.fml.ModList.get();

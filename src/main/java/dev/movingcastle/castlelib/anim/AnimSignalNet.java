@@ -258,13 +258,20 @@ public final class AnimSignalNet {
         return new AnimSignalPayloads.KindsPayload(t.kinds(), t.items(), t.kindIndex());
     }
 
+    /** The strike table payload for the current movesets (lq-344 S2). */
+    public static AnimSignalPayloads.StrikePayload strikePayload() {
+        return new AnimSignalPayloads.StrikePayload(dev.movingcastle.castlelib.combat.strike.StrikeTable.current().rows());
+    }
+
     @SubscribeEvent
     public static void onDatapackSync(OnDatapackSyncEvent event) {
         var table = tablePayload();
         var kinds = kindsPayload();
+        var strike = strikePayload();
         event.getRelevantPlayers().forEach(p -> {
             sink.toPlayer(p, table);
             sink.toPlayer(p, kinds);
+            sink.toPlayer(p, strike);
         });
     }
 }

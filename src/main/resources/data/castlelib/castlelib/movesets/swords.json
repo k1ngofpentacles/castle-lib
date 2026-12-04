@@ -6,5 +6,8 @@
   "sweep": {"arc_deg": 90, "reach": 3.0, "targets": 3},
   "windows": {"perfect_block_ticks": 6},
   "kind": "sword",
-  "tier": "medium"
+  "tier": "medium",
+  "reference": "minecraft:iron_sword",
+  "track_deg": 90,
+  "provisional": "PROVISIONAL(strike-sword-hold-5): the sword hold of 5 (strike_rules.json hold_share 0.6) is not approved by the user"
 }

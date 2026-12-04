@@ -1,0 +1,52 @@
+package dev.movingcastle.castlelib.client.anim;
+
+import dev.movingcastle.castlelib.anim.AnimSignalPayloads;
+import dev.movingcastle.castlelib.combat.strike.StrikeSpec;
+import dev.movingcastle.castlelib.combat.strike.StrikeTable;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * lq-344 S2, client: the held item's strike spec (W, D, steer limit, smash wind-up) from the table the server sends at login
+ * and after {@code /reload} ({@code castlelib:strike_table}). The hold is not synced ({@link StrikeSpec#NO_HOLD}). It answers
+ * what {@code Movesets.strike} answers on the server, for the attacker's own game at the click. Client thread only.
+ */
+public final class ClientStrikes {
+    private static volatile StrikeSpec[] byRawId = new StrikeSpec[0];
+
+    private ClientStrikes() {
+    }
+
+    /** The spec of the stack's item, or null (an empty stack, or an item no moveset covers). Does not allocate. */
+    public static StrikeSpec specOf(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return null;
+        StrikeSpec[] t = byRawId;
+        int id = BuiltInRegistries.ITEM.getId(stack.getItem());
+        return id >= 0 && id < t.length ? t[id] : null;
+    }
+
+    /** Replaces the table (the payload handler). */
+    static void set(AnimSignalPayloads.StrikePayload p) {
+        byRawId = build(p);
+    }
+
+    /** The lookup array for a payload: index = item raw id, null where the item has no moveset (pure, tests). */
+    public static StrikeSpec[] build(AnimSignalPayloads.StrikePayload p) {
+        StrikeTable.Rows t = p.table();
+        int max = -1;
+        for (int id : t.items()) max = Math.max(max, id);
+        StrikeSpec[] out = new StrikeSpec[max + 1];
+        for (int i = 0; i < t.items().length; i++) {
+            StrikeTable.Rows.Row r = t.rows().get(t.rowIndex()[i]);
+            out[t.items()[i]] = new StrikeSpec(r.windup(), r.delivery(), StrikeSpec.NO_HOLD, r.trackDeg(), r.smashWindup(), false);
+        }
+        return out;
+    }
+
+    /** Items with a spec (tests). */
+    public static int count() {
+        int n = 0;
+        for (StrikeSpec s : byRawId) if (s != null) n++;
+        return n;
+    }
+}

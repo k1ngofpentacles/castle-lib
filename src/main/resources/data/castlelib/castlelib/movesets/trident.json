@@ -5,5 +5,7 @@
   "poise_damage": 10.0,
   "windows": {"perfect_block_ticks": 5},
   "kind": "spear",
-  "tier": "medium"
+  "tier": "medium",
+  "reference": "minecraft:trident",
+  "track_deg": 45
 }

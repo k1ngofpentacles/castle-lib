@@ -1,6 +1,7 @@
 package dev.movingcastle.castlelib.anim;
 
 import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.combat.strike.StrikeTable;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.VarInt;
 import net.minecraft.network.VarLong;
@@ -38,6 +39,10 @@ public final class AnimSignalPayloads {
         void signals(SignalPayload payload);
 
         void kinds(KindsPayload payload);
+
+        /** The strike table (lq-344 S2). */
+        default void strike(StrikePayload payload) {
+        }
     }
 
     private static volatile ClientSink clientSink;
@@ -163,6 +168,65 @@ public final class AnimSignalPayloads {
         }
     }
 
+    /**
+     * {@code castlelib:strike_table} (lq-344 S2): the rows of distinct (W, D, steer limit, smash wind-up), then (item raw id
+     * delta, row index) pairs in item id order. The hold is not sent: only the server uses it.
+     */
+    public record StrikePayload(StrikeTable.Rows table) implements CustomPacketPayload {
+        public static final Type<StrikePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "strike_table"));
+        public static final StreamCodec<ByteBuf, StrikePayload> CODEC = StreamCodec.of(StrikePayload::write, StrikePayload::read);
+        /** Most rows (a decode guard). */
+        public static final int MAX_ROWS = 255;
+
+        static void write(ByteBuf buf, StrikePayload p) {
+            StrikeTable.Rows t = p.table;
+            VarInt.write(buf, t.rows().size());
+            for (StrikeTable.Rows.Row r : t.rows()) {
+                buf.writeByte(r.windup());
+                buf.writeByte(r.delivery());
+                buf.writeFloat(r.trackDeg());
+                VarInt.write(buf, r.smashWindup() + 1);
+            }
+            VarInt.write(buf, t.items().length);
+            int prev = 0;
+            for (int i = 0; i < t.items().length; i++) {
+                VarInt.write(buf, t.items()[i] - prev);
+                prev = t.items()[i];
+                VarInt.write(buf, t.rowIndex()[i]);
+            }
+        }
+
+        static StrikePayload read(ByteBuf buf) {
+            int k = VarInt.read(buf);
+            if (k < 0 || k > MAX_ROWS) throw new IllegalArgumentException("strike_table: " + k + " rows");
+            List<StrikeTable.Rows.Row> rows = new ArrayList<>(k);
+            for (int i = 0; i < k; i++) {
+                int w = buf.readUnsignedByte();
+                int d = buf.readUnsignedByte();
+                float track = buf.readFloat();
+                int smash = VarInt.read(buf) - 1;
+                rows.add(new StrikeTable.Rows.Row(w, d, track, smash));
+            }
+            int n = VarInt.read(buf);
+            if (n < 0 || n > MAX_KIND_ITEMS) throw new IllegalArgumentException("strike_table: " + n + " items");
+            int[] items = new int[n];
+            int[] idx = new int[n];
+            int prev = 0;
+            for (int i = 0; i < n; i++) {
+                prev += VarInt.read(buf);
+                items[i] = prev;
+                idx[i] = VarInt.read(buf);
+                if (idx[i] < 0 || idx[i] >= k) throw new IllegalArgumentException("strike_table: row index " + idx[i]);
+            }
+            return new StrikePayload(new StrikeTable.Rows(List.copyOf(rows), items, idx));
+        }
+
+        @Override
+        public Type<StrikePayload> type() {
+            return TYPE;
+        }
+    }
+
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1");
@@ -177,6 +241,10 @@ public final class AnimSignalPayloads {
         registrar.playToClient(KindsPayload.TYPE, KindsPayload.CODEC, (payload, context) -> {
             ClientSink s = clientSink;
             if (s != null) s.kinds(payload);
+        });
+        registrar.playToClient(StrikePayload.TYPE, StrikePayload.CODEC, (payload, context) -> {
+            ClientSink s = clientSink;
+            if (s != null) s.strike(payload);
         });
     }
 }

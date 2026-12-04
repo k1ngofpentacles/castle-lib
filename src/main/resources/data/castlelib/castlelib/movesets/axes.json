@@ -5,5 +5,7 @@
   "poise_damage": 15.0,
   "windows": {"perfect_block_ticks": 4},
   "kind": "axe",
-  "tier": "heavy"
+  "tier": "heavy",
+  "reference": "minecraft:iron_axe",
+  "track_deg": 60
 }

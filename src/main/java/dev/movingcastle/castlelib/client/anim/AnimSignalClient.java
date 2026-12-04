@@ -74,6 +74,11 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
     }
 
     @Override
+    public void strike(AnimSignalPayloads.StrikePayload payload) {
+        ClientStrikes.set(payload);
+    }
+
+    @Override
     public void signals(AnimSignalPayloads.SignalPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;

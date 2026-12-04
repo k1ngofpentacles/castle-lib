@@ -33,7 +33,37 @@ import net.minecraft.world.item.Item;
  */
 public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, double damage, Optional<Double> poiseDamage,
                       Optional<Sweep> sweep, Optional<Windows> windows, String kind, Optional<HitTier> tier,
-                      Optional<Tiers> tiers, Optional<Double> reserveCost, double strainShare) {
+                      Optional<Tiers> tiers, Optional<Double> reserveCost, double strainShare, Strike strike) {
+
+    /**
+     * The strike fields of a moveset (lq-344 S2, all optional; unknown or bad values are ignored, never the whole file).
+     * {@code reference}: an item id whose default attack damage and reach feed the length rule (absent: each item is
+     * computed from its own attributes); {@code track_deg}: the steer limit (absent: the rule's reference tracking);
+     * {@code windup_ticks}, {@code windup_delivery}, {@code windup_hold}: overrides (ticks clamped 1..31);
+     * {@code smash_windup}: wind-up of a falling smash (0: none when the click qualifies for a smash).
+     */
+    public record Strike(Optional<ResourceLocation> reference, Optional<Double> trackDeg, Optional<Integer> windupTicks,
+                         Optional<Integer> windupDelivery, Optional<Integer> windupHold, Optional<Integer> smashWindup) {
+        public static final Strike NONE = new Strike(Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty());
+
+        public static final com.mojang.serialization.MapCodec<Strike> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                ResourceLocation.CODEC.lenientOptionalFieldOf("reference").forGetter(Strike::reference),
+                Codec.doubleRange(1.0, 180.0).lenientOptionalFieldOf("track_deg").forGetter(Strike::trackDeg),
+                Codec.INT.lenientOptionalFieldOf("windup_ticks").forGetter(Strike::windupTicks),
+                Codec.INT.lenientOptionalFieldOf("windup_delivery").forGetter(Strike::windupDelivery),
+                Codec.INT.lenientOptionalFieldOf("windup_hold").forGetter(Strike::windupHold),
+                Codec.INT.lenientOptionalFieldOf("smash_windup").forGetter(Strike::smashWindup)
+        ).apply(i, Strike::new));
+    }
+
+    /** Constructor without the strike fields (every field absent). */
+    public Moveset(ResourceLocation id, List<ItemRef> items, int priority, double damage, Optional<Double> poiseDamage,
+                   Optional<Sweep> sweep, Optional<Windows> windows, String kind, Optional<HitTier> tier,
+                   Optional<Tiers> tiers, Optional<Double> reserveCost, double strainShare) {
+        this(id, items, priority, damage, poiseDamage, sweep, windows, kind, tier, tiers, reserveCost, strainShare,
+                Strike.NONE);
+    }
 
     /** Placeholder id while decoding; {@link Movesets} replaces it with the file id. */
     public static final ResourceLocation UNNAMED = ResourceLocation.fromNamespaceAndPath("castlelib", "unnamed");
@@ -50,14 +80,15 @@ public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, do
             Tiers.CODEC.optionalFieldOf("tiers").forGetter(Moveset::tiers),
             // physiology fields are lenient: a bad value is ignored (the default applies), never the whole file
             Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("reserve_cost").forGetter(Moveset::reserveCost),
-            Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("strain_share", 1.0).forGetter(Moveset::strainShare)
-    ).apply(i, (items, priority, damage, poise, sweep, windows, kind, tier, tiers, reserveCost, strainShare)
+            Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("strain_share", 1.0).forGetter(Moveset::strainShare),
+            Strike.CODEC.forGetter(Moveset::strike)
+    ).apply(i, (items, priority, damage, poise, sweep, windows, kind, tier, tiers, reserveCost, strainShare, strike)
             -> new Moveset(UNNAMED, List.copyOf(items), priority, damage, poise, sweep, windows, kind, tier, tiers,
-                    reserveCost, strainShare)));
+                    reserveCost, strainShare, strike)));
 
     public Moveset withId(ResourceLocation newId) {
         return new Moveset(newId, items, priority, damage, poiseDamage, sweep, windows, kind, tier, tiers, reserveCost,
-                strainShare);
+                strainShare, strike);
     }
 
     /**

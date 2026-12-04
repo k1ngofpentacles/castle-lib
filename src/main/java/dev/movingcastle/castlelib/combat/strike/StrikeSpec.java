@@ -1,0 +1,18 @@
+package dev.movingcastle.castlelib.combat.strike;
+
+/**
+ * What one weapon's strike needs, computed once per data load (lq-344 S2; design 15.2, 15.4).
+ *
+ * @param windup      W, the wind-up length in ticks (1..31)
+ * @param delivery    D, the last ticks of the wind-up during which only a hold of 9 or more interrupts
+ * @param hold        the shortest stun that interrupts the loading strike; {@link #NO_HOLD} on the client (not synced)
+ * @param trackDeg    the steer limit in degrees
+ * @param smashWindup wind-up of a falling smash (0: none); {@link #NO_SMASH} where the moveset names none
+ * @param override    a moveset override (windup_ticks or windup_delivery) decided W or D, not the rule
+ */
+public record StrikeSpec(int windup, int delivery, int hold, double trackDeg, int smashWindup, boolean override) {
+    /** The hold of a spec read on the client: the server alone uses it. */
+    public static final int NO_HOLD = -1;
+    /** No smash wind-up named: a smash winds up like any blow. */
+    public static final int NO_SMASH = -1;
+}

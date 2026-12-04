@@ -13,6 +13,9 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 
+import dev.movingcastle.castlelib.combat.strike.StrikeRules;
+import dev.movingcastle.castlelib.combat.strike.StrikeSpec;
+import dev.movingcastle.castlelib.combat.strike.StrikeTable;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -163,12 +166,23 @@ public final class Movesets {
         all = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(movesets));
         CACHE.clear();
         kindTable = null;
+        StrikeTable.clear();
     }
 
     /** Clears the per-item cache (tags changed). */
     public static void clearCache() {
         CACHE.clear();
         kindTable = null;
+        StrikeTable.clear();
+    }
+
+    /**
+     * The strike spec of the stack's item (W, D, hold, steer limit, smash wind-up), or empty where no moveset covers it.
+     * Computed once per data load (class movesets by their reference item, others per item); never by the held stack's
+     * enchantments or the wielder's attributes. Server side; the client reads the synced table.
+     */
+    public static Optional<StrikeSpec> strike(ItemStack stack) {
+        return StrikeTable.of(stack);
     }
 
     /** Entries in the per-item cache (tests). */
@@ -179,6 +193,24 @@ public final class Movesets {
     /** One line per file the last reload refused ({@code <id>: <reason>}). */
     public static List<String> lastErrors() {
         return lastErrors;
+    }
+
+    /** Where the length rule's constants live: {@code data/castlelib/castlelib/strike_rules.json}. */
+    public static final ResourceLocation STRIKE_RULES = ResourceLocation.fromNamespaceAndPath("castlelib", "castlelib/strike_rules.json");
+
+    private static StrikeRules.Params readStrikeRules(ResourceManager rm) {
+        try {
+            var res = rm.getResource(STRIKE_RULES);
+            if (res.isEmpty()) {
+                return StrikeRules.Params.DEFAULT;
+            }
+            try (var reader = res.get().openAsReader()) {
+                return StrikeRules.Params.fromJson(com.google.gson.JsonParser.parseReader(reader));
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            LOG.warn("Castle Lib: strike_rules.json ignored: {}", e.getMessage());
+            return StrikeRules.Params.DEFAULT;
+        }
     }
 
     /** The reload listener: decodes every file, one WARN per bad file, then publishes. */
@@ -200,6 +232,7 @@ public final class Movesets {
                 }
             });
             lastErrors = List.copyOf(errors);
+            StrikeRules.publish(readStrikeRules(rm));
             publish(loaded);
             LOG.info("Castle Lib: {} weapon movesets loaded ({} refused)", loaded.size(), errors.size());
         }

@@ -9,5 +9,6 @@
   "tiers": {"smash": "break"},
   "reference": "minecraft:mace",
   "track_deg": 45,
-  "smash_windup": 0
+  "smash_windup": 0,
+  "balance": 0.82
 }

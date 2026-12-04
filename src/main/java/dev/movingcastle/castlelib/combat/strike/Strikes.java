@@ -220,28 +220,52 @@ public final class Strikes {
 
     /** Called by the wrap after a call-through attack: sends the landing signal of an instant strike, with the click's argument. */
     public static void afterInstant(ServerPlayer player) {
+        afterInstant(player, true);
+    }
+
+    /**
+     * {@link #afterInstant(ServerPlayer)} for the wrap's {@code finally} (lq-393a, triage windup-crit-ward-bodyview row 7):
+     * {@code completed} false means vanilla's attack threw, so the marks are reset and no landing signal is sent. The reset
+     * itself is in a {@code finally}, so nothing later in this method can leave {@code instantCrit}, {@code instantTarget} or
+     * {@code landing} set.
+     */
+    public static void afterInstant(ServerPlayer player, boolean completed) {
         if (instantPlayer == player) {
             instantPlayer = null;
+            if (!completed) {
+                instantCrit = false;
+                instantTarget = null;
+                landing = null;
+                return;
+            }
             if (instantCrit) {
                 instantCrit = false;
                 LivingEntity target = instantTarget;
-                instantTarget = null;
-                landing = null;
-                // the landing's order (see attack): guard_break, crit, sprint, sweep, plain; sprint was ruled out at the click
-                int variant;
-                if (instantGuard && target != null && target.isAlive() && !target.isBlocking()) {
-                    variant = StrikeVariant.GUARD_BREAK;
-                } else if (landingCrit) {
-                    variant = StrikeVariant.CRIT;
-                } else if (landingSweep) {
-                    variant = StrikeVariant.SWEEP;
-                } else {
-                    variant = StrikeVariant.PLAIN;
+                try {
+                    afterInstantCrit(target);
+                } finally {
+                    instantTarget = null;
+                    landing = null;
                 }
-                instantArg = StrikeVariant.arg(variant, StrikeVariant.sideOf(instantArg));
             }
             AnimSignals.send(player, STRIKE_LAND, AnimSignalWiring.ONE_SHOT_TICKS, instantArg);
         }
+    }
+
+    /** The landing's variant of an instant crit, from what vanilla's attack did. */
+    private static void afterInstantCrit(LivingEntity target) {
+        // the landing's order (see attack): guard_break, crit, sprint, sweep, plain; sprint was ruled out at the click
+        int variant;
+        if (instantGuard && target != null && target.isAlive() && !target.isBlocking()) {
+            variant = StrikeVariant.GUARD_BREAK;
+        } else if (landingCrit) {
+            variant = StrikeVariant.CRIT;
+        } else if (landingSweep) {
+            variant = StrikeVariant.SWEEP;
+        } else {
+            variant = StrikeVariant.PLAIN;
+        }
+        instantArg = StrikeVariant.arg(variant, StrikeVariant.sideOf(instantArg));
     }
 
     /** Tells the attacker's client its click was refused, with the server's next side. Does not advance the counter. */
@@ -259,7 +283,7 @@ public final class Strikes {
 
     /** The hold a strike in the delivery has at least: a light hit is braced once the arm is coming down (design 15.4). */
     public static int deliveryHold() {
-        return PoiseData.hitstunRules().base(HitTier.LIGHT) + 1; // 9 shipped: a light hit never interrupts the arm coming down, whatever a pack tunes
+        return StrikeRules.params().deliveryHold(); // 6 shipped (strike_rules.json): a light hit (5) never interrupts the arm coming down
     }
 
     /** The player's (or, lq-344 S4, the mob's) strike that is still loading (queued, not cancelled, not yet due), or null. Never allocates. */

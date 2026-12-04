@@ -7,5 +7,6 @@
   "kind": "spear",
   "tier": "medium",
   "reference": "minecraft:trident",
-  "track_deg": 45
+  "track_deg": 45,
+  "balance": 0.50
 }

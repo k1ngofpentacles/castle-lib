@@ -10,8 +10,10 @@
   "min": 6,
   "max": 16,
   "delivery": {"short": 2, "long": 3, "long_from": 12},
-  "hold_share": 0.6,
+  "hold_share": 0.4,
+  "hold_cap": 6,
+  "delivery_hold": 6,
   "lint_ticks": 3,
   "player_base_damage": 1.0,
-  "provisional": "Every constant here is a GUESS until the reaction test (design castle-lib-strike-windup 15.2): base, damage, stagger, step, reach, tracking, reference_tracking, min, max, delivery. The per-class rule itself is DECIDED(strike-length-per-class, decisions.md:728). PROVISIONAL(strike-sword-hold-5): hold_share 0.6 gives the sword a hold of 5; assumed by the council, not approved by the user."
+  "provisional": "Every constant here is a GUESS until the reaction test (design castle-lib-strike-windup 15.2): base, damage, stagger, step, reach, tracking, reference_tracking, min, max, delivery. The per-class rule itself is DECIDED(strike-length-per-class, decisions.md:728). The hold (hold_share 0.4 of poise damage, at most hold_cap 6, at least delivery_hold 6 in the delivery) is the user's model (decisions.md:780, design combat-martial-arts 4.4)."
 }

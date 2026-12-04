@@ -12,7 +12,8 @@ import com.leclowndu93150.thaumaturge.api.spell.CastStyle;
  * where the user chose them, {@code GUESS} (council) for the rest.
  *
  * @param enabled                 hitstun on at all
- * @param base                    base stun ticks per tier (H-5: 8 / 12 / 16 / 20, tick 0)
+ * @param base                    base stun ticks per tier (design combat-martial-arts 4.2, USER decisions.md:780: 5 / 8 / 11 / 14,
+ *                                tick 0; H-5's 8 / 12 / 16 / 20 before lq-393a)
  * @param share                   poise share per tier (GUESS: 0.6 / 1.0 / 1.6 / 2.2, tick 0.25)
  * @param shareRelativeToMoveset  PROVISIONAL(P6-share): a moveset that names {@code poise_damage} keeps it for its own
  *                                normal tier; an attack kind's tier scales it by share(kind) / share(normal). Off: every
@@ -45,7 +46,7 @@ public record HitstunRules(boolean enabled, Map<HitTier, Integer> base, Map<HitT
     public static final boolean SHARE_RELATIVE_TO_MOVESET = true;
 
     public static final HitstunRules DEFAULT = new HitstunRules(true,
-            tiers(8, 12, 16, 20, 0), shares(0.6, 1.0, 1.6, 2.2, 0.25),
+            tiers(5, 8, 11, 14, 0), shares(0.6, 1.0, 1.6, 2.2, 0.25),
             SHARE_RELATIVE_TO_MOVESET, 0.6, 3, 30, 1, false, 40,
             5.0, 9.0, 15.0,
             HitTier.MEDIUM, HitTier.HEAVY, HitTier.TICK,
@@ -173,7 +174,7 @@ public record HitstunRules(boolean enabled, Map<HitTier, Integer> base, Map<HitT
                              Map<HitTier, Integer> weight, boolean scalesKnockback, boolean scalesImmunity) {
         /** PROVISIONAL(strike-restagger): the defaults equal the shipped file; council draft, not approved by the user. */
         public static final ChainRules DEFAULT = new ChainRules(true, 0.6, 6, 60, // PROVISIONAL(strike-restagger): chain numbers, not approved by the user
-                Map.of(HitTier.HEAVY, 1, HitTier.BREAK, 2), true, true);
+                Map.of(), true, true); // lq-393a: the weight by tier is gone (design combat-martial-arts 4.2); Poise no longer reads it
 
         public ChainRules {
             weight = Map.copyOf(weight);

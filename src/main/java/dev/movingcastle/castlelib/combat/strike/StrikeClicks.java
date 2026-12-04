@@ -31,11 +31,6 @@ public final class StrikeClicks {
         return playersOn && !fakePlayer && livingTarget && !instantTarget && emptyHand && !gliding;
     }
 
-    /** The wind-up before scaling: a smash click with a named smash wind-up (0 or more) uses it, every other click the item's W. */
-    public static int baseWindup(boolean smash, int windup, int smashWindup) {
-        return smash && smashWindup >= 0 ? smashWindup : windup;
-    }
-
     /**
      * lq-398 (brief: jump-crit): a crit click is not a smash and vanilla's crit test holds at the click: charged, the air and fall
      * conditions with a living target ({@code StrikeVariant.critConditions}), not sprinting (vanilla's {@code flag2}).

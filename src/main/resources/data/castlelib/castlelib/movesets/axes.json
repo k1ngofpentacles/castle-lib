@@ -7,5 +7,6 @@
   "kind": "axe",
   "tier": "heavy",
   "reference": "minecraft:iron_axe",
-  "track_deg": 60
+  "track_deg": 60,
+  "balance": 0.68
 }

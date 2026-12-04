@@ -23,8 +23,13 @@ public abstract class InteractAttackMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;attack(Lnet/minecraft/world/entity/Entity;)V"))
     private void castlelib$strikeWrap(ServerPlayer player, Entity target, Operation<Void> original) {
         if (!Strikes.intercept(player, target)) {
-            original.call(player, target);
-            Strikes.afterInstant(player);
+            boolean completed = false;
+            try {
+                original.call(player, target);
+                completed = true;
+            } finally {
+                Strikes.afterInstant(player, completed); // lq-393a: a throw in vanilla's attack leaves no instant-crit mark set
+            }
         }
     }
 }

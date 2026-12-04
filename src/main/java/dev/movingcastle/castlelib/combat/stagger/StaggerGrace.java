@@ -2,6 +2,7 @@ package dev.movingcastle.castlelib.combat.stagger;
 
 import dev.movingcastle.castlelib.combat.poise.Poise;
 import dev.movingcastle.castlelib.combat.hitstun.HitstunRules;
+import dev.movingcastle.castlelib.combat.hitstun.StunProfile;
 import dev.movingcastle.castlelib.combat.poise.PoiseData;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -42,6 +43,33 @@ public final class StaggerGrace {
         }
         int length = chainLength(step, weight);
         return length < rules.shrugBelow() ? 0 : length;
+    }
+
+    /**
+     * The stagger length at chain step {@code step} for a hit of the weapon {@code profile} at {@code rhythm} (lq-393a, design
+     * combat-martial-arts 4.2): {@code round(stagger x keep^step)}, a shrug (0) below {@code chain_shrug_below}. A null profile (a
+     * hit with no weapon moveset) is the tier path: {@code round(20 x regression^step)}. A body the chain does not apply to takes
+     * the full {@link Poise#STAGGER_TICKS} every time.
+     */
+    public static int staggerTicks(LivingEntity target, int step, @javax.annotation.Nullable StunProfile profile, double rhythm) {
+        if (!chains(target)) {
+            return Poise.STAGGER_TICKS;
+        }
+        int length = chainLength(step, profile, rhythm);
+        return length < PoiseData.chainRules().shrugBelow() ? 0 : length;
+    }
+
+    /** The chain length before the shrug floor, see {@link #staggerTicks(LivingEntity, int, StunProfile, double)}. */
+    public static int chainLength(int step, @javax.annotation.Nullable StunProfile profile, double rhythm) {
+        if (profile == null) {
+            return chainLength(step, 0);
+        }
+        return profile.staggerLength(PoiseData.stunRules(), step, rhythm);
+    }
+
+    /** The ticks a shrug at {@code step} shows the {@code castlelib:braced} signal: the chain length, at least 1. */
+    public static int braceTicks(int step, @javax.annotation.Nullable StunProfile profile, double rhythm) {
+        return Math.max(1, chainLength(step, profile, rhythm));
     }
 
     /**

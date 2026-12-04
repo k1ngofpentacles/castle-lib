@@ -50,7 +50,10 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 @EventBusSubscriber(modid = CastleLib.MODID)
 public final class HitTiers {
     /** The resolved tier and, for a moveset that names its own poise damage, its normal tier (for the poise share). */
-    public record Hit(HitTier tier, @Nullable HitTier movesetNormal) {
+    public record Hit(HitTier tier, @Nullable HitTier movesetNormal, @Nullable StunProfile profile) {
+        public Hit(HitTier tier, @Nullable HitTier movesetNormal) {
+            this(tier, movesetNormal, null);
+        }
     }
 
     private record Cast(long time, CastStyle style) {
@@ -115,14 +118,18 @@ public final class HitTiers {
             normal = rules.byDamage(raw);
         }
         HitTier movesetNormal = moveset.isPresent() && moveset.get().poiseDamage().isPresent() ? normal : null;
+        // lq-393a: the weapon that lands the hit decides its stun (one profile per moveset); a player's bare-hand punch has the
+        // bare-hand balance; any other hit with no moveset (a mob's blow, a tag-tier item) keeps the tier path (no profile)
+        StunProfile profile = moveset.isPresent() ? StunProfile.of(moveset.get())
+                : attacker instanceof Player && item.isEmpty() && source.is(DamageTypes.PLAYER_ATTACK) ? StunProfile.bareHand() : null;
         if (moveset.isPresent() && moveset.get().tiers().isPresent() && attacker instanceof Player player
                 && source.is(DamageTypes.PLAYER_ATTACK) && source.getDirectEntity() == player) {
             HitTier kind = kindTier(player, moveset.get().tiers().get());
             if (kind != null) {
-                return new Hit(kind, movesetNormal);
+                return new Hit(kind, movesetNormal, profile);
             }
         }
-        return new Hit(normal, movesetNormal);
+        return new Hit(normal, movesetNormal, profile);
     }
 
     /** True when {@code source} is a spell hit by {@code attacker}: a cast in progress or a held channel, not plain melee. */

@@ -26,14 +26,13 @@
     "chain_regression": 0.6,
     "chain_shrug_below": 6,
     "chain_reset": 60,
-    "chain_weight": {"heavy": 1, "break": 2},
     "chain_scales_knockback": true,
     "chain_scales_immunity": true,
-    "provisional": "PROVISIONAL(strike-restagger): the chain_* numbers are a council draft, not approved by the user; chain_scales_immunity is the user's answer (decisions.md:706)"
+    "note": "lq-393a: a hit staggers by its weapon (the stun block); chain_weight is gone; chain_scales_immunity is the user's answer (decisions.md:706)"
   },
   "hitstun": {
     "enabled": true,
-    "base": {"light": 8, "medium": 12, "heavy": 16, "break": 20, "tick": 0},
+    "base": {"light": 5, "medium": 8, "heavy": 11, "break": 14, "tick": 0},
     "poise_share": {"light": 0.6, "medium": 1.0, "heavy": 1.6, "break": 2.2, "tick": 0.25},
     "share_relative_to_moveset": true,
     "regression": 0.6,
@@ -48,5 +47,23 @@
     "perfect_dodge_ticks": 3,
     "perfect_dodge_slack": 0,
     "perfect_dodge_cooldown": 8
+  },
+  "stun": {
+    "first_base": 0.7,
+    "first_slope": 0.6,
+    "keep_base": 0.40,
+    "keep_slope": 0.40,
+    "keep_min": 0.45,
+    "keep_max": 0.70,
+    "stagger_base": 9.0,
+    "stagger_slope": 11.0,
+    "rhythm_cap": 0.55,
+    "rhythm_keep_base": 0.40,
+    "rhythm_keep_per": 0.01,
+    "default_balance": 0.30,
+    "bare_balance": 0.10,
+    "mob_rhythm": 20.0,
+    "min_rhythm": 10.0,
+    "note": "lq-393a, design combat-martial-arts 4.2 and 4.5 (USER decisions.md:779, :780): first stun round(base x (first_base + first_slope x balance) x stun_scale), at most round(rhythm_cap x rhythm); keep clamp(keep_base + keep_slope x balance, keep_min, keep_max) at most rhythm_keep_base + rhythm x rhythm_keep_per; stagger round(stagger_base + stagger_slope x balance). rhythm = 20 / attack speed (players), mob_rhythm (mobs, until the monster table of design 7.3 is built). The tier bases are hitstun.base."
   }
 }

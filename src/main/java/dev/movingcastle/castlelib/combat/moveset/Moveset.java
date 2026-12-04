@@ -33,7 +33,20 @@ import net.minecraft.world.item.Item;
  */
 public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, double damage, Optional<Double> poiseDamage,
                       Optional<Sweep> sweep, Optional<Windows> windows, String kind, Optional<HitTier> tier,
-                      Optional<Tiers> tiers, Optional<Double> reserveCost, double strainShare, Strike strike) {
+                      Optional<Tiers> tiers, Optional<Double> reserveCost, double strainShare, Strike strike,
+                      Optional<Double> balance, Optional<Double> stunScale) {
+
+    /**
+     * Constructor without the stun fields (both absent: the rules' default balance, scale 1). {@code balance} (0..1, design
+     * combat-martial-arts 4.1) shapes the hit stun and stagger this weapon deals; {@code stun_scale} (0..10, default 1)
+     * multiplies its first stun before the rhythm cap (4.5).
+     */
+    public Moveset(ResourceLocation id, List<ItemRef> items, int priority, double damage, Optional<Double> poiseDamage,
+                   Optional<Sweep> sweep, Optional<Windows> windows, String kind, Optional<HitTier> tier,
+                   Optional<Tiers> tiers, Optional<Double> reserveCost, double strainShare, Strike strike) {
+        this(id, items, priority, damage, poiseDamage, sweep, windows, kind, tier, tiers, reserveCost, strainShare, strike,
+                Optional.empty(), Optional.empty());
+    }
 
     /**
      * The strike fields of a moveset (lq-344 S2, all optional; unknown or bad values are ignored, never the whole file).
@@ -86,14 +99,17 @@ public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, do
             // physiology fields are lenient: a bad value is ignored (the default applies), never the whole file
             Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("reserve_cost").forGetter(Moveset::reserveCost),
             Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("strain_share", 1.0).forGetter(Moveset::strainShare),
-            Strike.CODEC.forGetter(Moveset::strike)
-    ).apply(i, (items, priority, damage, poise, sweep, windows, kind, tier, tiers, reserveCost, strainShare, strike)
+            Strike.CODEC.forGetter(Moveset::strike),
+            Codec.doubleRange(0.0, 1.0).lenientOptionalFieldOf("balance").forGetter(Moveset::balance),
+            Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("stun_scale").forGetter(Moveset::stunScale)
+    ).apply(i, (items, priority, damage, poise, sweep, windows, kind, tier, tiers, reserveCost, strainShare, strike, balance,
+                stunScale)
             -> new Moveset(UNNAMED, List.copyOf(items), priority, damage, poise, sweep, windows, kind, tier, tiers,
-                    reserveCost, strainShare, strike)));
+                    reserveCost, strainShare, strike, balance, stunScale)));
 
     public Moveset withId(ResourceLocation newId) {
         return new Moveset(newId, items, priority, damage, poiseDamage, sweep, windows, kind, tier, tiers, reserveCost,
-                strainShare, strike);
+                strainShare, strike, balance, stunScale);
     }
 
     /**

@@ -131,6 +131,8 @@ public final class PoiseData {
     private static volatile StaggerRules rules = StaggerRules.DEFAULT;
     private static volatile HitstunRules hitstun = HitstunRules.DEFAULT;
     private static volatile HitstunRules.ChainRules chainRules = HitstunRules.ChainRules.DEFAULT;
+    private static volatile dev.movingcastle.castlelib.combat.hitstun.StunRules stunRules =
+            dev.movingcastle.castlelib.combat.hitstun.StunRules.DEFAULT;
     private static volatile Map<ResourceLocation, Double> byId = Map.of();
     private static volatile List<TagEntry> byTag = List.of();
     private static volatile Map<ResourceLocation, StaggerResist> resistById = Map.of();
@@ -199,6 +201,11 @@ public final class PoiseData {
         return chainRules;
     }
 
+    /** The weapon-balance stun constants from data (the {@code stun} block; the default until the first reload). */
+    public static dev.movingcastle.castlelib.combat.hitstun.StunRules stunRules() {
+        return stunRules;
+    }
+
     /** The hitstun rules from data (the {@code hitstun} block; the default until the first reload). */
     public static HitstunRules hitstunRules() {
         return hitstun;
@@ -259,6 +266,7 @@ public final class PoiseData {
         StaggerRules rules = StaggerRules.DEFAULT;
         HitstunRules hitstun = HitstunRules.DEFAULT;
         HitstunRules.ChainRules chain = HitstunRules.ChainRules.DEFAULT;
+        dev.movingcastle.castlelib.combat.hitstun.StunRules stun = dev.movingcastle.castlelib.combat.hitstun.StunRules.DEFAULT;
     }
 
     /**
@@ -277,7 +285,14 @@ public final class PoiseData {
             return;
         }
         JsonObject o = json.getAsJsonObject();
-        if (o.has("stagger") || o.has("hitstun")) {
+        if (o.has("stagger") || o.has("hitstun") || o.has("stun")) {
+            if (o.has("stun")) {
+                try {
+                    out.stun = out.stun.merge(o.getAsJsonObject("stun"));
+                } catch (RuntimeException ex) {
+                    LOG.warn("poise {}: bad stun block {} ({})", source, o, ex.toString());
+                }
+            }
             if (o.has("stagger")) {
                 try {
                     out.rules = out.rules.merge(o.getAsJsonObject("stagger"));
@@ -365,6 +380,8 @@ public final class PoiseData {
             rules = c.rules;
             hitstun = c.hitstun;
             chainRules = c.chain;
+            stunRules = c.stun;
+            dev.movingcastle.castlelib.combat.hitstun.StunProfile.clear();
             clearCache();
             LOG.debug("poise data: {} ids, {} tags, {} resist entries from {} files", c.ids.size(), c.tags.size(),
                     c.resistIds.size() + c.resistTags.size(), map.size());

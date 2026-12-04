@@ -9,5 +9,5 @@
   "tier": "medium",
   "reference": "minecraft:iron_sword",
   "track_deg": 90,
-  "provisional": "PROVISIONAL(strike-sword-hold-5): the sword hold of 5 (strike_rules.json hold_share 0.6) is not approved by the user"
+  "balance": 0.30
 }

@@ -167,6 +167,7 @@ public final class Movesets {
         CACHE.clear();
         kindTable = null;
         StrikeTable.clear();
+        dev.movingcastle.castlelib.combat.hitstun.StunProfile.clear();
     }
 
     /** Clears the per-item cache (tags changed). */

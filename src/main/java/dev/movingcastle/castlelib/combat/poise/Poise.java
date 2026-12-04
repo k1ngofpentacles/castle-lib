@@ -16,6 +16,7 @@ import dev.movingcastle.castlelib.combat.hitstun.HitTier;
 import dev.movingcastle.castlelib.combat.hitstun.HitTiers;
 import dev.movingcastle.castlelib.combat.hitstun.HitstunEvent;
 import dev.movingcastle.castlelib.combat.hitstun.HitstunRules;
+import dev.movingcastle.castlelib.combat.hitstun.StunProfile;
 import dev.movingcastle.castlelib.combat.stagger.StaggerGrace;
 import dev.movingcastle.castlelib.combat.stagger.StaggerNetwork;
 import net.minecraft.resources.ResourceLocation;
@@ -137,6 +138,17 @@ public final class Poise {
      * out of length, shrugs it off ({@link StaggerShrugEvent}).
      */
     public static void hit(LivingEntity target, double amount, @Nullable LivingEntity attacker, @Nullable HitTier tier) {
+        hit(target, amount, attacker, tier, null, 20.0);
+    }
+
+    /**
+     * Like {@link #hit(LivingEntity, double, LivingEntity, HitTier)} with the weapon that lands the hit (lq-393a, design
+     * combat-martial-arts 4.2): when this hit empties the poise the stagger is {@code round(stagger x keep^m)} of the
+     * {@code profile} at the attacker's {@code rhythm}; a null profile is the tier path ({@code round(20 x 0.6^m)}). The tier no
+     * longer gives the chain a weight.
+     */
+    public static void hit(LivingEntity target, double amount, @Nullable LivingEntity attacker, @Nullable HitTier tier,
+                           @Nullable StunProfile profile, double rhythm) {
         if (target == null || target.level().isClientSide() || !(amount > 0.0) || !target.isAlive()) {
             return;
         }
@@ -157,8 +169,7 @@ public final class Poise {
                 }
                 step = e.staggerStep;
             }
-            int weight = PoiseData.chainRules().weightOf(tier);
-            int ticks = StaggerGrace.staggerTicks(target, step, weight);
+            int ticks = StaggerGrace.staggerTicks(target, step, profile, rhythm);
             if (chains) {
                 e.staggerStep = step + 1;
                 e.staggerChainUntil = now + Math.max(0, ticks) + PoiseData.chainRules().reset();
@@ -166,7 +177,7 @@ public final class Poise {
             if (ticks > 0) {
                 stagger(target, attacker, e, now, ticks, step);
             } else {
-                shrug(target, attacker, e, step, StaggerGrace.braceTicks(step, weight));
+                shrug(target, attacker, e, step, StaggerGrace.braceTicks(step, profile, rhythm));
             }
         }
     }
@@ -176,11 +187,17 @@ public final class Poise {
      * Returns the stun ticks set (0: braced, immune, staggered, tick tier, or break after break).
      */
     public static int landHit(LivingEntity target, double amount, @Nullable LivingEntity attacker, HitTier tier) {
+        return landHit(target, amount, attacker, tier, null, 20.0);
+    }
+
+    /** {@link #landHit(LivingEntity, double, LivingEntity, HitTier)} by the weapon {@code profile} at {@code rhythm} (lq-393a). */
+    public static int landHit(LivingEntity target, double amount, @Nullable LivingEntity attacker, HitTier tier,
+                              @Nullable StunProfile profile, double rhythm) {
         if (target == null || target.level().isClientSide() || !target.isAlive()) {
             return 0;
         }
-        hit(target, amount, attacker, tier);
-        return stun(target, attacker, tier);
+        hit(target, amount, attacker, tier, profile, rhythm);
+        return stun(target, attacker, tier, profile, rhythm);
     }
 
     /**
@@ -191,6 +208,16 @@ public final class Poise {
      * never stuns and never advances n. No stun while staggered or inside the post-stagger immunity. Returns the ticks set.
      */
     public static int stun(LivingEntity target, @Nullable LivingEntity attacker, HitTier tier) {
+        return stun(target, attacker, tier, null, 20.0);
+    }
+
+    /**
+     * {@link #stun(LivingEntity, LivingEntity, HitTier)} by the weapon that lands the hit (lq-393a, design combat-martial-arts
+     * 4.2, 4.5): stun = round(first stun x stun_resist x keep^n) with the first stun bounded by the attacker's {@code rhythm}; a
+     * null profile is the tier path, round(base x stun_resist x regression^n).
+     */
+    public static int stun(LivingEntity target, @Nullable LivingEntity attacker, HitTier tier, @Nullable StunProfile profile,
+                           double rhythm) {
         if (target == null || tier == null || target.level().isClientSide() || !target.isAlive()) {
             return 0;
         }
@@ -219,7 +246,9 @@ public final class Poise {
         if (tier == HitTier.HEAVY && e.lastTier == HitTier.HEAVY) {
             n += Math.max(0, rules.heavyAfterHeavyExtra());
         }
-        int ticks = rules.stunTicks(rules.base(tier) * PoiseData.resistFor(target).stunMult(), n);
+        double resist = PoiseData.resistFor(target).stunMult();
+        int ticks = profile == null ? rules.stunTicks(rules.base(tier) * resist, n)
+                : profile.stunTicks(PoiseData.stunRules(), rules.base(tier), resist, n, rhythm, rules.bracedBelow());
         e.chain = n + 1;
         e.lastTier = tier;
         if (ticks <= 0) {
@@ -523,7 +552,9 @@ public final class Poise {
         }
         double dealt = raw > 0.0 && invul > 0.0 ? Math.max(0.0, afterInvul) / raw : 1.0;
         double amount = CombatHooks.poiseDamage(attacker, attacker.getMainHandItem()) * share * tierShare * dealt;
-        landHit(target, amount, attacker, tierHit.tier());
+        StunProfile profile = tierHit.profile();
+        landHit(target, amount, attacker, tierHit.tier(), profile,
+                profile == null ? PoiseData.stunRules().mobRhythm() : StunProfile.rhythmOf(attacker, PoiseData.stunRules()));
     }
 
     @SubscribeEvent

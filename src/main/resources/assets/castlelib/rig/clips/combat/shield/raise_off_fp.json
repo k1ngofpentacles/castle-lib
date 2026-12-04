@@ -15,7 +15,7 @@
   ],
   "first_person": {
     "hand": [
-      {"t": 0, "ease": "out", "side": "off", "pos_px": [3.6914, -6.6823, 1], "rot_deg": [0, 0, 10]},
+      {"t": 0, "ease": "out", "side": "off", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
       {"t": 5, "ease": "linear", "side": "off", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]}
     ]
   },

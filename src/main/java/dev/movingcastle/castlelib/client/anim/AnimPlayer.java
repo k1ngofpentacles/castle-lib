@@ -191,7 +191,9 @@ public final class AnimPlayer {
 
     /**
      * lq-344 S3t: true while a {@code suppress_equip} clip that holds {@code group} ({@code G_MAIN_ARM} / {@code G_OFF_ARM}) plays on the
-     * local player's first-person view: vanilla's re-equip dip is not started for that hand. Idle: one volatile boolean read.
+     * local player (started, not stopped, not expired): vanilla's first-person re-equip dip is not started for that hand. Whichever
+     * view the clip itself shows in, as {@link #itemHidden}: a third-person pick still holds the dip when the player turns first
+     * person on mid-clip (castle-lib-anim run 19, parity decisions.md:708). Idle: one volatile boolean read.
      */
     public static boolean suppressesEquip(LivingEntity entity, int group) {
         if (!itemSeen) return false;
@@ -202,7 +204,7 @@ public final class AnimPlayer {
             int count = h.stack.count(layer);
             for (int i = 0; i < count; i++) {
                 AnimStack.Playback p = h.stack.get(layer, i);
-                if (p.def.suppressEquip() && (p.claimed & group) != 0 && p.def.view().shows(true) && !p.stopped() && !p.expired(now)) return true;
+                if (p.def.suppressEquip() && (p.claimed & group) != 0 && !p.stopped() && !p.expired(now)) return true;
             }
         }
         return false;

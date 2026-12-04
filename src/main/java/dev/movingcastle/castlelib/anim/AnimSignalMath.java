@@ -42,6 +42,27 @@ public final class AnimSignalMath {
         return (arg >> 3) & 3;
     }
 
+    /**
+     * PROVISIONAL(knockback-tiers): the knockback tier edges, from the summed effective strength of one entity's knockbacks in a tick:
+     * tier 0 (light) below 0.6, 1 (medium) below 1.2, 2 (heavy) below 1.7, 3 (huge) from 1.7. Set from vanilla's values: a plain hit
+     * 0.4, a sprint hit 0.9 (0.4 + 0.5), a Knockback I sprint hit 1.4, a Knockback II sprint hit 1.9.
+     */
+    static final double[] KNOCKBACK_TIER_EDGES = {0.6, 1.2, 1.7};
+
+    /** The knockback tier (0 light .. 3 huge) of a summed strength. */
+    public static int knockbackTier(double strength) {
+        int tier = 0;
+        for (double edge : KNOCKBACK_TIER_EDGES) {
+            if (strength >= edge) tier++;
+        }
+        return tier;
+    }
+
+    /** Knockback argument: the direction code in bits 0-1, the tier in bits 2-3. */
+    public static int knockbackArg(int directionCode, int tier) {
+        return (directionCode & 3) | ((tier & 3) << 2);
+    }
+
     /** The clip time (ticks) a signal starts at: {@code max(0, elapsed - 2)}. */
     public static double startOffset(double elapsedTicks) {
         return Math.max(0.0, elapsedTicks - NEVER_SKIP_TICKS);

@@ -292,6 +292,9 @@ public final class StaggerGates {
         }
         if (rules.blockNewDraw() && isDraw(stack)) {
             event.setCanceled(true);
+            // lq-377: the hand is the one holding this stack (the use has not set its hand yet); main when neither is
+            InteractionHand hand = entity.getMainHandItem() != stack && entity.getOffhandItem() == stack ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+            dev.movingcastle.castlelib.anim.AnimSignalWiring.staggeredDrawRefused(entity, hand, staggeredUntil(entity));
             return;
         }
         UseAnim anim = stack.getUseAnimation();
@@ -329,6 +332,7 @@ public final class StaggerGates {
         }
         if (rules.blockNewDraw() && isDraw(stack) && !CrossbowItem.isCharged(stack)) {
             event.setCanceled(true);
+            dev.movingcastle.castlelib.anim.AnimSignalWiring.staggeredDrawRefused(player, event.getHand(), staggeredUntil(player)); // lq-377 (server only inside)
             return;
         }
         if (rules.costlyItemsEnabled() && rules.fizzleEnabled() && stack.is(COSTLY_ITEMS) && !player.level().isClientSide()
@@ -372,6 +376,7 @@ public final class StaggerGates {
             return;
         }
         projectile.setDeltaMovement(spread(projectile.getDeltaMovement(), degrees, random(owner)));
+        dev.movingcastle.castlelib.anim.AnimSignalWiring.staggeredSpread(owner, projectile, !(projectile instanceof ThrowableItemProjectile));
     }
 
     /**

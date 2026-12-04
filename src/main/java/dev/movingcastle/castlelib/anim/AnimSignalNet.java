@@ -126,6 +126,28 @@ public final class AnimSignalNet {
     }
 
     /**
+     * Like {@link #send} (never a hold), but a signal of the same id already queued for this entity this tick is replaced, so an
+     * entity sends at most one entry of it per tick (lq-377: a second knockback, three multishot projectiles).
+     */
+    public static boolean sendReplacing(Entity entity, ResourceLocation id, int durationTicks, int arg) {
+        if (entity == null || entity.level().isClientSide()) {
+            return false;
+        }
+        int index = AnimSignalRegistry.index(id);
+        if (index < 0) {
+            if (WARNED.add(id)) LOG.warn("Castle Lib: anim signal {} is not registered; send ignored", id);
+            return false;
+        }
+        int duration = Mth.clamp(durationTicks, 1, AnimSignalRegistry.def(index).maxTicks());
+        List<Entry> queued = QUEUE.get(entity);
+        if (queued != null) {
+            queued.removeIf(e -> e.index() == index);
+        }
+        enqueue(entity, new Entry(index, entity.level().getGameTime(), duration, arg & 0xFF));
+        return true;
+    }
+
+    /**
      * Sends one signal at once, to the entity's trackers only (never the entity: lq-344 S3a, the attacker's own client starts
      * its own clip). Not queued and not held: one payload with one entry. False when refused (a client entity, an unknown id).
      */

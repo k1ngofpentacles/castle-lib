@@ -15,12 +15,19 @@ OUT = os.path.normpath(os.path.join(HERE, "..", "src", "main", "resources", "dat
 TELLS = {"stagger", "hitstun", "perfect_block", "guard_broken", "dodge", "perfect_dodge", "fizzle", "cast_telegraph", "panic_press"}
 HOLDS = {"stagger", "braced", "guard_broken"}
 NAMES = ["strike", "hitstun", "braced", "stagger", "stagger_end", "block_hit", "perfect_block", "guard_broken", "dodge",
-         "perfect_dodge", "fizzle", "cast_telegraph", "strike_land", "release", "panic_press"]
+         "perfect_dodge", "fizzle", "cast_telegraph", "strike_land", "release", "panic_press", "knockback", "staggered_action"]
 NOTES = {
     "dodge": "arg = direction | noDirection << 2 (lq-375): arg & 3 is the direction (0 front, 1 back, 2 left, 3 right); bit 2 (value 4) "
              "is set when no direction was held (a backstep: 5); the own client delivers it locally at the press",
     "panic_press": "lq-375: a dodge pressed during hitstun (the panic roll's press), once per stun; one-shot, arg 0; the pressing "
                    "client delivers it locally, the server sends it to the trackers only",
+    "knockback": "lq-377: a knockback that moves the entity (strength after knockback resistance above 0); one-shot, arg = direction | tier << 2: "
+                 "direction (bits 0-1) as hitstun (0 pushed from the front and carried back, 1 behind, 2 left, 3 right), tier (bits 2-3) "
+                 "0 light, 1 medium, 2 heavy, 3 huge from the strength summed over the entity's knockbacks in one tick "
+                 "(PROVISIONAL(knockback-tiers): edges 0.6, 1.2, 1.7); one entry per entity per tick",
+    "staggered_action": "lq-377: a staggered entity's action; one-shot, arg = action | hand << 2: action (bits 0-1) 0 a throw spread wild "
+                        "(pearl, snowball, egg, potion), 1 a crossbow shot spread wild, 2 a new draw refused (once per stagger); hand "
+                        "(bit 2) 0 main, 1 off; one entry per entity per tick",
     "strike": "sent at the click of a queued strike (lq-344 S3a) to the attacker's trackers only, duration = the wind-up W, "
               "arg = variant | side << 3 (variant 0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 6 smash; side bit 3 "
               "alternates per player with each queued strike); an instant mace smash sends it too, duration ONE_SHOT_TICKS, and so does a bare-hand punch at a living target "
@@ -37,7 +44,7 @@ NOTES = {
                "2 riptide; bit 4 'gone' (lq-344 S3t) is added to 1 when the item left the hand for good (a thrown trident of a "
                "player without infinite materials): 5 = survival throw, 1 = creative throw",
 }
-MAX_TICKS = {"strike_land": 40, "release": 40, "panic_press": 40}
+MAX_TICKS = {"strike_land": 40, "release": 40, "panic_press": 40, "knockback": 40, "staggered_action": 40}
 
 
 def main():

@@ -25,7 +25,7 @@ import org.joml.Matrix4f;
  * {@code T(shift) * T(pivot) * R * T(-pivot)}: the pivot is the foot plane (default) or the hip, and the shifts are applied
  * outermost, so {@code shift_y} is exactly up whatever the tilt.
  *
- * <p>The shifts are clamped here as a second guard of the hitbox rule (spec section 5): x to +-2 px, z to [-4, +2] px (back limit {@link #BACK_LIMIT_PX}), y to [-24, +2] px.
+ * <p>The shifts are clamped here as a second guard of the hitbox rule (spec section 5): x to +-2 px, z to [-4, +2] px (back limit {@link #BACK_LIMIT_PX}), y to [-24, +2] px on a level body, [-24, +8] px while turned over (root pitch or roll of 45 degrees or more, lq-376).
  */
 public final class RigRootMath {
     /** The hitbox tolerance in px (GUESS; the kept minority wants 0). One constant for the three shift clamps. */
@@ -36,6 +36,15 @@ public final class RigRootMath {
      * own copy of the limits, as it did for the others). The forward limit stays {@link #TOLERANCE_PX}.
      */
     public static final float BACK_LIMIT_PX = 4F;
+    /**
+     * lq-376 (USER decisions.md:751, option A, lift to floor only): a turned body (root pitch or roll of {@link #TURNED_DEG}
+     * degrees or more) may be lifted up to this many px, so a body turned over about the hip comes back to the floor (head
+     * down, hip 12 px up, head top 20 px from the hip: at most 8). Mirrors {@code joints.json} root {@code shift_y.max}; a
+     * level body keeps {@link #TOLERANCE_PX}. {@code AnimLint} flags a key that lifts the lowest point over 2 px above ground.
+     */
+    public static final float TURNED_LIFT_PX = 8F;
+    /** The root pitch or roll, in degrees, from which the body counts as turned over (USER decisions.md:751). */
+    public static final float TURNED_DEG = 45F;
     /** The lowest drawn shift (body down to the ground plane from the head height), px. */
     public static final float MAX_DROP_PX = 24F;
     /** Pivot heights in the model frame (y down, px): the foot plane and the hip. */
@@ -58,8 +67,28 @@ public final class RigRootMath {
         return Math.max(-BACK_LIMIT_PX, Math.min(TOLERANCE_PX, px));
     }
 
+    /** The level lift: {@code shift_y} of a level body (a one-argument caller, the lint's level rule). */
     public static float clampY(float px) {
         return Math.max(-MAX_DROP_PX, Math.min(TOLERANCE_PX, px));
+    }
+
+    /** True when the body is turned over: root pitch or roll of {@link #TURNED_DEG} degrees or more (angles taken to -180..180). */
+    public static boolean isTurned(float pitchDeg, float rollDeg) {
+        return Math.abs(wrap(pitchDeg)) >= TURNED_DEG || Math.abs(wrap(rollDeg)) >= TURNED_DEG;
+    }
+
+    /**
+     * The lift clamp (lq-376, USER decisions.md:751, "lift to floor only"): up to {@link #TURNED_LIFT_PX} while the body is
+     * turned over ({@link #isTurned}), else {@link #TOLERANCE_PX}; down to {@code -MAX_DROP_PX}. A compare or two, no allocation.
+     */
+    public static float clampY(float px, float pitchDeg, float rollDeg) {
+        return Math.max(-MAX_DROP_PX, Math.min(isTurned(pitchDeg, rollDeg) ? TURNED_LIFT_PX : TOLERANCE_PX, px));
+    }
+
+    private static float wrap(float deg) {
+        if (deg >= -180F && deg <= 180F) return deg;
+        float d = deg % 360F;
+        return d > 180F ? d - 360F : d < -180F ? d + 360F : d;
     }
 
     /**
@@ -69,7 +98,7 @@ public final class RigRootMath {
     public static Matrix4f matrix(float shiftX, float shiftY, float shiftZ, float yawDeg, float pitchDeg, float rollDeg, boolean hip, Matrix4f out) {
         float py = (hip ? HIP_Y_PX : FEET_Y_PX) / 16F;
         out.identity();
-        out.translate(-clampX(shiftX) / 16F, -clampY(shiftY) / 16F, -clampZ(shiftZ) / 16F);
+        out.translate(-clampX(shiftX) / 16F, -clampY(shiftY, pitchDeg, rollDeg) / 16F,-clampZ(shiftZ) / 16F);
         out.translate(0F, py, 0F);
         out.rotateY((float) Math.toRadians(yawDeg));
         out.rotateX((float) Math.toRadians(pitchDeg));

@@ -1,0 +1,251 @@
+package dev.movingcastle.castlelib.rig.math;
+
+import dev.movingcastle.castlelib.rig.RigJoints;
+import dev.movingcastle.castlelib.rig.RigShoulderGlide;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The whole figure's lowest point (lq-376, lift to floor only): for a set of joint values and a root (pitch, roll and yaw about
+ * the feet or the hip, then a lift) the lowest model-space y of the head, trunk, both arms (shoulder, elbow, wrist) and both legs
+ * (hip, knee, ankle). Pure (no Minecraft classes), offline only: the clip lint ({@code AnimLint}) runs it, never the render path
+ * (it allocates).
+ *
+ * <p><b>Mirror.</b> Part by part the same boxes and frames as {@code tools/rig/pose_sketch.py boxes_of(rig, parsed, 0.0,
+ * smooth=False, taper=False, ankle="pose")}, and {@code tools/rig/lift_lint.py} calls that function: the back (spread over its
+ * hinges, then the chest), the head with its hair and eyes, the arm (clavicle pivot, shoulder angles, the roll, elbow, the
+ * capped forearm twist, wrist, seams), the leg (hip angles, the roll, knee, the pose's own ankle). Flat cubes: the drawn limbs
+ * are narrowed inside them and the bend zones lie inside their hinges' boxes, so the true lowest point is never lower than this
+ * one by more than the narrowing (a sole is 0.15 of a side narrower); the lint errs toward calling a lift too high only by that.
+ * The fixture {@code tools/rig/fixtures/lift/lift.json} holds the Python figure's numbers; a GameTest holds this one to them.
+ *
+ * <p><b>Frame.</b> Model space, px, y DOWN; the soles stand at {@link #GROUND_Y_PX}. The root is {@code RigRootMath}'s: yaw, pitch
+ * and roll (Ry * Rx * Rz(-roll)) about the pivot (hip y 12 or feet y 24), then the lift straight up (y minus lift px).
+ */
+public final class RigFigureMath {
+    /** Model y of the soles (the neck is y 0). */
+    public static final double GROUND_Y_PX = 24.0;
+    private static final double LEG_X_PX = 1.9;
+
+    private RigFigureMath() {
+    }
+
+    /** The key a row goes under: {@code joint.axis.side}, side one of right, left, center (an anatomical value in degrees, or px). */
+    public static String key(String joint, String axis, String side) {
+        return joint + "." + axis + "." + side;
+    }
+
+    /**
+     * The lowest model-space y (px, y down; larger = lower) of the figure.
+     *
+     * @param rows    {@code joint.axis.side} to the anatomical value (degrees; px for shift axes); sides right, left or center only
+     * @param hip     the root turns about the hip (y 12), else the feet (y 24)
+     * @param liftPx  the root lift in px, up positive (not clamped here)
+     */
+    public static double lowest(RigJoints joints, Map<String, Double> rows, boolean hip, double yawDeg, double pitchDeg, double rollDeg,
+                                double liftPx) {
+        Chan ch = new Chan(joints, rows);
+        double py = hip ? RigRootMath.HIP_Y_PX : RigRootMath.FEET_Y_PX;
+        double[] rootM = chain(trans(0, -liftPx, 0), trans(0, py, 0), rotY(Math.toRadians(yawDeg)), rotX(Math.toRadians(pitchDeg)),
+                rotZ(Math.toRadians(-rollDeg)), trans(0, -py, 0));
+        double[] best = {Double.NEGATIVE_INFINITY};
+        Sink sink = (m, lo, hi) -> {
+            double[] t = mul(rootM, m);
+            for (int xi = 0; xi < 2; xi++) {
+                for (int yi = 0; yi < 2; yi++) {
+                    for (int zi = 0; zi < 2; zi++) {
+                        double x = xi == 0 ? lo[0] : hi[0], y = yi == 0 ? lo[1] : hi[1], z = zi == 0 ? lo[2] : hi[2];
+                        double qy = t[4] * x + t[5] * y + t[6] * z + t[7];
+                        if (qy > best[0]) best[0] = qy;
+                    }
+                }
+            }
+        };
+        figure(joints, ch, sink);
+        return best[0];
+    }
+
+    private interface Sink {
+        void box(double[] m, double[] lo, double[] hi);
+    }
+
+    // ---- the channel values of a row set (pose_sketch Rig.channels) ----
+
+    private static final class Chan {
+        final Map<String, Double> v = new java.util.HashMap<>();
+
+        Chan(RigJoints joints, Map<String, Double> rows) {
+            for (Map.Entry<String, Double> e : rows.entrySet()) {
+                String[] bits = e.getKey().split("\\.");
+                RigJoints.Joint j = joints.joint(bits[0]);
+                RigJoints.Axis a = j == null ? null : j.axis(bits[1]);
+                if (a == null) continue;
+                String side = bits[2];
+                double val = a.sign() * e.getValue();
+                if (a.mirrorFlip() && RigJoints.LEFT.equals(side)) val = -val;
+                if (!a.px()) val = Math.toRadians(val);
+                v.merge(bits[0] + "|" + side + "|" + a.channel().id, val, Double::sum);
+            }
+            glide(joints, rows);
+        }
+
+        double get(String joint, String side, String channel) {
+            return v.getOrDefault(joint + "|" + side + "|" + channel, 0.0);
+        }
+
+        /** pose_sketch {@code _glide}: the shoulder slides with an arm the clip posed, unless it wrote the glide. */
+        private void glide(RigJoints joints, Map<String, Double> rows) {
+            RigJoints.Joint sh = joints.joint("shoulder");
+            if (sh == null || sh.axis("glide") == null || sh.axis("elevation") == null) return;
+            for (String side : new String[] {RigJoints.RIGHT, RigJoints.LEFT}) {
+                boolean hasFlex = rows.containsKey(key("shoulder", "flexion", side)), hasAbd = rows.containsKey(key("shoulder", "abduction", side));
+                if (!(hasFlex || hasAbd)) continue;
+                double flex = rows.getOrDefault(key("shoulder", "flexion", side), 0.0), abd = rows.getOrDefault(key("shoulder", "abduction", side), 0.0);
+                double g = RigShoulderGlide.glide(flex, abd), up = RigShoulderGlide.up(flex, abd);
+                if (g != 0.0 && !rows.containsKey(key("shoulder", "glide", side))) {
+                    v.merge("shoulder|" + side + "|shift_z", sh.axis("glide").sign() * Math.max(-2.0, Math.min(1.37, g)), Double::sum);
+                }
+                if (up > 1e-6) {
+                    boolean hasShrug = rows.containsKey(key("shoulder", "elevation", side));
+                    double shrug = hasShrug ? rows.get(key("shoulder", "elevation", side)) : 0.0;
+                    double total = Math.min(2.57, Math.max(0.0, shrug) + up);
+                    v.merge("shoulder|" + side + "|shift_y", sh.axis("elevation").sign() * (total - (hasShrug ? Math.max(0.0, shrug) : 0.0)), Double::sum);
+                }
+            }
+        }
+    }
+
+    // ---- the figure (pose_sketch boxes_of, flat cubes, the pose's own ankle) ----
+
+    private static void figure(RigJoints joints, Chan c, Sink out) {
+        double elbow = joints.joint("elbow").hingePx(), wrist = joints.joint("wrist").hingePx();
+        double knee = joints.joint("knee").hingePx(), ankle = joints.joint("ankle").hingePx(), waist = joints.joint("waist").hingePx();
+        boolean seamElbow = joints.joint("elbow").seam(), seamWrist = joints.joint("wrist").seam();
+        String foreHinge = joints.joint("forearm").twistHinge() != null ? joints.joint("forearm").twistHinge() : joints.chains().get("right_arm").get(0);
+        // the back: the waist's whole value spread over its hinges (twist chain B), else one hinge at the waist
+        double[][] back; // at, bend_x share, bend_z share, twist share
+        RigJoints.Spread sp = joints.joint("waist").spread();
+        if (sp != null) {
+            back = new double[sp.hinges().size()][];
+            for (int i = 0; i < back.length; i++) back[i] = new double[] {sp.hinges().get(i), sp.bendX().get(i), sp.bendZ().get(i), sp.twist().get(i)};
+        } else {
+            back = new double[][] {{waist, 1, 1, 1}};
+        }
+        double[] wb = {c.get("waist", "center", "bend_x"), c.get("waist", "center", "bend_z"), c.get("waist", "center", "twist")};
+        double[] root = ident();
+        double[] frame = root;
+        double low = 12.0;
+        for (double[] b : back) {
+            double[] raw = {wb[0] * b[1], wb[1] * b[2], wb[2] * b[3]};
+            out.box(frame, new double[] {-4, b[0], -2}, new double[] {4, low, 2});
+            frame = mul(frame, hinge(0, b[0], 0, raw[0], raw[1], raw[2], false));
+            low = b[0];
+        }
+        double[] upper = frame;
+        out.box(upper, new double[] {-4, 0, -2}, new double[] {4, low, 2});
+        double[] head = mul(upper, part(0, 0, 0, c.get("neck", "center", "xRot"), c.get("neck", "center", "yRot"), c.get("neck", "center", "zRot")));
+        out.box(head, new double[] {-4, -8, -4}, new double[] {4, 0, 4});
+        out.box(head, new double[] {-4.2, -8.2, -1.5}, new double[] {4.2, -5.0, 4.2});
+        for (double ex : new double[] {-2.6, 1.2}) out.box(head, new double[] {ex, -4.6, -4.25}, new double[] {ex + 1.4, -3.4, -4.0});
+        for (String side : new String[] {RigJoints.RIGHT, RigJoints.LEFT}) {
+            boolean right = RigJoints.RIGHT.equals(side);
+            double sx = right ? -1.0 : 1.0;
+            double x0 = right ? -3.0 : -1.0, x1 = right ? 1.0 : 3.0, cx = (x0 + x1) / 2;
+            double sy = c.get("shoulder", side, "shift_y"), sz = c.get("shoulder", side, "shift_z");
+            double[] arm = mul(upper, part(5.0 * sx - sx * RigShoulderGlide.inwardPx(-sz, -sy), 2.0 + sy, sz,
+                    c.get("shoulder", side, "xRot"), c.get("shoulder", side, "yRot"), c.get("shoulder", side, "zRot")));
+            arm = mul(arm, rotY(c.get("shoulder", side, "roll")));
+            double[] eb = {c.get("elbow", side, "bend_x"), c.get("elbow", side, "bend_z"), foreHinge.equals("elbow") ? c.get("forearm", side, "twist") : 0.0};
+            double[] hb = {c.get("wrist", side, "bend_x"), c.get("wrist", side, "bend_z"), foreHinge.equals("wrist") ? c.get("forearm", side, "twist") : 0.0};
+            capSplit(joints, side + "_arm", eb, hb);
+            double[] fore = mul(arm, hinge(cx, elbow, 0, eb[0], eb[1], eb[2], seamElbow));
+            double[] hand = mul(fore, hinge(cx, wrist, 0, hb[0], hb[1], hb[2], seamWrist));
+            out.box(arm, new double[] {x0, -2, -2}, new double[] {x1, elbow, 2});
+            out.box(fore, new double[] {x0, elbow, -2}, new double[] {x1, wrist, 2});
+            out.box(hand, new double[] {x0, wrist, -2}, new double[] {x1, 10, 2});
+            double[] leg = mul(root, part(LEG_X_PX * sx, 12.0, 0.0, c.get("hip", side, "xRot"), c.get("hip", side, "yRot"), c.get("hip", side, "zRot")));
+            leg = mul(leg, rotY(c.get("hip", side, "roll")));
+            double[] shin = mul(leg, hinge(0, knee, 0, c.get("knee", side, "bend_x"), 0.0, 0.0, false));
+            out.box(leg, new double[] {-2, 0, -2}, new double[] {2, knee, 2});
+            double[] foot = mul(shin, hinge(0, ankle, 0, c.get("ankle", side, "bend_x"), c.get("ankle", side, "bend_z"), 0.0, false));
+            out.box(shin, new double[] {-2, knee, -2}, new double[] {2, ankle, 2});
+            out.box(foot, new double[] {-2.05, ankle, -2.05}, new double[] {2.05, 12, 2.05});
+        }
+    }
+
+    /** joints.py {@code twist_cap_split} for the arm's two hinges (elbow {@code eb}, wrist {@code hb}, radians), in place. */
+    private static void capSplit(RigJoints joints, String basePart, double[] eb, double[] hb) {
+        for (RigJoints.Joint j : joints.joints().values()) {
+            if (j.twistCap() == null || !"twist".equals(j.kind()) || j.twistHinge() == null) continue;
+            boolean listed = false;
+            for (List<String> names : j.parts().values()) {
+                for (String p : names) listed |= basePart.equals(joints.overlayOf().getOrDefault(p, p));
+            }
+            if (!listed) continue;
+            double[] th = hingeTriple(j.twistHinge(), eb, hb), ch = hingeTriple(j.twistCap().hinge(), eb, hb);
+            if (th == null || ch == null) continue;
+            double p = th[2], lim = Math.toRadians(j.twistCap().deg()), e = Math.max(-lim, Math.min(lim, p));
+            ch[2] += e;
+            th[2] = p - e;
+        }
+    }
+
+    private static double[] hingeTriple(String name, double[] eb, double[] hb) {
+        return "elbow".equals(name) ? eb : "wrist".equals(name) ? hb : null;
+    }
+
+    // ---- 3x4 row-major affines, as pose_sketch's ----
+
+    private static double[] ident() {
+        return new double[] {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    }
+
+    private static double[] mul(double[] a, double[] b) {
+        double[] o = new double[12];
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) o[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c];
+            o[r * 4 + 3] = a[r * 4] * b[3] + a[r * 4 + 1] * b[7] + a[r * 4 + 2] * b[11] + a[r * 4 + 3];
+        }
+        return o;
+    }
+
+    private static double[] chain(double[]... ms) {
+        double[] o = ident();
+        for (double[] m : ms) o = mul(o, m);
+        return o;
+    }
+
+    private static double[] trans(double x, double y, double z) {
+        return new double[] {1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z};
+    }
+
+    private static double[] rotX(double a) {
+        double c = Math.cos(a), s = Math.sin(a);
+        return new double[] {1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0};
+    }
+
+    private static double[] rotY(double a) {
+        double c = Math.cos(a), s = Math.sin(a);
+        return new double[] {c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0};
+    }
+
+    private static double[] rotZ(double a) {
+        double c = Math.cos(a), s = Math.sin(a);
+        return new double[] {c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0};
+    }
+
+    /** ModelPart.translateAndRotate: translate to the pivot, then rotationZYX. */
+    private static double[] part(double px, double py, double pz, double xRot, double yRot, double zRot) {
+        return chain(trans(px, py, pz), rotZ(zRot), rotY(yRot), rotX(xRot));
+    }
+
+    /** RigMath.hinge: the far segment's transform about the point (hx, hy, hz); a seam hinge turns the far piece after its bend. */
+    private static double[] hinge(double hx, double hy, double hz, double bx, double bz, double twist, boolean seam) {
+        double bend = Math.hypot(bx, bz);
+        double ux = bend > 0 ? bx / bend : 1.0, uz = bend > 0 ? bz / bend : 0.0;
+        double cb = Math.cos(bend), sb = Math.sin(bend), k = 1.0 - cb;
+        double[] r = {cb + k * ux * ux, -sb * uz, k * ux * uz, 0, sb * uz, cb, -sb * ux, 0, k * ux * uz, sb * ux, cb + k * uz * uz, 0};
+        return seam ? chain(trans(hx, hy, hz), rotY(twist), r, trans(-hx, -hy, -hz)) : chain(trans(hx, hy, hz), r, rotY(twist), trans(-hx, -hy, -hz));
+    }
+}

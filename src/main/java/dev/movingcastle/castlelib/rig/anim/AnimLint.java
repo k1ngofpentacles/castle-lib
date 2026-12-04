@@ -1,9 +1,14 @@
 package dev.movingcastle.castlelib.rig.anim;
 
 import dev.movingcastle.castlelib.rig.RigJoints;
+import dev.movingcastle.castlelib.rig.math.RigFigureMath;
+import dev.movingcastle.castlelib.rig.math.RigRootMath;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.TreeSet;
 
 /**
@@ -89,7 +94,116 @@ public final class AnimLint {
         }
         // 6 (lq-214 P2): a first_person.hand key that leaves the arm's root on screen (the arm would float, USER decisions.md:735)
         out.addAll(AnimHandRootCheck.findings(clip.firstPerson()));
+        // 7 (lq-376, USER decisions.md:751): a root lift over 2 px that does not bring a sunk, turned-over body back to the floor
+        out.addAll(liftFindings(clip, joints));
         return out;
+    }
+
+    /** A turned body's lowest point may be at most this many px above the ground after the lift (USER decisions.md:751). */
+    public static final double FLOOR_TOLERANCE_PX = 2.0;
+
+    /**
+     * Check 7: the clip's root lift against the "lift to floor only" rule. Samples the clip at every key time of any row and every
+     * half tick between; where the lift is over {@link RigRootMath#TOLERANCE_PX}: a level body (root pitch and roll under 45 degrees)
+     * is told the game holds it to +2 px; a turned body is told when its lowest point, after the lift the game would draw, is more than
+     * {@link #FLOOR_TOLERANCE_PX} above the ground ({@link RigFigureMath}: flat cubes, main = right, off = left, lead = right, trail = left).
+     * One finding per run of offending samples, naming the worst one. Python twin: tools/rig/lift_lint.py.
+     */
+    static List<String> liftFindings(AnimClipDef clip, RigJoints joints) {
+        List<String> out = new ArrayList<>();
+        int n = clip.channelCount(), iy = -1, ip = -1, ir = -1, iw = -1;
+        double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
+        for (int c = 0; c < n; c++) {
+            if ("root".equals(clip.joint(c))) {
+                switch (clip.axis(c)) {
+                    case "shift_y" -> iy = c;
+                    case "pitch" -> ip = c;
+                    case "roll" -> ir = c;
+                    case "yaw" -> iw = c;
+                    default -> { }
+                }
+            }
+            for (int k = 0; k < clip.channelKeys(c); k++) {
+                lo = Math.min(lo, clip.keyTime(c, k));
+                hi = Math.max(hi, clip.keyTime(c, k));
+            }
+        }
+        if (iy < 0) return out;
+        float[] v = new float[n];
+        TreeSet<Double> times = new TreeSet<>();
+        for (int c = 0; c < n; c++) for (int k = 0; k < clip.channelKeys(c); k++) times.add(clip.keyTime(c, k));
+        for (long h = (long) Math.ceil(lo * 2); h / 2.0 <= hi; h++) times.add(h / 2.0);
+        boolean runTurned = false, inRun = false;
+        double startT = 0, endT = 0, worstT = 0, worstLift = 0, worstHeight = 0, worstScore = -1;
+        for (double t : times) {
+            clip.sample(t, v);
+            double lift = v[iy], pitch = ip < 0 ? 0 : v[ip], roll = ir < 0 ? 0 : v[ir], yaw = iw < 0 ? 0 : v[iw];
+            boolean bad = false, turned = RigRootMath.isTurned((float) pitch, (float) roll);
+            double height = 0, score = 0;
+            if (lift > RigRootMath.TOLERANCE_PX + 1e-4) {
+                if (!turned) {
+                    bad = true;
+                    score = lift;
+                } else {
+                    double drawn = RigRootMath.clampY((float) lift, (float) pitch, (float) roll);
+                    height = RigFigureMath.GROUND_Y_PX - RigFigureMath.lowest(joints, rows(clip, joints, v), clip.rootHip(), yaw, pitch, roll, drawn);
+                    bad = height > FLOOR_TOLERANCE_PX + 1e-4;
+                    score = height;
+                }
+            }
+            if (inRun && (!bad || turned != runTurned)) {
+                out.add(liftText(runTurned, startT, endT, worstT, worstLift, worstHeight));
+                inRun = false;
+            }
+            if (!bad) continue;
+            if (!inRun) {
+                inRun = true;
+                runTurned = turned;
+                startT = t;
+                worstScore = -1;
+            }
+            endT = t;
+            if (score > worstScore) {
+                worstScore = score;
+                worstT = t;
+                worstLift = lift;
+                worstHeight = height;
+            }
+        }
+        if (inRun) out.add(liftText(runTurned, startT, endT, worstT, worstLift, worstHeight));
+        return out;
+    }
+
+    private static String liftText(boolean turned, double from, double to, double at, double lift, double height) {
+        String span = to > from ? " (offending from t " + from + " to t " + to + ")" : "";
+        if (!turned) {
+            return "root shift " + lift + " px at t " + at + span + ": the game holds a level body (root pitch and roll under "
+                    + (int) RigRootMath.TURNED_DEG + " degrees) to +" + (int) RigRootMath.TOLERANCE_PX + " px";
+        }
+        return "root shift " + lift + " px at t " + at + span + " leaves the figure's lowest point " + String.format(Locale.ROOT, "%.2f", height)
+                + " px above the ground (over " + (int) FLOOR_TOLERANCE_PX + " px): a lift may only bring a sunk body back to the floor";
+    }
+
+    /** The clip's non-root channels at one sample as figure rows (sides: main and lead = right, off and trail = left, both = both). */
+    private static Map<String, Double> rows(AnimClipDef clip, RigJoints joints, float[] v) {
+        Map<String, Double> rows = new HashMap<>();
+        for (int c = 0; c < clip.channelCount(); c++) {
+            if ("root".equals(clip.joint(c))) continue;
+            switch (clip.side(c)) {
+                case AnimSide.RIGHT, AnimSide.MAIN, AnimSide.LEAD -> put(rows, clip, c, "right", v);
+                case AnimSide.LEFT, AnimSide.OFF, AnimSide.TRAIL -> put(rows, clip, c, "left", v);
+                case AnimSide.BOTH -> {
+                    put(rows, clip, c, "right", v);
+                    put(rows, clip, c, "left", v);
+                }
+                default -> put(rows, clip, c, "center", v);
+            }
+        }
+        return rows;
+    }
+
+    private static void put(Map<String, Double> rows, AnimClipDef clip, int c, String side, float[] v) {
+        rows.put(RigFigureMath.key(clip.joint(c), clip.axis(c), side), (double) v[c]);
     }
 
     private static boolean isBigJoint(String joint) {

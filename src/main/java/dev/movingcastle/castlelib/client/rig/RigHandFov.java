@@ -110,7 +110,12 @@ public final class RigHandFov {
     public static final String GRIP_DEFAULT = "default";
     /** The {@code c_grip} key for a Thaumaturge wand ({@code ItemWand}), the casting focus the pack uses. */
     public static final String GRIP_WAND = "kind:wand";
-    /** {@code c_grip} keys: {@code default}, {@code kind:wand}, {@code item:<id>}, {@code tag:<id>}. */
+    /**
+     * PROVISIONAL(c80-hand-frame) (lq-406 G3): the arm's pose for a hand that holds a blocking shield ({@code ShieldFace.holdsBlocking}), whatever the
+     * item; beats every other entry while that hand blocks.
+     */
+    public static final String GRIP_USE_BLOCK = "use:block";
+    /** {@code c_grip} keys: {@code default}, {@code kind:wand}, {@code use:block}, {@code item:<id>}, {@code tag:<id>}. */
     public static final String[] GRIP_PREFIXES = {"item:", "tag:"};
 
     /** The keys {@code c_place} accepts start with one of these. */
@@ -230,9 +235,9 @@ public final class RigHandFov {
 
     /** Why a {@code c_grip} entry is unusable, or null when it is fine. */
     private static String badGrip(String key, JsonElement value) {
-        boolean known = key.equals(GRIP_DEFAULT) || key.equals(GRIP_WAND);
+        boolean known = key.equals(GRIP_DEFAULT) || key.equals(GRIP_WAND) || key.equals(GRIP_USE_BLOCK);
         for (String prefix : GRIP_PREFIXES) known |= key.startsWith(prefix) && key.length() > prefix.length();
-        if (!known) return "the key must be default, kind:wand, item:<id> or tag:<id>";
+        if (!known) return "the key must be default, kind:wand, use:block, item:<id> or tag:<id>";
         if (!value.isJsonObject()) return "not an object {right, down, depth, roll}";
         JsonObject v = value.getAsJsonObject();
         for (String k : new String[] {"right", "down", "depth", "roll"}) {

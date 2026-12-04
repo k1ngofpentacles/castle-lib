@@ -46,7 +46,7 @@ public final class RigOwnViewScreen {
             return new Display(vec(d.getAsJsonArray("rotation")), vec(d.getAsJsonArray("translation")), vec(d.getAsJsonArray("scale")));
         }
 
-        private static float[] vec(JsonArray a) {
+        static float[] vec(JsonArray a) {
             return new float[] {a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat()};
         }
     }
@@ -61,10 +61,18 @@ public final class RigOwnViewScreen {
 
     /** View space from the right arm part's frame (the frame {@code translateToHand} leaves), idle, c80 forward set. */
     public static Matrix4f partFrame(Matrix4f out, RigHandFov.Grip grip) {
+        return partFrame(out, grip, 1);
+    }
+
+    /**
+     * lq-406 G3: the same for either arm; {@code f} +1 right, -1 left (the left arm mirrors: anchor x, pivot x +5, bob zRot -0.1 at age 0,
+     * {@code HumanoidModel.setupAnim}: {@code leftArm.zRot -= cos(0) * 0.05 + 0.05}).
+     */
+    public static Matrix4f partFrame(Matrix4f out, RigHandFov.Grip grip, int f) {
         float fwd = (float) AnimBodyView.armsForwardBlocks();
-        return out.identity().translate(RigOwnArm.ANCHOR_X, RigOwnArm.ANCHOR_Y, RigOwnArm.ANCHOR_Z - fwd)
-                .mul(RigOwnArm.chain(new Matrix4f(), 1, grip))
-                .translate(PIVOT_X * PX, PIVOT_Y * PX, 0F).rotateZYX(ARM_ZROT, 0F, 0F);
+        return out.identity().translate(f * RigOwnArm.ANCHOR_X, RigOwnArm.ANCHOR_Y, RigOwnArm.ANCHOR_Z - fwd)
+                .mul(RigOwnArm.chain(new Matrix4f(), f, grip))
+                .translate(f * PIVOT_X * PX, PIVOT_Y * PX, 0F).rotateZYX(f * ARM_ZROT, 0F, 0F);
     }
 
     /** View space from the item's frame after the hold ({@code RigHold.local} off the arm part, straight hand). */
@@ -107,6 +115,72 @@ public final class RigOwnViewScreen {
     public static double[] fist(RigHandFov.Grip grip) {
         double[] r = armRing(grip, BOX_HAND_Y);
         return new double[] {r[0], r[1], r[2], r[2] + FIST_H};
+    }
+
+    // ---- lq-406 G3, PROVISIONAL(c80-hand-frame): the shield on the left (off-hand) arm, strapped to the forearm ----
+
+    /** The shield model: plate addBox(-6, -11, -2, 12, 22, 1), handle addBox(-1, -3, -1, 2, 6, 6) (ShieldModel.createLayer, model px, y runs down after the renderer's flip). */
+    public static final float SHIELD_PLATE_HALF_W = 6F, SHIELD_PLATE_TOP = -11F, SHIELD_PLATE_BOTTOM = 11F, SHIELD_PLATE_FRONT_Z = -2F, SHIELD_PLATE_BACK_Z = -1F;
+    public static final float SHIELD_HANDLE_Z_MID = 2F;
+
+    /** A point of the arm box on arm {@code f} (+1 right, -1 left; box-local px as {@link #armPoint}: x as the right arm's, mirrored for the left) in view space. */
+    public static Vector3f armPoint(RigHandFov.Grip grip, int f, float bx, float by, float bz) {
+        return partFrame(new Matrix4f(), grip, f).transformPosition(new Vector3f(f * bx * PX, by * PX, bz * PX));
+    }
+
+    /** {@link #armRing} for arm {@code f}. */
+    public static double[] armRing(RigHandFov.Grip grip, int f, float by) {
+        double x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+        for (float bx : new float[] {BOX_MIN_X, BOX_MAX_X}) {
+            for (float bz : new float[] {-BOX_HALF_Z, BOX_HALF_Z}) {
+                double[] s = screen(armPoint(grip, f, bx, by, bz));
+                x0 = Math.min(x0, s[0]);
+                x1 = Math.max(x1, s[0]);
+                y0 = Math.min(y0, s[1]);
+                y1 = Math.max(y1, s[1]);
+            }
+        }
+        return new double[] {x0, x1, y0, y1};
+    }
+
+    /** {@link #fist} for arm {@code f}. */
+    public static double[] fist(RigHandFov.Grip grip, int f) {
+        double[] r = armRing(grip, f, BOX_HAND_Y);
+        return new double[] {r[0], r[1], r[2], r[2] + FIST_H};
+    }
+
+    /** {@code ItemTransform.apply(leftHand, pose)} of a {@link Display}, into {@code out} (no right rotation: the shield's display has none). */
+    public static Matrix4f displayMatrix(Matrix4f out, Display d, boolean leftHand) {
+        float i = leftHand ? -1F : 1F;
+        float ry = leftHand ? -d.rot()[1] : d.rot()[1], rz = leftHand ? -d.rot()[2] : d.rot()[2];
+        return out.identity().translate(i * d.tr()[0] * PX, d.tr()[1] * PX, d.tr()[2] * PX)
+                .rotate(new Quaternionf().rotationXYZ((float) Math.toRadians(d.rot()[0]), (float) Math.toRadians(ry), (float) Math.toRadians(rz)))
+                .scale(d.scale()[0], d.scale()[1], d.scale()[2]);
+    }
+
+    /** The item JSON's {@code display.<key>} (for example {@code thirdperson_lefthand}). */
+    public static Display display(JsonObject model, String key) {
+        JsonObject d = model.getAsJsonObject("display").getAsJsonObject(key);
+        return new Display(Display.vec(d.getAsJsonArray("rotation")), Display.vec(d.getAsJsonArray("translation")), Display.vec(d.getAsJsonArray("scale")));
+    }
+
+    /**
+     * The shield model's frame relative to the arm part's frame (blocks; the third person's too, G1a parity): {@code RigHold.local} off the
+     * forearm or hand frame {@code segment} (null: straight), the display transform, {@code translate(-0.5)} and the BEWLR's {@code scale(1, -1, -1)}.
+     */
+    public static Matrix4f shieldInPart(Matrix4f out, Matrix4f segment, RigHolds.Hold hold, Display d, boolean left) {
+        RigHold.local(out, segment, left, hold.matrix());
+        return out.mul(displayMatrix(new Matrix4f(), d, left)).translate(-0.5F, -0.5F, -0.5F).scale(1F, -1F, -1F);
+    }
+
+    /** {@link #shieldInPart} in view space (arm {@code f}'s part frame at the grip). */
+    public static Matrix4f shieldModelFrame(Matrix4f out, RigHandFov.Grip grip, RigHolds.Hold hold, Display d, boolean left, Matrix4f segment) {
+        return partFrame(out, grip, left ? -1 : 1).mul(shieldInPart(new Matrix4f(), segment, hold, d, left));
+    }
+
+    /** A shield model point (px; y and z as ShieldModel's boxes give them) in view space. */
+    public static Vector3f shieldPoint(RigHandFov.Grip grip, RigHolds.Hold hold, Display d, boolean left, Matrix4f segment, float x, float y, float z) {
+        return shieldModelFrame(new Matrix4f(), grip, hold, d, left, segment).transformPosition(new Vector3f(x * PX, y * PX, z * PX));
     }
 
     /** A trident model point (x px, y px down, z 0) in view space. */

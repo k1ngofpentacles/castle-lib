@@ -56,7 +56,9 @@ public final class AnimOwnArmDraw {
         if (!RigOwnArm.drawsArm(AnimBodyView.ownView(), stack.isEmpty()) || player.isInvisible()) return false;
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
         boolean right = arm == HumanoidArm.RIGHT;
-        RigHandFov.Grip grip = RigHandFovEvents.gripFor(stack);
+        // lq-406 G3, PROVISIONAL(c80-hand-frame): a hand that holds a blocking shield (ShieldFace.holdsBlocking's test) takes c_grip use:block
+        boolean blocking = player.isBlocking() && player.getUsedItemHand() == hand && stack.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK);
+        RigHandFov.Grip grip = RigHandFovEvents.gripFor(stack, blocking);
         if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return false;
         pose.pushPose();
         pose.mulPose(RigOwnArm.chain(CHAIN, right ? 1 : -1, grip));

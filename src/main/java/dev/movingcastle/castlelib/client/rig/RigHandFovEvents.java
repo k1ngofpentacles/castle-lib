@@ -100,13 +100,14 @@ public final class RigHandFovEvents {
 
     private static volatile GripRule[] gripRules = new GripRule[0];
     private static volatile RigHandFov.Grip gripDefault = RigHandFov.Grip.ZERO;
-    private static volatile RigHandFov.Grip gripWand;
+    private static volatile RigHandFov.Grip gripWand, gripBlock;
     /** Item to its resolved grip; filled lazily on the client thread, replaced on a reload or a tag update. */
     private static volatile Map<net.minecraft.world.item.Item, RigHandFov.Grip> gripCache = new HashMap<>();
 
     private static void buildGrips(RigHandFov.Settings s) {
         java.util.List<GripRule> rules = new java.util.ArrayList<>();
         gripWand = s.grips().get(RigHandFov.GRIP_WAND);
+        gripBlock = s.grips().get(RigHandFov.GRIP_USE_BLOCK); // PROVISIONAL(c80-hand-frame) lq-406 G3
         gripDefault = s.defaultGrip();
         for (Map.Entry<String, RigHandFov.Grip> e : s.grips().entrySet()) {
             String key = e.getKey();
@@ -137,6 +138,12 @@ public final class RigHandFovEvents {
      * lq-406b, PROVISIONAL(c80-grip): the grip for a held stack: an {@code item:} entry, else {@code kind:wand} for a Thaumaturge wand,
      * else the first {@code tag:} entry (file order) the stack is in, else {@code default}. Cached per item; one map lookup a frame.
      */
+    public static RigHandFov.Grip gripFor(net.minecraft.world.item.ItemStack stack, boolean blocking) {
+        // PROVISIONAL(c80-hand-frame) (lq-406 G3): a hand that holds a blocking shield takes c_grip use:block when the file has it
+        RigHandFov.Grip b = gripBlock;
+        return blocking && b != null ? b : gripFor(stack);
+    }
+
     public static RigHandFov.Grip gripFor(net.minecraft.world.item.ItemStack stack) {
         net.minecraft.world.item.Item item = stack.getItem();
         Map<net.minecraft.world.item.Item, RigHandFov.Grip> cache = gripCache;

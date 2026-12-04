@@ -116,11 +116,11 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
                     continue;
                 }
                 dev.movingcastle.castlelib.client.combat.StrikeClient.noteStrike(entity); // lq-344 S3b: the recharge restarts here
-                ResourceLocation started = deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson);
+                ResourceLocation started = deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson, false);
                 dev.movingcastle.castlelib.client.combat.StrikeClient.noteClip(entity, started);
                 continue;
             }
-            deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson);
+            deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson, false);
         }
     }
 
@@ -137,9 +137,24 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
         for (int i = 0; i < table.size(); i++) {
             if (!table.get(i).id().equals(signal)) continue;
             boolean firstPerson = entity == mc.player && mc.options.getCameraType().isFirstPerson();
-            return deliver(level, entity, table.get(i), i, arg, level.getGameTime(), duration, mc.getTimer().getGameTimeDeltaPartialTick(false), firstPerson);
+            return deliver(level, entity, table.get(i), i, arg, level.getGameTime(), duration, mc.getTimer().getGameTimeDeltaPartialTick(false), firstPerson, true);
         }
         return null;
+    }
+
+    /**
+     * Delivers one entry and logs one DEBUG line (castle-lib-anim's harness reads which variant played from it):
+     * {@code [castlelib] anim signal <id> arg <arg> dur <duration> <local|server> entity <entityId> clip <clip id|none>}.
+     * Goes to {@code logs/debug.log}; no string is built when DEBUG is off.
+     */
+    private static ResourceLocation deliver(ClientLevel level, LivingEntity entity, AnimSignalDef def, int index, int arg, long start,
+                                            int duration, float partial, boolean firstPerson, boolean local) {
+        ResourceLocation clip = deliver(level, entity, def, index, arg, start, duration, partial, firstPerson);
+        if (LOGGER.isDebugEnabled()) {
+            LOGGER.debug("[castlelib] anim signal {} arg {} dur {} {} entity {} clip {}", def.id(), arg, duration, local ? "local" : "server",
+                    entity.getId(), clip == null ? "none" : clip);
+        }
+        return clip;
     }
 
     private static ResourceLocation deliver(ClientLevel level, LivingEntity entity, AnimSignalDef def, int index, int arg, long start,

@@ -100,8 +100,25 @@ public final class Strikes {
      * refused), do not attack now; false: call through to vanilla's {@code attack} at once.
      */
     public static boolean intercept(ServerPlayer player, Entity target) {
-        instantSmashPlayer = null; // before any early return: a stale mark (a throwing attack) never sends a later landing
+        instantPlayer = null; // before any early return: a stale mark (a throwing attack) never sends a later landing
         ItemStack stack = player.getMainHandItem();
+        // lq-344 S3f, PROVISIONAL(bare-hand-strike-signal): a bare-hand punch is vanilla at once, but sends strike + strike_land like an
+        // instant smash (the clip lane tells a punch from digging by the signal). Never queued: no PendingStrike.
+        if (StrikeClicks.fist(StrikeConfig.playersOn(), player instanceof FakePlayer, target instanceof LivingEntity,
+                target.getType().is(INSTANT_TARGETS), stack.isEmpty(), player.isFallFlying())) {
+            State fs = state(player);
+            if (Poise.isStunned(player) || Poise.isStaggered(player)) {
+                refuse(player, fs); // cut the attacker's own clip; the attack still calls through and Poise cancels it
+                return false;
+            }
+            int side = fs.counter & 1;
+            fs.counter++;
+            int arg = StrikeVariant.arg(StrikeVariant.of(player, (LivingEntity) target), side);
+            AnimSignals.sendToTrackers(player, STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, arg);
+            instantPlayer = player;
+            instantArg = arg;
+            return false;
+        }
         boolean instantItem = stack.isEmpty() || stack.is(INSTANT_ITEMS);
         Optional<StrikeSpec> spec = !StrikeConfig.playersOn() || instantItem ? Optional.empty() : Movesets.strike(stack);
         // the shared predicate (S3b's client asks the same): mode, fake player, living target, instant tags, W above 0, gliding
@@ -134,8 +151,8 @@ public final class Strikes {
             int side = st.counter & 1;
             st.counter++;
             AnimSignals.sendToTrackers(player, STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(StrikeVariant.SMASH, side));
-            instantSmashPlayer = player;
-            instantSmashSide = side;
+            instantPlayer = player;
+            instantArg = StrikeVariant.arg(StrikeVariant.SMASH, side);
             return false;
         }
         int windup = StrikeClicks.scaled(baseWindup, CombatHooks.windupScale(player));
@@ -168,15 +185,15 @@ public final class Strikes {
         return true;
     }
 
-    /** The instant smash whose vanilla attack the wrap is about to run (null otherwise). */
-    private static ServerPlayer instantSmashPlayer;
-    private static int instantSmashSide;
+    /** The instant strike (an instant smash or a bare-hand punch) whose vanilla attack the wrap is about to run (null otherwise), and its argument. */
+    private static ServerPlayer instantPlayer;
+    private static int instantArg;
 
-    /** Called by the wrap after a call-through attack: sends the landing signal of an instant smash. */
+    /** Called by the wrap after a call-through attack: sends the landing signal of an instant strike, with the click's argument. */
     public static void afterInstant(ServerPlayer player) {
-        if (instantSmashPlayer == player) {
-            instantSmashPlayer = null;
-            AnimSignals.send(player, STRIKE_LAND, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(StrikeVariant.SMASH, instantSmashSide));
+        if (instantPlayer == player) {
+            instantPlayer = null;
+            AnimSignals.send(player, STRIKE_LAND, AnimSignalWiring.ONE_SHOT_TICKS, instantArg);
         }
     }
 

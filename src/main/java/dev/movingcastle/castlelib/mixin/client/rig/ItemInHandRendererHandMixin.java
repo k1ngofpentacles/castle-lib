@@ -145,14 +145,4 @@ public abstract class ItemInHandRendererHandMixin {
             dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-378: the blocking shield's face
         }
     }
-
-    /** lq-378b: the own-view ward flash, drawn in the shield item's frame right after the shield. Idle: one boolean read. */
-    @Inject(method = RENDER_ARM, require = 1, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
-            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
-    private void castlelib$ownWardFlash(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
-                                        ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
-        if (dev.movingcastle.castlelib.client.combat.OwnWardFlash.live() && player instanceof net.minecraft.client.player.LocalPlayer own) {
-            dev.movingcastle.castlelib.client.combat.OwnWardFlash.draw(own, hand, stack, pose, buffers);
-        }
-    }
 }

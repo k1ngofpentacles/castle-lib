@@ -9,13 +9,13 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Vector3f;
 
 /**
- * lq-378 point 1 (look card F1 + P1 + S1, USER {@code docs/showcase/decisions.md:645}): on a perfect block, the host's ward flash
- * sprite sheet blooms off the blocker's shield face and a white flash sits at the contact. Both views. Everyone else, and the local
- * player in a third-person camera, get two world particles on the shield's face. The local player in a first-person camera gets no
- * particle (the own shield is drawn in the hand pass, over the world, and would hide it): {@link OwnWardFlash} draws the same flash and
- * spark in the shield item's own frame in the hand pass, right after the shield (lq-378b), on the plate face the camera sees (lq-378c);
- * it ends only when its life is up: while the camera is third person or the shield is down nothing is drawn, and if the shield view
- * returns within the flash's life the rest plays. Nothing on the HUD. Nothing per tick: it listens to
+ * lq-378 point 1 (look card F1 + P1 + S1, USER {@code docs/showcase/decisions.md:645}), changed by lq-406a (USER
+ * {@code docs/showcase/decisions.md:786}: the flash is a particle effect seen by the blocker and by other players alike): on a perfect
+ * block, the host's ward flash sprite sheet blooms off the blocker's shield face and a white flash sits at the contact. Every blocker,
+ * the local player in any camera included, gets the same two world particles at {@link ShieldFace#current}. For the local player in
+ * first person that face is the one {@link ShieldFace#recordFirstPerson} carries from the hand pass to the world
+ * ({@link dev.movingcastle.castlelib.client.cast.CastTip#firstPersonToWorld}), so the effect starts at the drawn shield. Nothing on
+ * the HUD. Nothing per tick: it listens to
  * {@link AnimSignalCueEvent} and starts one flash per perfect block. Registered from {@code AnimSignalClient.init()}. The
  * "bright ring" sound is not here (an audio round); the shield's own block sound already plays.
  */
@@ -31,11 +31,6 @@ public final class PerfectBlockCue {
         if (event.duration() == 0 || !event.signal().equals(AnimSignalWiring.PERFECT_BLOCK)) return;
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.level instanceof ClientLevel level)) return;
-        if (event.entity() == mc.player && mc.options.getCameraType().isFirstPerson()) {
-            // the blocker's own view: the own shield is drawn over the world, so the flash is drawn in the hand pass (OwnWardFlash)
-            OwnWardFlash.start(level.getGameTime(), level.getRandom());
-            return;
-        }
         ShieldFace.Face face = ShieldFace.current(event.entity());
         // the white contact flash: the host's shield spark, called (white, alpha 1, additive, 0.7 blocks across, age 2), at the face
         level.addParticle(new ShieldSparkParticleOptions(WardFlashMath.SPARK_COLOR, 1.0F, WardFlashMath.SPARK_SCALE, WardFlashMath.SPARK_AGE, 0, true),

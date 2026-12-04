@@ -22,6 +22,27 @@ public final class WardFlashMath {
      */
     public static final float PLATE_FRONT_Z = 2F / 16F;
     public static final float ITEM_ORIGIN = -0.5F;
+    /**
+     * lq-378c: the plate's body-side face, in the item's own space: the same plate box (z -2..-1, {@code ShieldModel.createLayer} :35)
+     * flipped by the renderer's (1, -1, -1) scale sits at z = 1/16 to 2/16, so the inner face (the handle side) is at +1/16 facing -z.
+     * Vanilla's {@code shield_blocking} first-person display turns the shield 180 degrees about y, so in the own view this is the face
+     * the blocker sees.
+     */
+    public static final float PLATE_BACK_Z = 1F / 16F;
+
+    /**
+     * lq-378c: which plate face the camera sees. Takes the squared distances from the camera to the front face centre
+     * ({@link #PLATE_FRONT_Z}) and to the back face centre ({@link #PLATE_BACK_Z}); returns +1 for the front face (bias along +z toward
+     * the camera) or -1 for the back face (bias along -z). A tie takes the front.
+     */
+    public static float cameraFacingSign(float distFrontSq, float distBackSq) {
+        return distBackSq < distFrontSq ? -1F : 1F;
+    }
+
+    /** lq-378c: the item-space z of the face chosen by {@link #cameraFacingSign}. */
+    public static float faceZ(float sign) {
+        return ITEM_ORIGIN + (sign < 0F ? PLATE_BACK_Z : PLATE_FRONT_Z);
+    }
     /** The fallback (no fresh frame): 0.6 ahead of the body at this share of its height, normal straight ahead. */
     public static final float FALLBACK_AHEAD = 0.6F, FALLBACK_HEIGHT_SHARE = 0.65F;
     /** The contact flash: the host's shield spark at {@code scale 3.5}: half-extent {@code scale * 0.1} (ShieldSparkParticle :24), 0.7 blocks across. */
@@ -80,6 +101,24 @@ public final class WardFlashMath {
     /** The quad's rotation: its +z onto {@code normal}, then rolled {@code rollRad} about it. */
     public static Quaternionf faceRotation(Vector3f normal, float rollRad, Quaternionf out) {
         return out.rotationTo(0F, 0F, 1F, normal.x, normal.y, normal.z).rotateZ(rollRad);
+    }
+
+    /** The host's shield spark sheet: 9 frames, {@code (int)(progress * 9)} (ShieldSparkParticle :33). */
+    public static final int SPARK_FRAMES = 9;
+
+    /** A length in blocks as a length in the item's space, whose frame (hand frame times display transform) scales by {@code frameScale}: a frame at 0.5 gives twice. */
+    public static float toItemSpace(float blocks, float frameScale) {
+        return frameScale > 1e-6F ? blocks / frameScale : blocks;
+    }
+
+    /** The spark's frame at {@code age} of its {@link #SPARK_AGE}: {@code min(8, (int)(age / life * 9))}. */
+    public static int sparkFrame(int age) {
+        return Math.max(0, Math.min(SPARK_FRAMES - 1, (int) ((float) age / SPARK_AGE * SPARK_FRAMES)));
+    }
+
+    /** The spark's alpha at {@code age}: {@code 1 * (1 - progress)} (ShieldSparkParticle :20-22); 0 once past its age. */
+    public static float sparkAlpha(int age) {
+        return age >= SPARK_AGE ? 0F : 1F - (float) age / SPARK_AGE;
     }
 
     /** Across (blocks) of the shield spark quad for {@code scale}: twice the half-extent {@code scale * 0.1}. */

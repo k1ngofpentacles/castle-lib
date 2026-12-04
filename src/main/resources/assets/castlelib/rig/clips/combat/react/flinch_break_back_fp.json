@@ -18,8 +18,8 @@
   "first_person": {
     "hand": [
       {"t": 0, "ease": "out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
-      {"t": 2, "ease": "out", "side": "main", "pos_px": [0, -0.4898, -3.3172], "rot_deg": [-8.1, 0, 0]},
-      {"t": 9, "ease": "in_out", "side": "main", "pos_px": [0, -0.1799, -1.2924], "rot_deg": [-3.2, 0, 0]},
+      {"t": 2, "ease": "out", "side": "main", "pos_px": [0, -4.5398, -1.9672], "rot_deg": [-8.1, 0, 0]},
+      {"t": 9, "ease": "in_out", "side": "main", "pos_px": [0, -1.7999, -0.7524], "rot_deg": [-3.2, 0, 0]},
       {"t": 20, "ease": "linear", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]}
     ]
   },

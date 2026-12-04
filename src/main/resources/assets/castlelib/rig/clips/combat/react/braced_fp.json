@@ -10,15 +10,15 @@
   "blend_in": 1,
   "blend_out": 3,
   "keys": [
-    {"t": 0, "ease": "out", "rows": [{"joint": "shoulder", "axis": "elevation", "side": "main", "px": 0}]},
-    {"t": 2, "ease": "in_out", "rows": [{"joint": "shoulder", "axis": "elevation", "side": "main", "px": 0}]},
-    {"t": 5, "ease": "linear", "rows": [{"joint": "shoulder", "axis": "elevation", "side": "main", "px": 0}]}
+    {"t": 0, "ease": "out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},
+    {"t": 2, "ease": "in_out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},
+    {"t": 5, "ease": "linear", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]}
   ],
   "first_person": {
     "hand": [
       {"t": 0, "ease": "out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
-      {"t": 2, "ease": "in_out", "side": "main", "pos_px": [0, -1.6143, 0.9196], "rot_deg": [3, 0, 0]},
-      {"t": 5, "ease": "linear", "side": "main", "pos_px": [0, -1.3604, 0.7719], "rot_deg": [2.5, 0, 0]}
+      {"t": 2, "ease": "in_out", "side": "main", "pos_px": [-1.8206, -2.4822, 1.5], "rot_deg": [0, 0, 6]},
+      {"t": 5, "ease": "linear", "side": "main", "pos_px": [-1.5541, -2.0994, 1.27], "rot_deg": [0, 0, 5.1]}
     ]
   },
   "view": "first"

@@ -7,7 +7,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /**
  * {@code combat.strikeWindup = off | players | players_and_mobs} (design castle-lib-strike-windup section 8, lane call of
  * the four seats): SERVER config {@code castlelib-combat-server.toml}. Default {@code off}: a pack that installs Castle Lib
- * for something else gets no wind-up. {@code players_and_mobs} behaves as {@code players} until S4.
+ * for something else gets no wind-up. {@code players_and_mobs} also winds up the monsters a {@code mob_strikes} file names (lq-344 S4).
  */
 public final class StrikeConfig {
     public static final String FILE = "castlelib-combat-server.toml";
@@ -24,7 +24,7 @@ public final class StrikeConfig {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.push("combat");
         MODE = b.comment("Melee wind-up: a click queues the blow, which lands a few ticks later. off | players | players_and_mobs "
-                + "(mobs behave as players until the mob part is built).")
+                + "(players_and_mobs: the monsters a mob_strikes data file names wind up too).")
                 .defineEnum("strikeWindup", Mode.OFF);
         b.pop();
         SPEC = b.build();

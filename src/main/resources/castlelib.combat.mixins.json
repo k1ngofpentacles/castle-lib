@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.movingcastle.castlelib.mixin.combat",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["PlayerDisableShieldMixin", "PlayerFoodExhaustionMixin", "InteractAttackMixin"],
+  "mixins": ["PlayerDisableShieldMixin", "PlayerFoodExhaustionMixin", "InteractAttackMixin", "MeleeAttackGoalMixin", "MeleeAttackBrainMixin"],
   "injectors": { "defaultRequire": 0 }
 }

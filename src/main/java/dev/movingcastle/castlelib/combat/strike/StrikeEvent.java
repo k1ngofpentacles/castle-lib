@@ -3,7 +3,6 @@ package dev.movingcastle.castlelib.combat.strike;
 import javax.annotation.Nullable;
 
 import dev.movingcastle.castlelib.combat.hitstun.HitTier;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.Event;
@@ -23,15 +22,16 @@ public abstract class StrikeEvent extends Event {
         OUT_OF_REACH, NOT_FACING, TARGET_GONE, HIT, STAGGER, DODGE, FEINT, ITEM_CHANGED, DIED_OR_LEFT, OUT_OF_TRACK
     }
 
-    private final ServerPlayer attacker;
+    private final LivingEntity attacker;
     private final LivingEntity target;
 
-    protected StrikeEvent(ServerPlayer attacker, LivingEntity target) {
+    protected StrikeEvent(LivingEntity attacker, LivingEntity target) {
         this.attacker = attacker;
         this.target = target;
     }
 
-    public ServerPlayer getAttacker() {
+    /** The one striking: a player, or (lq-344 S4) a mob. */
+    public LivingEntity getAttacker() {
         return attacker;
     }
 
@@ -44,7 +44,7 @@ public abstract class StrikeEvent extends Event {
         private final ItemStack stack;
         private int windup;
 
-        public Start(ServerPlayer attacker, LivingEntity target, ItemStack stack, int windup) {
+        public Start(LivingEntity attacker, LivingEntity target, ItemStack stack, int windup) {
             super(attacker, target);
             this.stack = stack;
             this.windup = windup;
@@ -67,7 +67,7 @@ public abstract class StrikeEvent extends Event {
 
     /** A queued strike passed every landing check and is about to call {@code Player.attack}. Cancel to make it a miss. */
     public static final class Land extends StrikeEvent implements ICancellableEvent {
-        public Land(ServerPlayer attacker, LivingEntity target) {
+        public Land(LivingEntity attacker, LivingEntity target) {
             super(attacker, target);
         }
     }
@@ -124,7 +124,7 @@ public abstract class StrikeEvent extends Event {
     public static final class Cancelled extends StrikeEvent {
         private final Reason reason;
 
-        public Cancelled(ServerPlayer attacker, LivingEntity target, Reason reason) {
+        public Cancelled(LivingEntity attacker, LivingEntity target, Reason reason) {
             super(attacker, target);
             this.reason = reason;
         }

@@ -89,6 +89,11 @@ public final class Anim {
 
     /** The local player's own predicted tell (the dodge): refused for any other entity. */
     public static boolean predictTell(LivingEntity localPlayer, ResourceLocation clipId) {
-        return client(localPlayer) && AnimPlayer.start(localPlayer, clipId, 0, false, true, false);
+        boolean started = client(localPlayer) && AnimPlayer.start(localPlayer, clipId, 0, false, true, false);
+        if (started) {
+            // lq-344 S4: cut as refused if the server's dodge signal does not follow within the timeout (PROVISIONAL(dodge-refusal-timeout))
+            dev.movingcastle.castlelib.combat.dodge.client.DodgeClient.predicted(clipId, localPlayer.level().getGameTime());
+        }
+        return started;
     }
 }

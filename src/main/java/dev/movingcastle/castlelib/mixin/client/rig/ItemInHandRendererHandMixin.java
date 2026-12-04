@@ -2,9 +2,11 @@ package dev.movingcastle.castlelib.mixin.client.rig;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
 import dev.movingcastle.castlelib.client.anim.AnimFirstPersonHand;
-import dev.movingcastle.castlelib.client.anim.AnimHeldItem;
 import dev.movingcastle.castlelib.client.anim.AnimPlayer;
 import dev.movingcastle.castlelib.rig.anim.AnimMask;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -135,17 +137,27 @@ public abstract class ItemInHandRendererHandMixin {
      * and :541 (every other item, after the use/spin/swing transforms :460-539, incl. {@code applyItemArmTransform} :537-538). One
      * injector with no ordinal runs at both, so the offset lands in the frame vanilla draws the item in.
      */
-    @Inject(method = RENDER_ARM, require = 1, at = @At(value = "INVOKE",
+    @WrapOperation(method = RENDER_ARM, require = 1, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
-    private void castlelib$heldTrack(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
-                                    ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
-        AnimHeldItem.applyFirstPerson(player, hand, pose, partialTick);
-        if (player instanceof net.minecraft.client.player.LocalPlayer own) {
+    private void castlelib$heldTrack(ItemInHandRenderer self, LivingEntity entity, ItemStack stack, ItemDisplayContext context, boolean left,
+                                     PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original,
+                                     @Local(argsOnly = true) InteractionHand hand, @Local(argsOnly = true, ordinal = 0) float partialTick) {
+        // PROVISIONAL(c80-hand-frame) (lq-406 G1a, USER decisions.md:809): under c80 the own arm is drawn first and the item is drawn from
+        // the arm's hand frame with the third person's display context, as the wand is; vanilla's item draw (this call, first-person context)
+        // is skipped for that hand. today and squeeze: begin() is one enum read and returns false, vanilla's draw runs untouched.
+        if (entity instanceof AbstractClientPlayer player && dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.begin(player, hand, stack, pose, buffers, light, partialTick)) {
+            if (player instanceof net.minecraft.client.player.LocalPlayer own) {
+                dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick, true); // the tip, from the frame it is drawn in
+                dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick, true);
+            }
+            original.call(self, entity, stack, dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.context(), dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.left(), pose, buffers, light);
+            dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.end(pose);
+            return;
+        }
+        if (entity instanceof net.minecraft.client.player.LocalPlayer own) {
             dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-214 P2c: the drawn tip, in the world
             dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-378: the blocking shield's face
         }
-        // lq-406b: c80 draws the own arm holding the item (after the recordings above, which read the item's pose, not the arm's); the held-item
-        // frame is a no-scale frame, so the arm's chain multiplies on and pops back. today and squeeze: one enum read.
-        dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.draw(player, hand, stack, pose, buffers, light);
+        original.call(self, entity, stack, context, left, pose, buffers, light);
     }
 }

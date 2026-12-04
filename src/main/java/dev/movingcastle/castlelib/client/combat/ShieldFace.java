@@ -78,6 +78,11 @@ public final class ShieldFace {
 
     /** First person, at the held item's draw: the shield's face on the world pass's screen position. */
     public static void recordFirstPerson(LocalPlayer player, InteractionHand hand, ItemStack stack, PoseStack pose, float partialTick) {
+        recordFirstPerson(player, hand, stack, pose, partialTick, false);
+    }
+
+    /** PROVISIONAL(c80-hand-frame): {@code drawnThird}: the item is drawn from the hand's frame with the third person's display context (c80's own arm). */
+    public static void recordFirstPerson(LocalPlayer player, InteractionHand hand, ItemStack stack, PoseStack pose, float partialTick, boolean drawnThird) {
         if (broken || !fpFrame0Valid) return;
         fpFrame0Valid = false;
         if (!holdsBlocking(player, hand, stack)) return;
@@ -87,7 +92,8 @@ public final class ShieldFace {
             BakedModel model = mc.getItemRenderer().getModel(stack, player.level(), player, 0);
             SCRATCH.pushPose();
             SCRATCH.setIdentity();
-            model.applyTransform(left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, SCRATCH, left);
+            model.applyTransform(drawnThird ? (left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)
+                    : (left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND), SCRATCH, left); // PROVISIONAL(c80-hand-frame)
             FRAME.set(pose.last().pose()).mul(SCRATCH.last().pose());
             SCRATCH.popPose();
             WardFlashMath.face(FRAME, CENTRE, NORMAL);

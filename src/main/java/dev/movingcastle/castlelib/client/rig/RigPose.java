@@ -782,6 +782,16 @@ public final class RigPose {
         if (handFrame(hm, arm, HAND)) pose.mulPose(HAND);
     }
 
+    /** lq-406 G1b, PROVISIONAL(c80-hand-frame): as the three-argument form, from the forearm's frame when {@code forearm} (a strapped hold). */
+    public static void onArmWithItem(EntityModel<?> model, HumanoidArm arm, com.mojang.blaze3d.vertex.PoseStack pose, boolean forearm) {
+        if (!forearm) {
+            onArmWithItem(model, arm, pose);
+            return;
+        }
+        if (!(model instanceof HumanoidModel<?> hm)) return;
+        if (forearmFrame(hm, arm, HAND)) pose.mulPose(HAND);
+    }
+
     /**
      * The hand segment's frame of {@code model}'s {@code arm}, relative to the frame {@code model.translateToHand(arm, ..)}
      * leaves on the pose stack (block units): multiply the pose by {@code out} after translateToHand and things drawn

@@ -33,7 +33,7 @@
       "root_pitch": "the root joint: the whole drawn body tipped forward (positive), degrees",
       "root_roll": "the root joint: the whole drawn body tipped to its right (positive), degrees"
     },
-    "held_item": "the held item rides the hand segment (the far segment of the arm chain, below the wrist hinge: the rigid hand piece since 0.8.11); there is no separate item frame channel.",
+    "held_item": "PROVISIONAL(c80-hand-frame): the held item is a zero-freedom hold bone off the hand frame (or the forearm frame, bone forearm: a strapped shield); there is no item joint and no item channel. Its orientation is the hold (a fixed per-item grip point and rotation, the holds table below) composed with the wrist's joints (USER decisions.md:809, :811). A clip may key the grip over time as one optional grip channel (along_px along the hold's handle axis, rot_deg), read by both views.",
     "where_limits_act": "card R3 (user, 2026-12-01): the lints check every captured pose against this table and the rules; at run time only what Castle Lib adds (its poses' bends and twists, the state modifiers and bands) is clamped. Vanilla walking, looking, swimming and other mods' poses are never clamped (vanilla's head follows the camera to +-90 pitch, past the neck's 60 / 75).",
     "tags": {
       "SOURCE": "a row of the ROM note docs/agents/notes/castle-lib-rig-rom.md (CDC; Mheducation = MHE; Luttgens = LUT)",
@@ -56,6 +56,10 @@
     "left_sleeve": "left_arm",
     "right_pants": "right_leg",
     "left_pants": "left_leg"
+  },
+  "holds": {
+    "_comment": "lq-406 G1b, PROVISIONAL(c80-hand-frame), sources USER decisions.md:809, :811. Keys: default, kind:wand, tag:<id>, item:<id> (precedence item, wand, tag, default). Entry: bone hand|forearm, grip_px [x,y,z] (item-frame point moved to the fist), rot_deg [x,y,z] (fixed rotation in the fist, Rz Ry Rx), handle [x,y,z] (the handle axis in the item frame, for the clip grip channel along_px). Only the identity default ships in G1b; G2 and G3 fill the trident and shield.",
+    "default": { "bone": "hand", "grip_px": [0, 0, 0], "rot_deg": [0, 0, 0], "handle": [0, 1, 0] }
   },
   "chains": {
     "body": ["waist"],

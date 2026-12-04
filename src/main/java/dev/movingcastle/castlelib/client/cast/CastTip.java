@@ -142,6 +142,14 @@ public final class CastTip {
      * the item is not a wand. Only the tip's plumbing: no pose, aim or framing change.
      */
     public static void recordFirstPerson(LocalPlayer player, InteractionHand hand, ItemStack stack, PoseStack pose, float partialTick) {
+        recordFirstPerson(player, hand, stack, pose, partialTick, false);
+    }
+
+    /**
+     * PROVISIONAL(c80-hand-frame): {@code drawnThird} is true when the item is drawn from the hand's frame with the third person's display
+     * context (c80's own arm, {@code AnimOwnArmDraw}), so the display transform read here is the third person's, as the item is drawn.
+     */
+    public static void recordFirstPerson(LocalPlayer player, InteractionHand hand, ItemStack stack, PoseStack pose, float partialTick, boolean drawnThird) {
         if (fpBroken || !fpFrame0Valid || !(stack.getItem() instanceof ItemWand)) return;
         CastState st = CastPoseDriver.state(player);
         if (st == null || st.hand() != hand) return;
@@ -155,7 +163,8 @@ public final class CastTip {
             BakedModel model = mc.getItemRenderer().getModel(stack, player.level(), player, 0);
             fpScratch.pushPose();
             fpScratch.setIdentity();
-            model.applyTransform(left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, fpScratch, left);
+            model.applyTransform(drawnThird ? (left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)
+                    : (left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND), fpScratch, left); // PROVISIONAL(c80-hand-frame)
             Matrix4f display = fpDisplay.set(fpScratch.last().pose());
             fpScratch.popPose();
             RigTip.drawnTip(pose.last().pose(), display, tipY, POINT);

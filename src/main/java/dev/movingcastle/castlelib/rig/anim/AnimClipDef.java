@@ -45,6 +45,8 @@ public final class AnimClipDef {
     public static final float CUE_MAX_PX = 2F, CUE_MAX_DEG = 1.5F;
     /** A hand key past these draws one WARN per clip at parse (the value is kept: an author may move the hand anywhere). */
     public static final float HAND_WARN_PX = 16F, HAND_WARN_DEG = 180F;
+    /** lq-406 G1b: a grip key past these draws one WARN per clip at parse (kept). */
+    public static final float GRIP_WARN_PX = 6F, GRIP_WARN_DEG = 90F;
 
     private static final Pattern MARKER_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
     private static final Pattern STATE_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
@@ -103,7 +105,7 @@ public final class AnimClipDef {
     /**
      * Side codes of {@code first_person.hand} and {@code hide}: the main hand and the off hand (not left and right).
      *
-     * <p><b>Authored for the right arm</b> (lq-214 P2c): the keys of {@code first_person.hand} and of {@code held} are written for the
+     * <p><b>Authored for the right arm</b> (lq-214 P2c): the keys of {@code first_person.hand} and of {@code grip} are written for the
      * right arm; on the left arm (a left-handed player's main hand, a right-handed player's off hand) the key's x position and its y
      * and z rotations are negated before use ({@code AnimHandMath.mirrorLeft}), as vanilla does for its left-hand item transforms.
      * The connected-limb check ({@code AnimHandRootCheck}) therefore checks a key against the right arm only.
@@ -139,7 +141,7 @@ public final class AnimClipDef {
     private final int droppedRows;
     private final int keyCount;
     private final int groups;
-    private AnimHandTrack[] held; // set once by the parser: lq-214 P2b, index HAND_MAIN / HAND_OFF; null when the file has no held block
+    private AnimHandTrack[] grip; // set once by the parser: lq-406 G1b, index HAND_MAIN / HAND_OFF; along_px in the pos y slot; null when the file has no grip block
     private boolean rootHip; // set once by the parser
     private boolean bodyYawLook; // set once by the parser
     private boolean suppressSwing; // set once by the parser (lq-344 S3b)
@@ -226,10 +228,10 @@ public final class AnimClipDef {
     public List<Marker> markers() { return markers; }
     /** The first_person block, or null when the file has none. */
     public FirstPerson firstPerson() { return firstPerson; }
-    /** lq-214 P2b: the held item's offset track for a side ({@link #HAND_MAIN} / {@link #HAND_OFF}), or null when that side has no keys. */
-    public AnimHandTrack held(int side) { return held == null ? null : held[side]; }
-    /** True when the file has a {@code held} track on either side. */
-    public boolean hasHeld() { return held != null; }
+    /** lq-406 G1b: the clip's grip channel for a side ({@link #HAND_MAIN} / {@link #HAND_OFF}): pos y = along_px, rot = rot_deg; null when that side has no keys. */
+    public AnimHandTrack grip(int side) { return grip == null ? null : grip[side]; }
+    /** True when the file has a {@code grip} track on either side. */
+    public boolean hasGrip() { return grip != null; }
     /** Rows dropped at parse (each one WARNed); 0 for a clean file. */
     public int droppedRows() { return droppedRows; }
     /** Number of keys in the file. */
@@ -555,7 +557,7 @@ public final class AnimClipDef {
 
             List<Marker> markers = markers(o, length);
             FirstPerson fp = firstPerson(o, length);
-            AnimHandTrack[] heldTracks = heldTracks(o, length);
+            AnimHandTrack[] gripTracks = gripTracks(o, length);
 
             int n = channels.size(), total = 0;
             for (Chan c : channels.values()) total += c.size;
@@ -584,7 +586,7 @@ public final class AnimClipDef {
             start[n] = at;
             AnimClipDef def = new AnimClipDef(source, layer, mask, mode, length, loop, phase, blendIn, blendOut, view, group,
                     List.copyOf(markers), fp, dropped, raw.size(), slot, jn, an, side, px, start, times, vals, eases);
-            def.held = heldTracks;
+            def.grip = gripTracks;
             def.rootHip = rootHip;
             def.bodyYawLook = bodyYawLook;
             def.suppressSwing = suppressSwing;
@@ -732,17 +734,21 @@ public final class AnimClipDef {
         }
 
         /**
-         * lq-214 P2b: the {@code held} block: keys {@code {t, ease?, side, pos_px, rot_deg}} read exactly like
-         * {@code first_person.hand} keys (same drops, same WARN over 16 px or 180 degrees). Null when absent or no key survives.
+         * lq-406 G1b, PROVISIONAL(c80-hand-frame) (USER decisions.md:809, :811): the {@code grip} block, the clip's one optional grip channel:
+         * keys {@code {t, ease?, side, along_px?, rot_deg?}} added onto the item's hold (along the hold's handle axis, then the rotation in
+         * the fist). Same drops as {@code first_person.hand}; one WARN per clip over {@link #GRIP_WARN_PX} px or {@link #GRIP_WARN_DEG}
+         * degrees (kept). The accumulator's y slot carries {@code along_px}. A file that still has {@code held} (lq-214 P2b, a free item
+         * offset :809 forbids) drops it with one line naming {@code grip}. Null when absent or no key survives.
          */
-        AnimHandTrack[] heldTracks(JsonObject o, double length) {
-            if (!o.has("held")) return null;
-            if (!o.get("held").isJsonArray()) throw new IllegalArgumentException("field held: not a list");
-            JsonArray a = o.getAsJsonArray("held");
+        AnimHandTrack[] gripTracks(JsonObject o, double length) {
+            if (o.has("held")) drop("held", "the item has no offset of its own (USER decisions.md:809): use \"grip\" [{t, ease?, side, along_px, rot_deg}] instead");
+            if (!o.has("grip")) return null;
+            if (!o.get("grip").isJsonArray()) throw new IllegalArgumentException("field grip: not a list");
+            JsonArray a = o.getAsJsonArray("grip");
             List<List<AnimHandTrack.Key>> keys = List.of(new ArrayList<>(), new ArrayList<>());
             boolean big = false;
             for (int i = 0; i < a.size(); i++) {
-                String where = "held[" + i + "]";
+                String where = "grip[" + i + "]";
                 try {
                     JsonObject k = a.get(i).getAsJsonObject();
                     double t = num(k, "t");
@@ -752,14 +758,16 @@ public final class AnimClipDef {
                     String sideS = str(k, "side", "");
                     int side = "main".equals(sideS) ? HAND_MAIN : "off".equals(sideS) ? HAND_OFF : -1;
                     if (side < 0) throw new IllegalArgumentException("side: must be \"main\" or \"off\", got " + k.get("side"));
-                    float[] pos = vec3(k, "pos_px"), rot = vec3(k, "rot_deg");
-                    for (int c = 0; c < 3; c++) big |= Math.abs(pos[c]) > HAND_WARN_PX || Math.abs(rot[c]) > HAND_WARN_DEG;
-                    keys.get(side).add(new AnimHandTrack.Key(t, ease, pos[0], pos[1], pos[2], rot[0], rot[1], rot[2]));
+                    float along = k.has("along_px") ? (float) num(k, "along_px") : 0F;
+                    float[] rot = vec3(k, "rot_deg");
+                    big |= Math.abs(along) > GRIP_WARN_PX;
+                    for (int c = 0; c < 3; c++) big |= Math.abs(rot[c]) > GRIP_WARN_DEG;
+                    keys.get(side).add(new AnimHandTrack.Key(t, ease, 0F, along, 0F, rot[0], rot[1], rot[2]));
                 } catch (IllegalStateException | ClassCastException | NullPointerException | IllegalArgumentException e) {
                     drop(where, e.toString());
                 }
             }
-            if (big) warn("held: a value over " + (int) HAND_WARN_PX + " px or " + (int) HAND_WARN_DEG + " degrees (kept; check the item stays in view)");
+            if (big) warn("grip: a value over " + (int) GRIP_WARN_PX + " px along or " + (int) GRIP_WARN_DEG + " degrees (kept; check the item stays in the fist)");
             AnimHandTrack[] tracks = new AnimHandTrack[2];
             boolean any = false;
             for (int s = 0; s < 2; s++) {

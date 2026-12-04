@@ -28,7 +28,9 @@ public abstract class ItemInHandLayerRigMixin {
                     shift = At.Shift.AFTER))
     private void castlelib$rigHandFrame(LivingEntity entity, ItemStack stack, ItemDisplayContext context, HumanoidArm arm,
                                         PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
-        RigPose.onArmWithItem(((ItemInHandLayer<?, ?>) (Object) this).getParentModel(), arm, pose);
+        // PROVISIONAL(c80-hand-frame) (lq-406 G1b): the hold's bone, hand or forearm (a strapped shield); mobs included, no gate (USER decisions.md:818)
+        RigPose.onArmWithItem(((ItemInHandLayer<?, ?>) (Object) this).getParentModel(), arm, pose,
+                dev.movingcastle.castlelib.client.rig.RigHoldTable.holdFor(stack).forearm());
     }
 
     /**
@@ -53,8 +55,11 @@ public abstract class ItemInHandLayerRigMixin {
                     + "Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
     private void castlelib$castAim(LivingEntity entity, ItemStack stack, ItemDisplayContext context, HumanoidArm arm,
                                    PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
-        // lq-214 P2b: the clip's held track first (an offset in the item frame), then the band pitch, then the cast aim
-        dev.movingcastle.castlelib.client.anim.AnimHeldItem.applyThirdPerson(entity, arm, pose, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+        // PROVISIONAL(c80-hand-frame): the fixed per-item hold at the grip, as the own view's RigHold.local composes it
+        dev.movingcastle.castlelib.client.rig.RigHolds.Hold hold = dev.movingcastle.castlelib.client.rig.RigHoldTable.holdFor(stack);
+        if (!hold.isIdentity()) pose.mulPose(hold.matrix());
+        // lq-406 G1b: the clip's grip channel (along the hold's handle, then a rotation in the fist), then the band pitch, then the cast aim
+        dev.movingcastle.castlelib.client.anim.AnimHeldItem.applyThirdPerson(entity, arm, hold, pose, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
         dev.movingcastle.castlelib.client.rig.BandItemPitch.apply(entity, stack, arm, pose); // rig P4c: before the aim reads the frame
         dev.movingcastle.castlelib.client.cast.CastItemAim.apply(entity, stack, arm, pose);
     }

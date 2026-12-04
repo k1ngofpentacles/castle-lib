@@ -7,6 +7,10 @@ import org.joml.Vector3f;
  * lq-406b, PROVISIONAL(fp-body-fov) and PROVISIONAL(c80-grip): the own arm drawn with the held item under the {@code c80} own body
  * view. Pure (JOML only) so the headless tests reach it; the draw is {@code AnimOwnArmDraw}.
  *
+ * <p>PROVISIONAL(c80-hand-frame) (lq-406 G1a, USER decisions.md:809): the order is reversed. The arm is placed here (the grip is the arm's
+ * pose) and the item is composed off the arm's hand frame ({@link RigHold}); the item no longer has a move of its own (lq-406d's
+ * {@code item_*} fields are retired).
+ *
  * <p>The chain is vanilla's {@code ItemInHandRenderer.renderPlayerArm} (NeoForge 21.1 sources :241-266) with its swing terms left out
  * (the held item's own swing already moved the frame the chain starts from): vanilla puts the empty arm at
  * {@code (f*0.64, -0.6, -0.72)} while the item's anchor is {@code applyItemArmTransform}'s {@code (f*0.56, -0.52, -0.72)} (:441), so the
@@ -55,23 +59,11 @@ public final class RigOwnArm {
      * with the c80 forward set {@code forwardBlocks} (view space, blocks, positive pushes the arms away from the eye).
      */
     public static Vector3f toView(int f, RigHandFov.Grip g, double forwardBlocks, float yPx, Vector3f out) {
-        Matrix4f m = itemFrame(new Matrix4f(), f, g).mul(chain(new Matrix4f(), f, g));
+        Matrix4f m = chain(new Matrix4f(), f, g);
         out.set(-f * PIVOT_X_PX * PX, yPx * PX, 0F);
         m.transformPosition(out);
         out.add(f * ANCHOR_X, ANCHOR_Y, ANCHOR_Z - (float) forwardBlocks);
         return out;
-    }
-
-    /**
-     * lq-406d, PROVISIONAL(c80-grip): the item's own move for a grip entry ({@code item_right/down/depth} px, {@code item_roll} degrees),
-     * multiplied onto the pose stack at the item's anchor before the item and the arm are drawn (the arm's {@link #chain} follows it).
-     * Identity for an entry that does not move the item. {@code f} is +1 right hand, -1 left (mirrors the right).
-     */
-    public static Matrix4f itemFrame(Matrix4f out, int f, RigHandFov.Grip g) {
-        out.identity();
-        if (!g.movesItem()) return out;
-        return out.translate((float) (f * g.itemRight()) * PX, (float) -g.itemDown() * PX, (float) -g.itemDepth() * PX)
-                .rotateZ((float) Math.toRadians(f * g.itemRoll()));
     }
 
     /** The shoulder end of the arm axis in view space (idle, see {@link #toView}). */

@@ -3,14 +3,20 @@ package dev.movingcastle.castlelib.client.anim;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.movingcastle.castlelib.client.rig.RigHandFov;
 import dev.movingcastle.castlelib.client.rig.RigHandFovEvents;
+import dev.movingcastle.castlelib.client.rig.RigHold;
+import dev.movingcastle.castlelib.client.rig.RigHoldTable;
+import dev.movingcastle.castlelib.client.rig.RigHolds;
 import dev.movingcastle.castlelib.client.rig.RigOwnArm;
+import dev.movingcastle.castlelib.client.rig.RigPose;
 import dev.movingcastle.castlelib.rig.anim.AnimBodyView;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 
@@ -19,30 +25,65 @@ import org.joml.Matrix4f;
  * {@code PlayerRenderer.renderRightHand} / {@code renderLeftHand} draw) is drawn with the held item, so the item's grip never shows
  * without a hand (USER decisions.md:785). Vanilla draws an arm beside an item only for maps ({@code renderMapHand}); this follows it.
  *
- * <p>Called by {@code ItemInHandRendererHandMixin.castlelib$heldTrack}, just before {@code renderItem}, so the pose stack already holds
- * the item's anchor frame with equip, swing, bob, the c80 forward set, a {@code c_place} placement and the clip's offsets: the arm moves
- * as one with the item. The grip ({@code c_grip}, {@link RigHandFovEvents#gripFor}) is {@link RigOwnArm}'s offset from that anchor.
- * today and squeeze: one volatile enum read, nothing drawn. Client thread only; the one scratch matrix is reused.
+ * <p>lq-406 G1a, PROVISIONAL(c80-hand-frame) (USER decisions.md:809 and :811): the order is the third person's, "like the wand". The pose
+ * stack arrives at the frame vanilla gives the hand (anchor with equip, swing, bob, the c80 forward set, a {@code c_place} placement and
+ * the clip's offsets); {@link #begin} places the arm there ({@link RigOwnArm#chain}, the grip is the arm's pose), draws it with the hinges
+ * the first-person {@code setupAnim} left on the player model (see below), then leaves the pose stack at the ITEM's frame: the arm part's
+ * frame ({@code translateToHand}, as the third person's {@code ItemInHandLayer}), the hand segment's frame ({@link RigPose#handFrame}:
+ * elbow, wrist, forearm twist) and the fixed hold ({@link RigHold#local}). The caller records the tip, draws the item with the
+ * {@code THIRD_PERSON_*_HAND} display context and calls {@link #end}. No item transform of its own.
+ *
+ * <p>Hinge source: {@code PlayerRenderer.renderHand} runs {@code playermodel.setupAnim(player, 0, 0, 0, 0, 0)} (the rig's first-person pose
+ * point, {@code PlayerRendererRigMixin}) and draws the arm from the part and hinges that call leaves; {@code RigPart.hinges} stays on the
+ * part after the draw, and {@code translateToHand} / {@code RigPose.handFrame} read the same part, so the item rides what the arm drew.
+ *
+ * <p>today and squeeze: one volatile enum read, nothing drawn. Client thread only; the scratch matrices are reused.
  */
 public final class AnimOwnArmDraw {
     private static final Matrix4f CHAIN = new Matrix4f();
+    private static final Matrix4f HAND = new Matrix4f();
+    private static final Matrix4f LOCAL = new Matrix4f();
+    private static boolean lastLeft;
 
     private AnimOwnArmDraw() {
     }
 
-    public static void draw(AbstractClientPlayer player, InteractionHand hand, ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light) {
-        if (!RigOwnArm.drawsArm(AnimBodyView.ownView(), stack.isEmpty()) || player.isInvisible()) return;
+    /**
+     * Draws the own arm and leaves the pose stack (one push deeper) at the held item's frame; false (nothing drawn, nothing pushed) when
+     * c80 draws no arm for this hand. Every true must be matched by {@link #end}.
+     */
+    public static boolean begin(AbstractClientPlayer player, InteractionHand hand, ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
+        if (!RigOwnArm.drawsArm(AnimBodyView.ownView(), stack.isEmpty()) || player.isInvisible()) return false;
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
         boolean right = arm == HumanoidArm.RIGHT;
         RigHandFov.Grip grip = RigHandFovEvents.gripFor(stack);
-        if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
-        // lq-406d: an entry that moves the item moves its frame for good (the item draws right after this call, in the moved frame; the arm
-        // follows it). CastTip / ShieldFace recorded the unmoved frame before this call: the shipped wand and shield entries do not move.
-        if (grip.movesItem()) pose.mulPose(RigOwnArm.itemFrame(CHAIN, right ? 1 : -1, grip));
+        if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return false;
         pose.pushPose();
         pose.mulPose(RigOwnArm.chain(CHAIN, right ? 1 : -1, grip));
         if (right) renderer.renderRightHand(pose, buffers, light, player);
         else renderer.renderLeftHand(pose, buffers, light, player);
+        PlayerModel<AbstractClientPlayer> model = renderer.getModel();
+        model.translateToHand(arm, pose);
+        lastLeft = !right;
+        // lq-406 G1b: the per-item hold's bone (hand, or the forearm for a strapped hold), the hold, then the clip's grip channel
+        RigHolds.Hold hold = RigHoldTable.holdFor(stack);
+        boolean framed = hold.forearm() ? RigPose.forearmFrame(model, arm, HAND) : RigPose.handFrame(model, arm, HAND);
+        pose.mulPose(RigHold.local(LOCAL, framed ? HAND : null, lastLeft, hold.matrix()));
+        AnimHeldItem.applyFirstPerson(player, hand, hold, pose, partialTick);
+        return true;
+    }
+
+    /** True when the last {@link #begin} drew the left arm (the item's {@code leftHand} flag and display context). */
+    public static boolean left() {
+        return lastLeft;
+    }
+
+    /** The display context the item is drawn with from {@link #begin}'s frame: the third person's, as the wand. */
+    public static ItemDisplayContext context() {
+        return lastLeft ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+    }
+
+    public static void end(PoseStack pose) {
         pose.popPose();
     }
 }

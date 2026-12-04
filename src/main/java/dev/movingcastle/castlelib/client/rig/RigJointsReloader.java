@@ -32,7 +32,11 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
     private static volatile RigJoints current;
 
     /** What {@code prepare} read; a null half keeps the previous value. */
-    record Prepared(RigJoints joints, RigHandFov.Settings firstPerson) {
+    record Prepared(RigJoints joints, RigHandFov.Settings firstPerson, RigHolds.Table holds) {
+    }
+
+    /** One read of joints.json: the table and (lq-406 G1b) its holds; a null half keeps the previous value. */
+    private record JointsRead(RigJoints joints, RigHolds.Table holds) {
     }
 
     @SubscribeEvent
@@ -55,10 +59,11 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
 
     @Override
     protected Prepared prepare(ResourceManager manager, ProfilerFiller profiler) {
-        return new Prepared(prepareJoints(manager), prepareFirstPerson(manager));
+        JointsRead read = prepareJoints(manager);
+        return new Prepared(read == null ? null : read.joints(), prepareFirstPerson(manager), read == null ? null : read.holds());
     }
 
-    private static RigJoints prepareJoints(ResourceManager manager) {
+    private static JointsRead prepareJoints(ResourceManager manager) {
         Optional<Resource> res = manager.getResource(FILE);
         if (res.isEmpty()) {
             LOGGER.warn("[castlelib] rig joints: {} not found; keeping the previous table", FILE);
@@ -66,7 +71,9 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
         }
         String source = FILE + " (" + res.get().sourcePackId() + ")";
         try (Reader reader = res.get().openAsReader()) {
-            return RigJoints.parse(JsonParser.parseReader(reader), source);
+            com.google.gson.JsonElement json = JsonParser.parseReader(reader);
+            RigJoints joints = RigJoints.parse(json, source);
+            return new JointsRead(joints, RigHolds.parse(json.isJsonObject() ? json.getAsJsonObject().get("holds") : null));
         } catch (Exception e) {
             LOGGER.warn("[castlelib] rig joints: {} skipped ({}); keeping the previous table", source, e.toString());
             return null;
@@ -94,6 +101,10 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
         if (joints != null) {
             current = joints;
             LOGGER.info("[castlelib] rig joints: {} joint(s), table version {}", joints.joints().size(), joints.version());
+        }
+        if (prepared.holds() != null) {
+            RigHoldTable.publish(prepared.holds());
+            for (String s : prepared.holds().skipped()) LOGGER.warn("[castlelib] rig holds: {}", s);
         }
         RigHandFov.Settings fp = prepared.firstPerson();
         if (fp != null) {

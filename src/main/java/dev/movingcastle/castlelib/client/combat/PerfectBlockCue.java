@@ -5,6 +5,7 @@ import dev.movingcastle.castlelib.anim.AnimSignalWiring;
 import dev.movingcastle.castlelib.client.anim.AnimSignalCueEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
 import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Vector3f;
 
@@ -32,12 +33,20 @@ public final class PerfectBlockCue {
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.level instanceof ClientLevel level)) return;
         ShieldFace.Face face = ShieldFace.current(event.entity());
+        // lq-406c: the local blocker in first person also has the two particles drawn again over the hand pass (FlashOverHand)
+        boolean own = event.entity() == mc.player && HeldFlash.gate(mc.options.getCameraType().isFirstPerson(), mc.getCameraEntity() == mc.player, mc.options.hideGui);
         // the white contact flash: the host's shield spark, called (white, alpha 1, additive, 0.7 blocks across, age 2), at the face
-        level.addParticle(new ShieldSparkParticleOptions(WardFlashMath.SPARK_COLOR, 1.0F, WardFlashMath.SPARK_SCALE, WardFlashMath.SPARK_AGE, 0, true),
-                face.x(), face.y(), face.z(), 0.0, 0.0, 0.0);
+        ShieldSparkParticleOptions spark = new ShieldSparkParticleOptions(WardFlashMath.SPARK_COLOR, 1.0F, WardFlashMath.SPARK_SCALE, WardFlashMath.SPARK_AGE, 0, true);
+        Particle sparkParticle = null;
+        // createParticle skips LevelRenderer's particle-setting filter: keep "minimal" meaning no spark, as level.addParticle does for onlookers
+        if (own) {
+            if (mc.options.particles().get() != net.minecraft.client.ParticleStatus.MINIMAL) sparkParticle = mc.particleEngine.createParticle(spark, face.x(), face.y(), face.z(), 0.0, 0.0, 0.0);
+        } else level.addParticle(spark, face.x(), face.y(), face.z(), 0.0, 0.0, 0.0);
         // the ward flash: our own quad on the face, 0.02 off it, along the normal
         Vector3f n = new Vector3f(face.nx(), face.ny(), face.nz());
-        mc.particleEngine.add(new WardFlashParticle(level, face.x() + n.x * WardFlashMath.OFF_FACE, face.y() + n.y * WardFlashMath.OFF_FACE,
-                face.z() + n.z * WardFlashMath.OFF_FACE, n));
+        WardFlashParticle flash = new WardFlashParticle(level, face.x() + n.x * WardFlashMath.OFF_FACE, face.y() + n.y * WardFlashMath.OFF_FACE,
+                face.z() + n.z * WardFlashMath.OFF_FACE, n);
+        mc.particleEngine.add(flash);
+        if (own) FlashOverHand.hold(sparkParticle, flash);
     }
 }

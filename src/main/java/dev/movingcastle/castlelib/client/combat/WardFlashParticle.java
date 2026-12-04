@@ -70,8 +70,12 @@ public final class WardFlashParticle extends SingleQuadParticle {
         this.frame = WardFlashMath.frameIndex((float) this.age / (float) this.lifetime);
     }
 
+    /** lq-406c: the local blocker's flash, drawn over the hand pass by {@link FlashOverHand}; the world pass skips it then, so it is drawn once. */
+    boolean overHand;
+
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTick) {
+        if (this.overHand && !FlashOverHand.drawing() && FlashOverHand.ownViewNow()) return;
         this.renderRotatedQuad(buffer, camera, new Quaternionf(this.rotation), partialTick);
     }
 

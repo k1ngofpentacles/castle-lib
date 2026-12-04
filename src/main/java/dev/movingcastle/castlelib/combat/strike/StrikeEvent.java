@@ -1,5 +1,8 @@
 package dev.movingcastle.castlelib.combat.strike;
 
+import javax.annotation.Nullable;
+
+import dev.movingcastle.castlelib.combat.hitstun.HitTier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -12,9 +15,12 @@ import net.neoforged.bus.api.ICancellableEvent;
  * a queued strike does not land.
  */
 public abstract class StrikeEvent extends Event {
-    /** Why a strike did not land. S3a posts OUT_OF_REACH, NOT_FACING, TARGET_GONE, ITEM_CHANGED and DIED_OR_LEFT; the rest are later parts'. */
+    /**
+     * Why a strike did not land. S3a: OUT_OF_REACH, NOT_FACING, TARGET_GONE, ITEM_CHANGED, DIED_OR_LEFT at the landing. S3c: OUT_OF_TRACK
+     * (the steer limit) at the landing; HIT, STAGGER, DODGE, FEINT, ITEM_CHANGED and DIED_OR_LEFT when it happens, during the wind-up.
+     */
     public enum Reason {
-        OUT_OF_REACH, NOT_FACING, TARGET_GONE, HIT, STAGGER, DODGE, FEINT, ITEM_CHANGED, DIED_OR_LEFT
+        OUT_OF_REACH, NOT_FACING, TARGET_GONE, HIT, STAGGER, DODGE, FEINT, ITEM_CHANGED, DIED_OR_LEFT, OUT_OF_TRACK
     }
 
     private final ServerPlayer attacker;
@@ -63,6 +69,54 @@ public abstract class StrikeEvent extends Event {
     public static final class Land extends StrikeEvent implements ICancellableEvent {
         public Land(ServerPlayer attacker, LivingEntity target) {
             super(attacker, target);
+        }
+    }
+
+    /**
+     * A hit on a body with a strike loading was poised through (lq-344 S3c, design 15.4): its damage and poise damage landed in
+     * full, no stun was set and no hitstun event posted, and the strike goes on. Same shape as {@code HitstunEvent}: the
+     * {@code target} is the body hit (the one striking), the {@code attacker} who hit it (may be null), {@code ticks} the stun it
+     * would have taken (below the hold), {@code chain} its place in the chain. Not a {@code StrikeEvent}: here the target is the
+     * striker, not the strike's victim. Informational.
+     */
+    public static final class PoisedThrough extends Event {
+        private final LivingEntity target;
+        private final LivingEntity attacker;
+        private final HitTier tier;
+        private final int ticks;
+        private final int chain;
+
+        public PoisedThrough(LivingEntity target, @Nullable LivingEntity attacker, HitTier tier, int ticks, int chain) {
+            this.target = target;
+            this.attacker = attacker;
+            this.tier = tier;
+            this.ticks = ticks;
+            this.chain = chain;
+        }
+
+        /** The body hit (the one with a strike loading). */
+        public LivingEntity getTarget() {
+            return target;
+        }
+
+        /** Who hit it; null when unknown. */
+        @Nullable
+        public LivingEntity getAttacker() {
+            return attacker;
+        }
+
+        public HitTier getTier() {
+            return tier;
+        }
+
+        /** The stun the hit would have set, after the victim's resistance and the chain: below the hold. */
+        public int getTicks() {
+            return ticks;
+        }
+
+        /** The hit's place n in the victim's chain. */
+        public int getChain() {
+            return chain;
         }
     }
 

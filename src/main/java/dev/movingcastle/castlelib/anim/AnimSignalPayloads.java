@@ -47,6 +47,10 @@ public final class AnimSignalPayloads {
         /** The server refused this player's strike click (lq-344 S3a). */
         default void strikeRefused(StrikeRefusedPayload payload) {
         }
+
+        /** The server held off this player's item use (lq-344 S3c). */
+        default void strikeUseHeld(StrikeUseHeldPayload payload) {
+        }
     }
 
     private static volatile ClientSink clientSink;
@@ -63,6 +67,20 @@ public final class AnimSignalPayloads {
 
         @Override
         public Type<StrikeRefusedPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * {@code castlelib:strike_use_held} (lq-344 S3c): the server cancelled this player's item use start because a strike is in its
+     * delivery. Empty. The client drops the use it predicted (the server never sets its flag, so nothing else would clear it).
+     */
+    public record StrikeUseHeldPayload() implements CustomPacketPayload {
+        public static final Type<StrikeUseHeldPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "strike_use_held"));
+        public static final StreamCodec<ByteBuf, StrikeUseHeldPayload> CODEC = StreamCodec.unit(new StrikeUseHeldPayload());
+
+        @Override
+        public Type<StrikeUseHeldPayload> type() {
             return TYPE;
         }
     }
@@ -278,6 +296,10 @@ public final class AnimSignalPayloads {
         registrar.playToClient(StrikeRefusedPayload.TYPE, StrikeRefusedPayload.CODEC, (payload, context) -> {
             ClientSink s = clientSink;
             if (s != null) s.strikeRefused(payload);
+        });
+        registrar.playToClient(StrikeUseHeldPayload.TYPE, StrikeUseHeldPayload.CODEC, (payload, context) -> {
+            ClientSink s = clientSink;
+            if (s != null) s.strikeUseHeld(payload);
         });
     }
 }

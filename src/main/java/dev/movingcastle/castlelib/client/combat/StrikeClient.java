@@ -61,6 +61,8 @@ public final class StrikeClient {
     /** Entity id -> the tickCount its latest vanilla swing began (read while it swings). */
     private static final Int2LongOpenHashMap SWING_AT = new Int2LongOpenHashMap();
     private static final int MAP_CAP = 512;
+    /** Entity id -> the clip its latest {@code strike} signal started (a cancel stops exactly it; lq-344 S3c). */
+    private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<ResourceLocation> STRIKE_CLIP = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
 
     static {
         STRIKE_AT.defaultReturnValue(Long.MIN_VALUE / 2);
@@ -87,6 +89,26 @@ public final class StrikeClient {
         stopLander();
         STRIKE_AT.clear();
         SWING_AT.clear();
+        STRIKE_CLIP.clear();
+    }
+
+    /** The clip a {@code strike} signal started for the entity (null: none started); kept for {@link #cutWatched}. */
+    public static void noteClip(LivingEntity entity, ResourceLocation clip) {
+        if (STRIKE_CLIP.size() > MAP_CAP) STRIKE_CLIP.clear();
+        if (clip == null) STRIKE_CLIP.remove(entity.getId());
+        else STRIKE_CLIP.put(entity.getId(), clip);
+    }
+
+    /** A cancelled strike of someone seen: stops the clip its own strike signal started, without resolving a binding again. */
+    public static void cutWatched(LivingEntity entity) {
+        ResourceLocation clip = STRIKE_CLIP.remove(entity.getId());
+        if (clip != null) AnimPlayer.stop(entity, clip);
+    }
+
+    /** The server held off an item use from the strike's commit point: drop the use this client predicted (the key starts it again later). */
+    public static void useHeld() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.isUsingItem()) mc.player.stopUsingItem();
     }
 
     // ---- the click on a target ----
@@ -175,6 +197,15 @@ public final class StrikeClient {
         LOCAL.refused(event.getNextSide());
         landAt = -1;
         stopLander();
+        cutOwn();
+    }
+
+    /**
+     * The own strike clip is cut (lq-344 S3c): the refusal's cut, and a server cancel (a feint, a dodge, an item switch, a hit, a
+     * stagger) reaching this client as a duration-0 {@code castlelib:strike} for the own player ({@code AnimSignalClient.signals}).
+     * The pending window is left as it is: the server keeps its own strike queued until it would have landed.
+     */
+    public static void cutOwn() {
         Minecraft mc = Minecraft.getInstance();
         if (lastClip != null && mc.player != null) AnimPlayer.stop(mc.player, lastClip);
         lastClip = null;

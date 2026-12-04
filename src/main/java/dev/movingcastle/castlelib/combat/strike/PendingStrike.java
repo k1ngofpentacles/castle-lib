@@ -6,9 +6,110 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * One queued strike (about 64 bytes, dropped at the landing: design section 9). {@code ticker} is the attacker's
- * attack-strength ticker as it was before the click; {@code side} the bit sent with its {@code strike} signal.
+ * One queued strike (dropped at the landing: design section 9). {@code ticker} is the attacker's attack-strength ticker as it
+ * was before the click; {@code side} the bit sent with its {@code strike} signal; {@code variant} the variant sent with it (a
+ * cancel repeats the signal's argument so the watchers' binding finds the same clip). S3c: {@code yaw} is the attacker's
+ * facing at the click (the steer limit), {@code trackDeg} the weapon's limit, {@code delivery} the last D ticks (the commit
+ * point is {@code due - delivery}), {@code hold} the shortest stun that interrupts the load.
+ *
+ * <p>A cancelled strike stays queued until its due tick (no new strike may start before it would have landed) and is then
+ * dropped by the landing without an attack; {@link #cancelled()} holds the reason, set once.
  */
-public record PendingStrike(ServerPlayer attacker, LivingEntity target, ServerLevel level, ItemStack stack, int ticker, int side,
-                            long due) {
+public final class PendingStrike {
+    private final ServerPlayer attacker;
+    private final LivingEntity target;
+    private final ServerLevel level;
+    private final ItemStack stack;
+    private final int ticker;
+    private final int side;
+    private final long due;
+    private final int variant;
+    private final float yaw;
+    private final double trackDeg;
+    private final int delivery;
+    private final int hold;
+    private StrikeEvent.Reason cancelled;
+
+    public PendingStrike(ServerPlayer attacker, LivingEntity target, ServerLevel level, ItemStack stack, int ticker, int side, long due,
+                         int variant, float yaw, double trackDeg, int delivery, int hold) {
+        this.attacker = attacker;
+        this.target = target;
+        this.level = level;
+        this.stack = stack;
+        this.ticker = ticker;
+        this.side = side;
+        this.due = due;
+        this.variant = variant;
+        this.yaw = yaw;
+        this.trackDeg = trackDeg;
+        this.delivery = delivery;
+        this.hold = hold;
+    }
+
+    public ServerPlayer attacker() {
+        return attacker;
+    }
+
+    public LivingEntity target() {
+        return target;
+    }
+
+    public ServerLevel level() {
+        return level;
+    }
+
+    public ItemStack stack() {
+        return stack;
+    }
+
+    public int ticker() {
+        return ticker;
+    }
+
+    public int side() {
+        return side;
+    }
+
+    public long due() {
+        return due;
+    }
+
+    /** The variant the {@code strike} signal carried (0..6). */
+    public int variant() {
+        return variant;
+    }
+
+    /** The attacker's yaw at the click, degrees. */
+    public float yaw() {
+        return yaw;
+    }
+
+    /** The steer limit: the target must lie within this many degrees of {@link #yaw()} at the landing. */
+    public double trackDeg() {
+        return trackDeg;
+    }
+
+    /** D, the last ticks of the wind-up (the delivery). */
+    public int delivery() {
+        return delivery;
+    }
+
+    /** The shortest stun that interrupts the load (before the delivery's floor and the cap). */
+    public int hold() {
+        return hold;
+    }
+
+    /** The first game tick of the delivery: from here shield, item use and cast wait for the landing, and the hold is higher. */
+    public long commitPoint() {
+        return due - delivery;
+    }
+
+    /** Why the strike was cancelled, or null while it stands. */
+    public StrikeEvent.Reason cancelled() {
+        return cancelled;
+    }
+
+    void cancel(StrikeEvent.Reason reason) {
+        this.cancelled = reason;
+    }
 }

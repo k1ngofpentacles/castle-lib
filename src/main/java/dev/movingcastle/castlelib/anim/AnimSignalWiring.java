@@ -30,7 +30,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
  *       target blocking): it picks the wind-up's look; the verdict is the landing's.</li>
  *   <li>{@link #STRIKE_LAND} {@code castlelib:strike_land} (PROVISIONAL(strike-land-signal): the design sends nothing at the
  *       landing; the clip lane's specials need to know which blow it was): at the landing, to the trackers and the attacker,
- *       duration {@link #ONE_SHOT_TICKS}, variant = what the blow was, the same side as its {@code strike}.</li>
+ *       duration {@link #ONE_SHOT_TICKS}, variant = what the blow was, the same side as its {@code strike}. A strike cancelled
+ *       (any reason) sends no landing: the cut at the cancel already ended its clip.</li>
+ *   <li>The cancel (lq-344 S3c, {@code Strikes.cancel}): a {@code castlelib:strike} entry of <b>duration 0</b> with the strike's own
+ *       arg, at once, to the trackers and the attacker, for a feint, dodge, item switch, hit or stagger. The binding for that arg
+ *       is resolved and its clip stopped (a release); the attacker's own client also cuts its latest own strike clip.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = CastleLib.MODID)

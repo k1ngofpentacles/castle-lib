@@ -13,9 +13,11 @@ import dev.movingcastle.castlelib.anim.AnimSignalPayloads;
 import dev.movingcastle.castlelib.anim.AnimSignalWiring;
 import dev.movingcastle.castlelib.api.anim.AnimSignals;
 import dev.movingcastle.castlelib.combat.CombatHooks;
+import dev.movingcastle.castlelib.combat.hitstun.HitTier;
 import dev.movingcastle.castlelib.combat.hitstun.HitTiers;
 import dev.movingcastle.castlelib.combat.moveset.Movesets;
 import dev.movingcastle.castlelib.combat.poise.Poise;
+import dev.movingcastle.castlelib.combat.poise.PoiseData;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -151,8 +153,11 @@ public final class Strikes {
         int variant = StrikeVariant.of(player, living);
         int side = st.counter & 1;
         st.counter++;
+        StrikeSpec sp = spec.get();
+        // S3c: the facing at the click (the steer limit), the weapon's limit, the delivery and the hold (a delivery longer than the
+        // wind-up is cut to it: the whole wind-up is then the delivery)
         PendingStrike p = new PendingStrike(player, living, level, stack.copy(), player.attackStrengthTicker, side,
-                level.getGameTime() + windup);
+                level.getGameTime() + windup, variant, player.getYRot(), sp.trackDeg(), Math.min(sp.delivery(), windup), sp.hold());
         st.pending = p;
         // the recharge counts from the click: vanilla resets the ticker inside attack(), which now runs at the landing, and
         // nothing else does on the server (ServerGamePacketListenerImpl.handleAnimate only calls resetLastActionTime and swing,
@@ -184,6 +189,82 @@ public final class Strikes {
     public static PendingStrike pendingOf(ServerPlayer player) {
         State st = STATES.get(player.getUUID());
         return st == null ? null : st.pending;
+    }
+
+    // ------------------------------------------------------------------ cancels and the hold (lq-344 S3c)
+
+    /** The hold a strike in the delivery has at least: a light hit is braced once the arm is coming down (design 15.4). */
+    public static int deliveryHold() {
+        return PoiseData.hitstunRules().base(HitTier.LIGHT) + 1; // 9 shipped: a light hit never interrupts the arm coming down, whatever a pack tunes
+    }
+
+    /** The player's strike that is still loading (queued, not cancelled, not yet due), or null. Never allocates. */
+    public static PendingStrike loading(ServerPlayer player) {
+        if (STATES.isEmpty()) {
+            return null;
+        }
+        State st = STATES.get(player.getUUID());
+        PendingStrike p = st == null ? null : st.pending;
+        return p != null && p.cancelled() == null && player.level().getGameTime() < p.due() ? p : null;
+    }
+
+    /** True from the commit point (the start of the delivery) on; false before it or with no strike loading. */
+    public static boolean pastCommit(ServerPlayer player) {
+        PendingStrike p = loading(player);
+        return p != null && player.level().getGameTime() >= p.commitPoint();
+    }
+
+    /**
+     * The shortest stun that interrupts this loading strike now: its hold, at least {@link #deliveryHold} in the delivery, at most
+     * the medium base minus 1 (so the first medium hit of a chain always interrupts, whatever a pack tunes).
+     */
+    public static int holdNow(PendingStrike p, long now, int mediumBase) {
+        int hold = p.hold();
+        if (now >= p.commitPoint()) {
+            hold = Math.max(hold, deliveryHold());
+        }
+        return Math.min(hold, Math.max(1, mediumBase - 1));
+    }
+
+    /**
+     * The one lookup {@code Poise.stun} makes when a hit would stun (ticks above 0): true when the victim has a strike loading
+     * and the stun is shorter than its hold, so the hit is poised through (the caller takes the braced path: no stun, no
+     * hitstun event). Posts {@link StrikeEvent.PoisedThrough}. False for anyone merely holding a weapon, and for a stun of the
+     * hold or longer (which then cancels the strike: {@link StrikeCancels#onHitstun}).
+     */
+    public static boolean poisedThrough(LivingEntity victim, LivingEntity hitter, HitTier tier, int ticks, int chain) {
+        if (STATES.isEmpty() || !(victim instanceof ServerPlayer player)) {
+            return false;
+        }
+        PendingStrike p = loading(player);
+        if (p == null) {
+            return false;
+        }
+        long now = player.level().getGameTime();
+        if (ticks >= holdNow(p, now, PoiseData.hitstunRules().base(HitTier.MEDIUM))) {
+            return false;
+        }
+        NeoForge.EVENT_BUS.post(new StrikeEvent.PoisedThrough(victim, hitter, tier, ticks, chain));
+        return true;
+    }
+
+    /**
+     * Cancels the player's loading strike for {@code reason} (HIT, STAGGER, DODGE, FEINT, ITEM_CHANGED, DIED_OR_LEFT): posts
+     * {@link StrikeEvent.Cancelled} now and, but for a death, cuts the strike clip for the watchers and the attacker (a
+     * duration-0 {@code castlelib:strike} with the strike's own argument). The strike stays queued until its due tick, so no new
+     * strike can start before it would have landed, and the recharge stays as the click set it. False when nothing was loading.
+     */
+    public static boolean cancel(ServerPlayer player, StrikeEvent.Reason reason) {
+        PendingStrike p = loading(player);
+        if (p == null) {
+            return false;
+        }
+        p.cancel(reason);
+        NeoForge.EVENT_BUS.post(new StrikeEvent.Cancelled(p.attacker(), p.target(), reason));
+        if (reason != StrikeEvent.Reason.DIED_OR_LEFT) {
+            AnimSignalNet.cancel(player, STRIKE, StrikeVariant.arg(p.variant(), p.side()));
+        }
+        return true;
     }
 
     /** The side the player's next queued strike will carry (tests). */
@@ -241,6 +322,11 @@ public final class Strikes {
     private static boolean check(PendingStrike p) {
         ServerPlayer attacker = p.attacker();
         LivingEntity target = p.target();
+        if (p.cancelled() != null) {
+            // cancelled during the wind-up (the event was posted and the clip cut then): no attack and no landing signal, whatever the
+            // reason (a miss follow-through after a stun would draw a swing over the hitstun clip)
+            return false;
+        }
         if (!attacker.isAlive() || attacker.isRemoved() || attacker.level() != p.level()) {
             miss(p, StrikeEvent.Reason.DIED_OR_LEFT, false);
             return false;
@@ -262,6 +348,12 @@ public final class Strikes {
             miss(p, StrikeEvent.Reason.NOT_FACING, true);
             return false;
         }
+        // the steer limit (design 15.3, card A): the target within the weapon's track_deg of the facing at the click; the camera
+        // stays free, only the stored yaw counts
+        if (p.trackDeg() > 0.0 && yawDelta(attacker, target, p.yaw()) > p.trackDeg()) {
+            miss(p, StrikeEvent.Reason.OUT_OF_TRACK, true);
+            return false;
+        }
         StrikeEvent.Land land = new StrikeEvent.Land(attacker, target);
         NeoForge.EVENT_BUS.post(land);
         if (land.isCanceled()) {
@@ -273,13 +365,18 @@ public final class Strikes {
 
     /** Yaw only: the target within {@link #FACING_DEGREES} either side of the attacker's look (design section 5). */
     public static boolean facing(Entity attacker, Entity target) {
+        return yawDelta(attacker, target, attacker.getYRot()) <= FACING_DEGREES;
+    }
+
+    /** Degrees (0..180) between {@code yaw} and the direction from the attacker to the target, horizontal; 0 when they share a spot. */
+    public static double yawDelta(Entity attacker, Entity target, float yaw) {
         double dx = target.getX() - attacker.getX();
         double dz = target.getZ() - attacker.getZ();
         if (dx * dx + dz * dz < 1.0E-7) {
-            return true;
+            return 0.0;
         }
         float toTarget = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
-        return Math.abs(Mth.wrapDegrees(toTarget - attacker.getYRot())) <= FACING_DEGREES;
+        return Math.abs(Mth.wrapDegrees(toTarget - yaw));
     }
 
     /** A miss: no attack, the event with its reason (null: a cancelled Land posts none), the landing signal with variant 5. */

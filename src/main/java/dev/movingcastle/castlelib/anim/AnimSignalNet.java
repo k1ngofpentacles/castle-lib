@@ -143,6 +143,24 @@ public final class AnimSignalNet {
         return true;
     }
 
+    /**
+     * Cuts a signal's clip at once: one entry of duration 0 with {@code arg} (the argument the clip was started with, so the
+     * binding resolves the same clip), to the entity's trackers and the entity itself (lq-344 S3c: a cancelled strike). The client
+     * stops the clip the row names ({@code AnimSignalClient.deliver}, duration 0). False when refused (a client entity, an unknown id).
+     */
+    public static boolean cancel(Entity entity, ResourceLocation id, int arg) {
+        if (entity == null || entity.level().isClientSide()) {
+            return false;
+        }
+        int index = AnimSignalRegistry.index(id);
+        if (index < 0) {
+            if (WARNED.add(id)) LOG.warn("Castle Lib: anim signal {} is not registered; cancel ignored", id);
+            return false;
+        }
+        sink.toTrackers(entity, new SignalPayload(entity.getId(), List.of(new Entry(index, entity.level().getGameTime(), 0, arg & 0xFF))));
+        return true;
+    }
+
     /** One payload to one player (the strike refusal). */
     public static void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
         sink.toPlayer(player, payload);

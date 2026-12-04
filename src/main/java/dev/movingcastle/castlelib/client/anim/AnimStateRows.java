@@ -106,7 +106,9 @@ public final class AnimStateRows {
             if (PoseStates.value(t.stateId(i), e, partial) > 0F) win = BindingTable.pick(t.stateRowsAt(i), pose, view, kind, body);
             BindingTable.Row cur = rec == null ? null : rec.cur[i];
             if (win == cur) {
-                if (win != null && rec.started[i] && !AnimPlayer.isPlaying(e, win.clip())) { // something else ended it: play it again
+                // something else ended it or took groups from it: play it again, but only for groups no newer clip holds now
+                // (lq-344: a newer start, a strike, keeps its groups until it winds down; then the hold blends back in)
+                if (win != null && rec.started[i] && AnimPlayer.reclaimable(e, win.clip()) != 0) {
                     rec.started[i] = AnimPlayer.start(e, win.clip(), 0, false, false, true);
                 }
                 continue;

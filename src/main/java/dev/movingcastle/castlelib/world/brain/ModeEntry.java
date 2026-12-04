@@ -15,7 +15,8 @@ import net.minecraft.world.entity.EntityType;
  * {@code priority} orders entries of the same match kind (higher wins, then file id).
  */
 public record ModeEntry(int format, List<TypeRef> types, BrainMode mode, int priority, Optional<Integer> brainGoalPriority,
-        Optional<FlightMode> flightMode, Optional<ResourceLocation> herdWith, Optional<Double> fleeSpeed) {
+        Optional<FlightMode> flightMode, Optional<ResourceLocation> herdWith, Optional<Double> fleeSpeed,
+        Optional<Double> alarmWalkRange) {
 
     /** A type id, or a tag when {@code tag} is set. */
     public record TypeRef(boolean tag, ResourceLocation id) {
@@ -39,6 +40,8 @@ public record ModeEntry(int format, List<TypeRef> types, BrainMode mode, int pri
             FlightMode.CODEC.optionalFieldOf("flight_mode").forGetter(ModeEntry::flightMode),
             ResourceLocation.CODEC.optionalFieldOf("herd_with").forGetter(ModeEntry::herdWith),
             // the type's own panic speed multiplier (anchors section 6); flights use it unless the event data names one
-            Codec.DOUBLE.optionalFieldOf("flee_speed").forGetter(ModeEntry::fleeSpeed)
+            Codec.DOUBLE.optionalFieldOf("flee_speed").forGetter(ModeEntry::fleeSpeed),
+            // the distance (blocks) at which a walking player alarms this type; the event's walk_range stands in when absent
+            Codec.DOUBLE.optionalFieldOf("alarm_walk_range").forGetter(ModeEntry::alarmWalkRange)
     ).apply(i, ModeEntry::new));
 }

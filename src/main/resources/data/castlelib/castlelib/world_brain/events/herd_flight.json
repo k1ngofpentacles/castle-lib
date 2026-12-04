@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "_comment": "PROVISIONAL(wb-5, wb-7, wb-8, wb-9, wb-10, wb-11, wb-12): every number in this file is provisional. cooldown_ticks is the per-256-block-region cooldown (wb-8)",
+  "_comment": "PROVISIONAL(wb-5, wb-7, wb-8, wb-9, wb-10, wb-11, wb-12): every number in this file is provisional. cooldown_ticks is the per-256-block-region cooldown (wb-8). cast_radius 16 is SOURCED wb-10 (Ginelli et al. 2015 PNAS 112:12729, sheep flock area 75-2,329 m2, radius about 5-27 m, body scale 1:1). walk_range 6 is the instance default for types with no alarm_walk_range in their mode entry: PROVISIONAL wb-9, unsourced default; wild types (none in vanilla) take the wild figure 42-65 m, SOURCED to de Boer et al. 2004, Wildlife Biology 10 (roe and fallow deer), once they get mode entries. Sprint range = walk range x sprint_factor, sneak range = walk range x sneak_factor. sprint_factor 2.0 PROVISIONAL wb-9 (direction sourced, Stankowich and Coss 2006, no metres); sneak_factor 0 PROVISIONAL wb-9. flee_min/flee_max PROVISIONAL wb-11 (land distance, divides by L = 20; prey run distance not yet sourced)",
   "kind": "castlelib:herd_flight",
   "enabled": true,
   "roles": {
@@ -9,9 +9,9 @@
   "cooldown_ticks": 40,
   "numbers": {
     "cast_radius": 16.0,
-    "sprint_range": 12.0,
     "walk_range": 6.0,
-    "sneak_range": 0.0,
+    "sprint_factor": 2.0,
+    "sneak_factor": 0.0,
     "flee_min": 20.0,
     "flee_max": 40.0,
     "delay_min": 4.0,

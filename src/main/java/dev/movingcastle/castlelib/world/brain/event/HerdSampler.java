@@ -4,8 +4,10 @@ import dev.movingcastle.castlelib.world.brain.BrainClock;
 import dev.movingcastle.castlelib.world.brain.BrainIndex;
 import dev.movingcastle.castlelib.world.brain.BrainMode;
 import dev.movingcastle.castlelib.world.brain.BrainOrders;
+import dev.movingcastle.castlelib.world.brain.ModeEntry;
 import dev.movingcastle.castlelib.world.brain.WorkClass;
 import dev.movingcastle.castlelib.world.brain.WorldBrain;
+import dev.movingcastle.castlelib.world.brain.WorldBrainTables;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.List;
@@ -224,9 +226,9 @@ public final class HerdSampler {
         if (threat != null && m.getType().is(threat)) {
             return; // a predator does not flee predators
         }
-        double sprint = entry.num("sprint_range", 12.0);
-        double walk = entry.num("walk_range", 6.0);
-        double sneak = entry.num("sneak_range", 0.0);
+        double walk = walkRange(entry, m.getType());
+        double sprint = walk * entry.num("sprint_factor", SPRINT_FACTOR);
+        double sneak = walk * entry.num("sneak_factor", SNEAK_FACTOR);
         Vec3 cause = null;
         double best = Double.MAX_VALUE;
         // players come from the level's player list (a short list), not from the box query
@@ -256,6 +258,30 @@ public final class HerdSampler {
         if (cause != null) {
             EventRunner.trigger(level, HerdFlightKind.ID, new EventCause(cause, id, "a herd animal was alarmed"));
         }
+    }
+
+    /** PROVISIONAL(wb-9): the instance default walking range, used when the type's mode entry names none. */
+    private static final double DEFAULT_WALK_RANGE = 6.0;
+    /** PROVISIONAL(wb-9): sprint range = walk range x this (direction sourced, no metres). */
+    private static final double SPRINT_FACTOR = 2.0;
+    /** PROVISIONAL(wb-9): sneak range = walk range x this. */
+    private static final double SNEAK_FACTOR = 0.0;
+
+    /** The walking alarm range for a type: its mode entry's {@code alarm_walk_range}, else the instance's {@code walk_range}. */
+    private static double walkRange(EventEntry entry, EntityType<?> type) {
+        return WorldBrainTables.entryFor(type).flatMap(ModeEntry::alarmWalkRange).orElseGet(() -> entry.num("walk_range", DEFAULT_WALK_RANGE));
+    }
+
+    /** Read for tests: gait 0 walking, 1 sprinting, 2 sneaking; -1 when no herd event is loaded. */
+    public static double alarmRange(EntityType<?> type, int gait) {
+        EventTables.Named named = EventTables.firstEnabled(HerdFlightKind.ID);
+        if (named == null) {
+            return -1.0;
+        }
+        EventEntry entry = named.entry();
+        double walk = walkRange(entry, type);
+        return gait == 1 ? walk * entry.num("sprint_factor", SPRINT_FACTOR)
+                : gait == 2 ? walk * entry.num("sneak_factor", SNEAK_FACTOR) : walk;
     }
 
     // ---- reads (commands, tests) ----

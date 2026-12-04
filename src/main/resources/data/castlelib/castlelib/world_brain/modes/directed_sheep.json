@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-2, wb-3): panic goal priority 1, so the brain goal is 2; flee_speed is the vanilla panic speed. alarm_walk_range 11: SOURCED wb-9, Hutson 1982 Animal Production 35:231-235, Merino flight distance 5.7 m (2 m laneway) to 11.4 m (4 m laneway), rising with space, so the open-pasture value is at least 11 (life size, 1 block = 1 m)",
+  "types": ["minecraft:sheep"],
+  "mode": "directed",
+  "priority": 0,
+  "brain_goal_priority": 2,
+  "flight_mode": "RUN",
+  "flee_speed": 1.25,
+  "alarm_walk_range": 11.0
+}

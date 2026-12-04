@@ -1,10 +1,11 @@
 {
   "format": 1,
-  "_comment": "PROVISIONAL(wb-2, wb-3): brain goal priority = the panic priority + 1. flee_speed = the type's own panic speed (vanilla), flight_mode per PROVISIONAL(wb-2)",
+  "_comment": "PROVISIONAL(wb-2, wb-3): brain goal priority = the panic priority + 1. flee_speed = the type's own panic speed (vanilla), flight_mode per PROVISIONAL(wb-2). alarm_walk_range 19: PROVISIONAL wb-9, Espinoza 2024 (East Texas A&M honors thesis) 19 +/- 12.5 on foot, units not stated in the source; set to the domestic figure pending the unit",
   "types": ["minecraft:cow", "minecraft:mooshroom"],
   "mode": "directed",
   "priority": 0,
   "brain_goal_priority": 2,
   "flight_mode": "RUN",
-  "flee_speed": 2.0
+  "flee_speed": 2.0,
+  "alarm_walk_range": 19.0
 }

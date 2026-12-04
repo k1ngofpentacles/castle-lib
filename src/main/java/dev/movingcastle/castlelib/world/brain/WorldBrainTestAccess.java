@@ -90,7 +90,8 @@ public final class WorldBrainTestAccess {
         BrainMode m = BrainMode.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, new com.google.gson.JsonPrimitive(mode))
                 .getOrThrow(IllegalArgumentException::new);
         return new WorldBrainTables.Ranked(ResourceLocation.parse(id), new ModeEntry(1, refs, m, priority,
-                java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty()));
+                java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty(),
+                java.util.Optional.empty()));
     }
 
     // ---- orders (part 1b) ----
@@ -538,6 +539,11 @@ public final class WorldBrainTestAccess {
 
     public static boolean hasStamp(net.minecraft.world.entity.Entity entity) {
         return entity.hasData(BrainStamp.HERD_STAMP);
+    }
+
+    /** The alarm range in blocks the herd sampler uses for this mob: gait 0 walking, 1 sprinting, 2 sneaking. -1 when the herd event is off. */
+    public static double alarmRange(Mob mob, int gait) {
+        return dev.movingcastle.castlelib.world.brain.event.HerdSampler.alarmRange(mob.getType(), gait);
     }
 
     /** The names of the mode entry's record components (a far field there would be a mistake: point 11). */

@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(wb-2, wb-3): panic goal priority 1, so the brain goal is 2; flee_speed is the vanilla panic speed. No alarm_walk_range: the pig takes the instance default 6 (PROVISIONAL wb-9, unsourced default)",
+  "types": ["minecraft:pig"],
+  "mode": "directed",
+  "priority": 0,
+  "brain_goal_priority": 2,
+  "flight_mode": "RUN",
+  "flee_speed": 1.25
+}

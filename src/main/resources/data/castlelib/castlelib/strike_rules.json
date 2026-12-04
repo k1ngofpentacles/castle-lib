@@ -1,19 +1,19 @@
 {
-  "base": 2.0,
+  "base": 1.25,
   "damage": 0.35,
-  "stagger": 0.3,
-  "step": {"light": 0, "medium": 1, "heavy": 3, "break": 3, "tick": 0},
+  "stagger": 0.35,
+  "step": {"light": 0, "medium": 0, "heavy": 2, "break": 2, "tick": 0},
   "reach": 2.0,
   "reach_base": 3.0,
   "tracking": 0.04,
   "reference_tracking": 75.0,
   "min": 6,
-  "max": 16,
-  "delivery": {"short": 2, "long": 3, "long_from": 12},
+  "max": 14,
+  "delivery": {"short": 2, "long": 3, "long_from": 10},
   "hold_share": 0.4,
   "hold_cap": 6,
   "delivery_hold": 6,
   "lint_ticks": 3,
   "player_base_damage": 1.0,
-  "provisional": "Every constant here is a GUESS until the reaction test (design castle-lib-strike-windup 15.2): base, damage, stagger, step, reach, tracking, reference_tracking, min, max, delivery. The per-class rule itself is DECIDED(strike-length-per-class, decisions.md:728). The hold (hold_share 0.4 of poise damage, at most hold_cap 6, at least delivery_hold 6 in the delivery) is the user's model (decisions.md:780, design combat-martial-arts 4.4)."
+  "provisional": "The TARGETS are the user's (decisions.md:778 sword and spear land after 7 ticks, :783 axe and mace after 11); the constants are a fit to them (lq-393b, docs/agents/notes/castle-lib-lq393b-fit.py), still GUESSES until the reaction test (design castle-lib-strike-windup 15.2): base, damage, stagger, step, reach, tracking, reference_tracking, min, max, delivery. The per-class rule itself is DECIDED(strike-length-per-class, decisions.md:728). The hold (hold_share 0.4 of poise damage, at most hold_cap 6, at least delivery_hold 6 in the delivery) is the user's model (decisions.md:780, design combat-martial-arts 4.4)."
 }

@@ -25,8 +25,8 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 /**
  * The wind-up length rule (design docs/design/castle-lib-strike-windup.md 15.2, 15.4), computed once per weapon class at
  * data load and never per swing:
- * <pre>W = clamp(roundHalfUp(2 + 0.35 x damage + 0.3 x stagger + step + 2 x (reach - 3) + 0.04 x (tracking - 75)), 6, 16)</pre>
- * {@code D} is 2 up to W 11 and 3 from W 12; the hold is {@code clamp(round(0.4 x stagger), braced_below, hold_cap 6)}.
+ * <pre>W = clamp(roundHalfUp(1.25 + 0.35 x damage + 0.35 x stagger + step + 2 x (reach - 3) + 0.04 x (tracking - 75)), 6, 14)</pre>
+ * (step: light 0, medium 0, heavy and break 2). {@code D} is 2 up to W 9 and 3 from W 10; the hold is {@code clamp(round(0.4 x stagger), braced_below, hold_cap 6)}.
  * Player-side modifiers (Strength, enchantments, tiredness) never enter: the inputs are the reference item's DEFAULT
  * attributes. The constants live in {@code data/castlelib/castlelib/strike_rules.json}.
  * <p>
@@ -49,8 +49,9 @@ public final class StrikeRules {
             step = Map.copyOf(step);
         }
 
-        public static final Params DEFAULT = new Params(2.0, 0.35, 0.3, steps(0, 1, 3, 3, 0), 2.0, 3.0, 0.04, 75.0,
-                6, 16, 2, 3, 12, 0.4, 3, 1.0, 6, 6); // hold = round(0.4 x poise damage) capped at 6, 6 at least in the delivery (design combat-martial-arts 4.4, USER decisions.md:780)
+        // the fit to the user's targets, 7 / 7 / 11 / 11 (decisions.md:778, :783; lq-393b), equal to the shipped file
+        public static final Params DEFAULT = new Params(1.25, 0.35, 0.35, steps(0, 0, 2, 2, 0), 2.0, 3.0, 0.04, 75.0,
+                6, 14, 2, 3, 10, 0.4, 3, 1.0, 6, 6); // hold = round(0.4 x poise damage) capped at 6, 6 at least in the delivery (design combat-martial-arts 4.4, USER decisions.md:780)
 
         private static Map<HitTier, Integer> steps(int light, int medium, int heavy, int brk, int tick) {
             Map<HitTier, Integer> m = new EnumMap<>(HitTier.class);

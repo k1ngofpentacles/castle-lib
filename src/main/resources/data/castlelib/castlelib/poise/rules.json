@@ -38,7 +38,7 @@
     "regression": 0.6,
     "braced_below": 3,
     "chain_reset": 30,
-    "heavy_after_heavy_extra": 1,
+    "heavy_after_heavy_extra": 0,
     "break_after_break_stuns": false,
     "stagger_immunity": 40,
     "damage_bands": {"medium": 5.0, "heavy": 9.0, "break": 15.0},

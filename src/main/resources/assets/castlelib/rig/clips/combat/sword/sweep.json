@@ -24,15 +24,15 @@
   ],
   "first_person": {
     "hand": [
-      {"t": 0, "ease": "out", "side": "main", "pos_px": [-4.6295, 3.2568, -12.947], "rot_deg": [-70, 15, 11]},
-      {"t": 5, "ease": "linear", "side": "main", "pos_px": [1.8903, -10.6517, 1.9227], "rot_deg": [19, -1, 26]},
-      {"t": 6, "ease": "in", "side": "main", "pos_px": [1.8903, -10.6517, 1.9227], "rot_deg": [19, -1, 26]},
-      {"t": 7, "ease": "linear", "side": "main", "pos_px": [5.2352, -8.9048, 2.0023], "rot_deg": [9, 34, 60]},
-      {"t": 8, "ease": "linear", "side": "main", "pos_px": [1.2862, -6.1029, 4.2501], "rot_deg": [19, 36, 50]},
-      {"t": 10, "ease": "out", "side": "main", "pos_px": [1.2862, -6.1029, 4.2501], "rot_deg": [19, 36, 50]},
-      {"t": 13, "ease": "in_out", "side": "main", "pos_px": [-7.1994, -1.5675, 4.0448], "rot_deg": [16, 59, 77]},
-      {"t": 15.5, "ease": "in_out", "side": "main", "pos_px": [-9.5847, -8.2325, -15.4395], "rot_deg": [-99, 29, 22]},
-      {"t": 18, "ease": "linear", "side": "main", "pos_px": [-4.6295, 3.2568, -12.947], "rot_deg": [-70, 15, 11]}
+      {"t": 0, "ease": "out", "side": "main", "pos_px": [2.6633, -5.2041, -0.6792], "rot_deg": [-4, 28, 33]},
+      {"t": 5, "ease": "linear", "side": "main", "pos_px": [7.373, -11.1734, 3.319], "rot_deg": [24, 16, 35]},
+      {"t": 6, "ease": "in", "side": "main", "pos_px": [7.373, -11.1734, 3.319], "rot_deg": [24, 16, 35]},
+      {"t": 7, "ease": "linear", "side": "main", "pos_px": [6.3204, -6.8154, 0.1208], "rot_deg": [1, 43, 53]},
+      {"t": 8, "ease": "linear", "side": "main", "pos_px": [2.8293, -4.3938, 2.0542], "rot_deg": [12, 44, 44]},
+      {"t": 10, "ease": "out", "side": "main", "pos_px": [2.8293, -4.3938, 2.0542], "rot_deg": [12, 44, 44]},
+      {"t": 13, "ease": "in_out", "side": "main", "pos_px": [-7.3487, -2.2451, 2.8349], "rot_deg": [14, 60, 75]},
+      {"t": 15.5, "ease": "in_out", "side": "main", "pos_px": [6.1651, -14.185, 3.0207], "rot_deg": [24, 34, 33]},
+      {"t": 18, "ease": "linear", "side": "main", "pos_px": [2.6633, -5.2041, -0.6792], "rot_deg": [-4, 28, 33]}
     ]
   },
   "held": [

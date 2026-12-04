@@ -15,9 +15,9 @@
   ],
   "first_person": {
     "hand": [
-      {"t": 0, "ease": "smooth", "side": "main", "pos_px": [-0.3224, 15.1394, -5.45], "rot_deg": [-37, -7, 16]},
-      {"t": 20, "ease": "smooth", "side": "main", "pos_px": [-0.3727, 15.6615, -6.824], "rot_deg": [-40, -8, 19]},
-      {"t": 40, "ease": "linear", "side": "main", "pos_px": [-0.3224, 15.1394, -5.45], "rot_deg": [-37, -7, 16]}
+      {"t": 0, "ease": "smooth", "side": "main", "pos_px": [0.0518, 13.4168, -9.0798], "rot_deg": [-52, -7, 18]},
+      {"t": 20, "ease": "smooth", "side": "main", "pos_px": [0.2309, 14.4522, -10.556], "rot_deg": [-58, -7, 18]},
+      {"t": 40, "ease": "linear", "side": "main", "pos_px": [0.0518, 13.4168, -9.0798], "rot_deg": [-52, -7, 18]}
     ]
   },
   "held": [

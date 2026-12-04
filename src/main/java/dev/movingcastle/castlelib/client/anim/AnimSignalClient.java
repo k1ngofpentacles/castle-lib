@@ -46,8 +46,23 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
 
     private static final List<Due> DUE = new ArrayList<>();
     private static Ender ender;
+    /** lq-378: what each entity holds (read by held / not_held binding rows). Cleared on logout and level change. */
+    private static final dev.movingcastle.castlelib.anim.HoldLedger HOLDS = new dev.movingcastle.castlelib.anim.HoldLedger();
+    private static ClientLevel holdsLevel;
 
     private AnimSignalClient() {
+    }
+
+    /** lq-378: true while {@code entityId} holds the hold-signal {@code signal} on this client. */
+    public static boolean holds(int entityId, ResourceLocation signal) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return false;
+        if (level != holdsLevel) { // a level change drops every hold
+            HOLDS.clear();
+            holdsLevel = level;
+            return false;
+        }
+        return HOLDS.holds(entityId, signal, level.getGameTime());
     }
 
     /** Installs the sink and the logout cleaner; called once from client setup. */
@@ -60,6 +75,8 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
     static void clear() {
         ClientStrikes.clear();
         DUE.clear();
+        HOLDS.clear();
+        holdsLevel = null;
         stopEnder();
         NO_ROW_LOGGED.clear();
         BAD_INDEX_LOGGED.clear();
@@ -108,6 +125,13 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
             if (en.index() < 0 || en.index() >= table.size()) {
                 if (BAD_INDEX_LOGGED.add(en.index())) LOGGER.debug("[castlelib] anim signal index {} is not in the table; ignored", en.index());
                 continue;
+            }
+            if (table.get(en.index()).hold()) { // lq-378: every hold is recorded, whether or not a row binds it
+                if (level != holdsLevel) {
+                    HOLDS.clear();
+                    holdsLevel = level;
+                }
+                HOLDS.record(entity.getId(), table.get(en.index()).id(), en.start(), en.duration(), level.getGameTime());
             }
             if (table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.STRIKE)) {
                 if (en.duration() == 0) {

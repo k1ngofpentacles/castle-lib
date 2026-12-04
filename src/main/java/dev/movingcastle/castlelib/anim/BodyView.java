@@ -25,4 +25,9 @@ public interface BodyView {
 
     /** The used item's use animation, or null when not using an item. */
     UseAnim useAnim();
+
+    /** lq-378: true while the entity holds the hold-signal {@code signal} (for {@code held} / {@code not_held} rows); the default answers "not held". */
+    default boolean holds(net.minecraft.resources.ResourceLocation signal) {
+        return false;
+    }
 }

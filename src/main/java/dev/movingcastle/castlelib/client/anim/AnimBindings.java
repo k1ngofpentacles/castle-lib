@@ -118,6 +118,11 @@ public final class AnimBindings {
         public UseAnim useAnim() {
             return e.isUsingItem() ? e.getUseItem().getUseAnimation() : null;
         }
+
+        @Override
+        public boolean holds(ResourceLocation signal) {
+            return AnimSignalClient.holds(e.getId(), signal);
+        }
     }
 
     private static final Body BODY = new Body();

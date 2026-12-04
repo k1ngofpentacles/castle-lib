@@ -25,7 +25,9 @@ import java.util.function.Predicate;
  * {@code group} is data, not a condition. The body conditions (lq-214 P1) are {@code hand} (main|off, for {@code item} and the using hand; it counts toward specificity when it narrows either),
  * {@code item} (empty, *, id or #tag; lq-344: empty for the fist, * for any held item), {@code other_hand} (the same),
  * {@code using} (true|false), {@code use_anim} (the used
- * item's UseAnim name, implies using). <b>Specificity</b> = the number of conditions a row names; the most specific
+ * item's UseAnim name, implies using), {@code held} / {@code not_held} (lq-378: a hold-signal id; the row plays only while the entity
+ * holds that signal / only while it does not; each counts one; both naming the same id is an error; a signal never registered
+ * {@code hold} is never held). <b>Specificity</b> = the number of conditions a row names; the most specific
  * matching row wins, at equal specificity the later row ({@code order}: later file, later pack, later in the file).
  * {@link #compile} sorts the rows once into arrays keyed by signal index, so {@link #resolve} walks one short array and
  * allocates nothing.
@@ -44,10 +46,11 @@ public final class BindingTable {
      */
     public record Row(ResourceLocation signal, ResourceLocation state, int arg, String kind, int pose, int view,
                       ResourceLocation clip, String group, int specificity, int order, String source, int index,
-                      int hand, ItemMatch item, ItemMatch otherHand, int using, UseAnim useAnim) {
+                      int hand, ItemMatch item, ItemMatch otherHand, int using, UseAnim useAnim,
+                      ResourceLocation held, ResourceLocation notHeld) {
         /** True when the row names a condition that reads the body ({@link BodyView}). */
         public boolean needsBody() {
-            return item != null || otherHand != null || using >= 0 || useAnim != null;
+            return item != null || otherHand != null || using >= 0 || useAnim != null || held != null || notHeld != null;
         }
     }
 
@@ -106,7 +109,7 @@ public final class BindingTable {
         JsonObject o = e.getAsJsonObject();
         for (String k : o.keySet()) {
             switch (k) {
-                case "signal", "state", "arg", "kind", "pose", "view", "clip", "group", "hand", "item", "other_hand", "using", "use_anim" -> {
+                case "signal", "state", "arg", "kind", "pose", "view", "clip", "group", "hand", "item", "other_hand", "using", "use_anim", "held", "not_held" -> {
                 }
                 default -> {
                     if (!k.startsWith("_")) throw new IllegalArgumentException("unknown field " + k);
@@ -191,8 +194,18 @@ public final class BindingTable {
             if (using == 0) throw new IllegalArgumentException("field use_anim: implies using, but using is false");
             spec++;
         }
+        ResourceLocation held = null, notHeld = null;
+        if (o.has("held")) {
+            held = rl(o, "held"); // the id is stored; the registry index comes at login, after these resources load
+            spec++;
+        }
+        if (o.has("not_held")) {
+            notHeld = rl(o, "not_held");
+            if (notHeld.equals(held)) throw new IllegalArgumentException("fields held and not_held both name " + held + " (a row cannot need it held and not held)");
+            spec++;
+        }
         String group = o.has("group") ? str(o, "group") : null;
-        return new Row(signal, state, arg, kind, pose, view, clip, group, spec, order, source, index, hand, item, otherHand, using, useAnim);
+        return new Row(signal, state, arg, kind, pose, view, clip, group, spec, order, source, index, hand, item, otherHand, using, useAnim, held, notHeld);
     }
 
     private static String str(JsonObject o, String f) {
@@ -324,6 +337,8 @@ public final class BindingTable {
                 if (isUsing != (r.useAnim() != null || r.using() == 1)) return false;
                 if (r.useAnim() != null && body.useAnim() != r.useAnim()) return false;
             }
+            if (r.held() != null && !body.holds(r.held())) return false;
+            if (r.notHeld() != null && body.holds(r.notHeld())) return false;
         }
         return true;
     }

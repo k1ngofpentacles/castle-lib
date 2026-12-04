@@ -8,6 +8,7 @@
   "length": 33,
   "blend_in": 1,
   "blend_out": 3,
+  "suppress_swing": true,
   "keys": [
     {"t": 0, "ease": "out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 4}, {"joint": "waist", "axis": "rotation_right", "deg": 10}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 19}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 35}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": -4}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 10}, {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": 1}, {"joint": "shoulder", "axis": "elevation", "side": "main", "px": 0}, {"joint": "shoulder", "axis": "glide", "side": "main", "px": 0}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 21}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 70}, {"joint": "forearm", "axis": "pronation", "side": "main", "deg": -2}, {"joint": "wrist", "axis": "flexion", "side": "main", "deg": -5}, {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": 9}]},
     {"t": 9, "ease": "in", "rows": [{"joint": "waist", "axis": "flexion", "deg": -14}, {"joint": "waist", "axis": "rotation_right", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 128}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 70}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": -2}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 10}, {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": -11}, {"joint": "shoulder", "axis": "elevation", "side": "main", "px": 2}, {"joint": "shoulder", "axis": "glide", "side": "main", "px": 0}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 88}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 35}, {"joint": "forearm", "axis": "pronation", "side": "main", "deg": -15}, {"joint": "wrist", "axis": "flexion", "side": "main", "deg": -10}, {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": 2}]},
@@ -24,11 +25,11 @@
   "first_person": {
     "hand": [
       {"t": 0, "ease": "out", "side": "main", "pos_px": [0.2679, -3.2128, -2.303], "rot_deg": [-5, -9, 1]},
-      {"t": 9, "ease": "in", "side": "main", "pos_px": [-2.0024, 15.5117, -7.0919], "rot_deg": [-39, -20, 21]},
-      {"t": 11, "ease": "linear", "side": "main", "pos_px": [-7.6244, 2.5445, -10.913], "rot_deg": [-62, 16, 21]},
-      {"t": 12, "ease": "linear", "side": "main", "pos_px": [-4.6636, 6.0149, -4.7174], "rot_deg": [-39, 22, 3]},
-      {"t": 14, "ease": "out", "side": "main", "pos_px": [-4.6636, 6.0149, -4.7174], "rot_deg": [-39, 22, 3]},
-      {"t": 17, "ease": "in_out", "side": "main", "pos_px": [-5.0732, -0.5534, -13.6388], "rot_deg": [-83, 16, 13]},
+      {"t": 9, "ease": "in", "side": "main", "pos_px": [-3.3477, 10.9212, -5.1187], "rot_deg": [-30, -20, 40]},
+      {"t": 11, "ease": "linear", "side": "main", "pos_px": [-7.9682, 6.1233, 1.1161], "rot_deg": [-25, 12, 13]},
+      {"t": 12, "ease": "linear", "side": "main", "pos_px": [-3.7078, 5.2176, 1.7632], "rot_deg": [-19, 26, 1]},
+      {"t": 14, "ease": "out", "side": "main", "pos_px": [-3.7078, 5.2176, 1.7632], "rot_deg": [-19, 26, 1]},
+      {"t": 17, "ease": "in_out", "side": "main", "pos_px": [-8.2606, -1.2388, -8.4807], "rot_deg": [-76, 28, 23]},
       {"t": 33, "ease": "linear", "side": "main", "pos_px": [0.2679, -3.2128, -2.303], "rot_deg": [-5, -9, 1]}
     ]
   },

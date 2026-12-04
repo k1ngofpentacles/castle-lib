@@ -53,7 +53,80 @@ public final class AnimBodyView {
 
     private static volatile Config config = Config.DEFAULT;
 
+    /**
+     * lq-379, PROVISIONAL(fp-body-fov): how the player's own arms are drawn on their own screen, a client option
+     * ({@code own_body_view} in {@code castlelib-anim-client.toml}) the user can switch while the two looks are compared
+     * (USER decisions.md:742). TODAY draws as before; C80 is the sheet-0 "C at 80"; SQUEEZE is the sheet's "A" and does
+     * nothing yet (lq-379 part b).
+     */
+    public enum OwnView {
+        TODAY, C80, SQUEEZE;
+
+        /** The value named by {@code s} (any case); anything else is TODAY. */
+        public static OwnView parse(String s) {
+            if (s != null) {
+                for (OwnView v : values()) {
+                    if (v.name().equalsIgnoreCase(s.trim())) return v;
+                }
+            }
+            return TODAY;
+        }
+    }
+
+    /** PROVISIONAL(fp-body-fov): C's fixed body view, degrees (cast-refresh README:94-98, "natural 80, share 1"). */
+    public static final double C80_NATURAL = 80.0, C80_SHARE = 1.0;
+    /**
+     * PROVISIONAL(fp-body-fov), GUESS from the sketch (README:100-101, refresh.py FRAME_C = (0, 0, 3)): C's eye sits this many
+     * model pixels (1/16 block) behind the game's camera, so the arms are set forward by that much.
+     */
+    public static final double C_EYE_BACK_PX = 3.0;
+    /** Vanilla's hand anchor after {@code applyItemArmTransform} at equip 0 for the right arm (x mirrored for the left): view space, blocks. */
+    public static final double HAND_X = 0.56, HAND_Y = -0.52, HAND_Z = -0.72;
+
+    private static volatile OwnView ownView = OwnView.TODAY;
+
     private AnimBodyView() {
+    }
+
+    public static OwnView ownView() {
+        return ownView;
+    }
+
+    /** Sets the view; the client wrapper {@code RigPose.setOwnBodyView} also refreshes the FOV listener. */
+    public static void setOwnView(OwnView v) {
+        ownView = v == null ? OwnView.TODAY : v;
+    }
+
+    /**
+     * lq-379 (C at 80), the sketch's {@code K.on_screen(side, right, down, depth)} (core.py:366, bodyview.py {@code place}): the
+     * view-space offset (blocks; x right, y up, camera looking along -z) that moves the hand's rest anchor to the screen place
+     * {@code [right, down]} in halves of the picture's width and height from the middle, {@code depthPx} model pixels ahead of
+     * the eye. {@code right} is positive toward the hand's own side, so {@code side} (+1 right arm, -1 left arm) mirrors it.
+     * Written into {@code out} (3).
+     */
+    public static void handPlacementDelta(double right, double down, double depthPx, double bodyFov, double aspect, int side, double[] out) {
+        double d = depthPx / 16.0, tan = Math.tan(Math.toRadians(bodyFov / 2));
+        out[0] = side * right * tan * aspect * d - side * HAND_X;
+        out[1] = -down * tan * d - HAND_Y;
+        out[2] = -d - HAND_Z;
+    }
+
+    /** How far C sets the arms forward (view space, blocks): its eye sits {@link #C_EYE_BACK_PX} model pixels behind the camera. */
+    public static double armsForwardBlocks() {
+        return C_EYE_BACK_PX / 16.0;
+    }
+
+    /**
+     * The body view's natural FOV, in the order of sources (lq-379): a mod's {@code RigPose.setBodyFov} override ({@code override}
+     * {natural, share}, or null), else the {@code own_body_view} option (C80: a fixed 80), else the data file's.
+     */
+    public static double natural(double[] override, OwnView v, double dataNatural) {
+        return override != null ? override[0] : v == OwnView.C80 ? C80_NATURAL : dataNatural;
+    }
+
+    /** The body view's share, same order of sources as {@link #natural}. */
+    public static double share(double[] override, OwnView v, double dataShare) {
+        return override != null ? override[1] : v == OwnView.C80 ? C80_SHARE : dataShare;
     }
 
     public static Config config() {

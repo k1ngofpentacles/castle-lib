@@ -1,5 +1,6 @@
 package dev.movingcastle.castlelib.client.anim;
 
+import dev.movingcastle.castlelib.rig.anim.AnimBodyView;
 import dev.movingcastle.castlelib.rig.anim.AnimStack;
 import dev.movingcastle.castlelib.rig.anim.AnimSwitches;
 import net.minecraft.resources.ResourceLocation;
@@ -21,6 +22,9 @@ public final class AnimClientConfig {
     public static final String FILE = "castlelib-anim-client.toml";
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue ENABLED, LOCOMOTION, TRAVEL, HANDS, COMBAT, CASTS, VIEW_CUE;
+    /** lq-379, PROVISIONAL(fp-body-fov): how the own arms are drawn on the own screen. */
+    public static final String OWN_BODY_VIEW_KEY = "own_body_view";
+    public static final ModConfigSpec.EnumValue<AnimBodyView.OwnView> OWN_BODY_VIEW;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -32,6 +36,11 @@ public final class AnimClientConfig {
         COMBAT = b.comment(AnimSwitches.COMMENTS[4]).define(AnimSwitches.KEYS[4], true);
         CASTS = b.comment(AnimSwitches.COMMENTS[5]).define(AnimSwitches.KEYS[5], true);
         VIEW_CUE = b.comment(AnimSwitches.COMMENTS[6]).define(AnimSwitches.KEYS[6], true);
+        OWN_BODY_VIEW = b.comment("How your own arms are drawn on your own screen: today | c80 | squeeze. today = as now (the body at the game's 70). "
+                + "c80 = a fixed body view of 80 at any FOV setting, the arms set forward, the casting hand placed for the screen "
+                + "(cast-refresh sheet 0, \"C at 80\"). squeeze = the sheet's \"A\", the true pose with the screen's edges squeezed in; it does nothing yet. "
+                + "Until the user picks one (decisions.md:742), PROVISIONAL(fp-body-fov). /castlelib anim bodyview <value> switches it for the session.")
+                .defineEnum(OWN_BODY_VIEW_KEY, AnimBodyView.OwnView.TODAY);
         b.pop();
         SPEC = b.build();
     }
@@ -59,6 +68,7 @@ public final class AnimClientConfig {
                 | (TRAVEL.get() ? AnimSwitches.B_TRAVEL : 0) | (HANDS.get() ? AnimSwitches.B_HANDS : 0)
                 | (COMBAT.get() ? AnimSwitches.B_COMBAT : 0) | (CASTS.get() ? AnimSwitches.B_CASTS : 0)
                 | (VIEW_CUE.get() ? AnimSwitches.B_VIEW_CUE : 0);
+        dev.movingcastle.castlelib.client.rig.RigPose.setOwnBodyView(OWN_BODY_VIEW.get());
     }
 
     /** The gate {@link AnimStack#setGate} gets: reads the cached bits only. */

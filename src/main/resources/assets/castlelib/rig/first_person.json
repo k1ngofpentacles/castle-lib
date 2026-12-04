@@ -14,5 +14,9 @@
     "source": "PROVISIONAL(fp-body-fov): half-angles of one human eye's visual field as textbook figures recall them (superior about 60, inferior about 70 to 75, temporal about 90 to 100 degrees; Traquair, and Hecht and Schlaer, as quoted by Wikipedia 'Visual field' and 'Human eye'); recalled, not opened in this run, the Fable audit sources them"
   },
   "min": 50,
-  "max": 110
+  "max": 110,
+  "c_place_source": "PROVISIONAL(fp-body-fov): the cast-refresh sketch's own numbers (docs/concepts/cast-refresh/gen/refresh.py lift, K.on_screen: right and down in halves of the picture, depth in model px ahead of the eye), used only with own_body_view = c80. Only the Point moment maps to an existing cast kind (castlelib:point); Held beam, Stir and Long pull have no cast kind yet, Raise is sketched with no placement.",
+  "c_place": {
+    "cast:castlelib:point": {"right": 0.5, "down": 0.6, "depth": 12}
+  }
 }

@@ -678,7 +678,21 @@ public final class RigPose {
         RigHandFovEvents.bodyOverride(natural, share);
     }
 
-    /** The body FOV in force for the current FOV option, degrees, before vanilla's death and fluid factor (override, else the data). */
+    /**
+     * lq-379, PROVISIONAL(fp-body-fov): sets how the player's own arms are drawn on their own screen ({@code own_body_view}); the
+     * option and the {@code /castlelib anim bodyview} command call it. Client thread.
+     */
+    public static void setOwnBodyView(dev.movingcastle.castlelib.rig.anim.AnimBodyView.OwnView view) {
+        dev.movingcastle.castlelib.rig.anim.AnimBodyView.setOwnView(view);
+        RigHandFovEvents.ownViewChanged();
+    }
+
+    /** lq-379, c80: the casting hand's screen placement ({@code c_place}) for a cast kind id such as {@code castlelib:point}, or null. */
+    public static RigHandFov.Placement castPlacement(String kind) {
+        return RigHandFovEvents.castPlacement(kind);
+    }
+
+    /** The body FOV in force for the current FOV option, degrees, before vanilla's death and fluid factor (override, else the option's view, else the data). */
     public static double bodyFov() {
         return RigHandFovEvents.bodyFov();
     }

@@ -9,7 +9,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Rig lq-47: the first-person hand-pass field of view, pure (Gson only, no Minecraft classes) so the headless tests reach
@@ -48,7 +52,8 @@ public final class RigHandFov {
     }
 
     /** The data file's values. */
-    public record Settings(Policy handFov, double min, double max, BodyFov body, AnimBodyView.HumanField human) {
+    public record Settings(Policy handFov, double min, double max, BodyFov body, AnimBodyView.HumanField human,
+                           Map<String, Placement> placements, List<String> skipped) {
         /** PROVISIONAL(fp-body-fov): the default policy is BODY with the placeholder numbers. */
         public static final Settings DEFAULT = new Settings(Policy.BODY, 50.0, 110.0, BodyFov.PLACEHOLDER, AnimBodyView.HumanField.PLACEHOLDER);
 
@@ -56,11 +61,27 @@ public final class RigHandFov {
             this(handFov, min, max, BodyFov.PLACEHOLDER, AnimBodyView.HumanField.PLACEHOLDER);
         }
 
+        public Settings(Policy handFov, double min, double max, BodyFov body, AnimBodyView.HumanField human) {
+            this(handFov, min, max, body, human, Map.of(), List.of());
+        }
+
         /** The numbers the lint and the tip conversion read ({@link AnimBodyView#configure}). */
         public AnimBodyView.Config config() {
             return new AnimBodyView.Config(body.natural(), body.share(), min, max, human);
         }
     }
+
+    /**
+     * lq-379, PROVISIONAL(fp-body-fov): where the casting hand is shown on the player's own screen with the {@code c80} own body
+     * view, in the cast-refresh sketch's own terms ({@code K.on_screen}, gen/core.py:366): {@code right} (positive toward the
+     * hand's own side) and {@code down}, halves of the picture's width and height from its middle; {@code depth} model pixels
+     * (1/16 block) ahead of the eye.
+     */
+    public record Placement(double right, double down, double depth) {
+    }
+
+    /** The keys {@code c_place} accepts start with one of these. */
+    public static final String[] C_PLACE_PREFIXES = {"cast:", "strike:"};
 
     private RigHandFov() {
     }
@@ -138,7 +159,41 @@ public final class RigHandFov {
             }
             human = new AnimBodyView.HumanField(up, down, side, text(h, "tag", human.tag(), "human_field", source), text(h, "source", human.source(), "human_field", source));
         }
-        return new Settings(p, min, max, body, human);
+        Map<String, Placement> placements = new HashMap<>();
+        List<String> skipped = new ArrayList<>();
+        if (o.has("c_place")) {
+            if (!o.get("c_place").isJsonObject()) throw new IllegalArgumentException(source + ": c_place must be an object");
+            for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("c_place").entrySet()) {
+                String key = e.getKey();
+                String bad = badPlacement(key, e.getValue());
+                if (bad != null) {
+                    skipped.add("c_place[" + key + "] skipped: " + bad);
+                    continue;
+                }
+                JsonObject v = e.getValue().getAsJsonObject();
+                placements.put(key, new Placement(v.get("right").getAsDouble(), v.get("down").getAsDouble(), v.get("depth").getAsDouble()));
+            }
+        }
+        return new Settings(p, min, max, body, human, Map.copyOf(placements), List.copyOf(skipped));
+    }
+
+    /** Why a {@code c_place} entry is unusable, or null when it is fine. */
+    private static String badPlacement(String key, JsonElement value) {
+        boolean known = false;
+        for (String prefix : C_PLACE_PREFIXES) known |= key.startsWith(prefix) && key.length() > prefix.length();
+        if (!known) return "the key must start with cast: or strike: and name a kind or variant";
+        if (!value.isJsonObject()) return "not an object {right, down, depth}";
+        JsonObject v = value.getAsJsonObject();
+        for (String k : new String[] {"right", "down", "depth"}) {
+            JsonElement n = v.get(k);
+            if (n == null || !n.isJsonPrimitive() || !n.getAsJsonPrimitive().isNumber()) return k + " is missing or not a number";
+            double d = n.getAsDouble();
+            if (Double.isNaN(d) || Double.isInfinite(d)) return k + " is not finite";
+        }
+        double right = v.get("right").getAsDouble(), down = v.get("down").getAsDouble(), depth = v.get("depth").getAsDouble();
+        if (Math.abs(right) > 2.0 || Math.abs(down) > 2.0) return "right and down are halves of the picture, within -2 to 2";
+        if (!(depth >= 2.0) || depth > 64.0) return "depth is model pixels ahead of the eye, 2 to 64";
+        return null;
     }
 
     private static double number(JsonObject o, String key, double fallback, String section, String source) {

@@ -96,6 +96,9 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
             LOGGER.info("[castlelib] rig joints: {} joint(s), table version {}", joints.joints().size(), joints.version());
         }
         RigHandFov.Settings fp = prepared.firstPerson();
-        if (fp != null) RigHandFovEvents.data(fp);
+        if (fp != null) {
+            RigHandFovEvents.data(fp);
+            for (String s : fp.skipped()) LOGGER.warn("[castlelib] rig first person: {}", s);
+        }
     }
 }

@@ -9,6 +9,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Rig lq-47: the hand-FOV policy at run time ({@link RigHandFov}). One listener of NeoForge's
  * {@code ViewportEvent.ComputeFov} (posted by {@code ClientHooks.getFieldOfView}, sources :362-366, from
@@ -37,6 +40,8 @@ public final class RigHandFovEvents {
     private static volatile RigHandFov.Settings data = RigHandFov.Settings.DEFAULT;
     private static volatile RigHandFov.Policy override;
     private static volatile double[] bodyOverride;
+    /** lq-379: {@code c_place} entries for casts, by kind id (the {@code cast:} prefix stripped). */
+    private static volatile Map<String, RigHandFov.Placement> castPlace = Map.of();
     private static double world = Double.NaN;
     private static volatile double lastHand = Double.NaN;
     private static volatile double lastWorld = Double.NaN;
@@ -59,7 +64,10 @@ public final class RigHandFovEvents {
             // lq-214 P2c, PROVISIONAL(fp-body-fov): the body's own FOV from the FOV option (not the sprint or effect modifier)
             RigHandFov.Settings s = data;
             double[] o = bodyOverride;
-            double natural = o != null ? o[0] : s.body().natural(), share = o != null ? o[1] : s.body().share();
+            // lq-379, order of sources: a mod's override, else the own_body_view option (c80: 80, share 1), else first_person.json
+            AnimBodyView.OwnView view = AnimBodyView.ownView();
+            double natural = AnimBodyView.natural(o, view, s.body().natural());
+            double share = AnimBodyView.share(o, view, s.body().share());
             fov = RigHandFov.bodyFov(Minecraft.getInstance().options.fov().get(), fov, natural, share, s.min(), s.max());
             event.setFOV(fov);
         } else if (m == 1) {
@@ -76,8 +84,29 @@ public final class RigHandFovEvents {
     /** Publishes the data file's values (resource reload). */
     static void data(RigHandFov.Settings settings) {
         data = settings;
+        Map<String, RigHandFov.Placement> byKind = new HashMap<>();
+        for (Map.Entry<String, RigHandFov.Placement> e : settings.placements().entrySet()) {
+            if (e.getKey().startsWith("cast:")) byKind.put(e.getKey().substring(5), e.getValue());
+        }
+        castPlace = Map.copyOf(byKind);
         publish();
         refresh();
+    }
+
+    /** lq-379: the own_body_view changed (the option or the command); the FOV listener and the published numbers follow. */
+    static void ownViewChanged() {
+        publish();
+        refresh();
+    }
+
+    /** lq-379, c80: the casting hand's screen placement for a cast kind id ({@code castlelib:point}), or null. One map lookup, no allocation. */
+    static RigHandFov.Placement castPlacement(String kind) {
+        return castPlace.get(kind);
+    }
+
+    /** The parsed {@code c_place} entries as the data file keys them (tests, the notes). */
+    static Map<String, RigHandFov.Placement> placements() {
+        return data.placements();
     }
 
     static void override(RigHandFov.Policy policy) {
@@ -95,21 +124,27 @@ public final class RigHandFovEvents {
     private static void publish() {
         RigHandFov.Settings s = data;
         double[] o = bodyOverride;
-        AnimBodyView.configure(o == null ? s.config()
-                : new AnimBodyView.Config(o[0], o[1], s.min(), s.max(), s.human()));
+        AnimBodyView.OwnView view = AnimBodyView.ownView();
+        AnimBodyView.configure(o != null ? new AnimBodyView.Config(o[0], o[1], s.min(), s.max(), s.human())
+                : view == AnimBodyView.OwnView.C80 ? new AnimBodyView.Config(AnimBodyView.C80_NATURAL, AnimBodyView.C80_SHARE, s.min(), s.max(), s.human())
+                : s.config());
     }
 
-    /** The body FOV in force for the current FOV option, degrees, before the death and fluid factor (override, else data). */
+    /** The body FOV in force for the current FOV option, degrees, before the death and fluid factor (override, else the option's view, else data). */
     static double bodyFov() {
         RigHandFov.Settings s = data;
         double[] o = bodyOverride;
-        RigHandFov.BodyFov b = o != null ? new RigHandFov.BodyFov(o[0], o[1], "OVERRIDE", "RigPose.setBodyFov") : s.body();
+        AnimBodyView.OwnView view = AnimBodyView.ownView();
+        RigHandFov.BodyFov b = o != null ? new RigHandFov.BodyFov(o[0], o[1], "OVERRIDE", "RigPose.setBodyFov")
+                : view == AnimBodyView.OwnView.C80 ? new RigHandFov.BodyFov(AnimBodyView.C80_NATURAL, AnimBodyView.C80_SHARE, "GUESS", "own_body_view c80 (PROVISIONAL(fp-body-fov))")
+                : s.body();
         return RigHandFov.bodyFov(Minecraft.getInstance().options.fov().get(), b, s.min(), s.max());
     }
 
     static RigHandFov.Policy policy() {
         RigHandFov.Policy o = override;
-        return o != null ? o : data.handFov();
+        if (o != null) return o;
+        return AnimBodyView.ownView() == AnimBodyView.OwnView.C80 ? RigHandFov.Policy.BODY : data.handFov(); // c80 is a body view
     }
 
     static double lastHandFov() {

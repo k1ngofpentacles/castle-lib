@@ -114,6 +114,7 @@ public abstract class ItemInHandRendererHandMixin {
                                       ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
         dev.movingcastle.castlelib.client.cast.CastTip.firstPersonHandFrame(player, hand, pose); // lq-214 P2c: the tip's frame, before our offset
         dev.movingcastle.castlelib.client.combat.ShieldFace.firstPersonHandFrame(player, hand, pose); // lq-378: the blocking shield's hand frame
+        AnimFirstPersonHand.applyBodyView(pose, player, hand); // lq-379: c80's arm placement (nothing with today)
         AnimFirstPersonHand.apply(pose, hand, partialTick);
     }
 

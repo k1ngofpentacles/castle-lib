@@ -42,5 +42,17 @@
   "castlelib.configuration.casts": "Cast clips",
   "castlelib.configuration.casts.tooltip": "Cast clips. Off = the vanilla pose while casting.",
   "castlelib.configuration.view_cue": "First-person eye motion",
-  "castlelib.configuration.view_cue.tooltip": "The small first-person eye motion that clips can carry (a push, a dip, a roll). Off = no eye motion at all."
+  "castlelib.configuration.view_cue.tooltip": "The small first-person eye motion that clips can carry (a push, a dip, a roll). Off = no eye motion at all.",
+  "castlelib.subtitle.world_brain.alarm.chicken": "Chicken clucks in alarm",
+  "castlelib.subtitle.world_brain.alarm.pig": "Pig barks in alarm",
+  "castlelib.subtitle.world_brain.alarm.horse": "Horse blows in alarm",
+  "castlelib.subtitle.world_brain.alarm.donkey": "Donkey blows in alarm",
+  "castlelib.subtitle.world_brain.alarm.mule": "Mule blows in alarm",
+  "castlelib.subtitle.world_brain.alarm.cow": "Cow lows in alarm",
+  "castlelib.subtitle.world_brain.alarm.rabbit": "Rabbit thumps",
+  "castlelib.subtitle.world_brain.alarm.llama": "Llama brays in alarm",
+  "castlelib.subtitle.world_brain.set_out.wolf": "Wolf howls in the distance",
+  "castlelib.subtitle.world_brain.set_out.fox": "Fox screeches in the distance",
+  "castlelib.subtitle.world_brain.at_kill.wolf": "Wolf growls",
+  "castlelib.subtitle.world_brain.at_kill.fox": "Fox snarls"
 }

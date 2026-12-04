@@ -1,0 +1,50 @@
+{
+  "world_brain.alarm.chicken": {
+    "sounds": [{"name": "minecraft:entity.chicken.ambient", "type": "event", "pitch": 1.2}],
+    "subtitle": "castlelib.subtitle.world_brain.alarm.chicken"
+  },
+  "world_brain.alarm.pig": {
+    "sounds": [{"name": "minecraft:entity.pig.ambient", "type": "event", "pitch": 1.5}],
+    "subtitle": "castlelib.subtitle.world_brain.alarm.pig"
+  },
+  "world_brain.alarm.horse": {
+    "sounds": [{"name": "minecraft:entity.horse.breathe", "type": "event", "pitch": 1.0}],
+    "subtitle": "castlelib.subtitle.world_brain.alarm.horse"
+  },
+  "world_brain.alarm.donkey": {
+    "sounds": [{"name": "minecraft:entity.horse.breathe", "type": "event", "pitch": 1.1}],
+    "subtitle": "castlelib.subtitle.world_brain.alarm.donkey"
+  },
+  "world_brain.alarm.mule": {
+    "sounds": [{"name": "minecraft:entity.horse.breathe", "type": "event", "pitch": 1.05}],
+    "subtitle": "castlelib.subtitle.world_brain.alarm.mule"
+  },
+  "world_brain.alarm.cow": {
+    "sounds": [{"name": "minecraft:entity.cow.ambient", "type": "event", "pitch": 1.2}],
+    "subtitle": "castlelib.subtitle.world_brain.alarm.cow"
+  },
+  "world_brain.alarm.rabbit": {
+    "sounds": [{"name": "minecraft:entity.rabbit.jump", "type": "event", "pitch": 0.5}],
+    "subtitle": "castlelib.subtitle.world_brain.alarm.rabbit"
+  },
+  "world_brain.alarm.llama": {
+    "sounds": [{"name": "minecraft:entity.llama.angry", "type": "event", "pitch": 1.0}],
+    "subtitle": "castlelib.subtitle.world_brain.alarm.llama"
+  },
+  "world_brain.set_out.wolf": {
+    "sounds": [{"name": "minecraft:entity.wolf.howl", "type": "event", "pitch": 1.0}],
+    "subtitle": "castlelib.subtitle.world_brain.set_out.wolf"
+  },
+  "world_brain.set_out.fox": {
+    "sounds": [{"name": "minecraft:entity.fox.screech", "type": "event", "pitch": 1.0}],
+    "subtitle": "castlelib.subtitle.world_brain.set_out.fox"
+  },
+  "world_brain.at_kill.wolf": {
+    "sounds": [{"name": "minecraft:entity.wolf.growl", "type": "event", "pitch": 1.0}],
+    "subtitle": "castlelib.subtitle.world_brain.at_kill.wolf"
+  },
+  "world_brain.at_kill.fox": {
+    "sounds": [{"name": "minecraft:entity.fox.aggro", "type": "event", "pitch": 1.0}],
+    "subtitle": "castlelib.subtitle.world_brain.at_kill.fox"
+  }
+}

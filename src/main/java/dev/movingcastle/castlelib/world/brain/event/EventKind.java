@@ -39,8 +39,16 @@ public interface EventKind {
         EventCast result();
     }
 
+    /** Called when the runner accepts a cause (guards passed), before its cast is queued: the place for a tell that cannot wait for the cast. */
+    default void onAccept(ServerLevel level, EventEntry entry, EventCause cause) {
+    }
+
     /** Called once when the event is accepted, before its first stage (set the kind's own cooldowns here). */
     void onStart(ServerLevel level, EventEntry entry, RunningEvent event);
+
+    /** Called once when the event ends (done, or cancelled). */
+    default void onEnd(ServerLevel level, EventEntry entry, RunningEvent event) {
+    }
 
     /** The tell hook (a hook only in phase 1: {@link BrainTells}). */
     void tell(ServerLevel level, EventEntry entry, RunningEvent event);

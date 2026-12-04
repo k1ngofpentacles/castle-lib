@@ -88,7 +88,7 @@ public final class HerdSampler {
         DamageSource source = event.getSource();
         Vec3 from = source.getEntity() != null ? source.getEntity().position()
                 : source.getSourcePosition() != null ? source.getSourcePosition() : mob.position();
-        EventRunner.trigger(level, HerdFlightKind.ID, new EventCause(from, mob.getId(), "a herd animal was hurt"));
+        EventRunner.trigger(level, HerdFlightKind.ID, new EventCause(from, mob.getId(), "a herd animal was hurt", EventCause.Kind.HURT));
     }
 
     // ---- cause B ----
@@ -256,7 +256,7 @@ public final class HerdSampler {
             }
         }
         if (cause != null) {
-            EventRunner.trigger(level, HerdFlightKind.ID, new EventCause(cause, id, "a herd animal was alarmed"));
+            EventRunner.trigger(level, HerdFlightKind.ID, new EventCause(cause, id, "a herd animal was alarmed", EventCause.Kind.SIGHT));
         }
     }
 

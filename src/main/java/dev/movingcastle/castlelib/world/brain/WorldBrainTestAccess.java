@@ -48,6 +48,15 @@ public final class WorldBrainTestAccess {
         return BrainIndex.idsIn(level, chunk);
     }
 
+    /** The index invariant: {@code [set sizes sum, where size, ghosts, largest set, its live count, byMode sum, sets]}. */
+    public static long[] indexAudit(ServerLevel level) {
+        return BrainIndex.audit(level);
+    }
+
+    public static long indexDoubleAdds() {
+        return BrainIndex.doubleAdds();
+    }
+
     public static long crossings() {
         return BrainIndex.crossings();
     }
@@ -165,6 +174,11 @@ public final class WorldBrainTestAccess {
         BrainOrders.resetStats();
     }
 
+    /** The give tick and start tick of the mob's newest order ({give, start}), or null (lq-333 p2a7). */
+    public static long[] lastOrderTicks(Mob mob) {
+        return BrainOrders.lastOrderTicks(mob);
+    }
+
     public static String[] trace(Mob mob) {
         return BrainOrders.trace(mob).toArray(new String[0]);
     }
@@ -274,7 +288,122 @@ public final class WorldBrainTestAccess {
         return out.toArray(new String[0]);
     }
 
+    // ---- lq-311: thread CPU timing of work items, pauses told apart (test only) ----
+
+    /** Sets the thread CPU clock (nanoseconds, server thread) BrainClock reads around each item; null clears it. Argument: a {@code LongSupplier}. */
+    public static void setCpuClock(Object clock) {
+        BrainClock.setCpuClock((java.util.function.LongSupplier) clock);
+    }
+
+    private static BrainClock.Allowance allowance(boolean events) {
+        return events ? BrainClock.Allowance.EVENTS : BrainClock.Allowance.EVERYDAY;
+    }
+
+    public static long clockCpuMeanNanos(boolean events) {
+        return BrainClock.useCpu(allowance(events)).meanNanos();
+    }
+
+    public static long clockCpuP99Nanos(boolean events) {
+        return BrainClock.useCpu(allowance(events)).p99Nanos();
+    }
+
+    public static long clockCpuMaxNanos(boolean events) {
+        return BrainClock.useCpu(allowance(events)).maxNanos();
+    }
+
+    /** Longest single item per work class in CPU time, as {@code id=nanos} (same form as {@link #clockMaxItemNanos()}). */
+    public static String[] clockMaxItemCpuNanos() {
+        List<String> out = new ArrayList<>();
+        for (WorkClass c : WorkClass.values()) {
+            out.add(c.id() + "=" + BrainClock.maxItemCpuNanos(c));
+        }
+        return out.toArray(new String[0]);
+    }
+
+    /** Pause items since the reset: {gc ran across them, other (safepoint or OS)}. */
+    public static long[] clockPauseCounts() {
+        return new long[] {BrainClock.pausesWithGc(), BrainClock.pausesOther()};
+    }
+
+    /** The worst pause items: {@code class wall_ns cpu_ns gc_n gc_ms tick}. */
+    public static String[] clockWorstPauses() {
+        List<String> out = new ArrayList<>();
+        for (var p : BrainClock.worstPauses()) {
+            out.add(p.workClass() + " wall=" + p.wallNanos() + " cpu=" + p.cpuNanos() + " gc_n=" + p.gcCount() + " gc_ms=" + p.gcMillis() + " tick=" + p.serverTick());
+        }
+        return out.toArray(new String[0]);
+    }
+
+    /** Items of 200 us or more CPU: {@code class cpu_ns wall_ns longest_stage(wall ns) tick}; the first entry of the array is the total count. */
+    public static String[] clockHeavyItems() {
+        List<String> out = new ArrayList<>();
+        out.add("total=" + BrainClock.heavyItemTotal());
+        for (var h : BrainClock.heavyItems()) {
+            out.add(h.workClass() + " cpu=" + h.cpuNanos() + " wall=" + h.wallNanos() + " stage=" + h.stage() + "/" + h.stageNanos() + " tick=" + h.serverTick()
+                    + " alloc_bytes=" + h.allocBytes() + " page_faults=" + (h.pageFaults() < 0 ? "n/a" : String.valueOf(h.pageFaults()))
+                    + " classes=" + h.classes() + " jit_ms=" + h.jitMillis() + " stage_cpu=[" + h.stageCpu() + "] outside_cpu=" + h.outsideCpu() + " uptime_ms=" + h.uptimeMs()
+                    + " core_start=" + (h.coreStart() < 0 ? "n/a" : String.valueOf(h.coreStart())) + " core_end=" + (h.coreEnd() < 0 ? "n/a" : String.valueOf(h.coreEnd()))
+                    + " first_run=" + (h.firstRun() ? "yes" : "no"));
+        }
+        return out.toArray(new String[0]);
+    }
+
+    /**
+     * lq-311 p2a3: a whole cast of a herd flight at a position (the slices run back to back), as {@code members=id,id,...} then each note.
+     * {@code alarmedId} is the alarmed animal. Changes nothing but the index (stale ids found are dropped).
+     */
+    public static String[] castHerd(ServerLevel level, String eventId, int alarmedId, double x, double y, double z) {
+        var named = dev.movingcastle.castlelib.world.brain.event.EventTables.get(ResourceLocation.parse(eventId));
+        if (named == null) {
+            return new String[] {"no event instance " + eventId};
+        }
+        var kind = dev.movingcastle.castlelib.world.brain.event.EventKinds.get(named.entry().kind());
+        var cast = kind.cast(level, named.entry(), new dev.movingcastle.castlelib.world.brain.event.EventCause(
+                new net.minecraft.world.phys.Vec3(x, y, z), alarmedId, "test", dev.movingcastle.castlelib.world.brain.event.EventCause.Kind.DRY_RUN));
+        List<String> out = new ArrayList<>();
+        StringBuilder sb = new StringBuilder("members=");
+        for (int i = 0; i < cast.members().size(); i++) {
+            sb.append(i > 0 ? "," : "").append(cast.members().get(i));
+        }
+        out.add(sb.toString());
+        out.addAll(cast.notes());
+        return out.toArray(new String[0]);
+    }
+
+    /** Test-only: a process page-fault counter, a {@code LongSupplier} (null clears; off Windows the bench passes none). */
+    public static void setPageFaultClock(Object clock) {
+        BrainClock.setPageFaultClock((java.util.function.LongSupplier) clock);
+    }
+
+    /** Test-only (p2a4): the current-logical-processor reader, a {@code LongSupplier} (null clears). Set after the CPU clock. */
+    public static void setCoreClock(Object clock) {
+        BrainClock.setCoreClock((java.util.function.LongSupplier) clock);
+    }
+
+    /** Items started on each logical processor number since the reset (index = processor number). */
+    public static long[] clockCoreItems() {
+        return BrainClock.coreItems();
+    }
+
+    /** Over every item since the reset: {@code count, alloc median, alloc p99, page-fault median, page-fault p99, items not kept}. */
+    public static long[] clockItemStats() {
+        return BrainClock.itemStats();
+    }
+
+    /** Offers a scavenger gathering at a position as a trigger would (guards run, cast queued); the refusal text, or null when queued. */
+    public static String triggerGathering(ServerLevel level, double x, double y, double z) {
+        var r = dev.movingcastle.castlelib.world.brain.event.EventRunner.trigger(level,
+                dev.movingcastle.castlelib.world.brain.event.ScavengerGatheringKind.ID,
+                new dev.movingcastle.castlelib.world.brain.event.EventCause(new net.minecraft.world.phys.Vec3(x, y, z), -1, "bench carcass", dev.movingcastle.castlelib.world.brain.event.EventCause.Kind.CARCASS));
+        return r == null ? null : r.text();
+    }
+
     // ---- part 1f: stage timing, casts, goal removal, crossing split ----
+
+    /** lq-333 p2a6: the per-tick event trace (WBTRACE log lines) on or off. */
+    public static void setEventTrace(boolean on) {
+        BrainClock.setEventTrace(on);
+    }
 
     public static void setStageTiming(boolean on) {
         BrainClock.setStageTiming(on);
@@ -284,6 +413,26 @@ public final class WorldBrainTestAccess {
     public static long[] stageUse(String stage) {
         BrainClock.StageUse u = BrainClock.stageUse(BrainClock.Stage.valueOf(stage));
         return new long[] {u.count(), u.meanNanos(), u.p99Nanos(), u.maxNanos()};
+    }
+
+    /** lq-311 p2a9: the scavenger finish's selection against the old full sort on synthetic candidates (see {@code ScavengerGatheringKind.selfCheck}). */
+    public static String[] scavengerSelfCheck(int n, int max, long seed, int noteLimit) {
+        return dev.movingcastle.castlelib.world.brain.event.ScavengerGatheringKind.selfCheck(n, max, seed, noteLimit);
+    }
+
+    /** lq-311 p2a9: the CPU of every run of a stage since the reset (the last 8192 at most), nanoseconds. */
+    public static long[] stageCpuSamples(String stage) {
+        return BrainClock.stageCpuSamples(BrainClock.Stage.valueOf(stage));
+    }
+
+    /** lq-311 p2a9: the CPU of every item of a work class (by id, e.g. {@code event_cast}) since the reset (the last 8192 at most). */
+    public static long[] classCpuSamples(String classId) {
+        for (WorkClass c : WorkClass.values()) {
+            if (c.id().equals(classId)) {
+                return BrainClock.classCpuSamples(c);
+            }
+        }
+        return new long[0];
     }
 
     /** Casts the runner accepted since the last reset (a trigger that passed the guards); the cast itself is queued work. */
@@ -345,6 +494,107 @@ public final class WorldBrainTestAccess {
     /** Clears running events, region and herd cooldowns, and the started counters. */
     public static void resetEvents() {
         dev.movingcastle.castlelib.world.brain.event.EventRunner.reset();
+    }
+
+    // ---- tell hooks: the last call of each, noted by BrainTells (cleared by resetEvents) ----
+
+    /** Whether the brain holds an order or a goal on this mob now. */
+    public static boolean brainHolds(Mob mob) {
+        return BrainOrders.current(mob) != null || BrainOrders.goalOf(mob) != null;
+    }
+
+    public static int tellAlarmMobId() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.lastAlarmMobId();
+    }
+
+    public static String tellAlarmKind() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.lastAlarmKind();
+    }
+
+    public static int tellAlarmCalls() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.alarmCalls();
+    }
+
+    public static int tellGatheringMembers() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.lastGatheringMembers();
+    }
+
+    public static int tellGatheringCalls() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.gatheringCalls();
+    }
+
+    public static int tellGatheringEnds() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.gatheringEnds();
+    }
+
+    // ---- lq-333 p2c: tell counters and forcing ----
+
+    private static final String TELLS = "dev.movingcastle.castlelib.world.brain.event.BrainTells";
+
+    public static int tellAlarmSounds() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.alarmSounds();
+    }
+
+    public static int tellWatches() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.watchesGiven();
+    }
+
+    public static int tellBolts() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.bolts();
+    }
+
+    public static long tellLastBoltTick() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.lastBoltTick();
+    }
+
+    /** Holds the herd's act this many ticks after the cause (0 off). */
+    public static void tellActHold(int ticks) {
+        dev.movingcastle.castlelib.world.brain.event.BrainTells.forceActHold(ticks);
+    }
+
+    public static int tellSetOut() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.setOutCalls();
+    }
+
+    public static int tellAtKill() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.atKillCalls();
+    }
+
+    public static int tellEyeOn() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.eyeOn();
+    }
+
+    public static int tellEyeOff() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.eyeOff();
+    }
+
+    public static int tellActiveGatherings() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.activeGatherings();
+    }
+
+    public static boolean tellTrackerOn() {
+        return dev.movingcastle.castlelib.world.brain.event.BrainTells.trackerOn();
+    }
+
+    /** Forces the set-out call chance (-1 back to the data's) and the growl interval in ticks (0 back to the data's). */
+    public static void tellForce(double setOutChance, int growlTicks) {
+        dev.movingcastle.castlelib.world.brain.event.BrainTells.forceSetOutChance(setOutChance);
+        dev.movingcastle.castlelib.world.brain.event.BrainTells.forceGrowlTicks(growlTicks);
+    }
+
+    /** Offers a herd flight with a cause of the given kind (HURT, SIGHT) as the sampler would; the refusal text, or null when accepted. */
+    public static String triggerHerd(ServerLevel level, int alarmedId, double x, double y, double z, String kind) {
+        var r = dev.movingcastle.castlelib.world.brain.event.EventRunner.trigger(level,
+                dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.ID,
+                new dev.movingcastle.castlelib.world.brain.event.EventCause(new net.minecraft.world.phys.Vec3(x, y, z), alarmedId, "test",
+                        dev.movingcastle.castlelib.world.brain.event.EventCause.Kind.valueOf(kind)));
+        return r == null ? null : r.text();
+    }
+
+    /** Whether the mob's current order is a WATCH. */
+    public static boolean isWatching(Mob mob) {
+        Order o = BrainOrders.current(mob);
+        return o != null && o.kind() == Order.Kind.WATCH;
     }
 
     /** Herd flights started since the last reset. */
@@ -504,6 +754,24 @@ public final class WorldBrainTestAccess {
         BrainIndex.injectForTest(level, id, chunk, BrainMode.DIRECTED);
     }
 
+    /** Test seam (lq-311 p2a5): indexes an id with no entity behind it, in the given mode ordinal (an add of an indexed id is a move). */
+    public static void indexAdd(ServerLevel level, int id, long chunk, int modeOrdinal) {
+        BrainIndex.injectForTest(level, id, chunk, BrainMode.values()[modeOrdinal]);
+    }
+
+    public static void indexLeave(ServerLevel level, int id) {
+        BrainIndex.removeForTest(level, id);
+    }
+
+    /** Test seam: puts an id into a chunk's set only, as the old double add left a stale copy. */
+    public static void indexPlantGhost(ServerLevel level, long chunk, int id) {
+        BrainIndex.plantGhostForTest(level, chunk, id);
+    }
+
+    public static void indexDropStaleIn(ServerLevel level, long chunk, int id) {
+        BrainIndex.dropStale(level, chunk, id);
+    }
+
     public static long staleDropped() {
         return BrainIndex.staleDropped();
     }
@@ -609,6 +877,61 @@ public final class WorldBrainTestAccess {
     /** The ledger kinds known (the carcass kind is among them). */
     public static boolean carcassKindKnown() {
         return LedgerKinds.isKnown(LedgerKinds.CARCASS);
+    }
+
+    /** lq-330 p2b2 diagnosis, read-only: the order's heading, distance, speed, delay, the goal's request count and flightDone, and the navigation's state. */
+    public static String orderDetail(Mob mob) {
+        Order o = BrainOrders.current(mob);
+        if (o == null) {
+            return "no order";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("heading=").append(o.heading() == null ? "null" : Math.round(Math.toDegrees(Math.atan2(o.heading().z, o.heading().x))))
+                .append("deg dist=").append(Math.round(o.amount() * 10) / 10.0).append(" speed=").append(o.speed())
+                .append(" delay=").append(o.startDelay()).append(" expiry=").append(o.expiry());
+        BrainGoal g = BrainOrders.goalOf(mob);
+        try {
+            if (g != null) {
+                for (String f : new String[] {"requests", "flightDone"}) {
+                    var fld = BrainGoal.class.getDeclaredField(f);
+                    fld.setAccessible(true);
+                    sb.append(' ').append(f).append('=').append(fld.get(g));
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            sb.append(" (fields unreadable)");
+        }
+        var nav = mob.getNavigation();
+        sb.append(" navDone=").append(nav.isDone());
+        var p = nav.getPath();
+        if (p != null) {
+            var end = p.getEndNode();
+            sb.append(" pathNodes=").append(p.getNodeCount()).append(" pathIdx=").append(p.getNextNodeIndex()).append(" pathEnd=")
+                    .append(end == null ? "null" : end.x + "," + end.y + "," + end.z).append(" reached=").append(p.canReach());
+        } else {
+            sb.append(" path=null");
+        }
+        sb.append(" onGround=").append(mob.onGround());
+        return sb.toString();
+    }
+
+    /** lq-333 p2d: encodes an eye-shine payload and decodes it again; {@code [ids..., untilGameTime, on (0/1), maxLight]}. */
+    public static long[] eyeShineRoundTrip(int[] ids, long until, boolean on, int maxLight) {
+        io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+        try {
+            EyeShinePayload.STREAM_CODEC.encode(buf, new EyeShinePayload(ids, until, on, (byte) maxLight));
+            EyeShinePayload back = EyeShinePayload.STREAM_CODEC.decode(buf);
+            long[] out = new long[back.ids().length + 3];
+            for (int i = 0; i < back.ids().length; i++) {
+                out[i] = back.ids()[i];
+            }
+            out[back.ids().length] = back.untilGameTime();
+            out[back.ids().length + 1] = back.on() ? 1L : 0L;
+            out[back.ids().length + 2] = back.maxLight();
+            return out;
+        } finally {
+            buf.release();
+        }
     }
 
     /** Current order kind of the mob ("GO_TO", "STAY_NEAR"...), or "none". */

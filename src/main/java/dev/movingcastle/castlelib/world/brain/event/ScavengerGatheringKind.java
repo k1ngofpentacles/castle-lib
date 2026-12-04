@@ -45,7 +45,7 @@ public final class ScavengerGatheringKind implements EventKind {
     @Override
     public EventCause causeAt(ServerLevel level, EventEntry entry, Vec3 pos) {
         Carcasses.Carcass c = Carcasses.nearest(level, pos, 4.0);
-        return c == null ? null : new EventCause(c.pos, -1, "dry run: carcass " + c.key() + (c.gathered() ? " (already gathered)" : ""));
+        return c == null ? null : new EventCause(c.pos, -1, "dry run: carcass " + c.key() + (c.gathered() ? " (already gathered)" : ""), EventCause.Kind.DRY_RUN);
     }
 
     @Override
@@ -78,10 +78,6 @@ public final class ScavengerGatheringKind implements EventKind {
         private final TagKey<EntityType<?>> tag;
         private final double sense;
         private final int max;
-        /** A scavenger that passed the checks, with the sort keys taken once (a sort over many must not read boxes per compare). */
-        private record Found(Mob mob, double volume, double distSqr, int id) {
-        }
-
         private final List<Found> found = new ArrayList<>();
         private final NoteKeeper noteKeeper = new NoteKeeper(NOTE_LIMIT);
         private final String moreReason;
@@ -94,12 +90,19 @@ public final class ScavengerGatheringKind implements EventKind {
             this.tag = entry.roleTag("scavenger");
             this.sense = entry.num("sense_distance", SENSE_DISTANCE);
             this.max = (int) entry.num("max_scavengers", MAX_SCAVENGERS);
-            this.moreReason = "more than " + max + " scavengers";
+            // lq-333 p2a7: no string join (an invokedynamic site) inside a work item
+            this.moreReason = new StringBuilder("more than ").append(max).append(" scavengers").toString();
         }
 
         @Override
         void check(int id) {
-            if (!(level.getEntity(id) instanceof Mob m) || m.isRemoved() || !m.getType().is(tag)) {
+            net.minecraft.world.entity.Entity ent = level.getEntity(id);
+            if (ent == null || ent.isRemoved()) {
+                // lq-311 p2a3: the collect no longer purges; the stale id is dropped from the index here
+                dev.movingcastle.castlelib.world.brain.BrainIndex.dropStale(level, id);
+                return;
+            }
+            if (!(ent instanceof Mob m) || !m.getType().is(tag)) {
                 return;
             }
             String left = null;
@@ -114,7 +117,7 @@ public final class ScavengerGatheringKind implements EventKind {
                 left = "not in an entity-ticking chunk";
             }
             if (left == null) {
-                found.add(new Found(m, Carcasses.volume(m.getBoundingBox()), m.position().distanceToSqr(carcass.pos), id));
+                found.add(new Found(m.getType(), Carcasses.volume(m.getBoundingBox()), m.position().distanceToSqr(carcass.pos), id));
             } else {
                 noteKeeper.add(id, m.getType(), left);
             }
@@ -123,17 +126,106 @@ public final class ScavengerGatheringKind implements EventKind {
         @Override
         @Nullable
         EventCast finishStep() {
-            found.sort(Comparator.<Found>comparingDouble(f -> -f.volume()).thenComparingDouble(Found::distSqr).thenComparingInt(Found::id));
-            List<Integer> members = new ArrayList<>();
-            for (Found f : found) {
-                if (members.size() < max) {
-                    members.add(f.id());
-                } else {
-                    noteKeeper.add(f.id(), f.mob().getType(), moreReason);
-                }
+            long s0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
+            Found[] top = select(found, max, noteKeeper, moreReason);
+            BrainClock.recordSub(BrainClock.Stage.SFIN_SELECT, s0);
+            s0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
+            List<Integer> members = new ArrayList<>(top.length);
+            for (Found f : top) {
+                members.add(f.id());
             }
-            return new EventCast(List.copyOf(members), null, noteKeeper.texts());
+            BrainClock.recordSub(BrainClock.Stage.SFIN_MEMBERS, s0);
+            s0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
+            EventCast made = new EventCast(List.copyOf(members), null, noteKeeper);
+            BrainClock.recordSub(BrainClock.Stage.SFIN_CAST, s0);
+            return made;
         }
+    }
+
+    /** A scavenger that passed the checks, with the sort keys taken once (a compare must not read boxes). */
+    record Found(EntityType<?> type, double volume, double distSqr, int id) {
+    }
+
+    /** Larger bodies first, then nearer, then smaller id (lq-333 p2a7: a named class, no lambda in the finish). */
+    static final class BySize implements Comparator<Found> {
+        @Override
+        public int compare(Found a, Found b) {
+            int c = Double.compare(-a.volume(), -b.volume());
+            if (c == 0) {
+                c = Double.compare(a.distSqr(), b.distSqr());
+            }
+            return c != 0 ? c : Integer.compare(a.id(), b.id());
+        }
+    }
+
+    /**
+     * lq-311 p2a9: the first {@code max} of the candidates in {@link BySize} order, found in one pass with a small sorted window
+     * (the old finish sorted every candidate and kept {@code max}). Every other candidate is noted with {@code moreReason}; the
+     * note keeper keeps the smallest ids whatever the order they come in, so the notes are those the full sort gave.
+     */
+    static Found[] select(List<Found> all, int max, NoteKeeper keeper, String moreReason) {
+        BySize order = new BySize();
+        Found[] top = new Found[Math.max(0, Math.min(max, all.size()))];
+        int n = 0;
+        for (int i = 0, size = all.size(); i < size; i++) {
+            Found f = all.get(i);
+            Found out = f;
+            if (n < top.length) {
+                out = null;
+                n++;
+            } else if (top.length == 0 || order.compare(f, top[n - 1]) >= 0) {
+                keeper.add(f.id(), f.type(), moreReason);
+                continue;
+            } else {
+                out = top[n - 1];
+            }
+            int at = n - 1;
+            while (at > 0 && order.compare(f, top[at - 1]) < 0) {
+                top[at] = top[at - 1];
+                at--;
+            }
+            top[at] = f;
+            if (out != null) {
+                keeper.add(out.id(), out.type(), moreReason);
+            }
+        }
+        return top;
+    }
+
+    /**
+     * lq-311 p2a9, test only: {@code n} synthetic candidates (a few body sizes so ties happen, ids shuffled) picked by the old finish
+     * (sort all, take {@code max}) and by {@link #select}; returns {@code newMembers, oldMembers, newNotes, oldNotes, newNanos, oldNanos}.
+     */
+    public static String[] selfCheck(int n, int max, long seed, int noteLimit) {
+        java.util.Random rnd = new java.util.Random(seed);
+        List<Found> all = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            all.add(new Found(rnd.nextBoolean() ? EntityType.FOX : EntityType.WOLF, 0.2 + 0.1 * rnd.nextInt(3), rnd.nextInt(6) * 4.0, 1000 + rnd.nextInt(100000) * n + i));
+        }
+        String more = "more than " + max + " scavengers";
+        NoteKeeper oldKeeper = new NoteKeeper(noteLimit);
+        long t0 = System.nanoTime();
+        List<Found> sorted = new ArrayList<>(all);
+        sorted.sort(new BySize());
+        List<Integer> oldMembers = new ArrayList<>();
+        for (Found f : sorted) {
+            if (oldMembers.size() < max) {
+                oldMembers.add(f.id());
+            } else {
+                oldKeeper.add(f.id(), f.type(), more);
+            }
+        }
+        long oldNanos = System.nanoTime() - t0;
+        NoteKeeper newKeeper = new NoteKeeper(noteLimit);
+        t0 = System.nanoTime();
+        Found[] top = select(all, max, newKeeper, more);
+        long newNanos = System.nanoTime() - t0;
+        List<Integer> newMembers = new ArrayList<>();
+        for (Found f : top) {
+            newMembers.add(f.id());
+        }
+        return new String[] {newMembers.toString(), oldMembers.toString(), newKeeper.texts().toString(), oldKeeper.texts().toString(),
+                String.valueOf(newNanos), String.valueOf(oldNanos)};
     }
 
     @Override
@@ -146,7 +238,12 @@ public final class ScavengerGatheringKind implements EventKind {
 
     @Override
     public void tell(ServerLevel level, EventEntry entry, RunningEvent event) {
-        BrainTells.gathering(level, BlockPos.containing(event.cause.pos()));
+        BrainTells.gathering(level, event, event.cause.pos(), event.cast.members(), entry);
+    }
+
+    @Override
+    public void onEnd(ServerLevel level, EventEntry entry, RunningEvent event) {
+        BrainTells.gatheringEnd(level, event);
     }
 
     @Override
@@ -170,15 +267,18 @@ public final class ScavengerGatheringKind implements EventKind {
         int end = Math.min(members.size(), ev.cursor + HerdFlightKind.ACT_SLICE);
         for (; ev.cursor < end; ev.cursor++) {
             long m0 = timed ? System.nanoTime() : 0L;
+            long k1 = timed ? BrainClock.stageClock() : 0L;
             if (!(level.getEntity(members.get(ev.cursor)) instanceof Mob m) || remaining <= 0) {
                 continue;
             }
-            int delay = (int) Math.round(Math.min(delayMax, Math.sqrt(m.position().distanceToSqr(c.pos)) * perBlock));
+            // lq-333 p2a7 (PROVISIONAL(wb-5)): the designed delay counts from the cause
+            int delay = ev.delayFromCause((int) Math.round(Math.min(delayMax, Math.sqrt(m.position().distanceToSqr(c.pos)) * perBlock)),
+                    level.getGameTime());
             Order go = Order.goTo(c.pos, speed, delay, remaining)
                     .andThen(Order.stayNear(c.pos, stay, speed, 0, remaining));
             BrainOrders.give(m, go);
             if (timed) {
-                BrainClock.recordStage(BrainClock.Stage.ACT_MEMBER, System.nanoTime() - m0);
+                BrainClock.recordStage(BrainClock.Stage.ACT_MEMBER, System.nanoTime() - m0, k1);
             }
         }
         return ev.cursor >= members.size();

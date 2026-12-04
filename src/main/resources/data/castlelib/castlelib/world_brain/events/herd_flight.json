@@ -24,6 +24,20 @@
     "run_spread_deg": 15.0,
     "scatter_spread_deg": 150.0,
     "max_members": 32.0,
-    "speed/default": 1.3
+    "speed/default": 1.3,
+    "freeze_ticks": 10.0,
+    "alarm_range": 36.0,
+    "dust_count": 8.0
+  },
+  "_comment_tells": "Tell numbers (lq-333 p2c, docs/agents/notes/world-brain-p2-tells-design.md). freeze_ticks 10 = 0.5 s: PROVISIONAL(wb-t1), no source gives seconds (alert is 'paused all other activities', Huang et al. 2025). alarm_range 36 blocks (play volume 36/16): PROVISIONAL(wb-t2), no carry distance found. dust_count 8 and the bolt's look: PROVISIONAL(wb-t4). calls (wb-t3), one row per species, absent = silent startle: chicken x3, 3 ticks apart (ground predator alarm, Evans, Evans and Marler 1993); pig bark (Chan 2011); horse, donkey, mule the blow (Stomp et al. 2018); cow high call (Lenner et al. 2025); rabbit thump PROVISIONAL (no peer-reviewed source); llama PROVISIONAL (snippet only). NO sheep row: user ruling Q-T1 (silent startle, Ginelli et al. 2015). The sound events are Castle Lib's own (assets/castlelib/sounds.json), each a vanilla sound by reference with its own pitch.",
+  "calls": {
+    "minecraft:chicken": {"sound": "castlelib:world_brain.alarm.chicken", "repeat": 3, "gap_ticks": 3},
+    "minecraft:pig": {"sound": "castlelib:world_brain.alarm.pig"},
+    "minecraft:horse": {"sound": "castlelib:world_brain.alarm.horse"},
+    "minecraft:donkey": {"sound": "castlelib:world_brain.alarm.donkey"},
+    "minecraft:mule": {"sound": "castlelib:world_brain.alarm.mule"},
+    "minecraft:cow": {"sound": "castlelib:world_brain.alarm.cow"},
+    "minecraft:rabbit": {"sound": "castlelib:world_brain.alarm.rabbit"},
+    "minecraft:llama": {"sound": "castlelib:world_brain.alarm.llama"}
   }
 }

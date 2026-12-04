@@ -66,7 +66,9 @@ public final class BrainIndex {
                 return;
             }
             IntArrayList stale = null;
-            for (int id : set) {
+            // lq-311 p2a3: a primitive iterator (a for-each over the set boxes every id)
+            for (it.unimi.dsi.fastutil.ints.IntIterator it = set.iterator(); it.hasNext();) {
+                int id = it.nextInt();
                 Entity e = level.getEntity(id);
                 if (e == null || e.isRemoved()) {
                     if (stale == null) {
@@ -76,14 +78,42 @@ public final class BrainIndex {
                 }
             }
             if (stale != null) {
-                for (int id : stale) {
-                    remove(id);
+                for (int i = 0; i < stale.size(); i++) {
+                    removeFrom(chunk, stale.getInt(i));
                 }
                 staleDropped += stale.size();
             }
         }
 
+        /** Removes an id found in a chunk's set: out of that set even when {@code where} points elsewhere, then out of the index. */
+        void removeFrom(long chunk, int id) {
+            if (where.containsKey(id) && where.get(id) == chunk) {
+                remove(id);
+                return;
+            }
+            IntOpenHashSet set = chunks.get(chunk);
+            if (set != null) {
+                set.remove(id);
+                dropIfEmpty(chunk, set);
+            }
+            remove(id);
+        }
+
         void add(int id, long chunk, BrainMode mode) {
+            if (where.containsKey(id)) {
+                // lq-311 p2a5: an id already indexed is moved (same mode) or removed and added again (other mode): no copy stays behind
+                doubleAdds++;
+                if (modeOf.get(id) == (byte) mode.ordinal()) {
+                    long from = where.get(id);
+                    if (from == chunk) {
+                        setFor(chunk).add(id);
+                    } else {
+                        move(id, chunk);
+                    }
+                    return;
+                }
+                remove(id);
+            }
             where.put(id, chunk);
             modeOf.put(id, (byte) mode.ordinal());
             byMode[mode.ordinal()]++;
@@ -175,6 +205,7 @@ public final class BrainIndex {
     private static long markedJoins;
     private static long loadedFromDiskJoins;
     private static long staleDropped;
+    private static long doubleAdds;
     /** Section crossings that changed an indexed entity's chunk (kept always: one add). */
     private static long crossings;
     /** Nanoseconds spent in the crossing handler; counted only while {@link #timing} is on (debug and bench). */
@@ -316,6 +347,36 @@ public final class BrainIndex {
         }
     }
 
+    private static final int[] NO_IDS = new int[0];
+
+    /**
+     * lq-311 p2a3: a copy of the ids indexed in the chunk, in set order, with no purge, no entity lookup and no boxing. A reader that
+     * looks the entity up anyway calls {@link #dropStale} for an id whose entity is gone, so the index stays clean as before.
+     */
+    public static int[] snapshotIn(ServerLevel level, long chunk) {
+        LevelIndex index = INDEXES.get(level);
+        IntOpenHashSet set = index == null ? null : index.chunks.get(chunk);
+        return set == null ? NO_IDS : set.toIntArray();
+    }
+
+    /** Drops an id found stale by a reader (its entity is gone or removed): out of the index, counted as a stale drop. */
+    public static void dropStale(ServerLevel level, int id) {
+        LevelIndex index = INDEXES.get(level);
+        if (index != null && index.where.containsKey(id)) {
+            index.remove(id);
+            staleDropped++;
+        }
+    }
+
+    /** As {@link #dropStale(ServerLevel, int)}, for a reader that found the id in this chunk's list: it leaves that list even when {@code where} disagrees. */
+    public static void dropStale(ServerLevel level, long chunk, int id) {
+        LevelIndex index = INDEXES.get(level);
+        if (index != null) {
+            index.removeFrom(chunk, id);
+            staleDropped++;
+        }
+    }
+
     /** Whether any entity is indexed in the chunk. */
     public static boolean anyIn(ServerLevel level, long chunk) {
         LevelIndex index = INDEXES.get(level);
@@ -379,6 +440,62 @@ public final class BrainIndex {
     /** Test seam: indexes an id with no entity behind it, as a cancelled join would leave it. */
     static void injectForTest(ServerLevel level, int id, long chunk, BrainMode mode) {
         INDEXES.computeIfAbsent(level, l -> new LevelIndex()).add(id, chunk, mode);
+    }
+
+    static void removeForTest(ServerLevel level, int id) {
+        LevelIndex index = INDEXES.get(level);
+        if (index != null) {
+            index.remove(id);
+        }
+    }
+
+    static void plantGhostForTest(ServerLevel level, long chunk, int id) {
+        INDEXES.computeIfAbsent(level, l -> new LevelIndex()).setFor(chunk).add(id);
+    }
+
+    /** Adds of an id that was already indexed (lq-311 p2a5; counted before the fix and after it). */
+    public static long doubleAdds() {
+        return doubleAdds;
+    }
+
+    /**
+     * The index invariant of a level (lq-311 p2a5, reads only): {@code [sum of chunk-set sizes, where.size(), ghosts, largest set,
+     * live entities in the largest set, byMode sum, sets]}. A ghost is an id in a set whose {@code where} chunk differs or is absent.
+     */
+    static long[] audit(ServerLevel level) {
+        LevelIndex index = INDEXES.get(level);
+        if (index == null) {
+            return new long[7];
+        }
+        long total = 0;
+        long ghosts = 0;
+        int largest = 0;
+        long largestLive = 0;
+        for (var en : index.chunks.long2ObjectEntrySet()) {
+            long chunk = en.getLongKey();
+            IntOpenHashSet set = en.getValue();
+            total += set.size();
+            int live = 0;
+            for (it.unimi.dsi.fastutil.ints.IntIterator it = set.iterator(); it.hasNext();) {
+                int id = it.nextInt();
+                if (!index.where.containsKey(id) || index.where.get(id) != chunk) {
+                    ghosts++;
+                }
+                Entity e = level.getEntity(id);
+                if (e != null && !e.isRemoved()) {
+                    live++;
+                }
+            }
+            if (set.size() > largest) {
+                largest = set.size();
+                largestLive = live;
+            }
+        }
+        long modes = 0;
+        for (int c : index.byMode) {
+            modes += c;
+        }
+        return new long[] {total, index.where.size(), ghosts, largest, largestLive, modes, index.chunks.size()};
     }
 
     public static long markedJoins() {

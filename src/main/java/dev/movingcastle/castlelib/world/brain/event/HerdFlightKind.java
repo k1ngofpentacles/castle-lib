@@ -46,6 +46,11 @@ public final class HerdFlightKind implements EventKind {
     /** Entity id -> game tick until which that animal is in its herd's flight cooldown (PROVISIONAL(wb-12): 30 s, in the instance data). */
     private static final Int2LongOpenHashMap COOLDOWN_UNTIL = new Int2LongOpenHashMap();
 
+    static {
+        // lq-311 p2a5: load the key-set and iterator classes the cooldown prune uses now, at server start, not in the first cast
+        new Int2LongOpenHashMap().keySet().iterator();
+    }
+
     @Override
     public ResourceLocation id() {
         return ID;
@@ -84,7 +89,7 @@ public final class HerdFlightKind implements EventKind {
                 }
             }
         }
-        return best == null ? null : new EventCause(pos, best.getId(), "dry run: the nearest herd animal is the alarmed one");
+        return best == null ? null : new EventCause(pos, best.getId(), "dry run: the nearest herd animal is the alarmed one", EventCause.Kind.DRY_RUN);
     }
 
     @Override
@@ -95,7 +100,8 @@ public final class HerdFlightKind implements EventKind {
             return new HerdCast(level, entry, null, new EventCast(List.of(), null, notes));
         }
         if (!BrainOrders.accepts(alarmed)) {
-            notes.add("the alarmed animal is " + (KeptAnimals.isKept(alarmed) ? "a kept animal" : "not a directed type or the brain is off here"));
+            notes.add(KeptAnimals.isKept(alarmed) ? "the alarmed animal is a kept animal"
+                    : "the alarmed animal is not a directed type or the brain is off here");
             return new HerdCast(level, entry, null, new EventCast(List.of(), null, notes));
         }
         return new HerdCast(level, entry, alarmed, null);
@@ -109,7 +115,10 @@ public final class HerdFlightKind implements EventKind {
         private final double radius;
         private final int maxMembers;
         private final long now;
-        private final IntArrayList passing = new IntArrayList();
+        /** The passing ids with the smallest values, sorted, at most maxMembers (lq-311 p2a3: the finish never sorts a crowd). */
+        private final int[] keptIds;
+        private final EntityType<?>[] keptTypes;
+        private int keptCount;
         private final NoteKeeper noteKeeper = new NoteKeeper(NOTE_LIMIT);
         private final String largerReason;
         private int phase;
@@ -122,16 +131,25 @@ public final class HerdFlightKind implements EventKind {
                     (int) Math.ceil(entry.num("cast_radius", 16.0) / 16.0), early);
             this.alarmed = alarmed;
             this.type = alarmed == null ? null : alarmed.getType();
-            this.herdWith = alarmed == null ? Optional.empty() : WorldBrainTables.entryFor(type).flatMap(ModeEntry::herdWith);
+            this.herdWith = alarmed == null ? Optional.empty() : herdWithOf(type);
             this.radius = entry.num("cast_radius", 16.0);
             this.maxMembers = (int) entry.num("max_members", 32.0);
             this.now = level.getGameTime();
-            this.largerReason = "herd larger than " + maxMembers;
+            // lq-333 p2a7: a StringBuilder, not a string join (an invokedynamic site) inside a work item
+            this.largerReason = new StringBuilder("herd larger than ").append(maxMembers).toString();
+            this.keptIds = new int[Math.max(0, maxMembers)];
+            this.keptTypes = new EntityType<?>[Math.max(0, maxMembers)];
         }
 
         @Override
         void check(int id) {
-            if (!(level.getEntity(id) instanceof Mob m) || m.isRemoved()) {
+            Entity found = level.getEntity(id);
+            if (found == null || found.isRemoved()) {
+                // lq-311 p2a3: the collect no longer purges; the stale id is dropped from the index here
+                BrainIndex.dropStale(level, id);
+                return;
+            }
+            if (!(found instanceof Mob m)) {
                 return;
             }
             if (!sameHerd(type, herdWith, m.getType()) || m.distanceToSqr(alarmed) > radius * radius) {
@@ -145,37 +163,64 @@ public final class HerdFlightKind implements EventKind {
             } else if (!level.isPositionEntityTicking(m.blockPosition())) {
                 left = "not in an entity-ticking chunk";
             }
-            if (left == null) {
-                passing.add(id);
-            } else {
+            if (left != null) {
                 noteKeeper.add(id, m.getType(), left);
+                return;
             }
+            // lq-311 p2a3: keep only the maxMembers smallest passing ids (sorted); the rest are noted now, with the type at hand
+            if (keptCount == maxMembers && (maxMembers == 0 || id >= keptIds[maxMembers - 1])) {
+                noteKeeper.add(id, m.getType(), largerReason);
+                return;
+            }
+            int at = keptCount;
+            if (keptCount == maxMembers) {
+                noteKeeper.add(keptIds[maxMembers - 1], keptTypes[maxMembers - 1], largerReason);
+                at = maxMembers - 1;
+            } else {
+                keptCount++;
+            }
+            while (at > 0 && keptIds[at - 1] > id) {
+                keptIds[at] = keptIds[at - 1];
+                keptTypes[at] = keptTypes[at - 1];
+                at--;
+            }
+            keptIds[at] = id;
+            keptTypes[at] = m.getType();
         }
 
         /** Three small runs: select and sort, drop the gone and collect the ids and UUIDs, build the group record. */
         @Override
         @Nullable
         EventCast finishStep() {
+            long s0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
+            int ph = phase;
+            EventCast out = finishPhase();
+            if (ph < 2) {
+                BrainClock.recordSub(ph == 0 ? BrainClock.Stage.FIN_SORT : BrainClock.Stage.FIN_LOOKUP, s0);
+            }
+            return out;
+        }
+
+        @Nullable
+        private EventCast finishPhase() {
             switch (phase++) {
                 case 0 -> {
-                    passing.sort(null);
-                    members = new ArrayList<>(Math.min(passing.size(), maxMembers));
-                    for (int i = 0; i < passing.size(); i++) {
-                        int id = passing.getInt(i);
-                        if (members.size() < maxMembers) {
-                            members.add(id);
-                        } else {
-                            Entity e = level.getEntity(id);
-                            noteKeeper.add(id, e == null ? type : e.getType(), largerReason);
-                        }
+                    // already the smallest ids in order; the others were noted by the checks
+                    members = new ArrayList<>(keptCount);
+                    for (int i = 0; i < keptCount; i++) {
+                        members.add(keptIds[i]);
                     }
                     return null;
                 }
                 case 1 -> {
                     // an animal can go between the check and now; drop those
-                    members.removeIf(id -> !(level.getEntity(id) instanceof Mob m) || m.isRemoved());
+                    for (java.util.Iterator<Integer> it = members.iterator(); it.hasNext();) {
+                        if (!(level.getEntity(it.next()) instanceof Mob m) || m.isRemoved()) {
+                            it.remove();
+                        }
+                    }
                     if (members.isEmpty()) {
-                        return new EventCast(List.of(), null, noteKeeper.texts());
+                        return new EventCast(List.of(), null, noteKeeper);
                     }
                     live = new HashSet<>(members);
                     uuids = new java.util.HashMap<>();
@@ -186,8 +231,13 @@ public final class HerdFlightKind implements EventKind {
                 }
                 default -> {
                     // id 0: not issued yet (the cast changes nothing; the runner issues the id when the event starts)
+                    long g0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
                     GroupRecord group = GroupRecord.create(0L, type, alarmed.blockPosition(), members.size(), live, uuids);
-                    return new EventCast(List.copyOf(members), group, noteKeeper.texts());
+                    BrainClock.recordSub(BrainClock.Stage.FIN_GROUP, g0);
+                    g0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
+                    EventCast made = new EventCast(List.copyOf(members), group, noteKeeper);
+                    BrainClock.recordSub(BrainClock.Stage.FIN_CAST, g0);
+                    return made;
                 }
             }
         }
@@ -197,7 +247,17 @@ public final class HerdFlightKind implements EventKind {
         if (other == type) {
             return true;
         }
-        return herdWith.isPresent() && WorldBrainTables.entryFor(other).flatMap(ModeEntry::herdWith).filter(herdWith.get()::equals).isPresent();
+        if (herdWith.isEmpty()) {
+            return false;
+        }
+        Optional<ResourceLocation> otherWith = herdWithOf(other);
+        return otherWith.isPresent() && otherWith.get().equals(herdWith.get());
+    }
+
+    /** The type's {@code herd_with} tag, if its mode entry names one (no lambda or method reference: it runs in a work item). */
+    private static Optional<ResourceLocation> herdWithOf(EntityType<?> type) {
+        Optional<ModeEntry> e = WorldBrainTables.entryFor(type);
+        return e.isPresent() ? e.get().herdWith() : Optional.empty();
     }
 
     @Override
@@ -205,7 +265,12 @@ public final class HerdFlightKind implements EventKind {
         long now = level.getGameTime();
         long until = now + (long) entry.num("herd_cooldown_ticks", 600.0);
         if (COOLDOWN_UNTIL.size() > 64) {
-            COOLDOWN_UNTIL.values().removeIf(v -> v <= now);
+            // a plain loop: the lambda was linked (classes loaded, about 1 ms) the first time the map passed 64 (lq-311 p2a3)
+            for (it.unimi.dsi.fastutil.ints.IntIterator keys = COOLDOWN_UNTIL.keySet().iterator(); keys.hasNext();) {
+                if (COOLDOWN_UNTIL.get(keys.nextInt()) <= now) {
+                    keys.remove();
+                }
+            }
         }
         for (int id : event.cast.members()) {
             COOLDOWN_UNTIL.put(id, until);
@@ -213,9 +278,14 @@ public final class HerdFlightKind implements EventKind {
     }
 
     @Override
+    public void onAccept(ServerLevel level, EventEntry entry, EventCause cause) {
+        // lq-333 p2c: the alarmed animal's call, startle and bolt do not wait for the cast: its own reaction is the first sight
+        BrainTells.submitAlarm(level, entry, cause);
+    }
+
+    @Override
     public void tell(ServerLevel level, EventEntry entry, RunningEvent event) {
-        GroupRecord g = event.cast.group();
-        BrainTells.alarm(level, BlockPos.containing(event.cause.pos()), g == null ? EntityType.COW : g.type());
+        // the alarmed animal's tell ran when the cause was accepted (onAccept); the herd's ripple is its own timing
     }
 
     @Override
@@ -225,12 +295,17 @@ public final class HerdFlightKind implements EventKind {
 
     @Override
     public boolean act(ServerLevel level, EventEntry entry, RunningEvent ev) {
+        if (BrainTells.actHeld(ev, level.getGameTime())) {
+            return false;
+        }
         List<Integer> members = ev.cast.members();
         boolean timed = BrainClock.stageTiming();
         if (!ev.baseSet) {
             // the heading is its own run: it reads every member's position once
             long p0 = timed ? System.nanoTime() : 0L;
+            long k0 = timed ? BrainClock.stageClock() : 0L;
             ev.baseAngle = baseAngle(level, ev);
+            prepareOrder(level, entry, ev);
             ev.baseSet = true;
             if (ev.group != null) {
                 // the one state phase 1 sets: the herd is fleeing (nothing else reads it yet)
@@ -238,42 +313,95 @@ public final class HerdFlightKind implements EventKind {
                 EventRunner.noteGroup(ev.group);
             }
             if (timed) {
-                BrainClock.recordStage(BrainClock.Stage.ACT_PREP, System.nanoTime() - p0);
+                BrainClock.recordStage(BrainClock.Stage.ACT_PREP, System.nanoTime() - p0, k0);
             }
             return false;
         }
         double fleeMin = entry.num("flee_min", 20.0);
         double fleeMax = Math.max(fleeMin, entry.num("flee_max", 40.0));
-        double delayMin = entry.num("delay_min", 4.0);
-        double delayMax = Math.max(delayMin, entry.num("delay_max", 30.0));
-        double perBlock = entry.num("delay_per_block", 1.0);
-        double spread = entry.num("delay_spread", 10.0);
         int orderTicks = (int) entry.num("order_ticks", 200.0);
         int end = Math.min(members.size(), ev.cursor + ACT_SLICE);
+        long now = level.getGameTime();
         for (; ev.cursor < end; ev.cursor++) {
             long m0 = timed ? System.nanoTime() : 0L;
-            int id = members.get(ev.cursor);
+            long k1 = timed ? BrainClock.stageClock() : 0L;
+            int id = ev.actIds[ev.cursor];
+            long s0 = timed ? BrainClock.stageClock() : 0L;
             if (!(level.getEntity(id) instanceof Mob m) || !BrainOrders.accepts(m)) {
                 continue;
             }
+            if (timed) {
+                BrainClock.recordSub(BrainClock.Stage.MEM_LOOKUP, s0);
+                s0 = BrainClock.stageClock();
+            }
             Optional<ModeEntry> me = WorldBrainTables.entryFor(m.getType());
-            FlightMode mode = me.flatMap(ModeEntry::flightMode).orElse(FlightMode.RUN);
+            FlightMode mode = me.isPresent() && me.get().flightMode().isPresent() ? me.get().flightMode().get() : FlightMode.RUN;
+            if (timed) {
+                BrainClock.recordSub(BrainClock.Stage.MEM_ENTRY, s0);
+                s0 = BrainClock.stageClock();
+            }
             double offsetDeg = (frac(id, 1) * 2.0 - 1.0) * (mode == FlightMode.SCATTER
                     ? entry.num("scatter_spread_deg", 150.0) : entry.num("run_spread_deg", 15.0));
             double angle = ev.baseAngle + Math.toRadians(offsetDeg);
             Vec3 heading = new Vec3(Math.cos(angle), 0.0, Math.sin(angle));
             double distance = fleeMin + frac(id, 2) * (fleeMax - fleeMin);
-            double away = Math.sqrt(horizontalSqr(m.position(), ev.cause.pos()));
-            int delay = (int) Math.round(Math.max(delayMin, Math.min(delayMax, delayMin + away * perBlock + frac(id, 3) * spread)));
+            // lq-333 p2a7 (PROVISIONAL(wb-5)): the designed delay counts from the cause, not from when this run got to the animal
+            int delay = ev.delayFromCause(ev.actDelays[ev.cursor], now);
             ResourceLocation typeId = BuiltInRegistries.ENTITY_TYPE.getKey(m.getType());
-            double speed = entry.numbers().containsKey("speed/" + typeId) ? entry.num("speed/" + typeId, 1.3)
-                    : me.flatMap(ModeEntry::fleeSpeed).orElse(entry.num("speed/default", 1.3));
-            BrainOrders.give(m, Order.fleeFrom(ev.cause.pos(), distance, heading, speed, delay, delay + orderTicks));
+            String speedKey = new StringBuilder("speed/").append(typeId).toString();
+            double speed;
+            if (entry.numbers().containsKey(speedKey)) {
+                speed = entry.num(speedKey, 1.3);
+            } else if (me.isPresent() && me.get().fleeSpeed().isPresent()) {
+                speed = me.get().fleeSpeed().get();
+            } else {
+                speed = entry.num("speed/default", 1.3);
+            }
             if (timed) {
-                BrainClock.recordStage(BrainClock.Stage.ACT_MEMBER, System.nanoTime() - m0);
+                BrainClock.recordSub(BrainClock.Stage.MEM_HEAD, s0);
+            }
+            // lq-333 p2c: the alarmed animal's flight follows its startle (a running WATCH hands over to it)
+            BrainOrders.giveAfterWatch(m, Order.fleeFrom(ev.cause.pos(), distance, heading, speed, delay, delay + orderTicks));
+            if (timed) {
+                BrainClock.recordStage(BrainClock.Stage.ACT_MEMBER, System.nanoTime() - m0, k1);
             }
         }
         return ev.cursor >= members.size();
+    }
+
+    /**
+     * lq-333 p2a7: the designed start delay of every member (distance from the cause plus the id spread, delay_min..delay_max), read
+     * once where the positions are already read, with the members put in order of it, smallest first (ties by cast order), so the
+     * animals nearest the cause are ordered first. Insertion sort over at most max_members entries.
+     */
+    private static void prepareOrder(ServerLevel level, EventEntry entry, RunningEvent ev) {
+        List<Integer> members = ev.cast.members();
+        double delayMin = entry.num("delay_min", 4.0);
+        double delayMax = Math.max(delayMin, entry.num("delay_max", 30.0));
+        double perBlock = entry.num("delay_per_block", 1.0);
+        double spread = entry.num("delay_spread", 10.0);
+        int n = members.size();
+        int[] ids = new int[n];
+        int[] delays = new int[n];
+        for (int i = 0; i < n; i++) {
+            int id = members.get(i);
+            int delay = Integer.MAX_VALUE;
+            Entity e = level.getEntity(id);
+            if (e != null) {
+                double away = Math.sqrt(horizontalSqr(e.position(), ev.cause.pos()));
+                delay = (int) Math.round(Math.max(delayMin, Math.min(delayMax, delayMin + away * perBlock + frac(id, 3) * spread)));
+            }
+            int at = i;
+            while (at > 0 && delays[at - 1] > delay) {
+                ids[at] = ids[at - 1];
+                delays[at] = delays[at - 1];
+                at--;
+            }
+            ids[at] = id;
+            delays[at] = delay;
+        }
+        ev.actIds = ids;
+        ev.actDelays = delays;
     }
 
     /** One heading for the herd: from the cause through the herd's middle; a heading from the alarmed id when they coincide. */

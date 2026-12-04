@@ -55,11 +55,23 @@ public final class RigOwnArm {
      * with the c80 forward set {@code forwardBlocks} (view space, blocks, positive pushes the arms away from the eye).
      */
     public static Vector3f toView(int f, RigHandFov.Grip g, double forwardBlocks, float yPx, Vector3f out) {
-        Matrix4f m = chain(new Matrix4f(), f, g);
+        Matrix4f m = itemFrame(new Matrix4f(), f, g).mul(chain(new Matrix4f(), f, g));
         out.set(-f * PIVOT_X_PX * PX, yPx * PX, 0F);
         m.transformPosition(out);
         out.add(f * ANCHOR_X, ANCHOR_Y, ANCHOR_Z - (float) forwardBlocks);
         return out;
+    }
+
+    /**
+     * lq-406d, PROVISIONAL(c80-grip): the item's own move for a grip entry ({@code item_right/down/depth} px, {@code item_roll} degrees),
+     * multiplied onto the pose stack at the item's anchor before the item and the arm are drawn (the arm's {@link #chain} follows it).
+     * Identity for an entry that does not move the item. {@code f} is +1 right hand, -1 left (mirrors the right).
+     */
+    public static Matrix4f itemFrame(Matrix4f out, int f, RigHandFov.Grip g) {
+        out.identity();
+        if (!g.movesItem()) return out;
+        return out.translate((float) (f * g.itemRight()) * PX, (float) -g.itemDown() * PX, (float) -g.itemDepth() * PX)
+                .rotateZ((float) Math.toRadians(f * g.itemRoll()));
     }
 
     /** The shoulder end of the arm axis in view space (idle, see {@link #toView}). */

@@ -96,9 +96,26 @@ public final class RigHandFov {
      * {@code right} positive toward the hand's own side, {@code down}, {@code depth} ahead; {@code roll} degrees about the view's
      * depth axis (mirrored for the left hand). All zero is vanilla's empty-hand rest place.
      */
-    public record Grip(double right, double down, double depth, double roll) {
+    public record Grip(double right, double down, double depth, double roll, double itemRight, double itemDown, double itemDepth, double itemRoll) {
         public static final Grip ZERO = new Grip(0, 0, 0, 0);
+
+        /** The arm-only form: the item stays where vanilla draws it. */
+        public Grip(double right, double down, double depth, double roll) {
+            this(right, down, depth, roll, 0, 0, 0, 0);
+        }
+
+        /**
+         * lq-406d, PROVISIONAL(c80-grip): true when the entry also moves the held item ({@code item_right}, {@code item_down},
+         * {@code item_depth} model pixels in the same axes as the grip, {@code item_roll} degrees about the depth axis), applied to the
+         * frame the item and the arm are both drawn in, before the grip. All zero (the default) leaves vanilla's item place.
+         */
+        public boolean movesItem() {
+            return itemRight != 0 || itemDown != 0 || itemDepth != 0 || itemRoll != 0;
+        }
     }
+
+    /** The optional {@code c_grip} keys that move the item (lq-406d). */
+    public static final String[] GRIP_ITEM_KEYS = {"item_right", "item_down", "item_depth", "item_roll"};
 
     /** The {@code c_grip} key for any item no other entry matches. */
     public static final String GRIP_DEFAULT = "default";
@@ -213,7 +230,9 @@ public final class RigHandFov {
                 }
                 JsonObject v = e.getValue().getAsJsonObject();
                 grips.put(key, new Grip(v.get("right").getAsDouble(), v.get("down").getAsDouble(), v.get("depth").getAsDouble(),
-                        v.has("roll") ? v.get("roll").getAsDouble() : 0.0));
+                        v.has("roll") ? v.get("roll").getAsDouble() : 0.0,
+                        v.has("item_right") ? v.get("item_right").getAsDouble() : 0.0, v.has("item_down") ? v.get("item_down").getAsDouble() : 0.0,
+                        v.has("item_depth") ? v.get("item_depth").getAsDouble() : 0.0, v.has("item_roll") ? v.get("item_roll").getAsDouble() : 0.0));
             }
         }
         return new Settings(p, min, max, body, human, Map.copyOf(placements), List.copyOf(skipped), java.util.Collections.unmodifiableMap(grips));
@@ -237,6 +256,14 @@ public final class RigHandFov {
             if (Math.abs(v.get(k).getAsDouble()) > 16.0) return k + " is model pixels from the item anchor, within -16 to 16";
         }
         if (v.has("roll") && Math.abs(v.get("roll").getAsDouble()) > 90.0) return "roll is degrees, within -90 to 90";
+        for (String k : GRIP_ITEM_KEYS) {
+            JsonElement n = v.get(k);
+            if (n == null) continue; // optional, default 0
+            if (!n.isJsonPrimitive() || !n.getAsJsonPrimitive().isNumber()) return k + " is not a number";
+            double d = n.getAsDouble();
+            if (Double.isNaN(d) || Double.isInfinite(d)) return k + " is not finite";
+            if (k.equals("item_roll") ? Math.abs(d) > 45.0 : Math.abs(d) > 16.0) return k + (k.equals("item_roll") ? " is degrees, within -45 to 45" : " is model pixels, within -16 to 16");
+        }
         return null;
     }
 

@@ -36,6 +36,9 @@ public final class AnimOwnArmDraw {
         boolean right = arm == HumanoidArm.RIGHT;
         RigHandFov.Grip grip = RigHandFovEvents.gripFor(stack);
         if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
+        // lq-406d: an entry that moves the item moves its frame for good (the item draws right after this call, in the moved frame; the arm
+        // follows it). CastTip / ShieldFace recorded the unmoved frame before this call: the shipped wand and shield entries do not move.
+        if (grip.movesItem()) pose.mulPose(RigOwnArm.itemFrame(CHAIN, right ? 1 : -1, grip));
         pose.pushPose();
         pose.mulPose(RigOwnArm.chain(CHAIN, right ? 1 : -1, grip));
         if (right) renderer.renderRightHand(pose, buffers, light, player);

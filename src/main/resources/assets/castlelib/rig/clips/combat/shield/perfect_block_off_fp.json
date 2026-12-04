@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "generated_from": "tools/rig/combat_clips/shield.json",
+  "_provisional": "PROVISIONAL(combat-clips-vanilla)",
+  "layer": "tell",
+  "mask": "all",
+  "mode": "add",
+  "loop": "none",
+  "length": 10,
+  "blend_in": 0,
+  "blend_out": 2,
+  "keys": [
+    {"t": 0, "ease": "out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 0}]},
+    {"t": 1, "ease": "linear", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 0}]},
+    {"t": 3, "ease": "in_out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 0}]},
+    {"t": 10, "ease": "linear", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 0}]}
+  ],
+  "first_person": {
+    "hand": [
+      {"t": 0, "ease": "out", "side": "off", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
+      {"t": 1, "ease": "linear", "side": "off", "pos_px": [0, 1.5833, -3.1084], "rot_deg": [-4, 0, 0]},
+      {"t": 3, "ease": "in_out", "side": "off", "pos_px": [0, 1.5833, -3.1084], "rot_deg": [-4, 0, 0]},
+      {"t": 10, "ease": "linear", "side": "off", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]}
+    ]
+  },
+  "view": "first"
+}

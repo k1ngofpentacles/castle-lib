@@ -28,6 +28,10 @@ public abstract class ItemInHandRendererHandMixin {
     @Inject(method = RENDER_ARM, at = @At("HEAD"), cancellable = true)
     private void castlelib$hideHand(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
                                     ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+        // lq-344 (castle-lib-anim's finding 2): first-person state rows. RigPose.afterFirstPersonSetupAnim only runs for an empty
+        // main hand (vanilla reaches renderPlayerArm only then), so with a held item no row ran in first person; this hand call
+        // runs with or without an item, before the hide check so a row clip that hides a hand applies this frame. Once per tick.
+        if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(player, true, partialTick);
         if (AnimFirstPersonHand.hidden(hand, partialTick)) ci.cancel();
     }
 

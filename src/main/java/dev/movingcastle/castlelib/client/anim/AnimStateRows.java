@@ -12,8 +12,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 
 /**
- * The state watcher (lq-214 P1): state rows ({@code {"state": id, ...conditions, "clip": ...}}) end to end. Called from the two rig
- * pose hooks ({@code RigPose.afterSetupAnimBody} and {@code afterFirstPersonSetupAnim}) for each drawn player body, behind the
+ * The state watcher (lq-214 P1): state rows ({@code {"state": id, ...conditions, "clip": ...}}) end to end. Called from the rig
+ * pose hooks ({@code RigPose.afterSetupAnimBody} for the third person, {@code ItemInHandRendererHandMixin}'s hand head for the first
+ * person with or without a held item (lq-344), and {@code afterFirstPersonSetupAnim}) for each drawn player body, behind the
  * one static boolean {@link #ON}, which is false while the table has no state row: <b>an idle pack pays one boolean read</b>.
  * When on, a body is checked at most once per client tick and view (a primitive int-to-long map of the last tick); for each
  * state id with rows, while the state reads above 0 the best matching row's clip plays as a hold (not by signal), and when the

@@ -42,6 +42,12 @@ public final class AnimSignalWiring {
     public static final ResourceLocation FIZZLE = id("fizzle");
     public static final ResourceLocation STRIKE = id("strike");
     public static final ResourceLocation STRIKE_LAND = id("strike_land");
+    /**
+     * lq-344 S3r (PROVISIONAL(release-signal), lane call): an item use that ended by release, sent by
+     * {@code combat.use.UseReleaseSignals} to the player's trackers and delivered locally by the player's own client. Duration
+     * {@link #ONE_SHOT_TICKS}; arg 0 nothing happened, 1 the item fired, 2 riptide (see {@code UseRelease}).
+     */
+    public static final ResourceLocation RELEASE = id("release");
 
     /** Duration sent for a one-shot with no natural length (perfect dodge, fizzle): the clip's own length rules. */
     public static final int ONE_SHOT_TICKS = 1;

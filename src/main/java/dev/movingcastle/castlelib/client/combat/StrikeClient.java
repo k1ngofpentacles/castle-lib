@@ -77,6 +77,7 @@ public final class StrikeClient {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, InputEvent.InteractionKeyMappingTriggered.class, StrikeClient::onInput);
         NeoForge.EVENT_BUS.addListener(StrikeRefusedEvent.class, StrikeClient::onRefused);
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> clear());
+        ReleaseClient.init(); // lq-344 S3r: the own release signal
     }
 
     static void clear() {

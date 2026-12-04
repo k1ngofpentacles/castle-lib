@@ -144,5 +144,8 @@ public abstract class ItemInHandRendererHandMixin {
             dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-214 P2c: the drawn tip, in the world
             dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-378: the blocking shield's face
         }
+        // lq-406b: c80 draws the own arm holding the item (after the recordings above, which read the item's pose, not the arm's); the held-item
+        // frame is a no-scale frame, so the arm's chain multiplies on and pops back. today and squeeze: one enum read.
+        dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.draw(player, hand, stack, pose, buffers, light);
     }
 }

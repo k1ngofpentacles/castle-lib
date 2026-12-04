@@ -89,8 +89,72 @@ public final class RigHandFovEvents {
             if (e.getKey().startsWith("cast:")) byKind.put(e.getKey().substring(5), e.getValue());
         }
         castPlace = Map.copyOf(byKind);
+        buildGrips(settings);
         publish();
         refresh();
+    }
+
+    /** lq-406b: one {@code c_grip} rule with an item or tag; kind {@code 0} item, {@code 1} tag. */
+    private record GripRule(int kind, net.minecraft.world.item.Item item, net.minecraft.tags.TagKey<net.minecraft.world.item.Item> tag, RigHandFov.Grip grip) {
+    }
+
+    private static volatile GripRule[] gripRules = new GripRule[0];
+    private static volatile RigHandFov.Grip gripDefault = RigHandFov.Grip.ZERO;
+    private static volatile RigHandFov.Grip gripWand;
+    /** Item to its resolved grip; filled lazily on the client thread, replaced on a reload or a tag update. */
+    private static volatile Map<net.minecraft.world.item.Item, RigHandFov.Grip> gripCache = new HashMap<>();
+
+    private static void buildGrips(RigHandFov.Settings s) {
+        java.util.List<GripRule> rules = new java.util.ArrayList<>();
+        gripWand = s.grips().get(RigHandFov.GRIP_WAND);
+        gripDefault = s.defaultGrip();
+        for (Map.Entry<String, RigHandFov.Grip> e : s.grips().entrySet()) {
+            String key = e.getKey();
+            boolean item = key.startsWith("item:");
+            if (!item && !key.startsWith("tag:")) continue;
+            net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(key.substring(item ? 5 : 4));
+            if (id == null) {
+                org.slf4j.LoggerFactory.getLogger("castlelib").warn("[castlelib] rig first person: c_grip[{}] skipped: not a resource id", key);
+                continue;
+            }
+            if (item) {
+                var found = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id);
+                if (found.isPresent()) rules.add(new GripRule(0, found.get(), null, e.getValue()));
+            } else {
+                rules.add(new GripRule(1, null, net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, id), e.getValue()));
+            }
+        }
+        gripRules = rules.toArray(new GripRule[0]);
+        gripCache = new HashMap<>();
+    }
+
+    @SubscribeEvent
+    public static void onTagsUpdated(net.neoforged.neoforge.event.TagsUpdatedEvent event) {
+        gripCache = new HashMap<>(); // tag members changed: resolve again lazily
+    }
+
+    /**
+     * lq-406b, PROVISIONAL(c80-grip): the grip for a held stack: an {@code item:} entry, else {@code kind:wand} for a Thaumaturge wand,
+     * else the first {@code tag:} entry (file order) the stack is in, else {@code default}. Cached per item; one map lookup a frame.
+     */
+    public static RigHandFov.Grip gripFor(net.minecraft.world.item.ItemStack stack) {
+        net.minecraft.world.item.Item item = stack.getItem();
+        Map<net.minecraft.world.item.Item, RigHandFov.Grip> cache = gripCache;
+        RigHandFov.Grip g = cache.get(item);
+        if (g != null) return g;
+        g = null;
+        GripRule[] rules = gripRules;
+        for (GripRule r : rules) if (r.kind == 0 && r.item == item) { g = r.grip; break; }
+        if (g == null && gripWand != null && item instanceof com.leclowndu93150.thaumaturge.content.wands.ItemWand) g = gripWand;
+        if (g == null) for (GripRule r : rules) if (r.kind == 1 && stack.is(r.tag)) { g = r.grip; break; }
+        if (g == null) g = gripDefault;
+        cache.put(item, g);
+        return g;
+    }
+
+    /** The parsed {@code c_grip} entries (tests, the notes). */
+    static Map<String, RigHandFov.Grip> grips() {
+        return data.grips();
     }
 
     /** lq-379: the own_body_view changed (the option or the command); the FOV listener and the published numbers follow. */

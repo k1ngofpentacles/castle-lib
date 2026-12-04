@@ -53,7 +53,7 @@ public final class RigHandFov {
 
     /** The data file's values. */
     public record Settings(Policy handFov, double min, double max, BodyFov body, AnimBodyView.HumanField human,
-                           Map<String, Placement> placements, List<String> skipped) {
+                           Map<String, Placement> placements, List<String> skipped, Map<String, Grip> grips) {
         /** PROVISIONAL(fp-body-fov): the default policy is BODY with the placeholder numbers. */
         public static final Settings DEFAULT = new Settings(Policy.BODY, 50.0, 110.0, BodyFov.PLACEHOLDER, AnimBodyView.HumanField.PLACEHOLDER);
 
@@ -62,7 +62,17 @@ public final class RigHandFov {
         }
 
         public Settings(Policy handFov, double min, double max, BodyFov body, AnimBodyView.HumanField human) {
-            this(handFov, min, max, body, human, Map.of(), List.of());
+            this(handFov, min, max, body, human, Map.of(), List.of(), Map.of());
+        }
+
+        public Settings(Policy handFov, double min, double max, BodyFov body, AnimBodyView.HumanField human,
+                        Map<String, Placement> placements, List<String> skipped) {
+            this(handFov, min, max, body, human, placements, skipped, Map.of());
+        }
+
+        /** lq-406b: the {@code default} grip, or {@link Grip#ZERO} when the file has none. */
+        public Grip defaultGrip() {
+            return grips.getOrDefault(GRIP_DEFAULT, Grip.ZERO);
         }
 
         /** The numbers the lint and the tip conversion read ({@link AnimBodyView#configure}). */
@@ -79,6 +89,23 @@ public final class RigHandFov {
      */
     public record Placement(double right, double down, double depth) {
     }
+
+    /**
+     * lq-406b, PROVISIONAL(c80-grip): where the own hand sits on a held item with the {@code c80} own body view, as an offset from the
+     * item's first-person anchor (the frame vanilla draws the item in, after its arm transform), view axes, model pixels (1/16 block):
+     * {@code right} positive toward the hand's own side, {@code down}, {@code depth} ahead; {@code roll} degrees about the view's
+     * depth axis (mirrored for the left hand). All zero is vanilla's empty-hand rest place.
+     */
+    public record Grip(double right, double down, double depth, double roll) {
+        public static final Grip ZERO = new Grip(0, 0, 0, 0);
+    }
+
+    /** The {@code c_grip} key for any item no other entry matches. */
+    public static final String GRIP_DEFAULT = "default";
+    /** The {@code c_grip} key for a Thaumaturge wand ({@code ItemWand}), the casting focus the pack uses. */
+    public static final String GRIP_WAND = "kind:wand";
+    /** {@code c_grip} keys: {@code default}, {@code kind:wand}, {@code item:<id>}, {@code tag:<id>}. */
+    public static final String[] GRIP_PREFIXES = {"item:", "tag:"};
 
     /** The keys {@code c_place} accepts start with one of these. */
     public static final String[] C_PLACE_PREFIXES = {"cast:", "strike:"};
@@ -174,7 +201,43 @@ public final class RigHandFov {
                 placements.put(key, new Placement(v.get("right").getAsDouble(), v.get("down").getAsDouble(), v.get("depth").getAsDouble()));
             }
         }
-        return new Settings(p, min, max, body, human, Map.copyOf(placements), List.copyOf(skipped));
+        Map<String, Grip> grips = new java.util.LinkedHashMap<>();
+        if (o.has("c_grip")) {
+            if (!o.get("c_grip").isJsonObject()) throw new IllegalArgumentException(source + ": c_grip must be an object");
+            for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("c_grip").entrySet()) {
+                String key = e.getKey();
+                String bad = badGrip(key, e.getValue());
+                if (bad != null) {
+                    skipped.add("c_grip[" + key + "] skipped: " + bad);
+                    continue;
+                }
+                JsonObject v = e.getValue().getAsJsonObject();
+                grips.put(key, new Grip(v.get("right").getAsDouble(), v.get("down").getAsDouble(), v.get("depth").getAsDouble(),
+                        v.has("roll") ? v.get("roll").getAsDouble() : 0.0));
+            }
+        }
+        return new Settings(p, min, max, body, human, Map.copyOf(placements), List.copyOf(skipped), java.util.Collections.unmodifiableMap(grips));
+    }
+
+    /** Why a {@code c_grip} entry is unusable, or null when it is fine. */
+    private static String badGrip(String key, JsonElement value) {
+        boolean known = key.equals(GRIP_DEFAULT) || key.equals(GRIP_WAND);
+        for (String prefix : GRIP_PREFIXES) known |= key.startsWith(prefix) && key.length() > prefix.length();
+        if (!known) return "the key must be default, kind:wand, item:<id> or tag:<id>";
+        if (!value.isJsonObject()) return "not an object {right, down, depth, roll}";
+        JsonObject v = value.getAsJsonObject();
+        for (String k : new String[] {"right", "down", "depth", "roll"}) {
+            JsonElement n = v.get(k);
+            if (n == null && k.equals("roll")) continue;
+            if (n == null || !n.isJsonPrimitive() || !n.getAsJsonPrimitive().isNumber()) return k + " is missing or not a number";
+            double d = n.getAsDouble();
+            if (Double.isNaN(d) || Double.isInfinite(d)) return k + " is not finite";
+        }
+        for (String k : new String[] {"right", "down", "depth"}) {
+            if (Math.abs(v.get(k).getAsDouble()) > 16.0) return k + " is model pixels from the item anchor, within -16 to 16";
+        }
+        if (v.has("roll") && Math.abs(v.get("roll").getAsDouble()) > 90.0) return "roll is degrees, within -90 to 90";
+        return null;
     }
 
     /** Why a {@code c_place} entry is unusable, or null when it is fine. */

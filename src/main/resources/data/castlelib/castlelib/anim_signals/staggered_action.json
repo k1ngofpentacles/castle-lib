@@ -1,0 +1,7 @@
+{
+  "_note": "lq-377: a staggered entity's action; one-shot, arg = action | hand << 2: action (bits 0-1) 0 a throw spread wild (pearl, snowball, egg, potion), 1 a crossbow shot spread wild, 2 a new draw refused (once per stagger); hand (bit 2) 0 main, 1 off; one entry per entity per tick; max_ticks 40 is a GUESS",
+  "tell": false,
+  "hold": false,
+  "cancels": [],
+  "max_ticks": 40
+}

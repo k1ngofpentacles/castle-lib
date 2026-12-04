@@ -1,0 +1,7 @@
+{
+  "_note": "lq-377: a knockback that moves the entity (strength after knockback resistance above 0); one-shot, arg = direction | tier << 2: direction (bits 0-1) as hitstun (0 pushed from the front and carried back, 1 behind, 2 left, 3 right), tier (bits 2-3) 0 light, 1 medium, 2 heavy, 3 huge from the strength summed over the entity's knockbacks in one tick (PROVISIONAL(knockback-tiers): edges 0.6, 1.2, 1.7); one entry per entity per tick; max_ticks 40 is a GUESS",
+  "tell": false,
+  "hold": false,
+  "cancels": [],
+  "max_ticks": 40
+}

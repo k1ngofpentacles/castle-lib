@@ -228,9 +228,12 @@ public final class BrainOrders {
      * order so the flight begins when the startle ends. A WATCH already over is just replaced, as {@link #give} does.
      */
     public static boolean giveAfterWatch(Mob mob, Order order) {
+        if (!accepts(mob)) {
+            return false; // checked before chaining, as give() does: a refused mob keeps no chained order
+        }
         Held h = HELD.get(mob);
         if (h != null && h.goal != null && h.goal.chainAfterWatch(order)) {
-            return accepts(mob);
+            return true;
         }
         return give(mob, order);
     }

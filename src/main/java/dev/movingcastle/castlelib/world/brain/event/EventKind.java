@@ -39,7 +39,10 @@ public interface EventKind {
         EventCast result();
     }
 
-    /** Called when the runner accepts a cause (guards passed), before its cast is queued: the place for a tell that cannot wait for the cast. */
+    /**
+     * Called when the runner accepts a cause (guards passed), before its cast is queued: the place for a tell that cannot wait for the
+     * cast. The cast may still find nobody (refusal NOBODY), so a tell here must make sense alone (a lone animal startles and calls).
+     */
     default void onAccept(ServerLevel level, EventEntry entry, EventCause cause) {
     }
 

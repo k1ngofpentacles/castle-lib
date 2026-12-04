@@ -164,7 +164,8 @@ public final class BrainGoal extends Goal {
         BrainOrders.oweBolt(mob, expireAt + BOLT_WINDOW); // p2c3: kept on the per-mob record, so it outlives this goal
         Order next = o.next();
         if (now() < watchUntil() || next == null) {
-            // keeps watching until a flee is chained or the order's expiry passes; a lone startle plays no bolt
+            // keeps watching until a flee is chained or the order's expiry passes; a lone startle plays no bolt unless a flee
+            // reaches this mob within BOLT_WINDOW ticks of the expiry (a late act; the flee is then the startle's own run)
             mob.getLookControl().setLookAt(o.pos().x, o.pos().y, o.pos().z);
             return;
         }

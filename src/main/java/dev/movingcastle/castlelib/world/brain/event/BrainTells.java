@@ -274,7 +274,7 @@ public final class BrainTells {
         int[] live = java.util.Arrays.copyOf(ids, n);
         double shineRange = entry.num("eye_shine_range", 0.0);
         Gathering g = new Gathering(level, event, carcass, live, until, entry, seed, shineRange > 0.0,
-                (byte) entry.num("eye_shine_max_light", 7.0));
+                (byte) Math.max(0, Math.min(15, (int) entry.num("eye_shine_max_light", 7.0)))); // a light level, 0-15
         ACTIVE.add(g);
         long tick = level.getServer().getTickCount();
         if (anyAtKill) {

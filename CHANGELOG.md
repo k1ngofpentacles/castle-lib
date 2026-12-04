@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.1 (2026-12-04, world brain step 2: the tells; demo pack not yet, tested headless)
+
+The world brain runs while its server switch is on (`castlelib-server.toml`, `worldBrain.enabled`, on by default).
+- A herd's alarm can be seen and heard. The first animal to notice a threat freezes for half a second, stares at it,
+  gives its own alarm call and bolts with a puff of dust from the ground it kicks off; the rest of the herd follow it
+  by sight. The calls are vanilla sounds played by reference: a chicken's triple cluck, a pig's bark, a horse's blow,
+  a cow's high low and a rabbit's thump. Sheep startle silently, as the cited studies describe. A hurt animal runs at
+  once, with its call and its dust.
+- Scavengers at a kill: a wolf may howl and a fox may screech as they set out (one time in three). They growl now and
+  then while they stay at the carcass, and their eyes catch the light in the dark (wolves and foxes).
+- Numbers no source gives (the freeze length, how far a call carries, the eye-shine colour) are marked provisional.
+- Faster on a cold server: the brain's code is warmed at server start, so the first event no longer costs about a
+  millisecond per new class. Nothing runs per tick while no event runs.
+
 ## 0.8.9.1 (2026-12-03, rig review fixes; demo pack only)
 
 - Feet on the ground: when a Castle Lib pose bends the legs, the figure comes down (or up) until the lowest grounded

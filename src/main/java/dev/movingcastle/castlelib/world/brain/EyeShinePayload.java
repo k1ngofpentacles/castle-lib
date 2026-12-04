@@ -18,10 +18,14 @@ public record EyeShinePayload(int[] ids, long untilGameTime, boolean on, byte ma
             new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "world_brain/eye_shine"));
     public static final StreamCodec<ByteBuf, EyeShinePayload> STREAM_CODEC = StreamCodec.of(EyeShinePayload::write, EyeShinePayload::read);
 
+    /** Ids per payload; the writer and the reader cap at the same count, so the fields after the ids stay aligned. */
+    static final int MAX_IDS = 64;
+
     private static void write(ByteBuf buf, EyeShinePayload p) {
-        ByteBufCodecs.VAR_INT.encode(buf, p.ids.length);
-        for (int id : p.ids) {
-            ByteBufCodecs.VAR_INT.encode(buf, id);
+        int n = Math.min(p.ids.length, MAX_IDS);
+        ByteBufCodecs.VAR_INT.encode(buf, n);
+        for (int i = 0; i < n; i++) {
+            ByteBufCodecs.VAR_INT.encode(buf, p.ids[i]);
         }
         ByteBufCodecs.VAR_LONG.encode(buf, p.untilGameTime);
         buf.writeBoolean(p.on);
@@ -29,7 +33,7 @@ public record EyeShinePayload(int[] ids, long untilGameTime, boolean on, byte ma
     }
 
     private static EyeShinePayload read(ByteBuf buf) {
-        int n = Math.min(ByteBufCodecs.VAR_INT.decode(buf), 64);
+        int n = Math.min(ByteBufCodecs.VAR_INT.decode(buf), MAX_IDS);
         int[] ids = new int[n];
         for (int i = 0; i < n; i++) {
             ids[i] = ByteBufCodecs.VAR_INT.decode(buf);

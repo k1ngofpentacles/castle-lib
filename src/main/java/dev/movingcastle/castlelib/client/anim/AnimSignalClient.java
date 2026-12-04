@@ -151,10 +151,6 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
                 dev.movingcastle.castlelib.client.combat.StrikeClient.noteClip(entity, started);
                 continue;
             }
-            if (entity == mc.player && table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.STRIKE_LAND)) {
-                // lq-344 S3h: the server's landing for the own strike ends the contact hold (any arg); the entry is delivered as before
-                dev.movingcastle.castlelib.client.combat.StrikeClient.releaseOwn();
-            }
             if (entity == mc.player && table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE)) {
                 // lq-344 S4: the server accepted the predicted dodge: it stands, and the entry is not delivered again (no restart)
                 if (dev.movingcastle.castlelib.combat.dodge.client.DodgeClient.confirm()) continue;

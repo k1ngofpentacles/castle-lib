@@ -44,6 +44,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  *       cancelled with {@code setSwingHand(false)}: no swing, no packet, no ticker reset).</li>
  *   <li>The server's refusal ({@link StrikeRefusedEvent}) cuts the latest own strike clip and resyncs the side counter.</li>
  * </ul>
+ * The own strike plays through to its end: no contact hold (lq-392, USER decisions.md:753).
  * Idle: nothing runs per tick; the one tick listener is registered only while a local miss landing waits.
  * Client thread only.
  */
@@ -87,8 +88,6 @@ public final class StrikeClient {
         lastClip = null;
         landAt = -1;
         stopLander();
-        holdClip = null;
-        stopPredictor();
         STRIKE_AT.clear();
         SWING_AT.clear();
         STRIKE_CLIP.clear();
@@ -157,81 +156,6 @@ public final class StrikeClient {
         int variant = variantOf(player, target, smash);
         int side = LOCAL.queue(now, windup);
         lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, StrikeVariant.arg(variant, side));
-        if (lastClip != null) holdContact(player, target, windup, spec.trackDeg(), now);
-    }
-
-    // ---- the contact hold (lq-344 S3h) ----
-
-    /**
-     * lq-344 S3h, {@code PROVISIONAL(own-contact-hold)} (a GUESS: a 100 ms round trip is 2 ticks, plus 1): the longest the own strike
-     * clip waits at its contact for the server's {@code strike_land}.
-     */
-    private static final int OWN_CONTACT_HOLD_TICKS = 3;
-    /** The clip held at its contact (the own queued strike); null when none. */
-    private static ResourceLocation holdClip;
-    private static int holdTarget;
-    private static float holdYaw;
-    private static double holdTrack;
-    /** Game time the strike reaches W, where the landing is predicted. */
-    private static long holdReach;
-    private static Predictor predictor;
-
-    private static void holdContact(LocalPlayer player, LivingEntity target, int windup, double trackDeg, long now) {
-        AnimPlayer.hold(player, lastClip, windup, player.tickCount + windup + OWN_CONTACT_HOLD_TICKS);
-        holdClip = lastClip;
-        holdTarget = target.getId();
-        holdYaw = player.getYRot();
-        holdTrack = trackDeg;
-        holdReach = now + windup;
-        stopPredictor();
-        predictor = new Predictor();
-        NeoForge.EVENT_BUS.register(predictor);
-    }
-
-    /**
-     * Ends the own contact hold now: the server's {@code strike_land} for the own player (the signals loop), the local miss landing,
-     * a predicted miss, or a cut. A release before the clip reached its contact cancels the hold. No-op with no hold.
-     */
-    public static void releaseOwn() {
-        if (holdClip == null) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) AnimPlayer.release(mc.player, holdClip);
-        holdClip = null;
-        stopPredictor();
-    }
-
-    private static void stopPredictor() {
-        if (predictor != null) {
-            NeoForge.EVENT_BUS.unregister(predictor);
-            predictor = null;
-        }
-    }
-
-    /**
-     * The server's own landing tests on the client's state (alive, reach, facing, the steer limit): true when the strike would land.
-     * A hit the server then calls a miss holds the clip at most until its {@code strike_land} 5 arrives (or the cap).
-     */
-    private static boolean predictsHit(LocalPlayer player, ClientLevel level) {
-        if (!(level.getEntity(holdTarget) instanceof LivingEntity target) || !target.isAlive() || target.isRemoved()) return false;
-        if (!player.canInteractWithEntity(target.getBoundingBox(), 1.0)) return false;
-        if (!Strikes.facing(player, target)) return false;
-        return !(holdTrack > 0.0 && Strikes.yawDelta(player, target, holdYaw) > holdTrack);
-    }
-
-    /** The tick listener of the contact prediction, registered only while an own queued strike waits for W. */
-    public static final class Predictor {
-        @SubscribeEvent
-        public void onTick(ClientTickEvent.Post event) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.level == null || mc.player == null || holdClip == null) {
-                holdClip = null;
-                stopPredictor();
-                return;
-            }
-            if (mc.level.getGameTime() < holdReach) return;
-            stopPredictor();
-            if (!predictsHit(mc.player, mc.level)) releaseOwn(); // a predicted miss never freezes
-        }
     }
 
     // ---- the click on nothing ----
@@ -329,7 +253,6 @@ public final class StrikeClient {
      * The pending window is left as it is: the server keeps its own strike queued until it would have landed.
      */
     public static ResourceLocation cutOwn() {
-        releaseOwn(); // lq-344 S3h: the hold ends first, so the cut fades from the pose it shows
         Minecraft mc = Minecraft.getInstance();
         ResourceLocation cut = lastClip;
         if (cut != null && mc.player != null) AnimPlayer.stop(mc.player, cut);
@@ -359,7 +282,6 @@ public final class StrikeClient {
             if (mc.level.getGameTime() < landAt) return;
             landAt = -1;
             stopLander();
-            releaseOwn(); // lq-344 S3h: the local miss landing ends any contact hold
             AnimSignalClient.deliverLocal(mc.player, AnimSignalWiring.STRIKE_LAND, AnimSignalWiring.ONE_SHOT_TICKS, landArg);
         }
     }

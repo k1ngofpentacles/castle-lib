@@ -262,18 +262,6 @@ public final class AnimPlayer {
         if (h != null) h.stack.stop(id, entity.tickCount);
     }
 
-    /** lq-344 S3h: holds the entity's playbacks of the clip at {@code clipTime} until {@link #release} or {@code untilTick} (entity tick clock). */
-    public static void hold(LivingEntity entity, ResourceLocation id, double clipTime, double untilTick) {
-        Held h = PLAYING.get(entity.getId());
-        if (h != null) h.stack.hold(id, clipTime, untilTick, entity.tickCount);
-    }
-
-    /** lq-344 S3h: ends the hold now (before its point: cancels it). */
-    public static void release(LivingEntity entity, ResourceLocation id) {
-        Held h = PLAYING.get(entity.getId());
-        if (h != null) h.stack.release(id, entity.tickCount);
-    }
-
     public static void stopLayer(LivingEntity entity, AnimClipDef.Layer layer) {
         Held h = PLAYING.get(entity.getId());
         if (h != null) h.stack.stopLayer(layer, entity.tickCount);

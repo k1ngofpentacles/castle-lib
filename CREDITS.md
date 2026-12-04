@@ -1,7 +1,11 @@
 # Credits
 
 - **Thaumaturge** by Leclowndu93150 and contributors: the host mod this library hooks (compile-only, All Rights Reserved,
-  never shipped here). Its classes are mixed into at runtime; none of its code is copied. No Thaumaturge assets are used.
+  never shipped here). Its classes are mixed into at runtime; none of its code is copied. One Thaumaturge asset is used, by
+  reference and unaltered: the ward flash sprite sheet (`thaumaturge:textures/particle/ward_flash.png`) drawn by the perfect block's
+  shield flash (`client/combat/WardFlashParticle`), with the author's permission (record: `docs/licences/thaumaturge-assets-permission.md`
+  in the workspace; the author: "if your project depends on thaumaturge you can use all its assets"). The host's shield spark particle
+  type is called for the contact flash. Nothing of Thaumaturge's is copied into this jar.
 - **Thaumcraft 4** by Azanor: the research tab background behaviour (one picture panning with the map) follows how
   Thaumcraft 4 drew its tabs. Idea only; no code or art from it.
 - **Bendable Cuboids** by KosmX and contributors (MIT, Copyright (c) 2022 KosmX, `licenses/bendable-cuboids.txt`): the rig's

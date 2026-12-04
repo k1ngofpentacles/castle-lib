@@ -1,0 +1,39 @@
+package dev.movingcastle.castlelib.client.combat;
+
+import com.leclowndu93150.thaumaturge.content.particle.ShieldSparkParticleOptions;
+import dev.movingcastle.castlelib.anim.AnimSignalWiring;
+import dev.movingcastle.castlelib.client.anim.AnimSignalCueEvent;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.neoforged.neoforge.common.NeoForge;
+import org.joml.Vector3f;
+
+/**
+ * lq-378 point 1 (look card F1 + P1 + S1, USER {@code docs/showcase/decisions.md:645}): on a perfect block, the host's ward flash
+ * sprite sheet blooms off the blocker's shield face and a white flash sits at the contact. Both views: the blocker sees it off their
+ * own drawn shield, everyone else off the shield in third person. World only, nothing on the HUD. Nothing per tick: it listens to
+ * {@link AnimSignalCueEvent} and spawns two particles per perfect block. Registered from {@code AnimSignalClient.init()}. The
+ * "bright ring" sound is not here (an audio round); the shield's own block sound already plays.
+ */
+public final class PerfectBlockCue {
+    private PerfectBlockCue() {
+    }
+
+    public static void init() {
+        NeoForge.EVENT_BUS.addListener(AnimSignalCueEvent.class, PerfectBlockCue::onSignal);
+    }
+
+    private static void onSignal(AnimSignalCueEvent event) {
+        if (event.duration() == 0 || !event.signal().equals(AnimSignalWiring.PERFECT_BLOCK)) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.level instanceof ClientLevel level)) return;
+        ShieldFace.Face face = ShieldFace.current(event.entity());
+        // the white contact flash: the host's shield spark, called (white, alpha 1, additive, 0.7 blocks across, age 2), at the face
+        level.addParticle(new ShieldSparkParticleOptions(WardFlashMath.SPARK_COLOR, 1.0F, WardFlashMath.SPARK_SCALE, WardFlashMath.SPARK_AGE, 0, true),
+                face.x(), face.y(), face.z(), 0.0, 0.0, 0.0);
+        // the ward flash: our own quad on the face, 0.02 off it, along the normal
+        Vector3f n = new Vector3f(face.nx(), face.ny(), face.nz());
+        mc.particleEngine.add(new WardFlashParticle(level, face.x() + n.x * WardFlashMath.OFF_FACE, face.y() + n.y * WardFlashMath.OFF_FACE,
+                face.z() + n.z * WardFlashMath.OFF_FACE, n));
+    }
+}

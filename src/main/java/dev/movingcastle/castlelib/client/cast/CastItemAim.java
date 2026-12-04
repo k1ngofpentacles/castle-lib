@@ -44,6 +44,8 @@ public final class CastItemAim {
     }
 
     public static void apply(LivingEntity entity, ItemStack stack, HumanoidArm arm, PoseStack pose) {
+        // lq-378: a blocking holder's shield face (one isBlocking read per drawn item when not blocking), for the perfect block's ward flash
+        if (entity.isBlocking()) dev.movingcastle.castlelib.client.combat.ShieldFace.recordThirdPerson(entity, stack, arm, pose);
         if (broken || !(stack.getItem() instanceof ItemWand)) return;
         dev.movingcastle.castlelib.cast.CastState st = CastPoseDriver.state(entity);
         if (st == null) return; // not casting: one map lookup

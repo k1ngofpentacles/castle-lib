@@ -70,6 +70,7 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
         AnimSignalPayloads.setClientSink(INSTANCE);
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> clear());
         dev.movingcastle.castlelib.client.combat.StrikeClient.init(); // lq-344 S3b: the attacker's own strike
+        dev.movingcastle.castlelib.client.combat.PerfectBlockCue.init(); // lq-378: the ward flash off the shield
     }
 
     static void clear() {
@@ -185,6 +186,7 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
     private static ResourceLocation deliver(ClientLevel level, LivingEntity entity, AnimSignalDef def, int index, int arg, long start,
                                             int duration, float partial, boolean firstPerson, boolean local) {
         ResourceLocation clip = deliver(level, entity, def, index, arg, start, duration, partial, firstPerson);
+        NeoForge.EVENT_BUS.post(new AnimSignalCueEvent(entity, def.id(), arg, start, duration, firstPerson, clip)); // lq-378: the cue hook
         if (SIGNAL_LOG || LOGGER.isDebugEnabled()) {
             logLine("[castlelib] anim signal {} arg {} dur {} {} entity {} clip {}", def.id(), arg, duration, local ? "local" : "server",
                     entity.getId(), clip == null ? "none" : clip);

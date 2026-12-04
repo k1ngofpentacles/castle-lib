@@ -113,6 +113,7 @@ public abstract class ItemInHandRendererHandMixin {
     private void castlelib$handOffset(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
                                       ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
         dev.movingcastle.castlelib.client.cast.CastTip.firstPersonHandFrame(player, hand, pose); // lq-214 P2c: the tip's frame, before our offset
+        dev.movingcastle.castlelib.client.combat.ShieldFace.firstPersonHandFrame(player, hand, pose); // lq-378: the blocking shield's hand frame
         AnimFirstPersonHand.apply(pose, hand, partialTick);
     }
 
@@ -129,6 +130,7 @@ public abstract class ItemInHandRendererHandMixin {
         AnimHeldItem.applyFirstPerson(player, hand, pose, partialTick);
         if (player instanceof net.minecraft.client.player.LocalPlayer own) {
             dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-214 P2c: the drawn tip, in the world
+            dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-378: the blocking shield's face
         }
     }
 }

@@ -180,6 +180,27 @@ public final class CastTip {
     }
 
     /**
+     * lq-378, first person: puts points of the hand pass (pose-stack space; {@code frame0} is the hand's start frame, as
+     * {@link #firstPersonHandFrame} keeps it) on the world pass's screen position, exactly as {@link #recordFirstPerson} does for the
+     * tip. Each point in {@code points} is replaced by its offset from the camera in world axes. False (points untouched) when the hand
+     * or world FOV was not recorded or a result is not finite.
+     */
+    public static boolean firstPersonToWorld(LocalPlayer player, Matrix4f frame0, float partialTick, Vector3f... points) {
+        double bodyFov = RigPose.lastHandFov(), worldFov = RigPose.lastWorldFov();
+        if (!(bodyFov > 0.0) || !(worldFov > 0.0)) return false;
+        Camera cam = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Matrix4f r = fpR.rotation(cam.rotation().conjugate(fpQ));
+        float swayX = (player.getViewXRot(partialTick) - Mth.lerp(partialTick, player.xBobO, player.xBob)) * 0.1F;
+        float swayY = (player.getViewYRot(partialTick) - Mth.lerp(partialTick, player.yBobO, player.yBob)) * 0.1F;
+        Matrix4f bob = fpBob.set(r).mul(frame0).rotateY(-swayY * Mth.DEG_TO_RAD).rotateX(-swayX * Mth.DEG_TO_RAD);
+        for (Vector3f p : points) {
+            AnimBodyView.toWorld(p, r, bob, bodyFov, worldFov, p);
+            if (!p.isFinite()) return false;
+        }
+        return true;
+    }
+
+    /**
      * Called by {@link CastItemAim#apply} with the hand frame the wand is about to be drawn in (aim turn already applied)
      * and its display transform. Records the tip for the holder's hand.
      */

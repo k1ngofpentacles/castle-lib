@@ -710,7 +710,7 @@ public final class RigPose {
     /**
      * The hand segment's frame of {@code model}'s {@code arm}, relative to the frame {@code model.translateToHand(arm, ..)}
      * leaves on the pose stack (block units): multiply the pose by {@code out} after translateToHand and things drawn
-     * there follow the elbow, forearm twist and wrist. Returns false (and leaves {@code out} alone) when the arm is
+     * there follow the elbow, the wrist and the forearm pronation (written at the wrist: it turns the hand piece). Returns false (and leaves {@code out} alone) when the arm is
      * straight, not a hinged cube, or Bendable Cuboids is loaded. Render thread only.
      */
     public static boolean handFrame(HumanoidModel<?> model, HumanoidArm arm, Matrix4f out) {
@@ -718,8 +718,8 @@ public final class RigPose {
     }
 
     /**
-     * Rig lq-47: the forearm segment's frame of {@code model}'s {@code arm} (after the elbow hinge, its bend and the
-     * forearm twist; before the wrist hinge), in the same space as {@link #handFrame}: relative to the frame
+     * Rig lq-47: the forearm segment's frame of {@code model}'s {@code arm} (after the elbow hinge and its bend; before the
+     * wrist hinge, so it does not carry the pronation, which lives at the wrist since 0.8.11), in the same space as {@link #handFrame}: relative to the frame
      * {@code model.translateToHand(arm, ..)} leaves on the pose stack, block units, slim shift handled alike. So
      * {@code handFrame} = {@code forearmFrame} x the wrist segment's transform. Returns false (and leaves {@code out}
      * alone) when the elbow hinge is straight (the forearm frame is then the arm part's frame), the arm is not a hinged

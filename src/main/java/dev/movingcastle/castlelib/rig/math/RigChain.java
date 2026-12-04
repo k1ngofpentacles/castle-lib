@@ -5,8 +5,8 @@ package dev.movingcastle.castlelib.rig.math;
  * pose-check can load it beside the mod's other pose classes.
  *
  * <p>Positions are in the part's model space, in pixels, y growing downward as in vanilla. Every hinge is a plane of
- * constant y ({@code hinges[i]}, pixels from the part pivot), listed from the root out: the arm's elbow (y 3) then its
- * wrist (y 7), splitting the vanilla arm (y -2..10) 5 : 4 : 3 (user, card R2a); the leg's knee; the waist. The segment beyond the last hinge is the far end: for arms and legs that is the
+ * constant y ({@code hinges[i]}, pixels from the part pivot), listed from the root out: the arm's elbow (y 4.2) then its
+ * wrist (y 7.5), leaving the hand 2.5 px (joints.json, review F4); the leg's knee; the waist. The segment beyond the last hinge is the far end: for arms and legs that is the
  * lower end ({@code farIsMaxY = true}); for the waist the upper end ({@code farIsMaxY = false}), so head and arms ride on
  * it. Segment 0 is the root segment, segment {@code hingeCount()} the far end.
  *
@@ -27,13 +27,19 @@ public final class RigChain {
      * the params and {@link RigMath} spreads it over the hinges ({@link #expand}); without shares params are one triple per hinge.
      */
     private final float[] shareTwist, shareX, shareZ;
+    /**
+     * Seam flags per hinge, or null (none). A seam hinge (the wrist) cuts the part into separate rigid pieces; its twist
+     * turns the far piece AFTER its bend ({@link RigMath}). A spread chain has none.
+     */
+    private final boolean[] seams;
 
     private RigChain(float minX, float minY, float minZ, float maxX, float maxY, float maxZ, boolean farIsMaxY, float[] hinges) {
-        this(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges, null, null, null);
+        this(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges, null, null, null, null);
     }
 
     private RigChain(float minX, float minY, float minZ, float maxX, float maxY, float maxZ, boolean farIsMaxY, float[] hinges,
-                     float[] shareTwist, float[] shareX, float[] shareZ) {
+                     float[] shareTwist, float[] shareX, float[] shareZ, boolean[] seams) {
+        this.seams = seams;
         this.shareTwist = shareTwist;
         this.shareX = shareX;
         this.shareZ = shareZ;
@@ -80,7 +86,29 @@ public final class RigChain {
             for (float v : s) sum += v;
             if (Math.abs(sum - 1F) > 1.0E-4F) throw new IllegalArgumentException("the shares of a spread must sum to 1, not " + sum);
         }
-        return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, base.hinges, twist.clone(), bendX.clone(), bendZ.clone());
+        return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, base.hinges, twist.clone(), bendX.clone(), bendZ.clone(), null);
+    }
+
+    /**
+     * {@link #of} with seam flags, one per hinge (a true flag makes that hinge a seam: the part is cut there into rigid
+     * pieces, see {@link RigMath}). All false gives the same chain as {@link #of}.
+     */
+    public static RigChain ofSeams(float minX, float minY, float minZ, float maxX, float maxY, float maxZ, boolean farIsMaxY,
+                                   float[] hinges, boolean[] seams) {
+        RigChain base = of(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges);
+        if (seams == null || seams.length != hinges.length) throw new IllegalArgumentException("a seam list needs one flag per hinge");
+        boolean any = false;
+        for (boolean b : seams) any |= b;
+        return any ? new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, base.hinges, null, null, null, seams.clone()) : base;
+    }
+
+    /** True when hinge {@code i} is a seam (the part is cut there into separate rigid pieces). */
+    public boolean seam(int i) {
+        return seams != null && seams[i];
+    }
+
+    public boolean anySeam() {
+        return seams != null;
     }
 
     public boolean spread() {

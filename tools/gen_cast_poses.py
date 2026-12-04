@@ -17,6 +17,11 @@ NAMES = ["point_windup", "point_hold", "point_release"]
 # twist chain A2 (user ruling T3): the head keeps the look through a trunk turn and pose neck rows are an offset on it, so the
 # hold's neck row that cancelled its stance turn by hand (stance -32, neck +32) would now double: it is left out.
 DROP = {"point_windup": {"neck.rotation_right"}, "point_hold": {"neck.rotation_right"}, "point_release": {"neck.rotation_right"}}
+# lq-308 (USER card 2026-12-03 "Apply the leg fix", rig review open item b): the approved sketch's hold stands with the
+# right foot 0.38 px up and its weight 2.42 px in front of the support (tools/rig/ground_lint.py). Legs only, solved on the
+# rig's own forward kinematics (CALC, rig review results); the arms and hands stay as approved.
+LEG_FIX = {"point_hold": {"hip.flexion.right": 31.2, "knee.flexion.right": 45.3,
+                          "hip.flexion.left": -19.9, "knee.flexion.left": 18.5}}
 
 
 def main():
@@ -28,6 +33,7 @@ def main():
         for key, deg in panel["pose"].items():
             if key in DROP.get(name, ()):
                 continue
+            deg = LEG_FIX.get(name, {}).get(key, deg)
             parts = key.split(".")
             joint, axis = parts[0], parts[1]
             side = parts[2] if len(parts) > 2 else None
@@ -40,6 +46,9 @@ def main():
                 row["side"] = {"right": "main", "left": "off"}[side]
             row["deg"] = deg
             rows.append(row)
+        missing = set(LEG_FIX.get(name, {})) - set(panel["pose"])
+        if missing:
+            sys.exit("LEG_FIX for %s names rows the sketch panel lacks: %s" % (name, ", ".join(sorted(missing))))
         doc = {"mode": "set", "view": "third", "channels": rows}
         path = os.path.join(OUT, name + ".json")
         with open(path, "w", encoding="utf-8", newline="\n") as f:

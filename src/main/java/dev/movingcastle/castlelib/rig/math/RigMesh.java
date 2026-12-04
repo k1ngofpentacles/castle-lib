@@ -19,6 +19,12 @@ package dev.movingcastle.castlelib.rig.math;
  * (u2,v2), reversed when mirrored.
  */
 public final class RigMesh {
+    /**
+     * Half the gap (px) between the two rings a seam hinge cuts its part with: the near piece ends at {@code hinge -
+     * SEAM_GAP}, the far piece starts at {@code hinge + SEAM_GAP} (toward the far end). It is above
+     * {@link RigMath#PLANE_EPSILON}, so {@link RigMath#deform} puts each ring wholly on its own side of the hinge plane.
+     */
+    public static final float SEAM_GAP = 0.001F;
     /** Face bits, in {@code Direction} ordinal order. */
     public static final int DOWN = 1, UP = 2, NORTH = 4, SOUTH = 8, WEST = 16, EAST = 32, ALL = 63;
 
@@ -196,7 +202,8 @@ public final class RigMesh {
     /**
      * Smooth joints part 5 (mesh levels): as above, plus {@code staticRings} (part-space y, px: the seat zone's rings,
      * undeformed by the hinges, merged with any ring at the same height, outside the cube ignored) and
-     * {@code noHingeRings} (no ring at a hinge plane or in a zone: the seat mesh, spec section 7 rule 4).
+     * {@code noHingeRings} (no ring at a hinge plane or in a zone: the seat mesh, spec section 7 rule 4; a seam hinge
+     * still cuts every level, the seat mesh too, into its two rigid pieces: 0.8.11, the wrist).
      */
     public static RigMesh build(RigChain chain, float texU, float texV, float growX, float growY, float growZ,
                                 boolean mirror, float texWidth, float texHeight, int faceMask, Zones zones,
@@ -214,11 +221,12 @@ public final class RigMesh {
         }
         float z0 = chain.minZ - growZ, z1 = chain.maxZ + growZ;
         int n = chain.hingeCount();
-        int cap = 2 + n * (zones == null ? 1 : ENTRIES) + (staticRings == null ? 0 : staticRings.length);
+        int cap = 2 + n * (zones == null ? 2 : ENTRIES) + (staticRings == null ? 0 : staticRings.length);
         float[] ys = new float[cap];
         float[] vs = new float[cap]; // texture v offset of each ring along the side faces
         boolean[] ringSmooth = new boolean[cap]; // the ring belongs to a zone
         boolean[] gapBelow = new boolean[cap];   // the strip between this ring and the one below lies inside a zone
+        boolean[] seamGap = new boolean[cap];    // the ring below is the other side of a seam: no strip between them
         int rings = 0;
         ys[rings] = chain.minY - growY;
         vs[rings++] = 0F;
@@ -226,6 +234,14 @@ public final class RigMesh {
         for (int kk = 0; kk < n; kk++) {
             int i = chain.farIsMaxY ? kk : n - 1 - kk; // increasing y
             float h = chain.hingeY(i);
+            if (chain.seam(i)) { // a seam cuts the cube in two closed boxes, even the seat mesh (no zone on a seam)
+                ys[rings] = h - SEAM_GAP;
+                vs[rings++] = h - SEAM_GAP - chain.minY;
+                ys[rings] = h + SEAM_GAP;
+                vs[rings] = h + SEAM_GAP - chain.minY;
+                seamGap[rings++] = true;
+                continue;
+            }
             if (noHingeRings) continue;
             if (zones == null || !zones.has(i)) {
                 ys[rings] = h;
@@ -275,7 +291,9 @@ public final class RigMesh {
                 if (y <= ys[0] + 1.0E-4F || y >= ys[rings - 1] - 1.0E-4F) continue;
                 int at = 1;
                 while (at < rings - 1 && ys[at] < y - 1.0E-4F) at++;
-                if (Math.abs(ys[at] - y) <= 1.0E-4F) continue;
+                if (Math.abs(ys[at] - y) <= 1.0E-4F || seamGap[at]) continue; // not inside a seam's gap
+                System.arraycopy(seamGap, at, seamGap, at + 1, rings - at);
+                seamGap[at] = false;
                 System.arraycopy(ys, at, ys, at + 1, rings - at);
                 System.arraycopy(vs, at, vs, at + 1, rings - at);
                 System.arraycopy(ringSmooth, at, ringSmooth, at + 1, rings - at);
@@ -306,7 +324,10 @@ public final class RigMesh {
         int count = 0;
         if ((faceMask & DOWN) != 0) count++;
         if ((faceMask & UP) != 0) count++;
-        for (int bit : new int[]{WEST, NORTH, EAST, SOUTH}) if ((faceMask & bit) != 0) count += rings - 1;
+        int seams = 0;
+        for (int r2 = 1; r2 < rings; r2++) if (seamGap[r2]) seams++;
+        if ((faceMask & UP) != 0) count += 2 * seams; // the two caps of each seam, the far-end face square
+        for (int bit : new int[]{WEST, NORTH, EAST, SOUTH}) if ((faceMask & bit) != 0) count += rings - 1 - seams;
         int[] quads = new int[count * 4];
         float[] uvs = new float[count * 8];
         int[] faces = new int[count];
@@ -328,6 +349,16 @@ public final class RigMesh {
         int[] prevOfFace = new int[6];
         java.util.Arrays.fill(prevOfFace, -1);
         for (int s = 0; s < last; s++) {
+            if (seamGap[s + 1]) { // between the two pieces: only the caps, no strip across
+                java.util.Arrays.fill(prevOfFace, -1);
+                if ((faceMask & UP) != 0) {
+                    // the lower piece's cap faces +y (as the UP quad does), the upper piece's faces -y; both show the
+                    // far-end face square (the UP quad's), the second one mirrored by its reversed winding
+                    put(quads, uvs, faces, at, UP, 1, 0, 3, 2, s, s, l, q, m, p, texWidth, texHeight, mirror);
+                    put(quads, uvs, faces, at, UP, 2, 3, 0, 1, s + 1, s + 1, l, p, m, q, texWidth, texHeight, mirror);
+                }
+                continue;
+            }
             int firstOfStrip = at[0];
             float va = q + vs[s], vb = q + vs[s + 1];
             if ((faceMask & WEST) != 0) // {v0, v4, v3}

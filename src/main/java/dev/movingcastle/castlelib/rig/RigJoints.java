@@ -99,13 +99,19 @@ public final class RigJoints {
     }
 
     /**
-     * One joint. {@code parts}: side ({@code right}, {@code left} or {@code center}) to the part names it moves, base part
+     * One joint. {@code seam}: a hinge that cuts its part into separate rigid pieces (the wrist; see joints.json
+     * {@code conventions.seam}). {@code twistHinge}: for a twist joint, the id of the hinge whose twist slot it writes
+     * (null = the part's first hinge). {@code parts}: side ({@code right}, {@code left} or {@code center}) to the part names it moves, base part
      * first, overlays after. {@code hingePx} is NaN for joints that are not hinges.
      */
     public record Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes,
-                        Spread spread) {
+                        Spread spread, boolean seam, String twistHinge) {
         public Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes) {
-            this(id, kind, hingePx, parts, axes, null);
+            this(id, kind, hingePx, parts, axes, null, false, null);
+        }
+
+        public Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes, Spread spread) {
+            this(id, kind, hingePx, parts, axes, spread, false, null);
         }
 
         public Axis axis(String axisId) {
@@ -243,7 +249,8 @@ public final class RigJoints {
     /**
      * The hinge a joint's hinge channels write on {@code part}: the joint's index in the part's chain; a {@code twist}
      * joint (forearm) has no hinge of its own and turns the segments below the part's first hinge, so it takes hinge 0
-     * (RigMath applies a hinge's twist to everything beyond it). -1 if the part has no such hinge.
+     * (RigMath applies a hinge's twist to everything beyond it); with {@code twist_hinge} (the forearm: the wrist) it takes
+     * that hinge's index instead. -1 if the part has no such hinge.
      */
     public int hingeIndex(String part, String jointId) {
         List<String> chain = chains.get(part);
@@ -251,7 +258,11 @@ public final class RigJoints {
         int i = chain.indexOf(jointId);
         if (i >= 0) return i;
         Joint j = joints.get(jointId);
-        return j != null && "twist".equals(j.kind) ? 0 : -1;
+        if (j == null || !"twist".equals(j.kind)) return -1;
+        // twist_hinge names a hinge of this part's chain; a table whose part lacks it falls back to the old rule (the
+        // first hinge) instead of -1, which the callers refuse with an exception (a bad resource pack never crashes)
+        if (j.twistHinge() != null) return Math.max(0, chain.indexOf(j.twistHinge()));
+        return 0;
     }
 
     /** The spread joint of {@code part}'s chain (twist chain B: the back), or null when the part has none. */
@@ -321,8 +332,31 @@ public final class RigJoints {
                             flip.contains(ch)));
                 }
                 Spread spread = j.has("spread") ? parseSpread(j.getAsJsonObject("spread")) : null;
+                boolean seam = false;
+                if (j.has("seam")) {
+                    JsonElement f = j.get("seam");
+                    if (!f.isJsonPrimitive() || !f.getAsJsonPrimitive().isBoolean())
+                        throw new IllegalArgumentException(je.getKey() + ": seam must be true or false");
+                    seam = f.getAsBoolean();
+                    if (seam && !"hinge".equals(kind)) throw new IllegalArgumentException(je.getKey() + ": seam is only for a hinge joint");
+                    if (seam && spread != null) throw new IllegalArgumentException(je.getKey() + ": a spread joint cannot be a seam");
+                }
+                String twistHinge = null;
+                if (j.has("twist_hinge")) {
+                    JsonElement f = j.get("twist_hinge");
+                    if (!f.isJsonPrimitive() || !f.getAsJsonPrimitive().isString())
+                        throw new IllegalArgumentException(je.getKey() + ": twist_hinge must be a joint id");
+                    if (!"twist".equals(kind)) throw new IllegalArgumentException(je.getKey() + ": twist_hinge is only for a twist joint");
+                    twistHinge = f.getAsString();
+                }
                 joints.put(je.getKey(), new Joint(je.getKey(), kind, hingePx, Collections.unmodifiableMap(parts),
-                        List.copyOf(axes), spread));
+                        List.copyOf(axes), spread, seam, twistHinge));
+            }
+            for (Joint jt : joints.values()) {
+                if (jt.twistHinge() == null) continue;
+                Joint target = joints.get(jt.twistHinge());
+                if (target == null || !"hinge".equals(target.kind()))
+                    throw new IllegalArgumentException(jt.id() + ": twist_hinge " + jt.twistHinge() + " is not a hinge joint");
             }
             RigJoints out = new RigJoints(version, Collections.unmodifiableMap(joints), Collections.unmodifiableMap(chains),
                     Collections.unmodifiableMap(overlay), mirrorFlip, parseRules(root));
@@ -339,7 +373,11 @@ public final class RigJoints {
         try {
             if (root.has("zones")) {
                 Map<String, Zone> m = new LinkedHashMap<>();
-                for (var e : root.getAsJsonObject("zones").entrySet()) m.put(e.getKey(), parseZone(e.getValue().getAsJsonObject()));
+                for (var e : root.getAsJsonObject("zones").entrySet()) {
+                    Joint zj = joints.get(e.getKey());
+                    if (zj != null && zj.seam()) throw new IllegalArgumentException("zones." + e.getKey() + ": a seam joint has no zone");
+                    m.put(e.getKey(), parseZone(e.getValue().getAsJsonObject()));
+                }
                 zones = Collections.unmodifiableMap(m);
             }
         } catch (RuntimeException e) {

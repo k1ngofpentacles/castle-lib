@@ -12,11 +12,13 @@ package dev.movingcastle.castlelib.rig.math;
  *
  * <p>Parameters are a {@code float[]} of three values per hinge, root out: {@code bendX, bendZ, twist} (radians; the
  * joints.json channels). Hinge {@code i} applied to a point: first {@code twist} about the long (Y) axis through the part
- * centre, then the bend: one rotation by sqrt(bendX^2 + bendZ^2) about the horizontal axis (bendX, 0, bendZ) through the
+ * centre, then the bend (a SEAM hinge, the wrist, does it the other way round: the bend first, then the twist; the hand
+ * is its own rigid piece and pronation turns it after the wrist bends): one rotation by sqrt(bendX^2 + bendZ^2) about the horizontal axis (bendX, 0, bendZ) through the
  * hinge point (bendX alone = a turn about the hinge's x axis, bendZ alone = about its z axis). Elbows and knees pass
  * bendZ 0 (card R4, the caller's rule); the mirror for the left side is the caller's too. A point in
  * segment {@code k} gets hinge {@code k-1} first, then {@code k-2}, ... down to hinge 0 (the far end in): for an arm's
- * hand, wrist bend, then the elbow twist (forearm pronation, which carries forearm and hand), then the elbow bend.
+ * hand, wrist bend, then the wrist twist (forearm pronation, written to the wrist triple: it turns only the hand piece), then the elbow bend.
+ * The hand's frame is the same as when pronation sat on the elbow, since both twists turn about the same line.
  * A vertex on hinge plane {@code i} takes half of that hinge's bend and twist, then the full hinges below it.
  *
  * <p>Signs (fixed by the castlelib_rig_ tests): a negative bendX swings a far-low end (arm, leg) toward -Z, vanilla's
@@ -86,9 +88,9 @@ public final class RigMath {
             float bz = angle(params[3 * i + 1]);
             float twist = angle(params[3 * i + 2]);
             float hy = chain.hingeY(i);
-            hinge(chain.centreX, hy, chain.centreZ, bx * 0.5F, bz * 0.5F, twist * 0.5F, work, temp);
+            hinge(chain.centreX, hy, chain.centreZ, bx * 0.5F, bz * 0.5F, twist * 0.5F, chain.seam(i), work, temp);
             mul(work, i * 12, work, temp, work, planeBase + i * 12);
-            hinge(chain.centreX, hy, chain.centreZ, bx, bz, twist, work, temp);
+            hinge(chain.centreX, hy, chain.centreZ, bx, bz, twist, chain.seam(i), work, temp);
             mul(work, i * 12, work, temp, work, (i + 1) * 12);
         }
         for (int v = 0; v < count; v++) {
@@ -128,10 +130,10 @@ public final class RigMath {
             float twist = angle(params[3 * i + 2]);
             float hy = chain.hingeY(i);
             // segment matrix past hinge i (the far frame, bit for bit today's)
-            hinge(cx, hy, cz, bx, bz, twist, work, temp);
+            hinge(cx, hy, cz, bx, bz, twist, chain.seam(i), work, temp);
             mul(work, i * 12, work, temp, work, (i + 1) * 12);
             if (!zones.has(i)) {
-                hinge(cx, hy, cz, bx * 0.5F, bz * 0.5F, twist * 0.5F, work, temp);
+                hinge(cx, hy, cz, bx * 0.5F, bz * 0.5F, twist * 0.5F, chain.seam(i), work, temp);
                 mul(work, i * 12, work, temp, work, (RigChain.MAX_HINGES + 1 + i) * 12);
                 continue;
             }
@@ -153,7 +155,7 @@ public final class RigMath {
             // matrix in the plane slot (a ring past the zone turns by the bend, then carries w * twist)
             work[h + 6] = zones.hasTwist(i) ? twist : 0F;
             if (work[h + 6] != 0F) {
-                hinge(cx, hy, cz, bx, bz, 0F, work, temp);
+                hinge(cx, hy, cz, bx, bz, 0F, false, work, temp);
                 mul(work, i * 12, work, temp, work, (RigChain.MAX_HINGES + 1 + i) * 12);
             }
             float[] share = zones.shares[i];
@@ -169,7 +171,7 @@ public final class RigMath {
                     work[ZT + ring * 2 + 1] = (float) Math.sin(twist * w);
                 }
                 if (j > 0) { // ring 0 is the segment matrix before the hinge, ring m the one after it
-                    hinge(cx, hy, cz, bx * share[j], bz * share[j], 0F, work, temp);
+                    hinge(cx, hy, cz, bx * share[j], bz * share[j], 0F, false, work, temp);
                     mul(work, i * 12, work, temp, work, ZM + ring * 12);
                 }
             }
@@ -306,7 +308,7 @@ public final class RigMath {
         identity(work, 0);
         for (int i = 0; i < segment; i++) {
             hinge(chain.centreX, chain.hingeY(i), chain.centreZ, angle(params[3 * i]), angle(params[3 * i + 1]),
-                    angle(params[3 * i + 2]), work, temp);
+                    angle(params[3 * i + 2]), chain.seam(i), work, temp);
             mul(work, 0, work, temp, work, 12);
             System.arraycopy(work, 12, work, 0, 12);
         }
@@ -367,11 +369,13 @@ public final class RigMath {
     }
 
     /**
-     * Hinge affine through (hx, hy, hz): A = R(bendX, bendZ) * Ry(twist); translation h - A h. Row-major 3x4.
+     * Hinge affine through (hx, hy, hz): A = R(bendX, bendZ) * Ry(twist), or for a seam hinge A = Ry(twist) * R(bendX, bendZ)
+     * (the one place that decides the order); translation h - A h. Row-major 3x4.
      * R is Rodrigues' formula: angle sqrt(bendX^2 + bendZ^2) about the unit axis (bendX, 0, bendZ) / angle; with bendZ 0 it
      * equals JOML rotateX(bendX), with bendX 0 rotateZ(bendZ).
      */
-    private static void hinge(float hx, float hy, float hz, float bx, float bz, float twist, float[] o, int off) {
+    private static void hinge(float hx, float hy, float hz, float bx, float bz, float twist, boolean seam, float[] o,
+                              int off) {
         float bend = (float) Math.sqrt(bx * bx + bz * bz);
         float ux = 1F, uz = 0F;
         if (bend > 0F) {
@@ -385,9 +389,28 @@ public final class RigMath {
         float r20 = k * ux * uz, r21 = sb * ux, r22 = cb + k * uz * uz;
         float ct = (float) Math.cos(twist), st = (float) Math.sin(twist);
         // Ry(t) as in JOML rotateY: x' = c x + s z, z' = -s x + c z
-        float a00 = r00 * ct - r02 * st, a01 = r01, a02 = r00 * st + r02 * ct;
-        float a10 = r10 * ct - r12 * st, a11 = r11, a12 = r10 * st + r12 * ct;
-        float a20 = r20 * ct - r22 * st, a21 = r21, a22 = r20 * st + r22 * ct;
+        float a00, a01, a02, a10, a11, a12, a20, a21, a22;
+        if (seam) { // A = Ry(twist) * R(bend): the far piece bends, then turns about the long axis through the hinge point
+            a00 = ct * r00 + st * r20;
+            a01 = ct * r01 + st * r21;
+            a02 = ct * r02 + st * r22;
+            a10 = r10;
+            a11 = r11;
+            a12 = r12;
+            a20 = -st * r00 + ct * r20;
+            a21 = -st * r01 + ct * r21;
+            a22 = -st * r02 + ct * r22;
+        } else { // A = R(bend) * Ry(twist)
+            a00 = r00 * ct - r02 * st;
+            a01 = r01;
+            a02 = r00 * st + r02 * ct;
+            a10 = r10 * ct - r12 * st;
+            a11 = r11;
+            a12 = r10 * st + r12 * ct;
+            a20 = r20 * ct - r22 * st;
+            a21 = r21;
+            a22 = r20 * st + r22 * ct;
+        }
         o[off] = a00;
         o[off + 1] = a01;
         o[off + 2] = a02;

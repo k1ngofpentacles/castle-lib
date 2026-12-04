@@ -6,6 +6,8 @@
     "model_space": "vanilla model space: pixels, y down, the model faces -z, the right arm and leg sit at -x. Angles are applied as vanilla ModelPart.translateAndRotate does (Z, then Y, then X, about the part pivot).",
     "hinge_px": "a hinge position is pixels along the part's y axis from the part pivot (the same frame as the cube's y extent in cubes). It lies strictly inside the cube.",
     "chains": "chains lists, per base part, its hinges ordered root-out (hinge_px increasing). A part with two hinges (the arm: elbow then wrist) is drawn as three segments. Overlay parts (sleeves, pants, jacket) take the chain and the angles of their base part (overlay_of).",
+    "seam": "a hinge joint with \"seam\": true cuts its part into separate rigid pieces at its plane (lq-310, the hand): the far piece is drawn as its own closed box (a visible seam, no bend zone, no blend), and the hinge's twist turns the far piece about the near segment's long axis AFTER its bend, so the far piece's bend axes turn with it (hinge transform Ry(twist) x R(bend), where every other hinge is R(bend) x Ry(twist)). Straight, the pieces meet flush. Every other hinge stays a smooth bend.",
+    "twist_hinge": "a kind \"twist\" joint writes the twist slot of the hinge its twist_hinge names (the forearm: the wrist, lq-310); without it, the part's first hinge (the rule before 0.8.11).",
     "ranges": "min and max are anatomical degrees as one signed range: positive = the motion named by id, negative = the motion named by negative. Example: shoulder flexion min -45 max 180 = 45 extension to 180 flexion. Rest is 0.",
     "channel_value": "channel value = sign * anatomical value, converted to radians for every angle channel. Signs are written for the RIGHT side (and for single parts: head, body).",
     "mirror_rule": "LEFT side: the channels in mirror_flip change sign, all others keep it. A rotation about x and a translation along y are symmetric across the x = 0 plane, so xRot, bend_x and shift_y keep their sign; rotations about y or z flip: yRot, zRot, bend_z and twist.",
@@ -17,13 +19,13 @@
       "yRot": "vanilla part angle about y (the part's long axis for limbs) at the pivot",
       "zRot": "vanilla part angle about z at the pivot",
       "bend_x": "the far segment turns about the hinge's local x axis (rotateX(+) positive, adapted Bendable Cuboids, BendUtil.applyBendToMatrix). Elbow and knee flexion, waist flexion, wrist radial/ulnar deviation",
-      "bend_z": "the far segment turns about the hinge's local z axis (rotateZ(+) positive). Waist lateral flexion, wrist flexion/extension. At the wrist the frame is taken after the forearm twist: with no twist the palm faces the body",
-      "twist": "the far segment(s) of the part turned about its long axis, same sense as yRot",
+      "bend_z": "the far segment turns about the hinge's local z axis (rotateZ(+) positive). Waist lateral flexion, wrist flexion/extension. At the wrist the frame is taken after the hand's roll (forearm pronation, on the wrist's own twist slot since 0.8.11): with no roll the palm faces the body",
+      "twist": "the far segment(s) of the part turned about its long axis, same sense as yRot (on a seam hinge, after its bend: see seam)",
       "roll": "a turn of the part about ITS OWN length, whatever its pose: the part's matrix Rz Ry Rx is multiplied on the right by Ry(roll) at run time (not a vanilla field; stored like a hinge value, applied after the limits and before the waist follow). On a hanging arm or leg it equals yRot; on a raised one yRot swings the limb about the vertical instead (twist chain spec 4.1)",
       "shift_y": "pivot translation along y in px (negative = up)",
       "shift_z": "pivot translation along z in px (negative = forward: the model faces -z); the shoulder glide"
     },
-    "held_item": "the held item rides the hand segment (the far segment of the arm chain, below the wrist hinge); there is no separate item frame channel.",
+    "held_item": "the held item rides the hand segment (the far segment of the arm chain, below the wrist hinge: the rigid hand piece since 0.8.11); there is no separate item frame channel.",
     "where_limits_act": "card R3 (user, 2026-12-01): the lints check every captured pose against this table and the rules; at run time only what Castle Lib adds (its poses' bends and twists, the state modifiers and bands) is clamped. Vanilla walking, looking, swimming and other mods' poses are never clamped (vanilla's head follows the camera to +-90 pitch, past the neck's 60 / 75).",
     "tags": {
       "SOURCE": "a row of the ROM note docs/agents/notes/castle-lib-rig-rom.md (CDC; Mheducation = MHE; Luttgens = LUT)",
@@ -128,11 +130,11 @@
       ]
     },
     "elbow": {
-      "shown_by": "arm hinge, new, 3 px below the pivot (first hinge of the arm chain)",
+      "shown_by": "arm hinge, 4.2 px below the pivot (first hinge of the arm chain)",
       "kind": "hinge",
-      "hinge_px": 3,
-      "hinge_px_tag": "USER card R2a (2026-12-01): the arm is split 5 : 4 : 3 (upper arm y -2..3, forearm 3..7, hand 7..10); slim arms use the same heights. GUESS: Drillis-Contini segment lengths via Winter (upper arm 0.186, forearm 0.146, hand 0.108 of stature), remembered by the chief and lane executive, unverified; no openable copy found; cite-check backlog",
-      "import_note": "animations made for PAL or Bendable Cuboids bend at the cube middle (y 4), so imported ones need a 1 px remap to this elbow (y 3)",
+      "hinge_px": 4.2,
+      "hinge_px_tag": "CALC from SOURCE (rig review F4, chief ruling 2026-12-03 option A, carrying out USER card R2a: the anatomical proportions): joint centre to joint centre, upper arm 0.186, forearm 0.146, hand 0.108 of stature (Winter 2009, as printed in PLOS ONE 2025 e0310475, Results; opened 2026-12-03, docs/agents/notes/castle-lib-0811-arm-sources.md; its Methods give 0.188 / 0.145 / 0.108, the same to 0.05 px) over the 10 px from the shoulder pivot (y 0) to the fingertip (cube y -2..10): elbow 10 x 0.186 / 0.440 = 4.23, taken to the tenth. Slim arms use the same heights. Before 0.8.11: y 3 (R2a's 5 : 4 : 3 counted from the cube top, 2 px above the joint: review finding 4)",
+      "import_note": "animations made for PAL or Bendable Cuboids bend at the cube middle (y 4); this elbow is 0.2 px below it (y 4.2), so imported ones bend at the anatomical elbow with no remap (before 0.8.11 the elbow sat 1 px above the middle)",
       "bend_plane": "one anatomical plane (card R4): no direction axis",
       "parts": {"right": ["right_arm", "right_sleeve"], "left": ["left_arm", "left_sleeve"]},
       "axes": [
@@ -142,28 +144,32 @@
       ]
     },
     "forearm": {
-      "shown_by": "twist of the arm below the elbow hinge, new (the forearm and hand segments)",
+      "shown_by": "the hand's roll about the forearm's long axis at the wrist (lq-310, 0.8.11): the rigid hand piece alone turns, the forearm does not twist. Before 0.8.11 the twist of the elbow hinge turned forearm and hand together",
       "kind": "twist",
+      "twist_hinge": "wrist",
+      "twist_hinge_tag": "USER lq-310 (2026-12-03, 'lets have some disjointed limbs, specifically the hands, to allow wrist rotation without messing up the whole arm'); chief split: the hand carries the whole pronation/supination range, the forearm no longer twists",
       "parts": {"right": ["right_arm", "right_sleeve"], "left": ["left_arm", "left_sleeve"]},
       "axes": [
         {"id": "pronation", "negative": "supination", "channel": "twist", "sign": -1, "min": -85, "max": 80,
-         "tag": "SOURCE", "source": "CDC forearm pronation M 76.9 / F 82.0, supination M 85.0 / F 90.6; design takes 80 / 85",
+         "tag": "SOURCE", "source": "CDC forearm pronation M 76.9 / F 82.0, supination M 85.0 / F 90.6 (20-44; re-opened 2026-12-03, docs/agents/notes/castle-lib-0811-arm-sources.md); Mheducation 0-80 / 0-80, Luttgens 80 / 80; design takes 80 / 85",
          "sign_basis": "GUESS: pronation turns the palm (+x, medial, for the right arm) toward the back (+z), which is negative rotateY; twist sense waits for T0 RigMath"}
       ]
     },
     "wrist": {
-      "shown_by": "arm hinge, new, 7 px below the pivot (second hinge of the arm chain, card R2); the held item rides the hand segment",
+      "shown_by": "arm hinge, 7.5 px below the pivot (second hinge of the arm chain, card R2); a seam since 0.8.11 (lq-310): the hand (y 7.5..10) is its own rigid piece and the held item rides it",
       "kind": "hinge",
-      "hinge_px": 7,
-      "hinge_px_tag": "USER card R2a (2026-12-01): the arm is split 5 : 4 : 3, hand 7..10 (arm y -2..10); slim arms use the same heights. GUESS: Drillis-Contini segment lengths via Winter (upper arm 0.186, forearm 0.146, hand 0.108 of stature), remembered by the chief and lane executive, unverified; no openable copy found; cite-check backlog",
-      "bend_plane": "any direction (card R2): bend_z (flexion/extension) and bend_x (radial/ulnar deviation) in the frame taken after the forearm twist (with no twist the palm faces the body), limited jointly by the ellipse rule wrist_ellipse",
+      "hinge_px": 7.5,
+      "hinge_px_tag": "CALC from SOURCE (rig review F4, chief ruling 2026-12-03 option A, carrying out USER card R2a): upper arm 0.186 + forearm 0.146 of stature, over upper arm + forearm + hand 0.440 (Winter 2009, as printed in PLOS ONE 2025 e0310475, Results; opened 2026-12-03, docs/agents/notes/castle-lib-0811-arm-sources.md) of the 10 px from the shoulder pivot to the fingertip: 10 x 0.332 / 0.440 = 7.545, taken to the tenth; the hand piece is 2.5 px (0.108). Slim arms use the same heights. Before 0.8.11: y 7",
+      "seam": true,
+      "seam_tag": "USER lq-310 (2026-12-03): 'The strike pose is good but the handroll pose makes the arm look cursed. lets have some disjointed limbs, specifically the hands, to allow wrist rotation without messing up the whole arm'; the hand is a rigid piece from the wrist to the arm tip on the skin's own hand texture, with a visible seam (no smooth blend at the wrist)",
+      "bend_plane": "any direction (card R2): bend_z (flexion/extension) and bend_x (radial/ulnar deviation) in the frame taken after the hand's roll (the seam turns the bend axes with the hand; with no roll the palm faces the body), limited jointly by the ellipse rule wrist_ellipse",
       "parts": {"right": ["right_arm", "right_sleeve"], "left": ["left_arm", "left_sleeve"]},
       "axes": [
         {"id": "flexion", "negative": "extension", "channel": "bend_z", "sign": -1, "min": -60, "max": 60,
-         "tag": "SOURCE", "source": "Mheducation wrist flexion 0-60, extension 0-60; Luttgens 60 / 60",
+         "tag": "SOURCE", "source": "Mheducation wrist flexion 0-60, extension 0-60; Luttgens 60 / 60 (both pages re-opened 2026-12-03, docs/agents/notes/castle-lib-0811-arm-sources.md)",
          "sign_basis": "GUESS: with no twist the palm faces the body (+x for the right arm); rotateZ(-) carries the hand (+y below the hinge) toward +x; waits for T0 RigMath"},
         {"id": "radial_deviation", "negative": "ulnar_deviation", "channel": "bend_x", "sign": -1, "min": -30, "max": 20,
-         "tag": "SOURCE", "source": "Mheducation wrist radial deviation 0-20, ulnar 0-30; Luttgens 20 / 30",
+         "tag": "SOURCE", "source": "Mheducation wrist radial deviation 0-20, ulnar 0-30; Luttgens 20 / 30 (both pages re-opened 2026-12-03, docs/agents/notes/castle-lib-0811-arm-sources.md)",
          "sign_basis": "GUESS: with no twist the thumb points forward (-z); rotateX(-) carries the hand toward -z (forward = negative, F-Q7); waits for T0 RigMath"}
       ]
     },
@@ -269,10 +275,10 @@
     "source": "Neumann, Kinesiology of the Musculoskeletal System, sternoclavicular ranges; the glide and elevation axes of the shoulder are L sin(angle) of these (RigShoulderGlide)"},
   "motions": {
     "note": "Twist chain D (spec docs/design/castle-lib-twist-chain.md sections 2, 3, 7): a motion is spread over members by tools/rig/chain.py expand (Java: RigMotionExpand, fixture tools/rig/fixtures/chain/expand.json). Member: joint, axis, side (motion = the motion's side; main | off | center), share (a number, or rest = 1 minus the other shares), scale_by {fn cos, joint, axis} (multiplies the share by cos of that value on the motion's side), sign (member value = sign x taken amount), range [lo, hi] (overrides the axis range; body.yaw is not a joint), follows (id of a member whose taken amount this one repeats x sign, so the feet stay), lag and late (timing, step 2: kept, not run). Every share and range is PROVISIONAL(twist-chain).",
-    "hand_roll": {"unit": "deg", "tag": "USER", "source": "T6 (straight arm about 60/40 forearm to upper arm, a bent elbow leaves it to the forearm); ranges CDC and Mheducation joint table (forearm 80/85, shoulder roll 80/90)",
+    "hand_roll": {"unit": "deg", "tag": "USER", "source": "lq-310 (USER 2026-12-03, disjointed hands) with the chief's split: the hand carries the whole pronation/supination range (forearm 80/85, CDC); only a roll past it goes to the shoulder, which turns the whole arm as one rigid piece (pass 2 of the spread: share 0, it takes what the hand's range cuts). Replaces T6's 60/40 spread for the hand roll only; ranges CDC and Mheducation joint table (shoulder roll 80/90)",
       "members": [
-        {"joint": "forearm", "axis": "pronation", "side": "motion", "share": "rest"},
-        {"joint": "shoulder", "axis": "roll", "side": "motion", "share": 0.4, "scale_by": {"fn": "cos", "joint": "elbow", "axis": "flexion"}, "late": true}
+        {"joint": "forearm", "axis": "pronation", "side": "motion", "share": 1.0},
+        {"joint": "shoulder", "axis": "roll", "side": "motion", "share": 0.0, "late": true}
       ]},
     "trunk_turn": {"unit": "deg", "tag": "ANATOMY", "source": "hips over planted feet is the lane call from anatomy, not a user ruling (the user ruling is Pose decides, 2026-12-03: each pose states its feet mode, planted by default); share GUESS (V7); back Luttgens joint table, three bends 5/10/15 (T2, joint waist spread)",
       "members": [
@@ -307,9 +313,8 @@
       ]}
   },
   "zones": {
-    "elbow": {"zone_px": [1.5, 1.5], "steps": 4, "bulge": 0.0, "twist_share": 0.8125, "extra_rings_px": [5.4]},
+    "elbow": {"zone_px": [1.5, 1.5], "steps": 4, "bulge": 0.0},
     "knee": {"zone_px": [2, 2], "steps": 4, "bulge": 0.0},
-    "wrist": {"zone_px": [0.75, 0.75], "steps": 2},
     "ankle": {"zone_px": [0.75, 0.75], "steps": 2},
     "low_back": {"zone_px": [1.5, 1.5], "steps": 3, "twist_span_px": [8, 11]},
     "mid_back": {"zone_px": [1.5, 1.5], "steps": 3, "twist_span_px": [5, 8]},
@@ -323,7 +328,7 @@
     "players": {"within_blocks": 24, "nearest": 16, "fade_blocks": 2}
   },
   "zone_lod": {"smooth_within_blocks": 24, "hysteresis_blocks": 2},
-  "zones_note": "PROVISIONAL(smooth-joints), spec docs/design/castle-lib-smooth-joints-spec.md section 8 Data. zones.ankle came with the ankle joint (part 7, cards C5 and C6 ruled 2026-12-03).",
+  "zones_note": "PROVISIONAL(smooth-joints), spec docs/design/castle-lib-smooth-joints-spec.md section 8 Data. zones.ankle came with the ankle joint (part 7, cards C5 and C6 ruled 2026-12-03). 0.8.11 (lq-310): the wrist is a seam, so it has no zone (a seam hinge may not carry one); the elbow lost its twist span (twist_share 0.8125, extra ring 5.4) because the forearm no longer twists.",
   "not_in_table": [
     "Body collision: shoulder adduction across the chest and hip adduction past the other leg are limited by the boxes, not the table (pose-check box model, design section 3)."
   ],

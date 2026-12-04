@@ -9,7 +9,7 @@ import org.joml.Vector3f;
 /**
  * Rig P2: the hand segment's frame for the held item. After {@code translateToHand} the pose stack sits in the arm
  * part's frame (block units); multiplying it by {@link #compose}'s matrix moves that frame with the hand segment (elbow
- * bend, forearm twist, wrist), the same transform {@link RigMath#deform} gives the hand's vertices. Pure (JOML only);
+ * bend, wrist bend, and the forearm pronation, which turns the hand piece at the wrist), the same transform {@link RigMath#deform} gives the hand's vertices. Pure (JOML only);
  * one instance holds scratch, so one thread per instance (the render thread).
  */
 public final class RigHandFrame {

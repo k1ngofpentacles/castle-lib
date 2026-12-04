@@ -8,9 +8,9 @@
   {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": -22},
   {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 12},
   {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 48},
-  {"joint": "hip", "axis": "flexion", "side": "main", "deg": 24},
+  {"joint": "hip", "axis": "flexion", "side": "main", "deg": 31.2},
   {"joint": "hip", "axis": "abduction", "side": "main", "deg": 8},
-  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 26},
-  {"joint": "hip", "axis": "flexion", "side": "off", "deg": -16},
-  {"joint": "knee", "axis": "flexion", "side": "off", "deg": 6}
+  {"joint": "knee", "axis": "flexion", "side": "main", "deg": 45.3},
+  {"joint": "hip", "axis": "flexion", "side": "off", "deg": -19.9},
+  {"joint": "knee", "axis": "flexion", "side": "off", "deg": 18.5}
  ]}

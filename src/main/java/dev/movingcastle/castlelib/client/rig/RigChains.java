@@ -56,12 +56,17 @@ public final class RigChains {
             return RigChain.ofSpread(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hy, tw, bx, bz);
         }
         float[] hinges = new float[chain.size()];
+        boolean[] seams = new boolean[hinges.length];
+        boolean anySeam = false;
         for (int i = 0; i < hinges.length; i++) {
             RigJoints.Joint j = joints.joint(chain.get(i));
             if (j == null || Float.isNaN(j.hingePx()))
                 throw new IllegalArgumentException("chain " + base + ": joint " + chain.get(i) + " has no hinge_px");
             hinges[i] = j.hingePx();
+            seams[i] = j.seam();
+            anySeam |= seams[i];
         }
+        if (anySeam) return RigChain.ofSeams(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hinges, seams);
         return RigChain.of(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hinges);
     }
 }

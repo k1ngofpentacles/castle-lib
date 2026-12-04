@@ -12,8 +12,10 @@ import net.minecraft.world.item.ItemStack;
  * that never matches (an unknown id). Compiled once at parse; {@link #matches} does no string work and allocates nothing.
  */
 public final class ItemMatch {
-    /** Matches an empty stack ({@code other_hand: "empty"}). */
+    /** Matches an empty stack ({@code item: "empty"}, {@code other_hand: "empty"}). */
     public static final ItemMatch EMPTY = new ItemMatch(null, null, true, "empty");
+    /** Matches any non-empty stack ({@code "*"}). */
+    public static final ItemMatch ANY = new ItemMatch(null, null, false, "*");
 
     private final Item item;
     private final TagKey<Item> tag;
@@ -33,6 +35,7 @@ public final class ItemMatch {
      */
     public static ItemMatch parse(String text, boolean allowEmpty, java.util.function.Consumer<String> unknown) {
         if (allowEmpty && "empty".equals(text)) return EMPTY;
+        if ("*".equals(text)) return ANY;
         boolean isTag = text.startsWith("#");
         ResourceLocation id = ResourceLocation.tryParse(isTag ? text.substring(1) : text);
         if (id == null) return null;
@@ -47,12 +50,12 @@ public final class ItemMatch {
         if (empty) return stack.isEmpty();
         if (item != null) return !stack.isEmpty() && stack.is(item);
         if (tag != null) return !stack.isEmpty() && stack.is(tag);
-        return false;
+        return this == ANY && !stack.isEmpty();
     }
 
     /** True for a test that can never match (an unknown item id). */
     public boolean never() {
-        return !empty && item == null && tag == null;
+        return !empty && item == null && tag == null && this != ANY;
     }
 
     @Override

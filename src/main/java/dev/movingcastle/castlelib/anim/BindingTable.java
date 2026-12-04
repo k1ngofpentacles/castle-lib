@@ -23,7 +23,8 @@ import java.util.function.Predicate;
  * reach it without a client. A file holds rows {@code {signal | state, arg?, kind?, pose?, view?, clip, group?}} (an array,
  * or an object with a {@code rows} array). The conditions are {@code arg}, {@code kind}, {@code pose}, {@code view};
  * {@code group} is data, not a condition. The body conditions (lq-214 P1) are {@code hand} (main|off, for {@code item} and the using hand; it counts toward specificity when it narrows either),
- * {@code item} (id or #tag), {@code other_hand} (empty, id or #tag), {@code using} (true|false), {@code use_anim} (the used
+ * {@code item} (empty, *, id or #tag; lq-344: empty for the fist, * for any held item), {@code other_hand} (the same),
+ * {@code using} (true|false), {@code use_anim} (the used
  * item's UseAnim name, implies using). <b>Specificity</b> = the number of conditions a row names; the most specific
  * matching row wins, at equal specificity the later row ({@code order}: later file, later pack, later in the file).
  * {@link #compile} sorts the rows once into arrays keyed by signal index, so {@link #resolve} walks one short array and
@@ -159,7 +160,7 @@ public final class BindingTable {
         }
         ItemMatch item = null;
         if (o.has("item")) {
-            item = ItemMatch.parse(str(o, "item"), false, warn);
+            item = ItemMatch.parse(str(o, "item"), true, warn); // lq-344 (castle-lib-anim's fist rows): "empty" allowed
             if (item == null) throw new IllegalArgumentException("field item: bad id " + o.get("item"));
             spec++;
         }

@@ -1,0 +1,29 @@
+{
+  "_provisional": "PROVISIONAL(combat-clips-vanilla)",
+  "generated_from": ["tools/rig/combat_clips/axe.json", "tools/rig/combat_clips/sword.json", "tools/rig/combat_clips/tools.json"],
+  "rows": [
+    {"state": "castlelib:always", "kind": "axe", "clip": "castlelib:combat/axe/guard"},
+    {"signal": "castlelib:strike", "kind": "axe", "clip": "castlelib:combat/axe/strike_a"},
+    {"signal": "castlelib:strike", "kind": "axe", "arg": 8, "clip": "castlelib:combat/axe/strike_b"},
+    {"signal": "castlelib:strike", "kind": "axe", "pose": "airborne", "clip": "castlelib:combat/axe/crit"},
+    {"signal": "castlelib:strike", "kind": "axe", "arg": 1, "clip": "castlelib:combat/axe/crit"},
+    {"signal": "castlelib:strike", "kind": "axe", "arg": 9, "clip": "castlelib:combat/axe/crit"},
+    {"signal": "castlelib:strike", "kind": "axe", "arg": 2, "clip": "castlelib:combat/axe/sprint"},
+    {"signal": "castlelib:strike", "kind": "axe", "arg": 10, "clip": "castlelib:combat/axe/sprint"},
+    {"signal": "castlelib:strike", "kind": "axe", "arg": 4, "clip": "castlelib:combat/axe/guard_break"},
+    {"signal": "castlelib:strike", "kind": "axe", "arg": 12, "clip": "castlelib:combat/axe/guard_break"},
+    {"state": "castlelib:always", "kind": "sword", "clip": "castlelib:combat/sword/guard"},
+    {"signal": "castlelib:strike", "kind": "sword", "clip": "castlelib:combat/sword/strike_a"},
+    {"signal": "castlelib:strike", "kind": "sword", "arg": 8, "clip": "castlelib:combat/sword/strike_b"},
+    {"signal": "castlelib:strike", "kind": "sword", "pose": "airborne", "clip": "castlelib:combat/sword/crit"},
+    {"signal": "castlelib:strike", "kind": "sword", "arg": 1, "clip": "castlelib:combat/sword/crit"},
+    {"signal": "castlelib:strike", "kind": "sword", "arg": 9, "clip": "castlelib:combat/sword/crit"},
+    {"signal": "castlelib:strike", "kind": "sword", "arg": 2, "clip": "castlelib:combat/sword/sprint"},
+    {"signal": "castlelib:strike", "kind": "sword", "arg": 10, "clip": "castlelib:combat/sword/sprint"},
+    {"signal": "castlelib:strike", "kind": "sword", "arg": 3, "clip": "castlelib:combat/sword/sweep"},
+    {"signal": "castlelib:strike", "kind": "sword", "arg": 11, "clip": "castlelib:combat/sword/sweep"},
+    {"state": "castlelib:swing", "item": "#minecraft:pickaxes", "clip": "castlelib:combat/tools/pickaxe"},
+    {"state": "castlelib:swing", "item": "#minecraft:shovels", "clip": "castlelib:combat/tools/shovel"},
+    {"state": "castlelib:swing", "item": "#minecraft:hoes", "clip": "castlelib:combat/tools/hoe"}
+  ]
+}

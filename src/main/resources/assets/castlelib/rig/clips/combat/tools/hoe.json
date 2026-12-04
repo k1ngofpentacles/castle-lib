@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "generated_from": "tools/rig/combat_clips/tools.json",
+  "_provisional": "PROVISIONAL(combat-clips-vanilla)",
+  "layer": "action",
+  "mask": "upper",
+  "phase": "state:castlelib:swing",
+  "loop": "none",
+  "length": 6,
+  "blend_in": 1,
+  "blend_out": 2,
+  "keys": [
+    {"t": 0, "ease": "out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 0}, {"joint": "waist", "axis": "rotation_right", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 18}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 0}, {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": 0}, {"joint": "shoulder", "axis": "glide", "side": "main", "px": 0}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "forearm", "axis": "pronation", "side": "main", "deg": 0}, {"joint": "wrist", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": 0}]},
+    {"t": 1, "ease": "in_out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 14}, {"joint": "waist", "axis": "rotation_right", "deg": -5}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 66}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": -19}, {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": 6}, {"joint": "shoulder", "axis": "glide", "side": "main", "px": 1}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": -3}, {"joint": "forearm", "axis": "pronation", "side": "main", "deg": -36}, {"joint": "wrist", "axis": "flexion", "side": "main", "deg": -13}, {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": -26}]},
+    {"t": 3, "ease": "in_out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 10}, {"joint": "waist", "axis": "rotation_right", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 43}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": -10}, {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": 8}, {"joint": "shoulder", "axis": "glide", "side": "main", "px": -0.6}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": -2}, {"joint": "forearm", "axis": "pronation", "side": "main", "deg": -34}, {"joint": "wrist", "axis": "flexion", "side": "main", "deg": -10}, {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": -26}]},
+    {"t": 6, "ease": "linear", "rows": [{"joint": "waist", "axis": "flexion", "deg": 0}, {"joint": "waist", "axis": "rotation_right", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 18}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 0}, {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": 0}, {"joint": "shoulder", "axis": "glide", "side": "main", "px": 0}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "forearm", "axis": "pronation", "side": "main", "deg": 0}, {"joint": "wrist", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": 0}]}
+  ],
+  "first_person": {
+    "hand": [
+      {"t": 0, "ease": "out", "side": "main", "pos_px": [0.2024, 0, 0.1546], "rot_deg": [0, 1, 0]},
+      {"t": 1, "ease": "in_out", "side": "main", "pos_px": [2.5904, 1.005, -0.3517], "rot_deg": [6, -1, -16]},
+      {"t": 3, "ease": "in_out", "side": "main", "pos_px": [4.3263, 1.0656, -0.1607], "rot_deg": [9, -2, -26]},
+      {"t": 6, "ease": "linear", "side": "main", "pos_px": [0.2024, 0, 0.1546], "rot_deg": [0, 1, 0]}
+    ]
+  },
+  "held": [
+    {"t": 0, "ease": "out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
+    {"t": 1, "ease": "in_out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [-40, 0, 0]},
+    {"t": 3, "ease": "in_out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [-40, 0, 0]},
+    {"t": 6, "ease": "linear", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]}
+  ]
+}

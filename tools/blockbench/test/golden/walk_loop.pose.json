@@ -1,0 +1,791 @@
+{
+  "name": "walk_loop",
+  "probes": [
+    {
+      "t": 0,
+      "bone": "left_foot",
+      "kind": "hinge",
+      "side": "left",
+      "part": "left_leg",
+      "hinge_joint": "ankle",
+      "joints": [
+        {
+          "joint": "ankle",
+          "clip_side": "trail"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.939693,
+        0.34202,
+        0,
+        -0.34202,
+        0.939693
+      ],
+      "pivot": [
+        1.9,
+        22,
+        0
+      ],
+      "part_pivot": [
+        1.9,
+        12,
+        0
+      ],
+      "twist_dropped": true
+    },
+    {
+      "t": 0,
+      "bone": "left_leg",
+      "kind": "pivot",
+      "side": "left",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "hip",
+          "clip_side": "trail"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.939693,
+        -0.34202,
+        0,
+        0.34202,
+        0.939693
+      ],
+      "pivot": [
+        1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 0,
+      "bone": "left_shin",
+      "kind": "hinge",
+      "side": "left",
+      "part": "left_leg",
+      "hinge_joint": "knee",
+      "joints": [
+        {
+          "joint": "knee",
+          "clip_side": "trail"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.5,
+        -0.866025,
+        0,
+        0.866025,
+        0.5
+      ],
+      "pivot": [
+        1.9,
+        18,
+        0
+      ],
+      "part_pivot": [
+        1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 0,
+      "bone": "right_foot",
+      "kind": "hinge",
+      "side": "right",
+      "part": "right_leg",
+      "hinge_joint": "ankle",
+      "joints": [
+        {
+          "joint": "ankle",
+          "clip_side": "lead"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.965926,
+        -0.258819,
+        0,
+        0.258819,
+        0.965926
+      ],
+      "pivot": [
+        -1.9,
+        22,
+        0
+      ],
+      "part_pivot": [
+        -1.9,
+        12,
+        0
+      ],
+      "twist_dropped": true
+    },
+    {
+      "t": 0,
+      "bone": "right_leg",
+      "kind": "pivot",
+      "side": "right",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "hip",
+          "clip_side": "lead"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.866025,
+        0.5,
+        0,
+        -0.5,
+        0.866025
+      ],
+      "pivot": [
+        -1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 0,
+      "bone": "right_shin",
+      "kind": "hinge",
+      "side": "right",
+      "part": "right_leg",
+      "hinge_joint": "knee",
+      "joints": [
+        {
+          "joint": "knee",
+          "clip_side": "lead"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.984808,
+        -0.173648,
+        0,
+        0.173648,
+        0.984808
+      ],
+      "pivot": [
+        -1.9,
+        18,
+        0
+      ],
+      "part_pivot": [
+        -1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 0,
+      "bone": "root",
+      "kind": "root",
+      "side": "center",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "root",
+          "clip_side": "center"
+        }
+      ],
+      "rot": [
+        0.994522,
+        0,
+        0.104528,
+        0,
+        1,
+        0,
+        -0.104528,
+        0,
+        0.994522
+      ],
+      "pivot": [
+        0,
+        12,
+        0
+      ],
+      "shift": [
+        0,
+        0,
+        0
+      ],
+      "hip": true
+    },
+    {
+      "t": 5,
+      "bone": "root",
+      "kind": "root",
+      "side": "center",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "root",
+          "clip_side": "center"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        0,
+        12,
+        0
+      ],
+      "shift": [
+        0,
+        1.5,
+        0
+      ],
+      "hip": true
+    },
+    {
+      "t": 10,
+      "bone": "left_foot",
+      "kind": "hinge",
+      "side": "left",
+      "part": "left_leg",
+      "hinge_joint": "ankle",
+      "joints": [
+        {
+          "joint": "ankle",
+          "clip_side": "trail"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.965926,
+        -0.258819,
+        0,
+        0.258819,
+        0.965926
+      ],
+      "pivot": [
+        1.9,
+        22,
+        0
+      ],
+      "part_pivot": [
+        1.9,
+        12,
+        0
+      ],
+      "twist_dropped": true
+    },
+    {
+      "t": 10,
+      "bone": "left_leg",
+      "kind": "pivot",
+      "side": "left",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "hip",
+          "clip_side": "trail"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.866025,
+        0.5,
+        0,
+        -0.5,
+        0.866025
+      ],
+      "pivot": [
+        1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 10,
+      "bone": "left_shin",
+      "kind": "hinge",
+      "side": "left",
+      "part": "left_leg",
+      "hinge_joint": "knee",
+      "joints": [
+        {
+          "joint": "knee",
+          "clip_side": "trail"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.984808,
+        -0.173648,
+        0,
+        0.173648,
+        0.984808
+      ],
+      "pivot": [
+        1.9,
+        18,
+        0
+      ],
+      "part_pivot": [
+        1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 10,
+      "bone": "right_foot",
+      "kind": "hinge",
+      "side": "right",
+      "part": "right_leg",
+      "hinge_joint": "ankle",
+      "joints": [
+        {
+          "joint": "ankle",
+          "clip_side": "lead"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.939693,
+        0.34202,
+        0,
+        -0.34202,
+        0.939693
+      ],
+      "pivot": [
+        -1.9,
+        22,
+        0
+      ],
+      "part_pivot": [
+        -1.9,
+        12,
+        0
+      ],
+      "twist_dropped": true
+    },
+    {
+      "t": 10,
+      "bone": "right_leg",
+      "kind": "pivot",
+      "side": "right",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "hip",
+          "clip_side": "lead"
+        }
+      ],
+      "rot": [
+        0.997564,
+        -0.06555,
+        0.023858,
+        0.069756,
+        0.937404,
+        -0.341187,
+        0,
+        0.34202,
+        0.939693
+      ],
+      "pivot": [
+        -1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 10,
+      "bone": "right_shin",
+      "kind": "hinge",
+      "side": "right",
+      "part": "right_leg",
+      "hinge_joint": "knee",
+      "joints": [
+        {
+          "joint": "knee",
+          "clip_side": "lead"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.5,
+        -0.866025,
+        0,
+        0.866025,
+        0.5
+      ],
+      "pivot": [
+        -1.9,
+        18,
+        0
+      ],
+      "part_pivot": [
+        -1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 10,
+      "bone": "root",
+      "kind": "root",
+      "side": "center",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "root",
+          "clip_side": "center"
+        }
+      ],
+      "rot": [
+        0.994522,
+        0,
+        -0.104528,
+        0,
+        1,
+        0,
+        0.104528,
+        0,
+        0.994522
+      ],
+      "pivot": [
+        0,
+        12,
+        0
+      ],
+      "shift": [
+        0,
+        0,
+        0
+      ],
+      "hip": true
+    },
+    {
+      "t": 15,
+      "bone": "root",
+      "kind": "root",
+      "side": "center",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "root",
+          "clip_side": "center"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        0,
+        12,
+        0
+      ],
+      "shift": [
+        0,
+        1.5,
+        0
+      ],
+      "hip": true
+    },
+    {
+      "t": 20,
+      "bone": "left_foot",
+      "kind": "hinge",
+      "side": "left",
+      "part": "left_leg",
+      "hinge_joint": "ankle",
+      "joints": [
+        {
+          "joint": "ankle",
+          "clip_side": "trail"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.939693,
+        0.34202,
+        0,
+        -0.34202,
+        0.939693
+      ],
+      "pivot": [
+        1.9,
+        22,
+        0
+      ],
+      "part_pivot": [
+        1.9,
+        12,
+        0
+      ],
+      "twist_dropped": true
+    },
+    {
+      "t": 20,
+      "bone": "left_leg",
+      "kind": "pivot",
+      "side": "left",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "hip",
+          "clip_side": "trail"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.939693,
+        -0.34202,
+        0,
+        0.34202,
+        0.939693
+      ],
+      "pivot": [
+        1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 20,
+      "bone": "left_shin",
+      "kind": "hinge",
+      "side": "left",
+      "part": "left_leg",
+      "hinge_joint": "knee",
+      "joints": [
+        {
+          "joint": "knee",
+          "clip_side": "trail"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.5,
+        -0.866025,
+        0,
+        0.866025,
+        0.5
+      ],
+      "pivot": [
+        1.9,
+        18,
+        0
+      ],
+      "part_pivot": [
+        1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 20,
+      "bone": "right_foot",
+      "kind": "hinge",
+      "side": "right",
+      "part": "right_leg",
+      "hinge_joint": "ankle",
+      "joints": [
+        {
+          "joint": "ankle",
+          "clip_side": "lead"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.965926,
+        -0.258819,
+        0,
+        0.258819,
+        0.965926
+      ],
+      "pivot": [
+        -1.9,
+        22,
+        0
+      ],
+      "part_pivot": [
+        -1.9,
+        12,
+        0
+      ],
+      "twist_dropped": true
+    },
+    {
+      "t": 20,
+      "bone": "right_leg",
+      "kind": "pivot",
+      "side": "right",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "hip",
+          "clip_side": "lead"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.866025,
+        0.5,
+        0,
+        -0.5,
+        0.866025
+      ],
+      "pivot": [
+        -1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 20,
+      "bone": "right_shin",
+      "kind": "hinge",
+      "side": "right",
+      "part": "right_leg",
+      "hinge_joint": "knee",
+      "joints": [
+        {
+          "joint": "knee",
+          "clip_side": "lead"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.984808,
+        -0.173648,
+        0,
+        0.173648,
+        0.984808
+      ],
+      "pivot": [
+        -1.9,
+        18,
+        0
+      ],
+      "part_pivot": [
+        -1.9,
+        12,
+        0
+      ]
+    },
+    {
+      "t": 20,
+      "bone": "root",
+      "kind": "root",
+      "side": "center",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "root",
+          "clip_side": "center"
+        }
+      ],
+      "rot": [
+        0.994522,
+        0,
+        0.104528,
+        0,
+        1,
+        0,
+        -0.104528,
+        0,
+        0.994522
+      ],
+      "pivot": [
+        0,
+        12,
+        0
+      ],
+      "shift": [
+        0,
+        0,
+        0
+      ],
+      "hip": true
+    }
+  ]
+}

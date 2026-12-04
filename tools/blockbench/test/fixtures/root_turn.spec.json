@@ -1,0 +1,30 @@
+{
+  "name": "root_turn",
+  "note": "the root alone, a held gesture: pitch, yaw and roll one at a time (feet pivot), and the three shifts. Auto mask: root.",
+  "animation": { "loop": "hold", "length_s": 0.6 },
+  "settings": { "castle_layer": "gesture", "castle_mask": "auto", "castle_mode": "set", "castle_phase": "time", "castle_blend_in": 2, "castle_blend_out": 4 },
+  "bones": {
+    "root": {
+      "rotation": [ { "t": 0 }, { "t": 0.2, "x": -20 }, { "t": 0.4, "y": -45 }, { "t": 0.6, "z": -15 } ],
+      "position": [ { "t": 0 }, { "t": 0.6, "x": 1.5, "y": -6, "z": -1 } ]
+    }
+  },
+  "expect": {
+    "length": 12,
+    "mask": "root",
+    "markers": [],
+    "keys": {
+      "0":  { "root.yaw.center": 0,  "root.pitch.center": 0,  "root.roll.center": 0,  "root.shift_x.center": 0,   "root.shift_y.center": 0,  "root.shift_z.center": 0 },
+      "4":  { "root.yaw.center": 0,  "root.pitch.center": 20, "root.roll.center": 0 },
+      "8":  { "root.yaw.center": 45, "root.pitch.center": 0,  "root.roll.center": 0 },
+      "12": { "root.yaw.center": 0,  "root.pitch.center": 0,  "root.roll.center": 15, "root.shift_x.center": 1.5, "root.shift_y.center": -6, "root.shift_z.center": 1 }
+    },
+    "extra": [
+      { "t": 6, "id": "root.pitch.center", "value": 10,  "why": "linear 20 at tick 4 to 0 at tick 8" },
+      { "t": 6, "id": "root.yaw.center", "value": 22.5,   "why": "linear 0 at tick 4 to 45 at tick 8" },
+      { "t": 6, "id": "root.shift_x.center", "value": 0.75, "why": "linear 0 to 1.5 over ticks 0 to 12" },
+      { "t": 6, "id": "root.shift_y.center", "value": -3,   "why": "linear 0 to -6 over ticks 0 to 12" },
+      { "t": 6, "id": "root.shift_z.center", "value": 0.5,  "why": "shift_z = -z: z -1 gives 1, half of it" }
+    ]
+  }
+}

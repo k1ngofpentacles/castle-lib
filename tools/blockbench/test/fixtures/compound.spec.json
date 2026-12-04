@@ -1,0 +1,27 @@
+{
+  "name": "compound",
+  "note": "lq-343 part P2: the combined cases the pose check needs. Both wrists with flexion, deviation and pronation together (the seam), both ankles with both bends (the foot's direction; the leftover twist stays under 2 degrees), a combined shoulder and hip on the left, an elbow and a knee. Keys at 0, 4, 8; the expected values listed are the single-axis ones worked out by hand, the combined poses are proved by the pose check.",
+  "animation": { "loop": "once", "length_s": 0.4 },
+  "settings": { "castle_layer": "gesture", "castle_mask": "auto", "castle_mode": "set", "castle_phase": "time", "castle_blend_in": 2, "castle_blend_out": 4, "castle_sides": "main_off" },
+  "bones": {
+    "right_hand":    { "rotation": [ { "t": 0 }, { "t": 0.2, "x": 10, "y": 30, "z": 20 }, { "t": 0.4, "x": -8, "y": -40, "z": -25 } ] },
+    "left_hand":     { "rotation": [ { "t": 0 }, { "t": 0.2, "x": -10, "y": -25, "z": -15 }, { "t": 0.4, "x": 12, "y": 50, "z": 30 } ] },
+    "right_forearm": { "rotation": [ { "t": 0 }, { "t": 0.2, "x": 70 }, { "t": 0.4, "x": 20 } ] },
+    "right_shin":    { "rotation": [ { "t": 0 }, { "t": 0.2, "x": -50 }, { "t": 0.4, "x": -20 } ] },
+    "right_foot":    { "rotation": [ { "t": 0 }, { "t": 0.2, "x": -15, "z": 10 }, { "t": 0.4, "x": 12, "z": -9 } ] },
+    "left_foot":     { "rotation": [ { "t": 0 }, { "t": 0.2, "x": 12, "z": -9 }, { "t": 0.4, "x": -15, "z": 10 } ] },
+    "left_arm":      { "rotation": [ { "t": 0 }, { "t": 0.2, "x": 40, "y": -20, "z": 25 }, { "t": 0.4, "x": 90, "y": 10, "z": 40 } ] },
+    "left_leg":      { "rotation": [ { "t": 0 }, { "t": 0.2, "x": 30, "y": 15, "z": 10 }, { "t": 0.4, "x": -10, "y": -20, "z": 5 } ] }
+  },
+  "expect": {
+    "length": 8,
+    "mask": "all",
+    "markers": [],
+    "keys": {
+      "0": { "wrist.flexion.main": 0, "wrist.radial_deviation.main": 0, "forearm.pronation.main": 0, "elbow.flexion.main": 0, "knee.flexion.main": 0, "ankle.dorsiflexion.main": 0, "ankle.inversion.main": 0 },
+      "4": { "elbow.flexion.main": 70, "knee.flexion.main": 50, "shoulder.flexion.off": 40, "hip.flexion.off": 30 },
+      "8": { "elbow.flexion.main": 20, "knee.flexion.main": 20, "shoulder.flexion.off": 90, "hip.flexion.off": -10 }
+    },
+    "extra": []
+  }
+}

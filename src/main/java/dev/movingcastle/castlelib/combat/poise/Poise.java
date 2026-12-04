@@ -10,6 +10,7 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.api.anim.AnimSignals;
 import dev.movingcastle.castlelib.combat.CombatHooks;
 import dev.movingcastle.castlelib.combat.hitstun.HitTier;
 import dev.movingcastle.castlelib.combat.hitstun.HitTiers;
@@ -80,6 +81,9 @@ public final class Poise {
      */
     public static final boolean NO_POISE_DAMAGE_WHILE_STAGGERED = true;
 
+    /** The signal a shrug sends (registered in {@code data/castlelib/castlelib/anim_signals/braced.json}). */
+    public static final ResourceLocation BRACED_SIGNAL = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "braced");
+
     public static final ResourceLocation STAGGER_MODIFIER = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "stagger");
 
     private static final class Entry {
@@ -98,6 +102,9 @@ public final class Poise {
         /** Tier of the last stun-tier hit in the chain (H-6: heavy after heavy, break after break). */
         @Nullable
         HitTier lastTier;
+        /** Stagger chain step m (design 15.8) and the tick it lapses; unused for a body the chain does not apply to. */
+        int staggerStep;
+        long staggerChainUntil = Long.MIN_VALUE;
 
         Entry(double max, long now) {
             this.max = max;
@@ -115,8 +122,21 @@ public final class Poise {
 
     // ------------------------------------------------------------------ public API
 
-    /** Deals {@code amount} poise damage to {@code target}; staggers it at 0. The entry point for parry and other mods. */
+    /**
+     * Deals {@code amount} poise damage to {@code target}; staggers it at 0. The entry point for parry and other mods. A
+     * bare hit counts as weight 0 in the stagger chain ({@link #hit(LivingEntity, double, LivingEntity, HitTier)}).
+     */
     public static void hit(LivingEntity target, double amount, @Nullable LivingEntity attacker) {
+        hit(target, amount, attacker, null);
+    }
+
+    /**
+     * Like {@link #hit(LivingEntity, double, LivingEntity)}; {@code tier} is the tier of the hit, which gives the stagger
+     * chain its weight when this hit empties the poise ({@code chain_weight}; null or light or medium: 0). At 0 poise the
+     * body is staggered for {@link StaggerGrace#staggerTicks(LivingEntity, int, int)} ticks, or, when the chain has run
+     * out of length, shrugs it off ({@link StaggerShrugEvent}).
+     */
+    public static void hit(LivingEntity target, double amount, @Nullable LivingEntity attacker, @Nullable HitTier tier) {
         if (target == null || target.level().isClientSide() || !(amount > 0.0) || !target.isAlive()) {
             return;
         }
@@ -129,7 +149,25 @@ public final class Poise {
         e.value = valueAt(target, e, now) - amount;
         e.lastHit = now;
         if (e.value <= 0.0) {
-            stagger(target, attacker, e, now, StaggerGrace.staggerTicks(target));
+            boolean chains = StaggerGrace.chains(target);
+            int step = 0;
+            if (chains) {
+                if (now >= e.staggerChainUntil) {
+                    e.staggerStep = 0; // the chain lapsed (checked here, nothing ticks)
+                }
+                step = e.staggerStep;
+            }
+            int weight = PoiseData.chainRules().weightOf(tier);
+            int ticks = StaggerGrace.staggerTicks(target, step, weight);
+            if (chains) {
+                e.staggerStep = step + 1;
+                e.staggerChainUntil = now + Math.max(0, ticks) + PoiseData.chainRules().reset();
+            }
+            if (ticks > 0) {
+                stagger(target, attacker, e, now, ticks, step);
+            } else {
+                shrug(target, attacker, e, step, StaggerGrace.braceTicks(step, weight));
+            }
         }
     }
 
@@ -141,7 +179,7 @@ public final class Poise {
         if (target == null || target.level().isClientSide() || !target.isAlive()) {
             return 0;
         }
-        hit(target, amount, attacker);
+        hit(target, amount, attacker, tier);
         return stun(target, attacker, tier);
     }
 
@@ -227,7 +265,18 @@ public final class Poise {
             e.chain = 0;
             e.lastTier = null;
             e.chainUntil = Long.MIN_VALUE;
+            e.staggerStep = 0;
+            e.staggerChainUntil = Long.MIN_VALUE;
         }
+    }
+
+    /** The stagger chain step m the next stagger of the entity would be at (0 with no entry or after the reset gap). */
+    public static int staggerStep(LivingEntity entity) {
+        if (ENTRIES.isEmpty()) {
+            return 0;
+        }
+        Entry e = live(entity, entity.level().getGameTime());
+        return e == null || entity.level().getGameTime() >= e.staggerChainUntil ? 0 : e.staggerStep;
     }
 
     /** The first tick the entity is no longer staggered, or {@link Long#MIN_VALUE} when it is not staggered. */
@@ -310,10 +359,21 @@ public final class Poise {
         ENTRIES.values().removeIf(e -> now - e.lastHit >= DROP_AFTER);
     }
 
-    private static void stagger(LivingEntity target, @Nullable LivingEntity attacker, Entry e, long now, int ticks) {
+    /**
+     * A shrug (design 15.8): the poise refills as at a stagger and nothing else of a stagger happens. Posts
+     * {@link StaggerShrugEvent} and sends {@code castlelib:braced} to the body and its trackers for {@code braceTicks}
+     * ({@link StaggerGrace#braceTicks}; the signal is a hold, so a 200-tick send would show on watchers for 10 s).
+     */
+    private static void shrug(LivingEntity target, @Nullable LivingEntity attacker, Entry e, int step, int braceTicks) {
+        e.value = e.max;
+        NeoForge.EVENT_BUS.post(new StaggerShrugEvent(target, attacker, step));
+        AnimSignals.send(target, BRACED_SIGNAL, braceTicks, 0); // PROVISIONAL(strike-restagger): brace length, not approved by the user
+    }
+
+    private static void stagger(LivingEntity target, @Nullable LivingEntity attacker, Entry e, long now, int ticks, int step) {
         e.value = e.max;
         e.staggerUntil = now + ticks;
-        e.immuneUntil = StaggerGrace.immuneUntil(target, e.staggerUntil);
+        e.immuneUntil = StaggerGrace.immuneUntil(target, e.staggerUntil, ticks);
         // the stagger replaces any hitstun and resets the chain (H-2)
         e.stunUntil = Long.MIN_VALUE;
         e.chain = 0;
@@ -326,13 +386,13 @@ public final class Poise {
             StaggerClock.schedule(target, now + ticks);
         }
         if (attacker != null) {
-            target.knockback(STAGGER_KNOCKBACK, attacker.getX() - target.getX(), attacker.getZ() - target.getZ());
+            target.knockback(StaggerGrace.knockback(target, ticks), attacker.getX() - target.getX(), attacker.getZ() - target.getZ());
             target.hurtMarked = true;
         }
         if (target instanceof Player player) {
             player.resetAttackStrengthTicker();
         }
-        NeoForge.EVENT_BUS.post(new StaggerEvent(target, attacker, ticks));
+        NeoForge.EVENT_BUS.post(new StaggerEvent(target, attacker, ticks, step));
     }
 
     private static void clearModifier(LivingEntity entity) {

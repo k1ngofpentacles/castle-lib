@@ -96,6 +96,7 @@ public final class RigPose {
 
     private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
         RigMeshCache.drawing(entity.getId());
+        if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(entity, false, partialTick); // lq-214: state rows start their clips here, before `firing` is read
         boolean fire = firing, dbg = RigDebug.isActive();
         if (!fire && !dbg) {
             // smooth joints part 6: the seats are on for every player in every animation, ahead of the firing gate
@@ -591,6 +592,7 @@ public final class RigPose {
     public static void afterFirstPersonSetupAnim(PlayerModel<?> model, LivingEntity player) {
         RigMeshCache.drawing(~player.getId()); // own cache key: the first-person pose differs from the third-person one
         fpShoulder = 0;
+        if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(player, true, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)); // lq-214
         boolean fire = firing, dbg = RigDebug.firstPersonActive();
         if (!fire && !dbg) return;
         int mask = 0;
@@ -665,6 +667,20 @@ public final class RigPose {
      */
     public static void setHandFovPolicy(RigHandFov.Policy policy) {
         RigHandFovEvents.override(policy);
+    }
+
+    /**
+     * lq-214 P2c, PROVISIONAL(fp-body-fov): overrides the body-FOV numbers ({@code first_person.json} {@code body_fov}) for every
+     * mod (the render harness and the Fable audit try numbers with it); a NaN in either clears it. Used while the hand-FOV policy
+     * is {@link RigHandFov.Policy#BODY}. {@code bodyFov = clamp(option + share * (natural - option), min, max)}.
+     */
+    public static void setBodyFov(double natural, double share) {
+        RigHandFovEvents.bodyOverride(natural, share);
+    }
+
+    /** The body FOV in force for the current FOV option, degrees, before vanilla's death and fluid factor (override, else the data). */
+    public static double bodyFov() {
+        return RigHandFovEvents.bodyFov();
     }
 
     /** The hand-FOV policy in force (the override, else the data value). */

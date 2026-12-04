@@ -1,0 +1,149 @@
+{
+  "name": "root_turn",
+  "probes": [
+    {
+      "t": 0,
+      "bone": "root",
+      "kind": "root",
+      "side": "center",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "root",
+          "clip_side": "center"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        0,
+        24,
+        0
+      ],
+      "shift": [
+        0,
+        0,
+        0
+      ],
+      "hip": false
+    },
+    {
+      "t": 4,
+      "bone": "root",
+      "kind": "root",
+      "side": "center",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "root",
+          "clip_side": "center"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0.939693,
+        -0.34202,
+        0,
+        0.34202,
+        0.939693
+      ],
+      "pivot": [
+        0,
+        24,
+        0
+      ],
+      "shift": [
+        -0.5,
+        2,
+        -0.333333
+      ],
+      "hip": false
+    },
+    {
+      "t": 8,
+      "bone": "root",
+      "kind": "root",
+      "side": "center",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "root",
+          "clip_side": "center"
+        }
+      ],
+      "rot": [
+        0.707107,
+        0,
+        0.707107,
+        0,
+        1,
+        0,
+        -0.707107,
+        0,
+        0.707107
+      ],
+      "pivot": [
+        0,
+        24,
+        0
+      ],
+      "shift": [
+        -1,
+        4,
+        -0.666667
+      ],
+      "hip": false
+    },
+    {
+      "t": 12,
+      "bone": "root",
+      "kind": "root",
+      "side": "center",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "root",
+          "clip_side": "center"
+        }
+      ],
+      "rot": [
+        0.965926,
+        0.258819,
+        0,
+        -0.258819,
+        0.965926,
+        0,
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        0,
+        24,
+        0
+      ],
+      "shift": [
+        -1.5,
+        6,
+        -1
+      ],
+      "hip": false
+    }
+  ]
+}

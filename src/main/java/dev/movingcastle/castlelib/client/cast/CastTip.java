@@ -4,11 +4,17 @@ import com.leclowndu93150.thaumaturge.client.casters.WandTipTracker;
 import com.leclowndu93150.thaumaturge.client.model.WandItemSpecialRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.movingcastle.castlelib.cast.CastState;
+import com.leclowndu93150.thaumaturge.content.wands.ItemWand;
+import dev.movingcastle.castlelib.client.rig.RigPose;
 import dev.movingcastle.castlelib.rig.RigTip;
+import dev.movingcastle.castlelib.rig.anim.AnimBodyView;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -51,6 +57,12 @@ public final class CastTip {
     private static final Map<LivingEntity, Sample[]> SAMPLES = new WeakHashMap<>();
     private static final Vector3f POINT = new Vector3f(), LOOK = new Vector3f(), LEFT = new Vector3f(), UP = new Vector3f();
     private static volatile FirstPersonSource firstPersonSource;
+    // lq-214 P2c: the first-person drawn tip (main, off), the hand frame it needs, scratch
+    private static final Sample[] fpDrawn = new Sample[2];
+    private static final Matrix4f fpFrame0 = new Matrix4f(), fpR = new Matrix4f(), fpBob = new Matrix4f(), fpDisplay = new Matrix4f();
+    private static final org.joml.Quaternionf fpQ = new org.joml.Quaternionf();
+    private static final PoseStack fpScratch = new PoseStack();
+    private static boolean fpFrame0Valid, fpBroken;
     private static boolean hostChanged;
 
     private CastTip() {
@@ -89,6 +101,8 @@ public final class CastTip {
             Vec3 v = custom.tip(player, hand, partialTick);
             if (v != null) return v;
         }
+        Sample drawn = fpDrawn[hand == InteractionHand.MAIN_HAND ? 0 : 1];
+        if (drawn != null && Util.getMillis() - drawn.at < FRESH_MS) return new Vec3(drawn.x, drawn.y, drawn.z);
         if (!hostChanged) {
             try {
                 WandTipTracker.WandSource wand = WandTipTracker.heldWand(player, hand);
@@ -104,6 +118,65 @@ public final class CastTip {
                 UP.set(cam.getUpVector()), arm == HumanoidArm.RIGHT, POINT);
         Vec3 pos = cam.getPosition();
         return new Vec3(pos.x + off.x, pos.y + off.y, pos.z + off.z);
+    }
+
+    /**
+     * lq-214 P2c, first person: the hand pass's pose-stack frame at the start of one hand ({@code renderArmWithItem}, just after its
+     * {@code pushPose}: {@code R^-1 * bob * sway}, GameRenderer :930-943 and ItemInHandRenderer.renderHandsWithItems), kept for
+     * {@link #recordFirstPerson}. Only while that hand is casting (one map lookup otherwise).
+     */
+    public static void firstPersonHandFrame(LivingEntity player, InteractionHand hand, PoseStack pose) {
+        CastState st = CastPoseDriver.state(player);
+        if (st == null || st.hand() != hand) return;
+        fpFrame0.set(pose.last().pose());
+        fpFrame0Valid = true;
+    }
+
+    /**
+     * lq-214 P2c, first person, USER decisions.md:736: the wand is drawn through the body's own projection, so the tip as drawn is
+     * not a place in the world. This takes the drawn tip (the same frame and display transform as the third person sample), and
+     * puts it on the world pass's screen position at the same view depth ({@link AnimBodyView#toWorld}, the way vanilla's fishing
+     * line converts its first-person hand point, {@code FishingHookRenderer.getPlayerHandPos} :71-80), undoing the bob and sway
+     * the hand pass carries. Called just after the held track, before {@code renderItem}. Skips (leaving the host sample and the
+     * estimate) when the hand or world FOV was not recorded (policy VANILLA without an override), no hand frame was captured, or
+     * the item is not a wand. Only the tip's plumbing: no pose, aim or framing change.
+     */
+    public static void recordFirstPerson(LocalPlayer player, InteractionHand hand, ItemStack stack, PoseStack pose, float partialTick) {
+        if (fpBroken || !fpFrame0Valid || !(stack.getItem() instanceof ItemWand)) return;
+        CastState st = CastPoseDriver.state(player);
+        if (st == null || st.hand() != hand) return;
+        fpFrame0Valid = false;
+        double bodyFov = RigPose.lastHandFov(), worldFov = RigPose.lastWorldFov();
+        if (!(bodyFov > 0.0) || !(worldFov > 0.0)) return;
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            boolean left = (hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite()) == HumanoidArm.LEFT;
+            float tipY = WandItemSpecialRenderer.tipModelY(WandItemSpecialRenderer.extract(stack));
+            BakedModel model = mc.getItemRenderer().getModel(stack, player.level(), player, 0);
+            fpScratch.pushPose();
+            fpScratch.setIdentity();
+            model.applyTransform(left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, fpScratch, left);
+            Matrix4f display = fpDisplay.set(fpScratch.last().pose());
+            fpScratch.popPose();
+            RigTip.drawnTip(pose.last().pose(), display, tipY, POINT);
+            // R: the camera rotation the hand pass is given (GameRenderer :1270 matrix4f1); bob = R * frame0 * sway^-1
+            Camera cam = mc.gameRenderer.getMainCamera();
+            Matrix4f r = fpR.rotation(cam.rotation().conjugate(fpQ));
+            float swayX = (player.getViewXRot(partialTick) - Mth.lerp(partialTick, player.xBobO, player.xBob)) * 0.1F;
+            float swayY = (player.getViewYRot(partialTick) - Mth.lerp(partialTick, player.yBobO, player.yBob)) * 0.1F;
+            Matrix4f bob = fpBob.set(r).mul(fpFrame0).rotateY(-swayY * Mth.DEG_TO_RAD).rotateX(-swayX * Mth.DEG_TO_RAD);
+            AnimBodyView.toWorld(POINT, r, bob, bodyFov, worldFov, POINT);
+            Vec3 pos = cam.getPosition();
+            if (!POINT.isFinite()) return;
+            Sample s = fpDrawn[hand == InteractionHand.MAIN_HAND ? 0 : 1];
+            if (s == null) s = fpDrawn[hand == InteractionHand.MAIN_HAND ? 0 : 1] = new Sample();
+            s.x = pos.x + POINT.x;
+            s.y = pos.y + POINT.y;
+            s.z = pos.z + POINT.z;
+            s.at = Util.getMillis();
+        } catch (LinkageError changed) {
+            fpBroken = true;
+        }
     }
 
     /**

@@ -1,0 +1,41 @@
+{
+  "name": "walk_loop",
+  "note": "a locomotion loop: legs lead/trail, root bob and yaw about the hip, body yaw look, distance phase. Right leg leads (right -> lead, left -> trail). Auto mask: legs + root = lower.",
+  "animation": { "loop": "loop", "length_s": 1.0 },
+  "settings": { "castle_layer": "locomotion", "castle_mask": "auto", "castle_mode": "set", "castle_phase": "distance", "castle_stride_px": 24, "castle_blend_in": 3, "castle_blend_out": 3, "castle_view": "both", "castle_body_yaw": "look", "castle_sides": "main_off", "castle_legs": "lead_trail" },
+  "origins": { "root": [0, 12, 0] },
+  "bones": {
+    "right_leg":  { "rotation": [ { "t": 0, "x": 30, "z": 0 }, { "t": 0.5, "x": -20, "z": 4 }, { "t": 1.0, "x": 30, "z": 0 } ] },
+    "right_shin": { "rotation": [ { "t": 0, "x": -10 }, { "t": 0.5, "x": -60 }, { "t": 1.0, "x": -10 } ] },
+    "right_foot": { "rotation": [ { "t": 0, "x": -15 }, { "t": 0.5, "x": 20 }, { "t": 1.0, "x": -15 } ] },
+    "left_leg":   { "rotation": [ { "t": 0, "x": -20 }, { "t": 0.5, "x": 30 }, { "t": 1.0, "x": -20 } ] },
+    "left_shin":  { "rotation": [ { "t": 0, "x": -60 }, { "t": 0.5, "x": -10 }, { "t": 1.0, "x": -60 } ] },
+    "left_foot":  { "rotation": [ { "t": 0, "x": 20 }, { "t": 0.5, "x": -15 }, { "t": 1.0, "x": 20 } ] },
+    "root": {
+      "position": [ { "t": 0, "y": 0 }, { "t": 0.25, "y": -1.5 }, { "t": 0.5, "y": 0 }, { "t": 0.75, "y": -1.5 }, { "t": 1.0, "y": 0 } ],
+      "rotation": [ { "t": 0, "y": -6 }, { "t": 0.5, "y": 6 }, { "t": 1.0, "y": -6 } ]
+    }
+  },
+  "markers": [ { "t": 0, "name": "footfall" }, { "t": 0.5, "name": "footfall" } ],
+  "expect": {
+    "length": 20,
+    "mask": "lower",
+    "markers": [ { "t": 0, "id": "castlelib:footfall" }, { "t": 10, "id": "castlelib:footfall" } ],
+    "keys": {
+      "0":  { "hip.flexion.lead": 30,  "hip.abduction.lead": 0, "hip.internal_rotation.lead": 0, "knee.flexion.lead": 10, "ankle.dorsiflexion.lead": -15, "ankle.inversion.lead": 0,
+              "hip.flexion.trail": -20, "knee.flexion.trail": 60, "ankle.dorsiflexion.trail": 20,
+              "root.shift_x.center": 0, "root.shift_y.center": 0, "root.shift_z.center": 0, "root.yaw.center": 6, "root.pitch.center": 0, "root.roll.center": 0 },
+      "5":  { "root.shift_y.center": -1.5 },
+      "10": { "hip.flexion.lead": -20, "hip.abduction.lead": 4, "knee.flexion.lead": 60, "ankle.dorsiflexion.lead": 20,
+              "hip.flexion.trail": 30, "knee.flexion.trail": 10, "ankle.dorsiflexion.trail": -15,
+              "root.shift_y.center": 0, "root.yaw.center": -6 },
+      "15": { "root.shift_y.center": -1.5 },
+      "20": { "hip.flexion.lead": 30, "knee.flexion.lead": 10, "hip.flexion.trail": -20, "root.shift_y.center": 0, "root.yaw.center": 6 }
+    },
+    "extra": [
+      { "t": 5,  "id": "hip.flexion.lead", "value": 5,  "why": "linear 30 to -20 at u 0.5" },
+      { "t": 5,  "id": "root.yaw.center", "value": 0,   "why": "linear 6 to -6 at u 0.5" },
+      { "t": 15, "id": "knee.flexion.lead", "value": 35, "why": "linear 60 to 10 at u 0.5" }
+    ]
+  }
+}

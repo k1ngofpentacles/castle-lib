@@ -14,11 +14,24 @@ public class StaggerEvent extends Event {
     @Nullable
     private final LivingEntity attacker;
     private final int ticks;
+    private final int step;
 
+    /** A stagger at chain step 0 (the old form, kept for outside callers). */
     public StaggerEvent(LivingEntity target, @Nullable LivingEntity attacker, int ticks) {
+        this(target, attacker, ticks, 0);
+    }
+
+    /** A stagger of {@code ticks} at stagger chain step {@code step} (0 = the first of a chain). */
+    public StaggerEvent(LivingEntity target, @Nullable LivingEntity attacker, int ticks, int step) {
         this.target = target;
         this.attacker = attacker;
         this.ticks = ticks;
+        this.step = step;
+    }
+
+    /** The stagger chain step m this stagger was at (0 = first; weight not subtracted). */
+    public int getStep() {
+        return step;
     }
 
     /** The staggered entity. */

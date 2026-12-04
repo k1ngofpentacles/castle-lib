@@ -1,0 +1,22 @@
+{
+  "name": "off_hand",
+  "note": "the off (left) arm alone, a gesture: the left bones' mirror signs under main_off (left -> off). The hand is keyed at 0, 4, 8; the arm and forearm at 0 and 8 only, so the arm is interpolated at 4. Auto mask: off_arm.",
+  "animation": { "loop": "once", "length_s": 0.4 },
+  "settings": { "castle_layer": "gesture", "castle_mask": "auto", "castle_mode": "set", "castle_phase": "time", "castle_blend_in": 2, "castle_blend_out": 4, "castle_sides": "main_off" },
+  "bones": {
+    "left_arm":     { "rotation": [ { "t": 0, "x": 0, "y": 0, "z": 0 }, { "t": 0.4, "x": 60, "y": 30, "z": 40 } ] },
+    "left_forearm": { "rotation": [ { "t": 0, "x": 0 }, { "t": 0.4, "x": 90 } ] },
+    "left_hand":    { "rotation": [ { "t": 0 }, { "t": 0.2, "y": 30 }, { "t": 0.4, "z": 25 } ] }
+  },
+  "expect": {
+    "length": 8,
+    "mask": "off_arm",
+    "markers": [],
+    "keys": {
+      "0": { "shoulder.flexion.off": 0,  "shoulder.abduction.off": 0,   "shoulder.internal_rotation.off": 0,   "elbow.flexion.off": 0,  "forearm.pronation.off": 0,   "wrist.flexion.off": 0,  "wrist.radial_deviation.off": 0 },
+      "4": { "shoulder.flexion.off": 30, "shoulder.abduction.off": -20, "shoulder.internal_rotation.off": -15, "elbow.flexion.off": 45, "forearm.pronation.off": -30, "wrist.flexion.off": 0,  "wrist.radial_deviation.off": 0 },
+      "8": { "shoulder.flexion.off": 60, "shoulder.abduction.off": -40, "shoulder.internal_rotation.off": -30, "elbow.flexion.off": 90, "forearm.pronation.off": 0,   "wrist.flexion.off": 25, "wrist.radial_deviation.off": 0 }
+    },
+    "extra": []
+  }
+}

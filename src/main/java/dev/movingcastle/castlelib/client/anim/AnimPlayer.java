@@ -119,8 +119,16 @@ public final class AnimPlayer {
         }
         p.client = new Data(AnimClips.resolved(def), def.phase().kind() == AnimClipDef.PhaseKind.STATE ? ResourceLocation.tryParse(def.phase().stateId()) : null);
         if (wasEmpty) RigPose.activate(SOURCE);
-        if (entity == Minecraft.getInstance().player) AnimViewCue.arm(def);
+        if (entity == Minecraft.getInstance().player) {
+            AnimViewCue.arm(def);
+            AnimFirstPersonHand.arm(def);
+        }
         return true;
+    }
+
+    /** True while any entity has a clip stack (the one-check idle test of the held-item hooks). */
+    static boolean anyPlaying() {
+        return !PLAYING.isEmpty();
     }
 
     /** The entity's stack, or null when nothing was started on it (read-only use: the eye motion, the commands). */
@@ -270,6 +278,8 @@ public final class AnimPlayer {
             p.phase(def.phase().stridePx() > 0 ? p.distancePx / def.phase().stridePx() * def.length() : 0);
         } else if (def.phase().kind() == AnimClipDef.PhaseKind.STATE) {
             p.phase(data.state == null ? 0 : PoseStates.value(data.state, entity, partial) * def.length());
+        } else if (def.phase().kind() == AnimClipDef.PhaseKind.USE) {
+            p.phase(entity.isUsingItem() ? entity.getTicksUsingItem() + partial : 0); // the use clock: use ticks plus the partial tick
         }
         double ct = p.clipTime(now);
         if (!fp) {

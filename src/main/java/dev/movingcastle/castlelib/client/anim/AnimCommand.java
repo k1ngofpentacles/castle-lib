@@ -208,6 +208,9 @@ public final class AnimCommand {
             List<String> bad = AnimBindings.tellFindings();
             say(c, "tell bindings below the tell layer: " + bad.size());
             for (String line : bad) say(c, "  " + line);
+            List<String> stateBad = AnimBindings.stateFindings();
+            say(c, "state rows with no source or a tell clip: " + stateBad.size());
+            for (String line : stateBad) say(c, "  " + line);
             return warnings;
         }
 

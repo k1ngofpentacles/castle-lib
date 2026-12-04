@@ -1,0 +1,357 @@
+{
+  "format": 1,
+  "layer": "gesture",
+  "mask": "all",
+  "mode": "set",
+  "length": 8,
+  "loop": "none",
+  "phase": "time",
+  "blend_in": 2,
+  "blend_out": 4,
+  "view": "both",
+  "keys": [
+    {
+      "t": 0,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "knee",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "abduction",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "internal_rotation",
+          "side": "off",
+          "deg": 0
+        }
+      ]
+    },
+    {
+      "t": 4,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "main",
+          "deg": -17.23
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "main",
+          "deg": -0.3
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "main",
+          "deg": 31.52
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "off",
+          "deg": -13.75
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "off",
+          "deg": -16.15
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "off",
+          "deg": 23.8
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 70
+        },
+        {
+          "joint": "knee",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 50
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "main",
+          "deg": -15.08
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "main",
+          "deg": -9.77
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "off",
+          "deg": 12.05
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "off",
+          "deg": -8.87
+        },
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 40
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "off",
+          "deg": -25
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "off",
+          "deg": 20
+        },
+        {
+          "joint": "hip",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 30
+        },
+        {
+          "joint": "hip",
+          "axis": "abduction",
+          "side": "off",
+          "deg": -10
+        },
+        {
+          "joint": "hip",
+          "axis": "internal_rotation",
+          "side": "off",
+          "deg": -15
+        }
+      ]
+    },
+    {
+      "t": 8,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 19.47
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "main",
+          "deg": -23.76
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "main",
+          "deg": -38.63
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 18.88
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "off",
+          "deg": -11.43
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "off",
+          "deg": -52.03
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 20
+        },
+        {
+          "joint": "knee",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 20
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "main",
+          "deg": 12.05
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "main",
+          "deg": 8.87
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "off",
+          "deg": -15.08
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "off",
+          "deg": 9.77
+        },
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 90
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "off",
+          "deg": -40
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "off",
+          "deg": -10
+        },
+        {
+          "joint": "hip",
+          "axis": "flexion",
+          "side": "off",
+          "deg": -10
+        },
+        {
+          "joint": "hip",
+          "axis": "abduction",
+          "side": "off",
+          "deg": -5
+        },
+        {
+          "joint": "hip",
+          "axis": "internal_rotation",
+          "side": "off",
+          "deg": 20
+        }
+      ]
+    }
+  ],
+  "markers": []
+}

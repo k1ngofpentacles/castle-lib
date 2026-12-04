@@ -1,0 +1,414 @@
+{
+  "format": 1,
+  "layer": "action",
+  "mask": "all",
+  "mode": "set",
+  "length": 16,
+  "loop": "none",
+  "phase": "time",
+  "blend_in": 2,
+  "blend_out": 4,
+  "view": "both",
+  "keys": [
+    {
+      "t": 0,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 90
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 20
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 30
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "flexion",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "lateral_flexion_right",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "rotation_right",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "flexion",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "rotation_right",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "lateral_flexion_right",
+          "deg": 0
+        }
+      ]
+    },
+    {
+      "t": 4,
+      "ease": "out",
+      "rows": [
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 120
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "main",
+          "deg": 30
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 60
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "main",
+          "deg": 15
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "flexion",
+          "deg": 20
+        },
+        {
+          "joint": "waist",
+          "axis": "lateral_flexion_right",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "rotation_right",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "flexion",
+          "deg": 15
+        },
+        {
+          "joint": "neck",
+          "axis": "rotation_right",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "lateral_flexion_right",
+          "deg": 0
+        }
+      ]
+    },
+    {
+      "t": 8,
+      "ease": "smooth",
+      "rows": [
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 45
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "main",
+          "deg": 10
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "main",
+          "deg": -20
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 100
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "main",
+          "deg": 40
+        },
+        {
+          "joint": "waist",
+          "axis": "flexion",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "lateral_flexion_right",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "rotation_right",
+          "deg": 10
+        },
+        {
+          "joint": "neck",
+          "axis": "flexion",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "rotation_right",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "lateral_flexion_right",
+          "deg": 0
+        }
+      ]
+    },
+    {
+      "t": 12,
+      "ease": "step",
+      "rows": [
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "main",
+          "deg": -20
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 30
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "main",
+          "deg": -20
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "flexion",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "lateral_flexion_right",
+          "deg": -8
+        },
+        {
+          "joint": "waist",
+          "axis": "rotation_right",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "flexion",
+          "deg": -10
+        },
+        {
+          "joint": "neck",
+          "axis": "rotation_right",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "lateral_flexion_right",
+          "deg": 0
+        }
+      ]
+    },
+    {
+      "t": 16,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 5
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "main",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "flexion",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "lateral_flexion_right",
+          "deg": 0
+        },
+        {
+          "joint": "waist",
+          "axis": "rotation_right",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "flexion",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "rotation_right",
+          "deg": 0
+        },
+        {
+          "joint": "neck",
+          "axis": "lateral_flexion_right",
+          "deg": 0
+        }
+      ]
+    }
+  ],
+  "markers": [
+    {
+      "t": 9,
+      "id": "castlelib:contact"
+    },
+    {
+      "t": 15,
+      "id": "castlelib:recover"
+    }
+  ]
+}

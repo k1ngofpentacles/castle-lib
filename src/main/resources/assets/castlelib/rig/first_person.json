@@ -1,5 +1,18 @@
 {
-  "hand_fov": "vanilla",
+  "hand_fov": "body",
+  "body_fov": {
+    "natural": 70,
+    "share": 1,
+    "tag": "GUESS",
+    "source": "PROVISIONAL(fp-body-fov): placeholder, natural 70 share 1 is vanilla's fixed 70 hand projection; the Fable audit sources the real numbers and the user approves them (USER decisions.md:736)"
+  },
+  "human_field": {
+    "up": 60,
+    "down": 75,
+    "side": 100,
+    "tag": "GUESS",
+    "source": "PROVISIONAL(fp-body-fov): half-angles of one human eye's visual field as textbook figures recall them (superior about 60, inferior about 70 to 75, temporal about 90 to 100 degrees; Traquair, and Hecht and Schlaer, as quoted by Wikipedia 'Visual field' and 'Human eye'); recalled, not opened in this run, the Fable audit sources them"
+  },
   "min": 50,
   "max": 110
 }

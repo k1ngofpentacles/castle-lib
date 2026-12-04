@@ -87,6 +87,8 @@ public final class AnimLint {
                 out.add(describe(clip, c) + ": the row is outside the clip's mask '" + clip.mask().id + "' and will not be applied");
             }
         }
+        // 6 (lq-214 P2): a first_person.hand key that leaves the arm's root on screen (the arm would float, USER decisions.md:735)
+        out.addAll(AnimHandRootCheck.findings(clip.firstPerson()));
         return out;
     }
 

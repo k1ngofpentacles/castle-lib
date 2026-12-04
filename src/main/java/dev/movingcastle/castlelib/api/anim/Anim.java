@@ -74,6 +74,19 @@ public final class Anim {
         if (client(entity)) AnimPlayer.scrub(entity, clipId, clipTick);
     }
 
+    /**
+     * The frame of {@code socket} on {@code model} (the model the entity is being drawn with, render thread only), in the model's
+     * part space (blocks; the frame a {@code ModelPart} at the root is drawn in): true and the frame in {@code out} when available.
+     * {@code HAND_*} and {@code FOREARM_*}: the arm part's frame (what {@code translateToHand} applies) times the bent segment's frame
+     * ({@code RigPose.handFrame} / {@code forearmFrame}); a straight arm gives the arm part's frame alone, so vanilla's held-item
+     * offsets applied after it land in the hand either way. Main and off through {@code entity.getMainArm()}. {@code HEAD}: the head
+     * part's pivot and rotations. {@code CHEST}, {@code BACK}, {@code HIP_MAIN} and {@code HIP_OFF} return false for now. Unlike the
+     * calls above this reads no animation state, so it is not refused for a server level.
+     */
+    public static boolean socket(net.minecraft.client.model.HumanoidModel<?> model, LivingEntity entity, AnimSocket socket, org.joml.Matrix4f out) {
+        return dev.movingcastle.castlelib.client.anim.AnimSocketFrames.socket(model, entity, socket, out);
+    }
+
     /** The local player's own predicted tell (the dodge): refused for any other entity. */
     public static boolean predictTell(LivingEntity localPlayer, ResourceLocation clipId) {
         return client(localPlayer) && AnimPlayer.start(localPlayer, clipId, 0, false, true, false);

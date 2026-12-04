@@ -43,6 +43,8 @@ public final class AnimClipDef {
     public static final int MAX_LENGTH_TICKS = 1200, MAX_KEYS = 256, MAX_CHANNELS = 64;
     /** The first_person cue is clamped to these at parse (spec section 7). */
     public static final float CUE_MAX_PX = 2F, CUE_MAX_DEG = 1.5F;
+    /** A hand key past these draws one WARN per clip at parse (the value is kept: an author may move the hand anywhere). */
+    public static final float HAND_WARN_PX = 16F, HAND_WARN_DEG = 180F;
 
     private static final Pattern MARKER_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
     private static final Pattern STATE_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
@@ -81,11 +83,12 @@ public final class AnimClipDef {
         }
     }
 
+    /** The clock a clip runs on: ticks ({@code TIME}), travelled distance, a 0..1 state, or the body's item use ticks ({@code USE}). */
     public enum PhaseKind {
-        TIME, DISTANCE, STATE
+        TIME, DISTANCE, STATE, USE
     }
 
-    /** What advances the clip: {@code time}; {@code distance} (stride in px); {@code state:<id>} (a 0..1 state scrubs it). */
+    /** What advances the clip: {@code time}; {@code distance} (stride in px); {@code state:<id>} (a 0..1 state scrubs it); {@code use} (the use ticks plus the partial tick, 0 when not using). */
     public record Phase(PhaseKind kind, float stridePx, String stateId) {
     }
 
@@ -97,8 +100,28 @@ public final class AnimClipDef {
     public record Cue(double t, Ease ease, float pushPx, float dipPx, float rollDeg) {
     }
 
-    /** {@code hand}: the per-key offsets as written (parsed and kept, drawn from batch 1); {@code cue}: clamped. */
-    public record FirstPerson(List<JsonElement> hand, List<Cue> cue) {
+    /**
+     * Side codes of {@code first_person.hand} and {@code hide}: the main hand and the off hand (not left and right).
+     *
+     * <p><b>Authored for the right arm</b> (lq-214 P2c): the keys of {@code first_person.hand} and of {@code held} are written for the
+     * right arm; on the left arm (a left-handed player's main hand, a right-handed player's off hand) the key's x position and its y
+     * and z rotations are negated before use ({@code AnimHandMath.mirrorLeft}), as vanilla does for its left-hand item transforms.
+     * The connected-limb check ({@code AnimHandRootCheck}) therefore checks a key against the right arm only.
+     */
+    public static final int HAND_MAIN = 0, HAND_OFF = 1;
+
+    /**
+     * {@code main}, {@code off}: the hand tracks (null when that side has no keys, lq-214 P2); {@code cue}: clamped;
+     * {@code hide}: bit 1 main, bit 2 off, the sides whose vanilla hand is not drawn while the clip plays.
+     */
+    public record FirstPerson(AnimHandTrack main, AnimHandTrack off, List<Cue> cue, int hide) {
+        public AnimHandTrack hand(int side) {
+            return side == HAND_MAIN ? main : off;
+        }
+
+        public boolean hides(int side) {
+            return (hide & (1 << side)) != 0;
+        }
     }
 
     private final String source;
@@ -116,6 +139,7 @@ public final class AnimClipDef {
     private final int droppedRows;
     private final int keyCount;
     private final int groups;
+    private AnimHandTrack[] held; // set once by the parser: lq-214 P2b, index HAND_MAIN / HAND_OFF; null when the file has no held block
     private boolean rootHip; // set once by the parser
     private boolean bodyYawLook; // set once by the parser
     // compiled channel table
@@ -195,6 +219,10 @@ public final class AnimClipDef {
     public List<Marker> markers() { return markers; }
     /** The first_person block, or null when the file has none. */
     public FirstPerson firstPerson() { return firstPerson; }
+    /** lq-214 P2b: the held item's offset track for a side ({@link #HAND_MAIN} / {@link #HAND_OFF}), or null when that side has no keys. */
+    public AnimHandTrack held(int side) { return held == null ? null : held[side]; }
+    /** True when the file has a {@code held} track on either side. */
+    public boolean hasHeld() { return held != null; }
     /** Rows dropped at parse (each one WARNed); 0 for a clean file. */
     public int droppedRows() { return droppedRows; }
     /** Number of keys in the file. */
@@ -480,6 +508,7 @@ public final class AnimClipDef {
 
             List<Marker> markers = markers(o, length);
             FirstPerson fp = firstPerson(o, length);
+            AnimHandTrack[] heldTracks = heldTracks(o, length);
 
             int n = channels.size(), total = 0;
             for (Chan c : channels.values()) total += c.size;
@@ -508,6 +537,7 @@ public final class AnimClipDef {
             start[n] = at;
             AnimClipDef def = new AnimClipDef(source, layer, mask, mode, length, loop, phase, blendIn, blendOut, view, group,
                     List.copyOf(markers), fp, dropped, raw.size(), slot, jn, an, side, px, start, times, vals, eases);
+            def.held = heldTracks;
             def.rootHip = rootHip;
             def.bodyYawLook = bodyYawLook;
             return def;
@@ -536,6 +566,7 @@ public final class AnimClipDef {
         Phase phase(JsonObject o) {
             String s = str(o, "phase", "time");
             if ("time".equals(s)) return new Phase(PhaseKind.TIME, 0F, null);
+            if ("use".equals(s)) return new Phase(PhaseKind.USE, 0F, null);
             if ("distance".equals(s)) {
                 if (!o.has("stride_px")) throw new IllegalArgumentException("field stride_px: a distance phase needs it");
                 double st = num(o, "stride_px");
@@ -580,10 +611,48 @@ public final class AnimClipDef {
             if (!o.has("first_person")) return null;
             if (!o.get("first_person").isJsonObject()) throw new IllegalArgumentException("field first_person: not an object");
             JsonObject f = o.getAsJsonObject("first_person");
-            List<JsonElement> hand = new ArrayList<>();
+            List<List<AnimHandTrack.Key>> hand = List.of(new ArrayList<>(), new ArrayList<>());
+            boolean big = false;
             if (f.has("hand")) {
                 if (!f.get("hand").isJsonArray()) throw new IllegalArgumentException("field first_person.hand: not a list");
-                for (JsonElement e : f.getAsJsonArray("hand")) hand.add(e.deepCopy());
+                JsonArray a = f.getAsJsonArray("hand");
+                for (int i = 0; i < a.size(); i++) {
+                    String where = "first_person.hand[" + i + "]";
+                    try {
+                        JsonObject k = a.get(i).getAsJsonObject();
+                        double t = num(k, "t");
+                        Ease ease = Ease.of(str(k, "ease", "linear"));
+                        if (ease == null) throw new IllegalArgumentException("ease: unknown " + k.get("ease"));
+                        if (t < 0 || t > length) throw new IllegalArgumentException("t outside 0.." + length);
+                        String sideS = str(k, "side", "");
+                        int side = "main".equals(sideS) ? HAND_MAIN : "off".equals(sideS) ? HAND_OFF : -1;
+                        if (side < 0) throw new IllegalArgumentException("side: must be \"main\" or \"off\", got " + k.get("side"));
+                        float[] pos = vec3(k, "pos_px"), rot = vec3(k, "rot_deg");
+                        for (int c = 0; c < 3; c++) big |= Math.abs(pos[c]) > HAND_WARN_PX || Math.abs(rot[c]) > HAND_WARN_DEG;
+                        hand.get(side).add(new AnimHandTrack.Key(t, ease, pos[0], pos[1], pos[2], rot[0], rot[1], rot[2]));
+                    } catch (IllegalStateException | ClassCastException | NullPointerException | IllegalArgumentException e) {
+                        drop(where, e.toString());
+                    }
+                }
+                if (big) warn("first_person.hand: a value over " + (int) HAND_WARN_PX + " px or " + (int) HAND_WARN_DEG + " degrees (kept; check the hand stays on screen)");
+            }
+            int hide = 0;
+            if (f.has("hide")) {
+                if (!f.get("hide").isJsonArray()) throw new IllegalArgumentException("field first_person.hide: not a list");
+                JsonArray a = f.getAsJsonArray("hide");
+                for (int i = 0; i < a.size(); i++) {
+                    JsonElement e = a.get(i);
+                    String s = e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() ? e.getAsString() : null;
+                    if ("main".equals(s)) hide |= 1 << HAND_MAIN;
+                    else if ("off".equals(s)) hide |= 1 << HAND_OFF;
+                    else drop("first_person.hide[" + i + "]", "must be \"main\" or \"off\", got " + e);
+                }
+            }
+            AnimHandTrack[] tracks = new AnimHandTrack[2];
+            for (int s = 0; s < 2; s++) {
+                if (hand.get(s).isEmpty()) continue;
+                hand.get(s).sort(Comparator.comparingDouble(AnimHandTrack.Key::t));
+                tracks[s] = new AnimHandTrack(hand.get(s));
             }
             List<Cue> cue = new ArrayList<>();
             if (f.has("cue")) {
@@ -606,7 +675,66 @@ public final class AnimClipDef {
                 }
                 cue.sort(Comparator.comparingDouble(Cue::t));
             }
-            return new FirstPerson(List.copyOf(hand), List.copyOf(cue));
+            FirstPerson built = new FirstPerson(tracks[HAND_MAIN], tracks[HAND_OFF], List.copyOf(cue), hide);
+            List<String> floating = AnimHandRootCheck.findings(built);
+            if (!floating.isEmpty()) warn(floating.get(0) + (floating.size() > 1 ? " (and " + (floating.size() - 1) + " more; see /castlelib anim lint)" : ""));
+            return built;
+        }
+
+        /**
+         * lq-214 P2b: the {@code held} block: keys {@code {t, ease?, side, pos_px, rot_deg}} read exactly like
+         * {@code first_person.hand} keys (same drops, same WARN over 16 px or 180 degrees). Null when absent or no key survives.
+         */
+        AnimHandTrack[] heldTracks(JsonObject o, double length) {
+            if (!o.has("held")) return null;
+            if (!o.get("held").isJsonArray()) throw new IllegalArgumentException("field held: not a list");
+            JsonArray a = o.getAsJsonArray("held");
+            List<List<AnimHandTrack.Key>> keys = List.of(new ArrayList<>(), new ArrayList<>());
+            boolean big = false;
+            for (int i = 0; i < a.size(); i++) {
+                String where = "held[" + i + "]";
+                try {
+                    JsonObject k = a.get(i).getAsJsonObject();
+                    double t = num(k, "t");
+                    Ease ease = Ease.of(str(k, "ease", "linear"));
+                    if (ease == null) throw new IllegalArgumentException("ease: unknown " + k.get("ease"));
+                    if (t < 0 || t > length) throw new IllegalArgumentException("t outside 0.." + length);
+                    String sideS = str(k, "side", "");
+                    int side = "main".equals(sideS) ? HAND_MAIN : "off".equals(sideS) ? HAND_OFF : -1;
+                    if (side < 0) throw new IllegalArgumentException("side: must be \"main\" or \"off\", got " + k.get("side"));
+                    float[] pos = vec3(k, "pos_px"), rot = vec3(k, "rot_deg");
+                    for (int c = 0; c < 3; c++) big |= Math.abs(pos[c]) > HAND_WARN_PX || Math.abs(rot[c]) > HAND_WARN_DEG;
+                    keys.get(side).add(new AnimHandTrack.Key(t, ease, pos[0], pos[1], pos[2], rot[0], rot[1], rot[2]));
+                } catch (IllegalStateException | ClassCastException | NullPointerException | IllegalArgumentException e) {
+                    drop(where, e.toString());
+                }
+            }
+            if (big) warn("held: a value over " + (int) HAND_WARN_PX + " px or " + (int) HAND_WARN_DEG + " degrees (kept; check the item stays in view)");
+            AnimHandTrack[] tracks = new AnimHandTrack[2];
+            boolean any = false;
+            for (int s = 0; s < 2; s++) {
+                if (keys.get(s).isEmpty()) continue;
+                keys.get(s).sort(Comparator.comparingDouble(AnimHandTrack.Key::t));
+                tracks[s] = new AnimHandTrack(keys.get(s));
+                any = true;
+            }
+            return any ? tracks : null;
+        }
+
+        /** A 3-number list under {@code key} (absent: zeros). */
+        float[] vec3(JsonObject k, String key) {
+            if (!k.has(key)) return new float[3];
+            JsonElement e = k.get(key);
+            if (!e.isJsonArray() || e.getAsJsonArray().size() != 3) throw new IllegalArgumentException(key + ": must be a list of 3 numbers");
+            float[] r = new float[3];
+            for (int c = 0; c < 3; c++) {
+                JsonElement x = e.getAsJsonArray().get(c);
+                if (!x.isJsonPrimitive() || !x.getAsJsonPrimitive().isNumber()) throw new IllegalArgumentException(key + "[" + c + "]: not a number");
+                double d = x.getAsDouble();
+                if (Double.isNaN(d) || Double.isInfinite(d)) throw new IllegalArgumentException(key + "[" + c + "]: not finite");
+                r[c] = (float) d;
+            }
+            return r;
         }
 
         float clamp(JsonObject c, String key, float max, String where) {

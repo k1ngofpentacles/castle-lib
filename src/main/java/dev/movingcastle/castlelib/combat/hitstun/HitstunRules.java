@@ -152,6 +152,56 @@ public record HitstunRules(boolean enabled, Map<HitTier, Integer> base, Map<HitT
                 (int) num(o, "perfect_dodge_cooldown", perfectDodgeCooldown));
     }
 
+    /**
+     * The stagger chain (design 15.8, card B): the {@code chain_*} keys of the {@code stagger} block of the poise data. A
+     * stagger of step m lasts {@code round(20 x regression^max(0, m - weight))} ticks; below {@code shrugBelow} it is a shrug.
+     * PROVISIONAL(strike-restagger): every number here is a council draft, not approved by the user. Not provisional
+     * (USER decisions.md:706): {@code scalesImmunity} on, the no-flinch time following the stagger's length; and
+     * (USER decisions.md:705) the chain applies to players, to monsters only by data ({@code stagger_resist.chain}).
+     * The block's {@code provisional} string field is documentation: {@link #merge} reads only the keys it knows, so any
+     * other key (that one included) is skipped without a warning.
+     *
+     * @param enabled         the chain on at all; off restores the single full stagger of before
+     * @param regression      the length factor per step
+     * @param shrugBelow      a length below this is a shrug
+     * @param reset           ticks after the last stagger's end or shrug that reset the chain
+     * @param weight          steps a hit of this tier gives back (absent tier: 0)
+     * @param scalesKnockback the knockback follows length / 20
+     * @param scalesImmunity  the no-flinch time is twice the length
+     */
+    public record ChainRules(boolean enabled, double regression, int shrugBelow, int reset,
+                             Map<HitTier, Integer> weight, boolean scalesKnockback, boolean scalesImmunity) {
+        /** PROVISIONAL(strike-restagger): the defaults equal the shipped file; council draft, not approved by the user. */
+        public static final ChainRules DEFAULT = new ChainRules(true, 0.6, 6, 60, // PROVISIONAL(strike-restagger): chain numbers, not approved by the user
+                Map.of(HitTier.HEAVY, 1, HitTier.BREAK, 2), true, true);
+
+        public ChainRules {
+            weight = Map.copyOf(weight);
+        }
+
+        /** The weight of a hit of {@code tier}; 0 for null (a bare hit) or a tier with no entry. */
+        public int weightOf(HitTier tier) {
+            return tier == null ? 0 : weight.getOrDefault(tier, 0);
+        }
+
+        /** This rule set with the {@code chain_*} keys of the stagger block {@code o} applied. */
+        public ChainRules merge(JsonObject o) {
+            Map<HitTier, Integer> w = new EnumMap<>(HitTier.class);
+            w.putAll(weight);
+            if (o.has("chain_weight")) {
+                JsonObject wo = o.getAsJsonObject("chain_weight");
+                for (HitTier t : HitTier.values()) {
+                    if (wo.has(t.id())) {
+                        w.put(t, Math.max(0, wo.get(t.id()).getAsInt()));
+                    }
+                }
+            }
+            return new ChainRules(flag(o, "chain_enabled", enabled), num(o, "chain_regression", regression),
+                    (int) num(o, "chain_shrug_below", shrugBelow), (int) num(o, "chain_reset", reset), w,
+                    flag(o, "chain_scales_knockback", scalesKnockback), flag(o, "chain_scales_immunity", scalesImmunity));
+        }
+    }
+
     private static boolean flag(JsonObject o, String key, boolean fallback) {
         return o.has(key) ? o.get(key).getAsBoolean() : fallback;
     }

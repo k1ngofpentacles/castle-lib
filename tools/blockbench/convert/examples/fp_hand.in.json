@@ -1,0 +1,1 @@
+{"relative_to":"base","main_arm":"right","samples":[{"t":0,"side":"main","ops":[["translate",0.56,-0.52,-0.72],["rotate","x",-15]]},{"t":8,"side":"main","ops":[["translate",0.56,-0.4,-0.9],["rotate","x",-60],["rotate","z",10]]}]}

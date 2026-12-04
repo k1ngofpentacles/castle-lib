@@ -1,0 +1,67 @@
+{
+  "name": "strike_main",
+  "note": "an action clip. Segments: 0-4 linear, 4-8 out (castle_ease), 8-12 smooth (catmullrom), 12-16 step. Auto mask: head + trunk + main arm = all (upper has no head).",
+  "animation": { "loop": "once", "length_s": 0.8 },
+  "settings": { "castle_layer": "action", "castle_mask": "auto", "castle_mode": "set", "castle_phase": "time", "castle_blend_in": 2, "castle_blend_out": 4, "castle_view": "both", "castle_sides": "main_off", "castle_legs": "same" },
+  "bones": {
+    "right_arm": { "rotation": [
+      { "t": 0,   "x": 90,  "y": 0,   "z": 0,  "interpolation": "linear" },
+      { "t": 0.2, "x": 120, "y": 0,   "z": 30, "interpolation": "linear", "castle_ease": "out" },
+      { "t": 0.4, "x": 45,  "y": -20, "z": 10, "interpolation": "catmullrom" },
+      { "t": 0.6, "x": -20, "y": 0,   "z": 0,  "interpolation": "step" },
+      { "t": 0.8, "x": 0,   "y": 0,   "z": 0,  "interpolation": "linear" } ] },
+    "right_forearm": { "rotation": [
+      { "t": 0,   "x": 20,  "interpolation": "linear" },
+      { "t": 0.2, "x": 60,  "interpolation": "linear", "castle_ease": "out" },
+      { "t": 0.4, "x": 100, "interpolation": "catmullrom" },
+      { "t": 0.6, "x": 30,  "interpolation": "step" },
+      { "t": 0.8, "x": 5,   "interpolation": "linear" } ] },
+    "right_hand": { "rotation": [
+      { "t": 0,   "z": -30, "interpolation": "linear" },
+      { "t": 0.2, "x": 15,  "interpolation": "linear", "castle_ease": "out" },
+      { "t": 0.4, "y": 40,  "interpolation": "catmullrom" },
+      { "t": 0.6, "z": 20,  "interpolation": "step" },
+      { "t": 0.8,           "interpolation": "linear" } ] },
+    "body_upper": { "rotation": [
+      { "t": 0,   "interpolation": "linear" },
+      { "t": 0.2, "x": -20, "interpolation": "linear", "castle_ease": "out" },
+      { "t": 0.4, "y": -10, "interpolation": "catmullrom" },
+      { "t": 0.6, "z": 8,   "interpolation": "step" },
+      { "t": 0.8,           "interpolation": "linear" } ] },
+    "head": { "rotation": [
+      { "t": 0,   "interpolation": "linear" },
+      { "t": 0.2, "x": -15, "interpolation": "linear", "castle_ease": "out" },
+      { "t": 0.4, "interpolation": "catmullrom" },
+      { "t": 0.6, "x": 10,  "interpolation": "step" },
+      { "t": 0.8,           "interpolation": "linear" } ] }
+  },
+  "markers": [ { "t": 0.45, "name": "contact" }, { "t": 0.75, "name": "recover" } ],
+  "expect": {
+    "length": 16,
+    "mask": "all",
+    "markers": [ { "t": 9, "id": "castlelib:contact" }, { "t": 15, "id": "castlelib:recover" } ],
+    "keys": {
+      "0":  { "shoulder.flexion.main": 90,  "shoulder.abduction.main": 0,  "shoulder.internal_rotation.main": 0,
+              "elbow.flexion.main": 20, "forearm.pronation.main": 0, "wrist.flexion.main": 30, "wrist.radial_deviation.main": 0,
+              "waist.flexion.center": 0, "waist.lateral_flexion_right.center": 0, "waist.rotation_right.center": 0, "neck.flexion.center": 0 },
+      "4":  { "shoulder.flexion.main": 120, "shoulder.abduction.main": 30, "shoulder.internal_rotation.main": 0,
+              "elbow.flexion.main": 60, "forearm.pronation.main": 0, "wrist.flexion.main": 0, "wrist.radial_deviation.main": 15,
+              "waist.flexion.center": 20, "waist.lateral_flexion_right.center": 0, "waist.rotation_right.center": 0, "neck.flexion.center": 15 },
+      "8":  { "shoulder.flexion.main": 45,  "shoulder.abduction.main": 10, "shoulder.internal_rotation.main": -20,
+              "elbow.flexion.main": 100, "forearm.pronation.main": 40, "wrist.flexion.main": 0, "wrist.radial_deviation.main": 0,
+              "waist.flexion.center": 0, "waist.lateral_flexion_right.center": 0, "waist.rotation_right.center": 10, "neck.flexion.center": 0 },
+      "12": { "shoulder.flexion.main": -20, "shoulder.abduction.main": 0,  "shoulder.internal_rotation.main": 0,
+              "elbow.flexion.main": 30, "forearm.pronation.main": 0, "wrist.flexion.main": -20, "wrist.radial_deviation.main": 0,
+              "waist.flexion.center": 0, "waist.lateral_flexion_right.center": -8, "waist.rotation_right.center": 0, "neck.flexion.center": -10 },
+      "16": { "shoulder.flexion.main": 0,   "shoulder.abduction.main": 0,  "shoulder.internal_rotation.main": 0,
+              "elbow.flexion.main": 5, "forearm.pronation.main": 0, "wrist.flexion.main": 0, "wrist.radial_deviation.main": 0,
+              "waist.flexion.center": 0, "waist.lateral_flexion_right.center": 0, "waist.rotation_right.center": 0, "neck.flexion.center": 0 }
+    },
+    "extra": [
+      { "t": 2,  "id": "shoulder.flexion.main", "value": 105,    "why": "linear 90 to 120 at u 0.5" },
+      { "t": 6,  "id": "shoulder.flexion.main", "value": 63.75,  "why": "out: f = 1 - 0.5^2 = 0.75, 120 + (45 - 120) * 0.75" },
+      { "t": 10, "id": "shoulder.flexion.main", "value": 6.5625, "why": "smooth, Catmull-Rom (-p0 + 9a + 9b - p3) / 16 with p0 120, a 45, b -20, p3 0" },
+      { "t": 14, "id": "shoulder.flexion.main", "value": -20,    "why": "step holds the leaving key" }
+    ]
+  }
+}

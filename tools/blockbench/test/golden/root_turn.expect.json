@@ -1,0 +1,188 @@
+{
+  "samples": [
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "pitch",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "roll",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "shift_x",
+      "side": "center",
+      "value": 0,
+      "px": true
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "shift_y",
+      "side": "center",
+      "value": 0,
+      "px": true
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "shift_z",
+      "side": "center",
+      "value": 0,
+      "px": true
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "yaw",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 4,
+      "joint": "root",
+      "axis": "pitch",
+      "side": "center",
+      "value": 20,
+      "px": false
+    },
+    {
+      "t": 4,
+      "joint": "root",
+      "axis": "roll",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 4,
+      "joint": "root",
+      "axis": "yaw",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 6,
+      "joint": "root",
+      "axis": "pitch",
+      "side": "center",
+      "value": 10,
+      "px": false
+    },
+    {
+      "t": 6,
+      "joint": "root",
+      "axis": "shift_x",
+      "side": "center",
+      "value": 0.75,
+      "px": true
+    },
+    {
+      "t": 6,
+      "joint": "root",
+      "axis": "shift_y",
+      "side": "center",
+      "value": -3,
+      "px": true
+    },
+    {
+      "t": 6,
+      "joint": "root",
+      "axis": "shift_z",
+      "side": "center",
+      "value": 0.5,
+      "px": true
+    },
+    {
+      "t": 6,
+      "joint": "root",
+      "axis": "yaw",
+      "side": "center",
+      "value": 22.5,
+      "px": false
+    },
+    {
+      "t": 8,
+      "joint": "root",
+      "axis": "pitch",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 8,
+      "joint": "root",
+      "axis": "roll",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 8,
+      "joint": "root",
+      "axis": "yaw",
+      "side": "center",
+      "value": 45,
+      "px": false
+    },
+    {
+      "t": 12,
+      "joint": "root",
+      "axis": "pitch",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 12,
+      "joint": "root",
+      "axis": "roll",
+      "side": "center",
+      "value": 15,
+      "px": false
+    },
+    {
+      "t": 12,
+      "joint": "root",
+      "axis": "shift_x",
+      "side": "center",
+      "value": 1.5,
+      "px": true
+    },
+    {
+      "t": 12,
+      "joint": "root",
+      "axis": "shift_y",
+      "side": "center",
+      "value": -6,
+      "px": true
+    },
+    {
+      "t": 12,
+      "joint": "root",
+      "axis": "shift_z",
+      "side": "center",
+      "value": 1,
+      "px": true
+    },
+    {
+      "t": 12,
+      "joint": "root",
+      "axis": "yaw",
+      "side": "center",
+      "value": 0,
+      "px": false
+    }
+  ]
+}

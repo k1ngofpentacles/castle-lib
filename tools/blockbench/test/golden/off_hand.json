@@ -1,0 +1,135 @@
+{
+  "format": 1,
+  "layer": "gesture",
+  "mask": "off_arm",
+  "mode": "set",
+  "length": 8,
+  "loop": "none",
+  "phase": "time",
+  "blend_in": 2,
+  "blend_out": 4,
+  "view": "both",
+  "keys": [
+    {
+      "t": 0,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "off",
+          "deg": 0
+        }
+      ]
+    },
+    {
+      "t": 4,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "off",
+          "deg": -30
+        }
+      ]
+    },
+    {
+      "t": 8,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "shoulder",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 60
+        },
+        {
+          "joint": "shoulder",
+          "axis": "abduction",
+          "side": "off",
+          "deg": -40
+        },
+        {
+          "joint": "shoulder",
+          "axis": "internal_rotation",
+          "side": "off",
+          "deg": -30
+        },
+        {
+          "joint": "elbow",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 90
+        },
+        {
+          "joint": "wrist",
+          "axis": "flexion",
+          "side": "off",
+          "deg": 25
+        },
+        {
+          "joint": "wrist",
+          "axis": "radial_deviation",
+          "side": "off",
+          "deg": 0
+        },
+        {
+          "joint": "forearm",
+          "axis": "pronation",
+          "side": "off",
+          "deg": 0
+        }
+      ]
+    }
+  ],
+  "markers": []
+}

@@ -21,7 +21,15 @@
     "eat_drink_enabled": true,
     "eat_drink_extra_ticks": 20,
     "staggered_ranged_spread_enabled": true,
-    "staggered_ranged_spread": 10.0
+    "staggered_ranged_spread": 10.0,
+    "chain_enabled": true,
+    "chain_regression": 0.6,
+    "chain_shrug_below": 6,
+    "chain_reset": 60,
+    "chain_weight": {"heavy": 1, "break": 2},
+    "chain_scales_knockback": true,
+    "chain_scales_immunity": true,
+    "provisional": "PROVISIONAL(strike-restagger): the chain_* numbers are a council draft, not approved by the user; chain_scales_immunity is the user's answer (decisions.md:706)"
   },
   "hitstun": {
     "enabled": true,

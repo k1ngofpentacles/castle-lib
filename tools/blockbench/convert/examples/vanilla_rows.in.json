@@ -1,0 +1,1 @@
+{"units":"rad","main_arm":"right","samples":[{"t":0,"parts":{"rightArm":[-0.6,0,0.1],"leftArm":[0.3,0,-0.1],"body":[0,0.2,0]}},{"t":6,"parts":{"rightArm":[-1.6,0.3,0.2],"leftArm":[0,0,0],"body":[0,0,0]}}]}

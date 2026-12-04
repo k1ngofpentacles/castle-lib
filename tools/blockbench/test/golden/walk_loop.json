@@ -1,0 +1,393 @@
+{
+  "format": 1,
+  "layer": "locomotion",
+  "mask": "lower",
+  "mode": "set",
+  "length": 20,
+  "loop": "loop",
+  "phase": "distance",
+  "stride_px": 24,
+  "blend_in": 3,
+  "blend_out": 3,
+  "view": "both",
+  "root_pivot": "hip",
+  "body_yaw": "look",
+  "keys": [
+    {
+      "t": 0,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "hip",
+          "axis": "flexion",
+          "side": "lead",
+          "deg": 30
+        },
+        {
+          "joint": "hip",
+          "axis": "abduction",
+          "side": "lead",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "internal_rotation",
+          "side": "lead",
+          "deg": 0
+        },
+        {
+          "joint": "knee",
+          "axis": "flexion",
+          "side": "lead",
+          "deg": 10
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "lead",
+          "deg": -15
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "lead",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "flexion",
+          "side": "trail",
+          "deg": -20
+        },
+        {
+          "joint": "hip",
+          "axis": "abduction",
+          "side": "trail",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "internal_rotation",
+          "side": "trail",
+          "deg": 0
+        },
+        {
+          "joint": "knee",
+          "axis": "flexion",
+          "side": "trail",
+          "deg": 60
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "trail",
+          "deg": 20
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "trail",
+          "deg": 0
+        },
+        {
+          "joint": "root",
+          "axis": "yaw",
+          "deg": 6
+        },
+        {
+          "joint": "root",
+          "axis": "pitch",
+          "deg": 0
+        },
+        {
+          "joint": "root",
+          "axis": "roll",
+          "deg": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_x",
+          "px": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_y",
+          "px": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_z",
+          "px": 0
+        }
+      ]
+    },
+    {
+      "t": 5,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "root",
+          "axis": "shift_x",
+          "px": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_y",
+          "px": -1.5
+        },
+        {
+          "joint": "root",
+          "axis": "shift_z",
+          "px": 0
+        }
+      ]
+    },
+    {
+      "t": 10,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "hip",
+          "axis": "flexion",
+          "side": "lead",
+          "deg": -20
+        },
+        {
+          "joint": "hip",
+          "axis": "abduction",
+          "side": "lead",
+          "deg": 4
+        },
+        {
+          "joint": "hip",
+          "axis": "internal_rotation",
+          "side": "lead",
+          "deg": 0
+        },
+        {
+          "joint": "knee",
+          "axis": "flexion",
+          "side": "lead",
+          "deg": 60
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "lead",
+          "deg": 20
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "lead",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "flexion",
+          "side": "trail",
+          "deg": 30
+        },
+        {
+          "joint": "hip",
+          "axis": "abduction",
+          "side": "trail",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "internal_rotation",
+          "side": "trail",
+          "deg": 0
+        },
+        {
+          "joint": "knee",
+          "axis": "flexion",
+          "side": "trail",
+          "deg": 10
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "trail",
+          "deg": -15
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "trail",
+          "deg": 0
+        },
+        {
+          "joint": "root",
+          "axis": "yaw",
+          "deg": -6
+        },
+        {
+          "joint": "root",
+          "axis": "pitch",
+          "deg": 0
+        },
+        {
+          "joint": "root",
+          "axis": "roll",
+          "deg": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_x",
+          "px": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_y",
+          "px": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_z",
+          "px": 0
+        }
+      ]
+    },
+    {
+      "t": 15,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "root",
+          "axis": "shift_x",
+          "px": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_y",
+          "px": -1.5
+        },
+        {
+          "joint": "root",
+          "axis": "shift_z",
+          "px": 0
+        }
+      ]
+    },
+    {
+      "t": 20,
+      "ease": "linear",
+      "rows": [
+        {
+          "joint": "hip",
+          "axis": "flexion",
+          "side": "lead",
+          "deg": 30
+        },
+        {
+          "joint": "hip",
+          "axis": "abduction",
+          "side": "lead",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "internal_rotation",
+          "side": "lead",
+          "deg": 0
+        },
+        {
+          "joint": "knee",
+          "axis": "flexion",
+          "side": "lead",
+          "deg": 10
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "lead",
+          "deg": -15
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "lead",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "flexion",
+          "side": "trail",
+          "deg": -20
+        },
+        {
+          "joint": "hip",
+          "axis": "abduction",
+          "side": "trail",
+          "deg": 0
+        },
+        {
+          "joint": "hip",
+          "axis": "internal_rotation",
+          "side": "trail",
+          "deg": 0
+        },
+        {
+          "joint": "knee",
+          "axis": "flexion",
+          "side": "trail",
+          "deg": 60
+        },
+        {
+          "joint": "ankle",
+          "axis": "dorsiflexion",
+          "side": "trail",
+          "deg": 20
+        },
+        {
+          "joint": "ankle",
+          "axis": "inversion",
+          "side": "trail",
+          "deg": 0
+        },
+        {
+          "joint": "root",
+          "axis": "yaw",
+          "deg": 6
+        },
+        {
+          "joint": "root",
+          "axis": "pitch",
+          "deg": 0
+        },
+        {
+          "joint": "root",
+          "axis": "roll",
+          "deg": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_x",
+          "px": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_y",
+          "px": 0
+        },
+        {
+          "joint": "root",
+          "axis": "shift_z",
+          "px": 0
+        }
+      ]
+    }
+  ],
+  "markers": [
+    {
+      "t": 0,
+      "id": "castlelib:footfall"
+    },
+    {
+      "t": 10,
+      "id": "castlelib:footfall"
+    }
+  ]
+}

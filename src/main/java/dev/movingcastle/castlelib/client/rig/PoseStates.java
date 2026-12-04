@@ -53,6 +53,11 @@ public final class PoseStates {
         SOURCES.remove(id);
     }
 
+    /** True when a source is registered under the id (the animation lint checks state rows against it). */
+    public static boolean isRegistered(ResourceLocation id) {
+        return SOURCES.containsKey(id);
+    }
+
     /** The state's value for the entity this frame, clamped to 0..1; 0 for an unknown id. */
     public static float value(ResourceLocation id, LivingEntity e, float partialTick) {
         Holder h = SOURCES.get(id);

@@ -1,0 +1,9 @@
+{
+  "findings": [
+    {
+      "level": "error",
+      "where": "shoulder flexion main",
+      "text": "value 200 at t 0 is outside the table's range -45..180"
+    }
+  ]
+}

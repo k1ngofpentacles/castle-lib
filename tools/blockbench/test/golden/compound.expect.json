@@ -1,0 +1,124 @@
+{
+  "samples": [
+    {
+      "t": 0,
+      "joint": "ankle",
+      "axis": "dorsiflexion",
+      "side": "main",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "ankle",
+      "axis": "inversion",
+      "side": "main",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "elbow",
+      "axis": "flexion",
+      "side": "main",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "forearm",
+      "axis": "pronation",
+      "side": "main",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "knee",
+      "axis": "flexion",
+      "side": "main",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "wrist",
+      "axis": "flexion",
+      "side": "main",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "wrist",
+      "axis": "radial_deviation",
+      "side": "main",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 4,
+      "joint": "elbow",
+      "axis": "flexion",
+      "side": "main",
+      "value": 70,
+      "px": false
+    },
+    {
+      "t": 4,
+      "joint": "hip",
+      "axis": "flexion",
+      "side": "off",
+      "value": 30,
+      "px": false
+    },
+    {
+      "t": 4,
+      "joint": "knee",
+      "axis": "flexion",
+      "side": "main",
+      "value": 50,
+      "px": false
+    },
+    {
+      "t": 4,
+      "joint": "shoulder",
+      "axis": "flexion",
+      "side": "off",
+      "value": 40,
+      "px": false
+    },
+    {
+      "t": 8,
+      "joint": "elbow",
+      "axis": "flexion",
+      "side": "main",
+      "value": 20,
+      "px": false
+    },
+    {
+      "t": 8,
+      "joint": "hip",
+      "axis": "flexion",
+      "side": "off",
+      "value": -10,
+      "px": false
+    },
+    {
+      "t": 8,
+      "joint": "knee",
+      "axis": "flexion",
+      "side": "main",
+      "value": 20,
+      "px": false
+    },
+    {
+      "t": 8,
+      "joint": "shoulder",
+      "axis": "flexion",
+      "side": "off",
+      "value": 90,
+      "px": false
+    }
+  ]
+}

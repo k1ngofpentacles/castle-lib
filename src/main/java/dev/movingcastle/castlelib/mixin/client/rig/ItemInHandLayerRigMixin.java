@@ -37,6 +37,8 @@ public abstract class ItemInHandLayerRigMixin {
                     + "Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
     private void castlelib$castAim(LivingEntity entity, ItemStack stack, ItemDisplayContext context, HumanoidArm arm,
                                    PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+        // lq-214 P2b: the clip's held track first (an offset in the item frame), then the band pitch, then the cast aim
+        dev.movingcastle.castlelib.client.anim.AnimHeldItem.applyThirdPerson(entity, arm, pose, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
         dev.movingcastle.castlelib.client.rig.BandItemPitch.apply(entity, stack, arm, pose); // rig P4c: before the aim reads the frame
         dev.movingcastle.castlelib.client.cast.CastItemAim.apply(entity, stack, arm, pose);
     }

@@ -1,0 +1,276 @@
+{
+  "samples": [
+    {
+      "t": 0,
+      "joint": "ankle",
+      "axis": "dorsiflexion",
+      "side": "lead",
+      "value": -15,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "ankle",
+      "axis": "dorsiflexion",
+      "side": "trail",
+      "value": 20,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "ankle",
+      "axis": "inversion",
+      "side": "lead",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "hip",
+      "axis": "abduction",
+      "side": "lead",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "hip",
+      "axis": "flexion",
+      "side": "lead",
+      "value": 30,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "hip",
+      "axis": "flexion",
+      "side": "trail",
+      "value": -20,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "hip",
+      "axis": "internal_rotation",
+      "side": "lead",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "knee",
+      "axis": "flexion",
+      "side": "lead",
+      "value": 10,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "knee",
+      "axis": "flexion",
+      "side": "trail",
+      "value": 60,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "pitch",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "roll",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "shift_x",
+      "side": "center",
+      "value": 0,
+      "px": true
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "shift_y",
+      "side": "center",
+      "value": 0,
+      "px": true
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "shift_z",
+      "side": "center",
+      "value": 0,
+      "px": true
+    },
+    {
+      "t": 0,
+      "joint": "root",
+      "axis": "yaw",
+      "side": "center",
+      "value": 6,
+      "px": false
+    },
+    {
+      "t": 5,
+      "joint": "hip",
+      "axis": "flexion",
+      "side": "lead",
+      "value": 5,
+      "px": false
+    },
+    {
+      "t": 5,
+      "joint": "root",
+      "axis": "shift_y",
+      "side": "center",
+      "value": -1.5,
+      "px": true
+    },
+    {
+      "t": 5,
+      "joint": "root",
+      "axis": "yaw",
+      "side": "center",
+      "value": 0,
+      "px": false
+    },
+    {
+      "t": 10,
+      "joint": "ankle",
+      "axis": "dorsiflexion",
+      "side": "lead",
+      "value": 20,
+      "px": false
+    },
+    {
+      "t": 10,
+      "joint": "ankle",
+      "axis": "dorsiflexion",
+      "side": "trail",
+      "value": -15,
+      "px": false
+    },
+    {
+      "t": 10,
+      "joint": "hip",
+      "axis": "abduction",
+      "side": "lead",
+      "value": 4,
+      "px": false
+    },
+    {
+      "t": 10,
+      "joint": "hip",
+      "axis": "flexion",
+      "side": "lead",
+      "value": -20,
+      "px": false
+    },
+    {
+      "t": 10,
+      "joint": "hip",
+      "axis": "flexion",
+      "side": "trail",
+      "value": 30,
+      "px": false
+    },
+    {
+      "t": 10,
+      "joint": "knee",
+      "axis": "flexion",
+      "side": "lead",
+      "value": 60,
+      "px": false
+    },
+    {
+      "t": 10,
+      "joint": "knee",
+      "axis": "flexion",
+      "side": "trail",
+      "value": 10,
+      "px": false
+    },
+    {
+      "t": 10,
+      "joint": "root",
+      "axis": "shift_y",
+      "side": "center",
+      "value": 0,
+      "px": true
+    },
+    {
+      "t": 10,
+      "joint": "root",
+      "axis": "yaw",
+      "side": "center",
+      "value": -6,
+      "px": false
+    },
+    {
+      "t": 15,
+      "joint": "knee",
+      "axis": "flexion",
+      "side": "lead",
+      "value": 35,
+      "px": false
+    },
+    {
+      "t": 15,
+      "joint": "root",
+      "axis": "shift_y",
+      "side": "center",
+      "value": -1.5,
+      "px": true
+    },
+    {
+      "t": 20,
+      "joint": "hip",
+      "axis": "flexion",
+      "side": "lead",
+      "value": 30,
+      "px": false
+    },
+    {
+      "t": 20,
+      "joint": "hip",
+      "axis": "flexion",
+      "side": "trail",
+      "value": -20,
+      "px": false
+    },
+    {
+      "t": 20,
+      "joint": "knee",
+      "axis": "flexion",
+      "side": "lead",
+      "value": 10,
+      "px": false
+    },
+    {
+      "t": 20,
+      "joint": "root",
+      "axis": "shift_y",
+      "side": "center",
+      "value": 0,
+      "px": true
+    },
+    {
+      "t": 20,
+      "joint": "root",
+      "axis": "yaw",
+      "side": "center",
+      "value": 6,
+      "px": false
+    }
+  ]
+}

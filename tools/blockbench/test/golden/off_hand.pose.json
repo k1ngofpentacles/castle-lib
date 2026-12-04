@@ -1,0 +1,252 @@
+{
+  "name": "off_hand",
+  "probes": [
+    {
+      "t": 0,
+      "bone": "left_arm",
+      "kind": "pivot",
+      "side": "left",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "shoulder",
+          "clip_side": "off"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        5,
+        2,
+        0
+      ]
+    },
+    {
+      "t": 0,
+      "bone": "left_forearm",
+      "kind": "hinge",
+      "side": "left",
+      "part": "left_arm",
+      "hinge_joint": "elbow",
+      "joints": [
+        {
+          "joint": "elbow",
+          "clip_side": "off"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        6,
+        6.2,
+        0
+      ],
+      "part_pivot": [
+        5,
+        2,
+        0
+      ]
+    },
+    {
+      "t": 0,
+      "bone": "left_hand",
+      "kind": "seam",
+      "side": "left",
+      "part": "left_arm",
+      "hinge_joint": "wrist",
+      "joints": [
+        {
+          "joint": "wrist",
+          "clip_side": "off"
+        },
+        {
+          "joint": "forearm",
+          "clip_side": "off"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        6,
+        9.5,
+        0
+      ],
+      "part_pivot": [
+        5,
+        2,
+        0
+      ]
+    },
+    {
+      "t": 4,
+      "bone": "left_hand",
+      "kind": "seam",
+      "side": "left",
+      "part": "left_arm",
+      "hinge_joint": "wrist",
+      "joints": [
+        {
+          "joint": "wrist",
+          "clip_side": "off"
+        },
+        {
+          "joint": "forearm",
+          "clip_side": "off"
+        }
+      ],
+      "rot": [
+        0.866025,
+        0,
+        -0.5,
+        0,
+        1,
+        0,
+        0.5,
+        0,
+        0.866025
+      ],
+      "pivot": [
+        6,
+        9.5,
+        0
+      ],
+      "part_pivot": [
+        5,
+        2,
+        0
+      ]
+    },
+    {
+      "t": 8,
+      "bone": "left_arm",
+      "kind": "pivot",
+      "side": "left",
+      "part": null,
+      "hinge_joint": null,
+      "joints": [
+        {
+          "joint": "shoulder",
+          "clip_side": "off"
+        }
+      ],
+      "rot": [
+        0.663414,
+        0.010313,
+        -0.748182,
+        0.55667,
+        0.661357,
+        0.502717,
+        0.5,
+        -0.75,
+        0.433013
+      ],
+      "pivot": [
+        5,
+        2,
+        0
+      ]
+    },
+    {
+      "t": 8,
+      "bone": "left_forearm",
+      "kind": "hinge",
+      "side": "left",
+      "part": "left_arm",
+      "hinge_joint": "elbow",
+      "joints": [
+        {
+          "joint": "elbow",
+          "clip_side": "off"
+        }
+      ],
+      "rot": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -1,
+        0
+      ],
+      "pivot": [
+        6,
+        6.2,
+        0
+      ],
+      "part_pivot": [
+        5,
+        2,
+        0
+      ]
+    },
+    {
+      "t": 8,
+      "bone": "left_hand",
+      "kind": "seam",
+      "side": "left",
+      "part": "left_arm",
+      "hinge_joint": "wrist",
+      "joints": [
+        {
+          "joint": "wrist",
+          "clip_side": "off"
+        },
+        {
+          "joint": "forearm",
+          "clip_side": "off"
+        }
+      ],
+      "rot": [
+        0.906308,
+        -0.422618,
+        0,
+        0.422618,
+        0.906308,
+        0,
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        6,
+        9.5,
+        0
+      ],
+      "part_pivot": [
+        5,
+        2,
+        0
+      ]
+    }
+  ]
+}

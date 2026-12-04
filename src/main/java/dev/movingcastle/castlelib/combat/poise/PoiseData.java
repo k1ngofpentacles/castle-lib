@@ -116,8 +116,13 @@ public final class PoiseData {
      * {@code "stun_resist": 0.5} (hitstun council: multiplies the base hitstun). {@code graceMult} now scales the
      * post-stagger immunity (H-4), which replaced the grace.
      */
-    public record StaggerResist(double poiseMult, double graceMult, double stunMult) {
-        public static final StaggerResist NONE = new StaggerResist(1.0, 1.0, 1.0);
+    public record StaggerResist(double poiseMult, double graceMult, double stunMult, boolean chain) {
+        public static final StaggerResist NONE = new StaggerResist(1.0, 1.0, 1.0, false);
+
+        /** The three-number form: a monster without {@code "chain": true} keeps the full stagger every time. */
+        public StaggerResist(double poiseMult, double graceMult, double stunMult) {
+            this(poiseMult, graceMult, stunMult, false);
+        }
     }
 
     private record Resolved(double max, StaggerResist resist) {
@@ -125,6 +130,7 @@ public final class PoiseData {
 
     private static volatile StaggerRules rules = StaggerRules.DEFAULT;
     private static volatile HitstunRules hitstun = HitstunRules.DEFAULT;
+    private static volatile HitstunRules.ChainRules chainRules = HitstunRules.ChainRules.DEFAULT;
     private static volatile Map<ResourceLocation, Double> byId = Map.of();
     private static volatile List<TagEntry> byTag = List.of();
     private static volatile Map<ResourceLocation, StaggerResist> resistById = Map.of();
@@ -188,6 +194,11 @@ public final class PoiseData {
         return rules;
     }
 
+    /** The stagger chain rules from data (the {@code chain_*} keys of the {@code stagger} block; default until a reload). */
+    public static HitstunRules.ChainRules chainRules() {
+        return chainRules;
+    }
+
     /** The hitstun rules from data (the {@code hitstun} block; the default until the first reload). */
     public static HitstunRules hitstunRules() {
         return hitstun;
@@ -247,6 +258,7 @@ public final class PoiseData {
         final List<ResistTag> resistTags = new ArrayList<>();
         StaggerRules rules = StaggerRules.DEFAULT;
         HitstunRules hitstun = HitstunRules.DEFAULT;
+        HitstunRules.ChainRules chain = HitstunRules.ChainRules.DEFAULT;
     }
 
     /**
@@ -269,6 +281,7 @@ public final class PoiseData {
             if (o.has("stagger")) {
                 try {
                     out.rules = out.rules.merge(o.getAsJsonObject("stagger"));
+                    out.chain = out.chain.merge(o.getAsJsonObject("stagger"));
                 } catch (RuntimeException ex) {
                     LOG.warn("poise {}: bad stagger block {} ({})", source, o, ex.toString());
                 }
@@ -300,7 +313,8 @@ public final class PoiseData {
                     LOG.warn("poise {}: needs poise_mult > 0, grace_mult >= 0, stun_resist >= 0 in {}", source, o);
                     return;
                 }
-                resist = new StaggerResist(pm, gm, sm);
+                boolean chain = r.has("chain") && r.get("chain").getAsBoolean();
+                resist = new StaggerResist(pm, gm, sm, chain);
             }
             Double max = null;
             if (o.has("max")) {
@@ -350,6 +364,7 @@ public final class PoiseData {
             resistByTag = List.copyOf(c.resistTags);
             rules = c.rules;
             hitstun = c.hitstun;
+            chainRules = c.chain;
             clearCache();
             LOG.debug("poise data: {} ids, {} tags, {} resist entries from {} files", c.ids.size(), c.tags.size(),
                     c.resistIds.size() + c.resistTags.size(), map.size());

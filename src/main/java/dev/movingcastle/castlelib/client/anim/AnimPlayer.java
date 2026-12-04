@@ -193,6 +193,18 @@ public final class AnimPlayer {
         return h != null && h.stack.isPlaying(id, entity.tickCount);
     }
 
+    /**
+     * The groups a hold row's clip may take back now ({@link AnimStack#reclaimable}): claimed by the clip, held neither by its
+     * own playback nor by another active playback on its layer. 0 for an unknown clip.
+     */
+    public static int reclaimable(LivingEntity entity, ResourceLocation id) {
+        AnimClipDef def = AnimClips.get(id);
+        if (def == null) return 0;
+        int claimed = dev.movingcastle.castlelib.rig.anim.AnimGroups.claimed(def, entity.getMainArm() == HumanoidArm.LEFT);
+        Held h = PLAYING.get(entity.getId());
+        return h == null ? claimed : h.stack.reclaimable(id, def.layer(), claimed, entity.tickCount);
+    }
+
     public static void scrub(LivingEntity entity, ResourceLocation id, double clipTick) {
         Held h = PLAYING.get(entity.getId());
         if (h != null) h.stack.scrub(id, clipTick);

@@ -191,6 +191,15 @@ public final class AnimStack {
             return m;
         }
 
+        /** The groups this playback holds and is not giving up: claimed, not lost, no cut begun (fading or done). */
+        int holding() {
+            int m = claimed & ~lost;
+            for (int g = 1; g <= AnimMask.G_ROOT; g <<= 1) {
+                if ((m & g) != 0 && !Double.isNaN(cutAt[slot(g)])) m &= ~g;
+            }
+            return m;
+        }
+
         /** True once the playback has nothing left to draw. */
         public boolean expired(double now) {
             int live = live(now);
@@ -339,6 +348,25 @@ public final class AnimStack {
             if (p.active(now) && (p.live(now) & groupMask) != 0) return true;
         }
         return false;
+    }
+
+    /**
+     * The groups of {@code claimed} that a hold (a state row's clip {@code id} on {@code layer}) may take back at {@code now}:
+     * held by no active playback of the id (one not stopped, not past its end, with no cut begun and not lost in the group),
+     * and by no other active playback on the layer. 0 means leave it: a newer start that cut the hold, or a signal playback
+     * the hold lost to, keeps its groups until it winds down, so a row never cuts the clip that cut it (lq-344,
+     * castle-lib-anim's finding: the guard row restarted and cut every client-started strike one tick in). Allocation free.
+     */
+    public int reclaimable(ResourceLocation id, AnimClipDef.Layer layer, int claimed, double now) {
+        ArrayList<Playback> l = layers[layer.ordinal()];
+        int held = 0, busy = 0;
+        for (int i = 0; i < l.size(); i++) {
+            Playback p = l.get(i);
+            if (!p.active(now)) continue;
+            if (p.id.equals(id)) held |= p.holding();
+            else busy |= p.holding();
+        }
+        return claimed & ~held & ~busy;
     }
 
     /** True while a playback of the clip id plays or fades out. */

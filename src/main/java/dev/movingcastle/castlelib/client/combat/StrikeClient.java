@@ -122,6 +122,13 @@ public final class StrikeClient {
         if (!ClientStrikes.on() || !own(event.getEntity()) || !(event.getTarget() instanceof LivingEntity target)) return;
         LocalPlayer player = (LocalPlayer) event.getEntity();
         ItemStack stack = player.getMainHandItem();
+        if (StrikeClicks.fist(true, false, true, target.getType().is(Strikes.INSTANT_TARGETS), stack.isEmpty(), player.isFallFlying())) {
+            // lq-344 S3f, PROVISIONAL(bare-hand-strike-signal): a punch is an instant strike (vanilla attacks at once); the landing comes from the server
+            if (LOCAL.pending(player.level().getGameTime())) return;
+            int side = LOCAL.instant();
+            lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(variantOf(player, target, false), side));
+            return;
+        }
         StrikeSpec spec = ClientStrikes.specOf(stack);
         if (StrikeClicks.instant(true, false, true, target.getType().is(Strikes.INSTANT_TARGETS), stack.isEmpty(),
                 stack.is(Strikes.INSTANT_ITEMS), spec == null ? 0 : spec.windup(), player.isFallFlying())) {
@@ -149,6 +156,21 @@ public final class StrikeClient {
         if (!ClientStrikes.on() || !own(event.getEntity())) return;
         LocalPlayer player = (LocalPlayer) event.getEntity();
         ItemStack stack = player.getMainHandItem();
+        if (StrikeClicks.fist(true, false, true, false, stack.isEmpty(), player.isFallFlying())) {
+            // lq-344 S3f, PROVISIONAL(bare-hand-strike-signal): a punch at nothing, local only (the server sees a swing): strike now, its miss landing
+            // on the next tick. The counter is not advanced (the server never sees it) and nothing is marked pending.
+            long now = player.level().getGameTime();
+            if (LOCAL.pending(now)) return;
+            lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, AnimSignalWiring.ONE_SHOT_TICKS,
+                    StrikeVariant.arg(variantOf(player, null, false), LOCAL.nextSide()));
+            landAt = now + 1;
+            landArg = StrikeVariant.arg(StrikeVariant.MISS, LOCAL.nextSide());
+            if (lander == null) {
+                lander = new Lander();
+                NeoForge.EVENT_BUS.register(lander);
+            }
+            return;
+        }
         StrikeSpec spec = ClientStrikes.specOf(stack);
         if (spec == null || spec.windup() <= 0 || stack.isEmpty() || stack.is(Strikes.INSTANT_ITEMS) || player.isFallFlying()) return;
         boolean smash = smashClick(player, stack, spec);

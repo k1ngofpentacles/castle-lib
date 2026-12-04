@@ -40,12 +40,16 @@ public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, do
      * {@code reference}: an item id whose default attack damage and reach feed the length rule (absent: each item is
      * computed from its own attributes); {@code track_deg}: the steer limit (absent: the rule's reference tracking);
      * {@code windup_ticks}, {@code windup_delivery}, {@code windup_hold}: overrides (ticks clamped 1..31);
-     * {@code smash_windup}: wind-up of a falling smash (0: none when the click qualifies for a smash).
+     * {@code smash_windup}: wind-up of a falling smash (0: none when the click qualifies for a smash);
+     * {@code crit_windup} (lq-398, clamped 0..31, absent: {@code StrikeSpec.DEFAULT_CRIT_WINDUP} 0): wind-up of a crit click, one that
+     * vanilla's crit test passes at the click. 0 is instant, so the crit lands; a non-zero value queues the crit like any blow, so it
+     * lands after touch-down and vanilla will not crit it.
      */
     public record Strike(Optional<ResourceLocation> reference, Optional<Double> trackDeg, Optional<Integer> windupTicks,
-                         Optional<Integer> windupDelivery, Optional<Integer> windupHold, Optional<Integer> smashWindup) {
+                         Optional<Integer> windupDelivery, Optional<Integer> windupHold, Optional<Integer> smashWindup,
+                         Optional<Integer> critWindup) {
         public static final Strike NONE = new Strike(Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty(), Optional.empty());
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 
         public static final com.mojang.serialization.MapCodec<Strike> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 ResourceLocation.CODEC.lenientOptionalFieldOf("reference").forGetter(Strike::reference),
@@ -53,7 +57,8 @@ public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, do
                 Codec.INT.lenientOptionalFieldOf("windup_ticks").forGetter(Strike::windupTicks),
                 Codec.INT.lenientOptionalFieldOf("windup_delivery").forGetter(Strike::windupDelivery),
                 Codec.INT.lenientOptionalFieldOf("windup_hold").forGetter(Strike::windupHold),
-                Codec.INT.lenientOptionalFieldOf("smash_windup").forGetter(Strike::smashWindup)
+                Codec.INT.lenientOptionalFieldOf("smash_windup").forGetter(Strike::smashWindup),
+                Codec.INT.lenientOptionalFieldOf("crit_windup").forGetter(Strike::critWindup)
         ).apply(i, Strike::new));
     }
 

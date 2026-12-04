@@ -95,13 +95,17 @@ public final class StrikeVariant {
     }
 
     public static boolean critConditions(Player player, @Nullable Entity target) {
+        return target instanceof LivingEntity && airCritConditions(player);
+    }
+
+    /** {@link #critConditions} without the target: the player's own state (a jumping swing at nothing, lq-398). */
+    public static boolean airCritConditions(Player player) {
         return player.fallDistance > 0.0F
                 && !player.onGround()
                 && !player.onClimbable()
                 && !player.isInWater()
                 && !player.hasEffect(MobEffects.BLINDNESS)
-                && !player.isPassenger()
-                && target instanceof LivingEntity;
+                && !player.isPassenger();
     }
 
     public static boolean sweepConditions(Player player) {

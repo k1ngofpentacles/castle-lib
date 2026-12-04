@@ -138,13 +138,19 @@ public final class StrikeClient {
             return;
         }
         boolean smash = smashClick(player, stack, spec);
-        int base = StrikeClicks.baseWindup(smash, spec.windup(), spec.smashWindup());
+        boolean crit = StrikeClicks.critClick(smash, StrikeVariant.charged(player), StrikeVariant.critConditions(player, target), player.isSprinting());
+        int base = StrikeClicks.baseWindup(smash, crit, spec.windup(), spec.smashWindup(), spec.critWindup());
         if (!smash && stack.getItem() instanceof MaceItem && MaceItem.canSmashAttack(player)) return; // a smash no moveset names: vanilla at once
         long now = player.level().getGameTime();
         if (LOCAL.pending(now)) return; // the server ignores a second click; the input hook normally drops it before this
         if (StrikeClicks.instantSmash(smash, base)) {
             int side = LOCAL.instant();
             lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(StrikeVariant.SMASH, side));
+            return;
+        }
+        if (StrikeClicks.instantBlow(smash, crit, base)) { // lq-398: an instant crit, as the instant smash, with the click's variant
+            int side = LOCAL.instant();
+            lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(variantOf(player, target, false), side));
             return;
         }
         int windup = StrikeClicks.scaled(base, 1.0); // the server's windupScale is not synced: 1.0 here (a scaled server shows a longer wind-up to watchers)
@@ -252,9 +258,26 @@ public final class StrikeClient {
         StrikeSpec spec = ClientStrikes.specOf(stack);
         if (spec == null || spec.windup() <= 0 || stack.isEmpty() || stack.is(Strikes.INSTANT_ITEMS) || player.isFallFlying()) return;
         boolean smash = smashClick(player, stack, spec);
-        int base = StrikeClicks.baseWindup(smash, spec.windup(), spec.smashWindup());
-        if (base <= 0 || (!smash && stack.getItem() instanceof MaceItem && MaceItem.canSmashAttack(player))) return;
+        // lq-398 (lane call, jump-crit-windup): vanilla has no crit at nothing, but a jumping swing at air starts at once too: the crit
+        // test without its target decides the base
+        boolean crit = StrikeClicks.critClick(smash, StrikeVariant.charged(player), StrikeVariant.airCritConditions(player), player.isSprinting());
+        int base = StrikeClicks.baseWindup(smash, crit, spec.windup(), spec.smashWindup(), spec.critWindup());
+        if (!smash && stack.getItem() instanceof MaceItem && MaceItem.canSmashAttack(player)) return;
         long now = player.level().getGameTime();
+        if (crit && base == 0) {
+            // a jumping swing at air: strike now with the crit variant, the miss landing on the next tick (the punch's pattern)
+            if (LOCAL.pending(now)) return;
+            lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, AnimSignalWiring.ONE_SHOT_TICKS,
+                    StrikeVariant.arg(StrikeVariant.CRIT, LOCAL.nextSide()));
+            landAt = now + 1;
+            landArg = StrikeVariant.arg(StrikeVariant.MISS, LOCAL.nextSide());
+            if (lander == null) {
+                lander = new Lander();
+                NeoForge.EVENT_BUS.register(lander);
+            }
+            return;
+        }
+        if (base <= 0) return;
         if (LOCAL.pending(now)) return;
         int windup = StrikeClicks.scaled(base, 1.0);
         int side = LOCAL.miss(now, windup);

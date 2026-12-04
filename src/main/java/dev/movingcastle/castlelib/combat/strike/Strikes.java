@@ -102,6 +102,11 @@ public final class Strikes {
      */
     public static boolean intercept(ServerPlayer player, Entity target) {
         instantPlayer = null; // before any early return: a stale mark (a throwing attack) never sends a later landing
+        if (instantCrit) { // a stale instant-crit mark (a throwing attack) never leaves the landing reads set
+            instantCrit = false;
+            instantTarget = null;
+            landing = null;
+        }
         ItemStack stack = player.getMainHandItem();
         // lq-344 S3f, DECIDED(bare-hand-strike-signal): a bare-hand punch is vanilla at once, but sends strike + strike_land like an
         // instant smash (the clip lane tells a punch from digging by the signal). Never queued: no PendingStrike.
@@ -132,7 +137,10 @@ public final class Strikes {
         LivingEntity living = (LivingEntity) target;
         // a mace smash: the moveset names a smash tier and vanilla's own test holds (MaceItem.java:197-198, shared with HitTiers)
         boolean smash = HitTiers.smashClick(player);
-        int baseWindup = StrikeClicks.baseWindup(smash, spec.get().windup(), spec.get().smashWindup());
+        // lq-398: a crit click (vanilla's crit test holds now) with crit_windup 0 is instant, so the crit lands
+        boolean charged = StrikeVariant.charged(player);
+        boolean crit = StrikeClicks.critClick(smash, charged, StrikeVariant.critConditions(player, living), player.isSprinting());
+        int baseWindup = StrikeClicks.baseWindup(smash, crit, spec.get().windup(), spec.get().smashWindup(), spec.get().critWindup());
         if (!smash && stack.getItem() instanceof MaceItem && MaceItem.canSmashAttack(player)) {
             return false; // a smash the moveset names no tier for: vanilla at once
         }
@@ -154,6 +162,22 @@ public final class Strikes {
             AnimSignals.sendToTrackers(player, STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(StrikeVariant.SMASH, side));
             instantPlayer = player;
             instantArg = StrikeVariant.arg(StrikeVariant.SMASH, side);
+            return false;
+        }
+        if (StrikeClicks.instantBlow(smash, crit, baseWindup)) {
+            // an instant crit (lq-398): as the instant smash, with the click's variant for the watchers; the landing's variant is
+            // what vanilla's attack did, read in afterInstant (what vanilla keeps in locals is read here, before the attack)
+            int side = st.counter & 1;
+            st.counter++;
+            AnimSignals.sendToTrackers(player, STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(StrikeVariant.of(player, living), side));
+            instantPlayer = player;
+            instantArg = StrikeVariant.arg(StrikeVariant.PLAIN, side);
+            instantCrit = true;
+            instantGuard = StrikeVariant.guardBreak(player, living);
+            instantTarget = living;
+            landing = player;
+            landingCrit = false;
+            landingSweep = false;
             return false;
         }
         int windup = StrikeClicks.scaled(baseWindup, CombatHooks.windupScale(player));
@@ -189,11 +213,33 @@ public final class Strikes {
     /** The instant strike (an instant smash or a bare-hand punch) whose vanilla attack the wrap is about to run (null otherwise), and its argument. */
     private static ServerPlayer instantPlayer;
     private static int instantArg;
+    /** An instant crit (lq-398): its landing variant is read from what vanilla's attack did; its pre-attack reads and target. */
+    private static boolean instantCrit;
+    private static boolean instantGuard;
+    private static LivingEntity instantTarget;
 
     /** Called by the wrap after a call-through attack: sends the landing signal of an instant strike, with the click's argument. */
     public static void afterInstant(ServerPlayer player) {
         if (instantPlayer == player) {
             instantPlayer = null;
+            if (instantCrit) {
+                instantCrit = false;
+                LivingEntity target = instantTarget;
+                instantTarget = null;
+                landing = null;
+                // the landing's order (see attack): guard_break, crit, sprint, sweep, plain; sprint was ruled out at the click
+                int variant;
+                if (instantGuard && target != null && target.isAlive() && !target.isBlocking()) {
+                    variant = StrikeVariant.GUARD_BREAK;
+                } else if (landingCrit) {
+                    variant = StrikeVariant.CRIT;
+                } else if (landingSweep) {
+                    variant = StrikeVariant.SWEEP;
+                } else {
+                    variant = StrikeVariant.PLAIN;
+                }
+                instantArg = StrikeVariant.arg(variant, StrikeVariant.sideOf(instantArg));
+            }
             AnimSignals.send(player, STRIKE_LAND, AnimSignalWiring.ONE_SHOT_TICKS, instantArg);
         }
     }

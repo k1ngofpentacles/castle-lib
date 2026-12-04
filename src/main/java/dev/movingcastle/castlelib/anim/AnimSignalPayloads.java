@@ -231,6 +231,7 @@ public final class AnimSignalPayloads {
                 buf.writeFloat(r.trackDeg());
                 VarInt.write(buf, r.smashWindup() + 1);
                 buf.writeBoolean(r.smashTier()); // S3b review: the client reads a smash as the server does
+                VarInt.write(buf, r.critWindup()); // lq-398: the client reads a crit click's wind-up as the server does (0..31)
             }
             VarInt.write(buf, t.items().length);
             int prev = 0;
@@ -252,7 +253,9 @@ public final class AnimSignalPayloads {
                 float track = buf.readFloat();
                 int smash = VarInt.read(buf) - 1;
                 boolean smashTier = buf.readBoolean();
-                rows.add(new StrikeTable.Rows.Row(w, d, track, smash, smashTier));
+                int crit = VarInt.read(buf);
+                if (crit < 0 || crit > 31) throw new IllegalArgumentException("strike_table: crit wind-up " + crit);
+                rows.add(new StrikeTable.Rows.Row(w, d, track, smash, smashTier, crit));
             }
             int n = VarInt.read(buf);
             if (n < 0 || n > MAX_KIND_ITEMS) throw new IllegalArgumentException("strike_table: " + n + " items");

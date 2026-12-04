@@ -36,6 +36,33 @@ public final class StrikeClicks {
         return smash && smashWindup >= 0 ? smashWindup : windup;
     }
 
+    /**
+     * lq-398 (brief: jump-crit): a crit click is not a smash and vanilla's crit test holds at the click: charged, the air and fall
+     * conditions with a living target ({@code StrikeVariant.critConditions}), not sprinting (vanilla's {@code flag2}).
+     */
+    public static boolean critClick(boolean smash, boolean charged, boolean critConditions, boolean sprinting) {
+        return !smash && charged && critConditions && !sprinting;
+    }
+
+    /**
+     * The wind-up before scaling with the crit case: a smash click with a named smash wind-up uses it (a smash beats a crit), a crit
+     * click uses {@code critWindup}, every other click the item's W.
+     */
+    public static int baseWindup(boolean smash, boolean crit, int windup, int smashWindup, int critWindup) {
+        if (smash && smashWindup >= 0) {
+            return smashWindup;
+        }
+        return crit && !smash ? critWindup : windup;
+    }
+
+    /**
+     * An instant blow: a smash or a crit click whose base wind-up is 0 (the server attacks at once, so vanilla's crit test holds, and
+     * sends strike now and strike_land after). {@link #instantSmash} is the smash-only form.
+     */
+    public static boolean instantBlow(boolean smash, boolean crit, int baseWindup) {
+        return (smash || crit) && baseWindup == 0;
+    }
+
     /** {@code base x scale}, rounded and clamped to 1..{@link #MAX_WINDUP}. */
     public static int scaled(int base, double scale) {
         int w = Math.round((float) (base * scale));

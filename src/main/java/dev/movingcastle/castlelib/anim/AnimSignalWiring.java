@@ -39,7 +39,9 @@ import java.util.UUID;
  * (the side alternates per player with each queued strike; a miss at nothing never counts, a refusal does not advance it).
  * Variants (see {@code StrikeVariant}): 0 plain, 1 crit, 2 sprint, 3 sweep, 4 guard_break, 5 miss ({@code strike_land} only),
  * 6 smash (a mace smash; beats crit; with {@code smash_windup} 0 the blow is instant: {@code strike} with duration
- * {@link #ONE_SHOT_TICKS} and {@code strike_land} right after the vanilla attack, both arg 6 | side << 3). Args run 0..14.
+ * {@link #ONE_SHOT_TICKS} and {@code strike_land} right after the vanilla attack, both arg 6 | side << 3). A crit click with
+ * {@code crit_windup} 0 (the default, lq-398) is instant the same way, so a jump hit crits; a non-zero {@code crit_windup} queues
+ * the crit like any blow, so it lands after touch-down and vanilla will not crit it. Args run 0..14.
  * <ul>
  *   <li>{@link #STRIKE} {@code castlelib:strike}: at the click, to the attacker's trackers only (never the attacker: its client
  *       starts its own clip), duration = the wind-up W in ticks, variant = the blow as it stands at the click (charge, state,

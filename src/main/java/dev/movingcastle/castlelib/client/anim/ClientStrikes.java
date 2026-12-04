@@ -52,7 +52,7 @@ public final class ClientStrikes {
         StrikeSpec[] out = new StrikeSpec[max + 1];
         for (int i = 0; i < t.items().length; i++) {
             StrikeTable.Rows.Row r = t.rows().get(t.rowIndex()[i]);
-            out[t.items()[i]] = new StrikeSpec(r.windup(), r.delivery(), StrikeSpec.NO_HOLD, r.trackDeg(), r.smashWindup(), false, r.smashTier());
+            out[t.items()[i]] = new StrikeSpec(r.windup(), r.delivery(), StrikeSpec.NO_HOLD, r.trackDeg(), r.smashWindup(), false, r.smashTier(), r.critWindup());
         }
         return out;
     }

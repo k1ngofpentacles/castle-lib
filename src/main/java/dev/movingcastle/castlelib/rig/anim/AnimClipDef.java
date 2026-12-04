@@ -143,6 +143,12 @@ public final class AnimClipDef {
     private boolean rootHip; // set once by the parser
     private boolean bodyYawLook; // set once by the parser
     private boolean suppressSwing; // set once by the parser (lq-344 S3b)
+    private int hideItem; // set once by the parser (lq-344 S3t): HIDE_MAIN | HIDE_OFF bits, 0 none
+    private boolean suppressEquip; // set once by the parser (lq-344 S3t)
+    /** {@link #hideItem()} bit: the main hand's item is drawn as empty. */
+    public static final int HIDE_MAIN = 1;
+    /** {@link #hideItem()} bit: the off hand's item is drawn as empty. */
+    public static final int HIDE_OFF = 2;
     // compiled channel table
     private final int n;
     private final int[] jointSlot;
@@ -240,6 +246,17 @@ public final class AnimClipDef {
      * attack-strength dip held at full). A swing with no such clip playing keeps vanilla's motion.
      */
     public boolean suppressSwing() { return suppressSwing; }
+    /**
+     * lq-344 S3t (PROVISIONAL(release-signal)): {@code "hide_item": "main" | "off" | "both"} as {@link #HIDE_MAIN} / {@link #HIDE_OFF}
+     * bits, 0 when absent. While the clip plays that hand's item is drawn as empty in both views (a thrown item has left the hand).
+     * It ends with the clip, or when the hand's drawn stack is no longer the item it held at the clip's start.
+     */
+    public int hideItem() { return hideItem; }
+    /**
+     * lq-344 S3t (PROVISIONAL(release-signal)): {@code "suppress_equip": true}: while the clip plays and holds the arm group, vanilla's
+     * re-equip dip (the hand dropping out and rising with a changed item, first person) is not started for that hand.
+     */
+    public boolean suppressEquip() { return suppressEquip; }
 
     public int channelCount() { return n; }
     /** Slot of the channel's joint in the table's joint order. */
@@ -453,6 +470,23 @@ public final class AnimClipDef {
                 if (!ss.isJsonPrimitive() || !ss.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field suppress_swing: not a boolean " + ss);
                 suppressSwing = ss.getAsBoolean();
             }
+            int hideItem = 0; // LANE (lq-344 S3t): absent = none; "main", "off" or "both"
+            if (o.has("hide_item")) {
+                JsonElement hi = o.get("hide_item");
+                String his = hi.isJsonPrimitive() && hi.getAsJsonPrimitive().isString() ? hi.getAsString() : "";
+                switch (his) {
+                    case "main" -> hideItem = HIDE_MAIN;
+                    case "off" -> hideItem = HIDE_OFF;
+                    case "both" -> hideItem = HIDE_MAIN | HIDE_OFF;
+                    default -> throw new IllegalArgumentException("field hide_item: unknown " + hi + " (\"main\", \"off\" or \"both\")");
+                }
+            }
+            boolean suppressEquip = false; // LANE (lq-344 S3t): absent = false; only a JSON boolean is accepted
+            if (o.has("suppress_equip")) {
+                JsonElement se = o.get("suppress_equip");
+                if (!se.isJsonPrimitive() || !se.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field suppress_equip: not a boolean " + se);
+                suppressEquip = se.getAsBoolean();
+            }
 
             if (!o.has("keys") || !o.get("keys").isJsonArray()) throw new IllegalArgumentException("field keys: missing list");
             JsonArray keys = o.getAsJsonArray("keys");
@@ -554,6 +588,8 @@ public final class AnimClipDef {
             def.rootHip = rootHip;
             def.bodyYawLook = bodyYawLook;
             def.suppressSwing = suppressSwing;
+            def.hideItem = hideItem;
+            def.suppressEquip = suppressEquip;
             return def;
         }
 

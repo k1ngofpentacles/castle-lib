@@ -54,6 +54,38 @@ public abstract class ItemInHandRendererHandMixin {
         return original.call(player, adjust);
     }
 
+    private static final String REEQUIP = "Lnet/neoforged/neoforge/client/ClientHooks;shouldCauseReequipAnimation(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;I)Z";
+
+    /**
+     * lq-344 S3t (PROVISIONAL(release-signal)): {@code hide_item}, first person. {@code renderArmWithItem}'s stack argument (the only
+     * ItemStack) reads empty while a {@code hide_item} clip hides this hand's item, so vanilla draws the bare arm the clip animates
+     * (an empty off hand draws nothing, as in vanilla). The stack here is the renderer's cached one, tested as drawn.
+     */
+    @ModifyVariable(method = RENDER_ARM, at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private ItemStack castlelib$hideItem(ItemStack stack, AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand) {
+        if (AnimPlayer.itemHidden(player, hand, stack, partialTick)) return ItemStack.EMPTY;
+        return stack;
+    }
+
+    /**
+     * lq-344 S3t: {@code suppress_equip}. {@code ItemInHandRenderer.tick} calls {@code ClientHooks.shouldCauseReequipAnimation(old, new, slot)}
+     * twice, main hand first (javap offset 127), off hand second (offset 138); each answers false while a clip with the field holds that
+     * hand's arm group on the local player. After the clip, vanilla as before.
+     */
+    @WrapOperation(method = "tick()V", at = @At(value = "INVOKE", target = REEQUIP, ordinal = 0))
+    private boolean castlelib$noEquipMain(ItemStack from, ItemStack to, int slot, Operation<Boolean> original) {
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        if (p != null && AnimPlayer.suppressesEquip(p, AnimMask.G_MAIN_ARM)) return false;
+        return original.call(from, to, slot);
+    }
+
+    @WrapOperation(method = "tick()V", at = @At(value = "INVOKE", target = REEQUIP, ordinal = 1))
+    private boolean castlelib$noEquipOff(ItemStack from, ItemStack to, int slot, Operation<Boolean> original) {
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        if (p != null && AnimPlayer.suppressesEquip(p, AnimMask.G_OFF_ARM)) return false;
+        return original.call(from, to, slot);
+    }
+
     @Inject(method = RENDER_ARM, at = @At("HEAD"), cancellable = true)
     private void castlelib$hideHand(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
                                     ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {

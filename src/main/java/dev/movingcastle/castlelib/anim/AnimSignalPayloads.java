@@ -192,13 +192,19 @@ public final class AnimSignalPayloads {
      * {@code castlelib:strike_table} (lq-344 S2): the rows of distinct (W, D, steer limit, smash wind-up), then (item raw id
      * delta, row index) pairs in item id order. The hold is not sent: only the server uses it.
      */
-    public record StrikePayload(StrikeTable.Rows table) implements CustomPacketPayload {
+    public record StrikePayload(StrikeTable.Rows table, boolean on) implements CustomPacketPayload {
         public static final Type<StrikePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "strike_table"));
         public static final StreamCodec<ByteBuf, StrikePayload> CODEC = StreamCodec.of(StrikePayload::write, StrikePayload::read);
         /** Most rows (a decode guard). */
         public static final int MAX_ROWS = 255;
 
+        /** lq-344 S3b: the table with {@code on} false. */
+        public StrikePayload(StrikeTable.Rows table) {
+            this(table, false);
+        }
+
         static void write(ByteBuf buf, StrikePayload p) {
+            buf.writeBoolean(p.on); // lq-344 S3b: combat.strikeWindup is not off (the attacker's client starts its own clip only when on)
             StrikeTable.Rows t = p.table;
             VarInt.write(buf, t.rows().size());
             for (StrikeTable.Rows.Row r : t.rows()) {
@@ -206,6 +212,7 @@ public final class AnimSignalPayloads {
                 buf.writeByte(r.delivery());
                 buf.writeFloat(r.trackDeg());
                 VarInt.write(buf, r.smashWindup() + 1);
+                buf.writeBoolean(r.smashTier()); // S3b review: the client reads a smash as the server does
             }
             VarInt.write(buf, t.items().length);
             int prev = 0;
@@ -217,6 +224,7 @@ public final class AnimSignalPayloads {
         }
 
         static StrikePayload read(ByteBuf buf) {
+            boolean on = buf.readBoolean();
             int k = VarInt.read(buf);
             if (k < 0 || k > MAX_ROWS) throw new IllegalArgumentException("strike_table: " + k + " rows");
             List<StrikeTable.Rows.Row> rows = new ArrayList<>(k);
@@ -225,7 +233,8 @@ public final class AnimSignalPayloads {
                 int d = buf.readUnsignedByte();
                 float track = buf.readFloat();
                 int smash = VarInt.read(buf) - 1;
-                rows.add(new StrikeTable.Rows.Row(w, d, track, smash));
+                boolean smashTier = buf.readBoolean();
+                rows.add(new StrikeTable.Rows.Row(w, d, track, smash, smashTier));
             }
             int n = VarInt.read(buf);
             if (n < 0 || n > MAX_KIND_ITEMS) throw new IllegalArgumentException("strike_table: " + n + " items");
@@ -238,7 +247,7 @@ public final class AnimSignalPayloads {
                 idx[i] = VarInt.read(buf);
                 if (idx[i] < 0 || idx[i] >= k) throw new IllegalArgumentException("strike_table: row index " + idx[i]);
             }
-            return new StrikePayload(new StrikeTable.Rows(List.copyOf(rows), items, idx));
+            return new StrikePayload(new StrikeTable.Rows(List.copyOf(rows), items, idx), on);
         }
 
         @Override

@@ -52,9 +52,11 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
     public static void init() {
         AnimSignalPayloads.setClientSink(INSTANCE);
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> clear());
+        dev.movingcastle.castlelib.client.combat.StrikeClient.init(); // lq-344 S3b: the attacker's own strike
     }
 
     static void clear() {
+        ClientStrikes.clear();
         DUE.clear();
         stopEnder();
         NO_ROW_LOGGED.clear();
@@ -99,24 +101,51 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
                 if (BAD_INDEX_LOGGED.add(en.index())) LOGGER.debug("[castlelib] anim signal index {} is not in the table; ignored", en.index());
                 continue;
             }
-            AnimSignalDef def = table.get(en.index());
-            BindingTable.Row row = AnimBindings.resolve(en.index(), en.arg(), entity, firstPerson);
-            if (row == null) {
-                if (NO_ROW_LOGGED.add(def.id())) LOGGER.debug("[castlelib] anim signal {} has no binding row; nothing plays", def.id());
-                continue;
+            if (table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.STRIKE)) {
+                dev.movingcastle.castlelib.client.combat.StrikeClient.noteStrike(entity); // lq-344 S3b: the recharge restarts here
             }
-            if (en.duration() == 0) { // a release
-                AnimPlayer.stop(entity, row.clip());
-                forget(entity.getId(), row.clip());
-                continue;
-            }
-            double elapsed = level.getGameTime() + partial - en.start();
-            if (def.hold() && elapsed >= en.duration()) continue; // a held body whose time is already up
-            for (AnimClipDef.Layer layer : def.cancels()) AnimPlayer.stopLayer(entity, layer);
-            if (AnimPlayer.start(entity, row.clip(), AnimSignalMath.startOffset(elapsed), true, false, def.hold()) && def.hold()) {
-                schedule(entity.getId(), row.clip(), en.start() + en.duration());
-            }
+            deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson);
         }
+    }
+
+    /**
+     * lq-344 S3b: delivers a signal to an entity of this client as if the server had sent it now (the attacker's own strike
+     * clip at the click; the server never echoes {@code strike} to the attacker). Same binding path, same layer cancels.
+     * Returns the clip started, or null (no such signal in the table, no row, a release, or the clip refused).
+     */
+    public static ResourceLocation deliverLocal(LivingEntity entity, ResourceLocation signal, int duration, int arg) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) return null;
+        List<AnimSignalDef> table = defs;
+        for (int i = 0; i < table.size(); i++) {
+            if (!table.get(i).id().equals(signal)) continue;
+            boolean firstPerson = entity == mc.player && mc.options.getCameraType().isFirstPerson();
+            return deliver(level, entity, table.get(i), i, arg, level.getGameTime(), duration, mc.getTimer().getGameTimeDeltaPartialTick(false), firstPerson);
+        }
+        return null;
+    }
+
+    private static ResourceLocation deliver(ClientLevel level, LivingEntity entity, AnimSignalDef def, int index, int arg, long start,
+                                            int duration, float partial, boolean firstPerson) {
+        BindingTable.Row row = AnimBindings.resolve(index, arg, entity, firstPerson);
+        if (row == null) {
+            if (NO_ROW_LOGGED.add(def.id())) LOGGER.debug("[castlelib] anim signal {} has no binding row; nothing plays", def.id());
+            return null;
+        }
+        if (duration == 0) { // a release
+            AnimPlayer.stop(entity, row.clip());
+            forget(entity.getId(), row.clip());
+            return null;
+        }
+        double elapsed = level.getGameTime() + partial - start;
+        if (def.hold() && elapsed >= duration) return null; // a held body whose time is already up
+        for (AnimClipDef.Layer layer : def.cancels()) AnimPlayer.stopLayer(entity, layer);
+        if (AnimPlayer.start(entity, row.clip(), AnimSignalMath.startOffset(elapsed), true, false, def.hold())) {
+            if (def.hold()) schedule(entity.getId(), row.clip(), start + duration);
+            return row.clip();
+        }
+        return null;
     }
 
     // ---- the end of a held clip ----

@@ -1,7 +1,11 @@
 package dev.movingcastle.castlelib.mixin.client.rig;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.movingcastle.castlelib.client.anim.AnimPlayer;
 import dev.movingcastle.castlelib.client.rig.RigPose;
+import dev.movingcastle.castlelib.rig.anim.AnimMask;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,6 +29,19 @@ public abstract class LivingEntityRendererRigMixin {
     private void castlelib$rigPose(LivingEntity entity, float yaw, float partialTick, PoseStack pose,
                                    MultiBufferSource buffers, int light, CallbackInfo ci) {
         RigPose.afterSetupAnim(((LivingEntityRenderer<?, ?>) (Object) this).getModel(), entity, partialTick, pose);
+    }
+
+    /**
+     * lq-344 S3b: swing suppression, third person. {@code render} sets {@code this.model.attackTime = this.getAttackAnim(entity, partialTicks)}
+     * (vanilla LivingEntityRenderer.java:55, invokevirtual {@code getAttackAnim(LivingEntity;F)F}); it reads 0 while a {@code suppress_swing}
+     * clip holds the entity's main arm group. A swing with no such clip keeps vanilla's motion. Idle: one boolean read.
+     */
+    @WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;getAttackAnim(Lnet/minecraft/world/entity/LivingEntity;F)F"))
+    private float castlelib$noSwing(LivingEntityRenderer<?, ?> self, LivingEntity entity, float partialTick, Operation<Float> original) {
+        float swing = original.call(self, entity, partialTick);
+        if (swing != 0F && AnimPlayer.suppressesSwing(entity, AnimMask.G_MAIN_ARM, false, partialTick)) return 0F;
+        return swing;
     }
 
     @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",

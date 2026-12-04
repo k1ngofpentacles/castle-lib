@@ -20,15 +20,23 @@ public final class AnimBuiltinStates {
     /** 1 while the body rides something. */
     public static final ResourceLocation PASSENGER = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "passenger");
 
+    /**
+     * lq-344 S3b: the attack recharge, 0 right after a click and 1 when fully charged (players; others read 1). The local player reads
+     * vanilla's {@code getAttackStrengthScale}; anyone else is worked out from the last restart over the attack delay
+     * ({@code StrikeClient.recharge}). Read only for drawn bodies with a state row on it.
+     */
+    public static final ResourceLocation RECHARGE = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "recharge");
+
     private AnimBuiltinStates() {
     }
 
-    /** Registers the four states and the state watcher's listeners. Idempotent. */
+    /** Registers the five states and the state watcher's listeners. Idempotent. */
     public static void init() {
         PoseStates.register(ALWAYS, (e, pt) -> 1F);
         PoseStates.register(USING_ITEM, (e, pt) -> e.isUsingItem() ? 1F : 0F);
         PoseStates.register(SWING, (e, pt) -> e.getAttackAnim(pt));
         PoseStates.register(PASSENGER, (e, pt) -> e.isPassenger() ? 1F : 0F);
+        PoseStates.register(RECHARGE, dev.movingcastle.castlelib.client.combat.StrikeClient::recharge);
         AnimStateRows.init();
     }
 }

@@ -28,6 +28,20 @@ public final class ClientStrikes {
     /** Replaces the table (the payload handler). */
     static void set(AnimSignalPayloads.StrikePayload p) {
         byRawId = build(p);
+        on = p.on();
+    }
+
+    private static volatile boolean on;
+
+    /** lq-344 S3b: the server's {@code combat.strikeWindup} is not off (synced with the table). False until a table arrives. */
+    public static boolean on() {
+        return on;
+    }
+
+    /** Logout: back to off, no table. */
+    static void clear() {
+        on = false;
+        byRawId = new StrikeSpec[0];
     }
 
     /** The lookup array for a payload: index = item raw id, null where the item has no moveset (pure, tests). */
@@ -38,7 +52,7 @@ public final class ClientStrikes {
         StrikeSpec[] out = new StrikeSpec[max + 1];
         for (int i = 0; i < t.items().length; i++) {
             StrikeTable.Rows.Row r = t.rows().get(t.rowIndex()[i]);
-            out[t.items()[i]] = new StrikeSpec(r.windup(), r.delivery(), StrikeSpec.NO_HOLD, r.trackDeg(), r.smashWindup(), false);
+            out[t.items()[i]] = new StrikeSpec(r.windup(), r.delivery(), StrikeSpec.NO_HOLD, r.trackDeg(), r.smashWindup(), false, r.smashTier());
         }
         return out;
     }

@@ -63,7 +63,7 @@ public final class Strikes {
     public static final ResourceLocation STRIKE_LAND = AnimSignalWiring.STRIKE_LAND;
 
     /** Longest wind-up in ticks (the ring has 32 buckets). */
-    public static final int MAX_WINDUP = 31;
+    public static final int MAX_WINDUP = StrikeClicks.MAX_WINDUP;
     /** The target must be within this many degrees either side of the attacker's yaw at the landing (design section 5). */
     public static final double FACING_DEGREES = 75.0;
 
@@ -99,30 +99,21 @@ public final class Strikes {
      */
     public static boolean intercept(ServerPlayer player, Entity target) {
         instantSmashPlayer = null; // before any early return: a stale mark (a throwing attack) never sends a later landing
-        if (!StrikeConfig.playersOn() || player instanceof FakePlayer) {
-            return false;
-        }
-        if (!(target instanceof LivingEntity living) || target.getType().is(INSTANT_TARGETS)) {
-            return false;
-        }
         ItemStack stack = player.getMainHandItem();
-        if (stack.isEmpty() || stack.is(INSTANT_ITEMS)) {
+        boolean instantItem = stack.isEmpty() || stack.is(INSTANT_ITEMS);
+        Optional<StrikeSpec> spec = !StrikeConfig.playersOn() || instantItem ? Optional.empty() : Movesets.strike(stack);
+        // the shared predicate (S3b's client asks the same): mode, fake player, living target, instant tags, W above 0, gliding
+        // (LivingEntity.isFallFlying)
+        if (StrikeClicks.instant(StrikeConfig.playersOn(), player instanceof FakePlayer, target instanceof LivingEntity,
+                target.getType().is(INSTANT_TARGETS), stack.isEmpty(), stack.is(INSTANT_ITEMS),
+                spec.isPresent() ? spec.get().windup() : 0, player.isFallFlying())) {
             return false;
         }
-        Optional<StrikeSpec> spec = Movesets.strike(stack);
-        if (spec.isEmpty() || spec.get().windup() <= 0) {
-            return false;
-        }
-        // gliding: LivingEntity.isFallFlying
-        if (player.isFallFlying()) {
-            return false;
-        }
+        LivingEntity living = (LivingEntity) target;
         // a mace smash: the moveset names a smash tier and vanilla's own test holds (MaceItem.java:197-198, shared with HitTiers)
         boolean smash = HitTiers.smashClick(player);
-        int baseWindup = spec.get().windup();
-        if (smash && spec.get().smashWindup() >= 0) {
-            baseWindup = spec.get().smashWindup();
-        } else if (!smash && stack.getItem() instanceof MaceItem && MaceItem.canSmashAttack(player)) {
+        int baseWindup = StrikeClicks.baseWindup(smash, spec.get().windup(), spec.get().smashWindup());
+        if (!smash && stack.getItem() instanceof MaceItem && MaceItem.canSmashAttack(player)) {
             return false; // a smash the moveset names no tier for: vanilla at once
         }
         State st = state(player);
@@ -135,7 +126,7 @@ public final class Strikes {
             refuse(player, st);
             return true;
         }
-        if (smash && baseWindup == 0) {
+        if (StrikeClicks.instantSmash(smash, baseWindup)) {
             // an instant smash: vanilla attacks at once; the watchers still get strike now and strike_land after the attack
             // (the wrap calls afterInstant), and the side counter advances
             int side = st.counter & 1;
@@ -145,7 +136,7 @@ public final class Strikes {
             instantSmashSide = side;
             return false;
         }
-        int windup = Mth.clamp(Math.round((float) (baseWindup * CombatHooks.windupScale(player))), 1, MAX_WINDUP);
+        int windup = StrikeClicks.scaled(baseWindup, CombatHooks.windupScale(player));
         StrikeEvent.Start start = new StrikeEvent.Start(player, living, stack, windup);
         NeoForge.EVENT_BUS.post(start);
         if (start.isCanceled()) {

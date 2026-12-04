@@ -142,6 +142,7 @@ public final class AnimClipDef {
     private AnimHandTrack[] held; // set once by the parser: lq-214 P2b, index HAND_MAIN / HAND_OFF; null when the file has no held block
     private boolean rootHip; // set once by the parser
     private boolean bodyYawLook; // set once by the parser
+    private boolean suppressSwing; // set once by the parser (lq-344 S3b)
     // compiled channel table
     private final int n;
     private final int[] jointSlot;
@@ -233,6 +234,12 @@ public final class AnimClipDef {
     public boolean rootHip() { return rootHip; }
     /** True when the clip says {@code "body_yaw": "look"}: the drawn body turns toward where the head looks (third person, drawn only). */
     public boolean bodyYawLook() { return bodyYawLook; }
+    /**
+     * True when the clip says {@code "suppress_swing": true} (lq-344 S3b, a strike clip): while it holds the arm group, vanilla's attack
+     * swing is not drawn for that body (third person {@code attackTime} 0, first person swing progress 0, and the local player's
+     * attack-strength dip held at full). A swing with no such clip playing keeps vanilla's motion.
+     */
+    public boolean suppressSwing() { return suppressSwing; }
 
     public int channelCount() { return n; }
     /** Slot of the channel's joint in the table's joint order. */
@@ -440,6 +447,12 @@ public final class AnimClipDef {
                 if (!"look".equals(byS)) throw new IllegalArgumentException("field body_yaw: unknown " + o.get("body_yaw") + " (only \"look\")");
                 bodyYawLook = true;
             }
+            boolean suppressSwing = false; // LANE (lq-344 S3b): absent = false; only a JSON boolean is accepted
+            if (o.has("suppress_swing")) {
+                JsonElement ss = o.get("suppress_swing");
+                if (!ss.isJsonPrimitive() || !ss.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field suppress_swing: not a boolean " + ss);
+                suppressSwing = ss.getAsBoolean();
+            }
 
             if (!o.has("keys") || !o.get("keys").isJsonArray()) throw new IllegalArgumentException("field keys: missing list");
             JsonArray keys = o.getAsJsonArray("keys");
@@ -540,6 +553,7 @@ public final class AnimClipDef {
             def.held = heldTracks;
             def.rootHip = rootHip;
             def.bodyYawLook = bodyYawLook;
+            def.suppressSwing = suppressSwing;
             return def;
         }
 

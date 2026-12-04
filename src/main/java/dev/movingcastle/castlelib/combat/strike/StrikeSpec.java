@@ -9,8 +9,10 @@ package dev.movingcastle.castlelib.combat.strike;
  * @param trackDeg    the steer limit in degrees
  * @param smashWindup wind-up of a falling smash (0: none); {@link #NO_SMASH} where the moveset names none
  * @param override    a moveset override (windup_ticks or windup_delivery) decided W or D, not the rule
+ * @param smashTier   the moveset names a smash tier: with {@code MaceItem.canSmashAttack} a click is a smash (HitTiers.smashes; synced so
+ *                    the attacker's client reads a smash as the server does, S3b review)
  */
-public record StrikeSpec(int windup, int delivery, int hold, double trackDeg, int smashWindup, boolean override) {
+public record StrikeSpec(int windup, int delivery, int hold, double trackDeg, int smashWindup, boolean override, boolean smashTier) {
     /** The hold of a spec read on the client: the server alone uses it. */
     public static final int NO_HOLD = -1;
     /** No smash wind-up named: a smash winds up like any blow. */

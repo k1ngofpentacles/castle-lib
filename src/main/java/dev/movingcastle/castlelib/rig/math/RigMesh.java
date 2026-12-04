@@ -235,8 +235,12 @@ public final class RigMesh {
             int i = chain.farIsMaxY ? kk : n - 1 - kk; // increasing y
             float h = chain.hingeY(i);
             if (chain.seam(i)) { // a seam cuts the cube in two closed boxes, even the seat mesh (no zone on a seam)
-                ys[rings] = h - SEAM_GAP;
-                vs[rings++] = h - SEAM_GAP - chain.minY;
+                if (Math.abs(h - SEAM_GAP - ys[rings - 1]) < 1.0E-4F) { // the hinge before it ends its twist span here: one ring
+                    ringSmooth[rings - 1] = true;
+                } else {
+                    ys[rings] = h - SEAM_GAP;
+                    vs[rings++] = h - SEAM_GAP - chain.minY;
+                }
                 ys[rings] = h + SEAM_GAP;
                 vs[rings] = h + SEAM_GAP - chain.minY;
                 seamGap[rings++] = true;
@@ -308,12 +312,22 @@ public final class RigMesh {
         float[] cx = {x0, x1, x1, x0};
         float[] cz = {z0, z0, z1, z1};
         float[] pos = new float[rings * 4 * 3];
+        // 0.8.11 (lq-310): the limb narrowing. A ring at rest height y is inset on each side by the BASE cube's half extent
+        // x (1 - f(y)), x and z apart, the same absolute px whatever the grow (overlay and armour layers keep their offsets)
+        RigTaper taper = chain.taper();
+        float halfX = (chain.maxX - chain.minX) * 0.5F, halfZ = (chain.maxZ - chain.minZ) * 0.5F;
         for (int r = 0; r < rings; r++) {
+            float ix = 0F, iz = 0F;
+            if (taper != null) {
+                float lost = 1F - taper.factor(ys[r]);
+                ix = halfX * lost;
+                iz = halfZ * lost;
+            }
             for (int c = 0; c < 4; c++) {
                 int p = (r * 4 + c) * 3;
-                pos[p] = cx[c];
+                pos[p] = cx[c] + (cx[c] < chain.centreX ? ix : -ix);
                 pos[p + 1] = ys[r];
-                pos[p + 2] = cz[c];
+                pos[p + 2] = cz[c] + (cz[c] < chain.centreZ ? iz : -iz);
             }
         }
         // vanilla UV columns and rows (BendableCuboid j..r)

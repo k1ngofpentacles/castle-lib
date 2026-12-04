@@ -55,6 +55,22 @@ public final class RigMeshLevels {
         return new RigMeshLevels(lean, smooth, lean, zones);
     }
 
+    private float[] restNormals;
+
+    /**
+     * 0.8.11 (lq-310): the lean mesh's flat unit normals at rest (3 a quad), computed once from its own positions (which are
+     * the rest positions) and kept. A resting narrowed limb draws the lean mesh with these: no deform, no cache slot.
+     */
+    public float[] restNormals() {
+        float[] n = restNormals;
+        if (n == null) {
+            n = new float[lean.quadCount() * 3];
+            RigQuadNormals.compute(lean.positions, lean.quads, lean.quadCount(), n);
+            restNormals = n;
+        }
+        return n;
+    }
+
     public RigMesh mesh(int level) {
         return level == SEAT ? seat : (level == SMOOTH ? smooth : lean);
     }
@@ -276,6 +292,12 @@ public final class RigMeshLevels {
                     if (Math.abs(to - start) <= SPAN_SNAP_PX) to = start;
                 }
             }
+            // 0.8.11: a span ending at a seam stops at the seam's near ring (SEAM_GAP before the plane), so the strip to it is
+            // not a 0.001 px sliver and the rings stay in order (RigMesh merges the two)
+            if (i + 1 < n && chain.seam(i + 1)) {
+                float nearPast = Math.abs(chain.hingeY(i + 1) - h) - RigMesh.SEAM_GAP;
+                if (to > nearPast && from < nearPast) to = nearPast;
+            }
             if (!(to > from)) continue;
             float[] extra = new float[z.extraRingsPx().size()];
             for (int k = 0; k < extra.length; k++) extra[k] = dir * (z.extraRingsPx().get(k) - h);
@@ -298,6 +320,13 @@ public final class RigMeshLevels {
             for (RigJoints.Axis a : j.axes()) {
                 if (a.channel() == RigJoints.Channel.TWIST) max = Math.max(max, Math.max(Math.abs(a.min()), Math.abs(a.max())));
             }
+        }
+        // 0.8.11: the hinge a twist joint's cap names takes up to the cap's table value (the override does not change the rings)
+        for (RigJoints.Joint j : joints.joints().values()) {
+            if (j.twistCap() == null || joints.capHingeIndex(base, j.id()) != hinge) continue;
+            boolean onPart = false;
+            for (java.util.List<String> names : j.parts().values()) onPart |= names.contains(base);
+            if (onPart) max = Math.max(max, j.twistCap().deg());
         }
         return (float) max;
     }

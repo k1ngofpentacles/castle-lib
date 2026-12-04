@@ -32,14 +32,17 @@ public final class RigChain {
      * turns the far piece AFTER its bend ({@link RigMath}). A spread chain has none.
      */
     private final boolean[] seams;
+    /** The limb narrowing (0.8.11, lq-310), or null (none). See {@link RigTaper}. */
+    private final RigTaper taper;
 
     private RigChain(float minX, float minY, float minZ, float maxX, float maxY, float maxZ, boolean farIsMaxY, float[] hinges) {
-        this(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges, null, null, null, null);
+        this(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges, null, null, null, null, null);
     }
 
     private RigChain(float minX, float minY, float minZ, float maxX, float maxY, float maxZ, boolean farIsMaxY, float[] hinges,
-                     float[] shareTwist, float[] shareX, float[] shareZ, boolean[] seams) {
+                     float[] shareTwist, float[] shareX, float[] shareZ, boolean[] seams, RigTaper taper) {
         this.seams = seams;
+        this.taper = taper;
         this.shareTwist = shareTwist;
         this.shareX = shareX;
         this.shareZ = shareZ;
@@ -86,7 +89,7 @@ public final class RigChain {
             for (float v : s) sum += v;
             if (Math.abs(sum - 1F) > 1.0E-4F) throw new IllegalArgumentException("the shares of a spread must sum to 1, not " + sum);
         }
-        return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, base.hinges, twist.clone(), bendX.clone(), bendZ.clone(), null);
+        return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, base.hinges, twist.clone(), bendX.clone(), bendZ.clone(), null, null);
     }
 
     /**
@@ -99,7 +102,17 @@ public final class RigChain {
         if (seams == null || seams.length != hinges.length) throw new IllegalArgumentException("a seam list needs one flag per hinge");
         boolean any = false;
         for (boolean b : seams) any |= b;
-        return any ? new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, base.hinges, null, null, null, seams.clone()) : base;
+        return any ? new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, base.hinges, null, null, null, seams.clone(), null) : base;
+    }
+
+    /** A copy of this chain with the limb narrowing {@code taper} (null = none); the cube, hinges, seams and shares are shared. */
+    public RigChain withTaper(RigTaper taper) {
+        return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges, shareTwist, shareX, shareZ, seams, taper);
+    }
+
+    /** The limb narrowing of this chain's cube, or null (full width everywhere). */
+    public RigTaper taper() {
+        return taper;
     }
 
     /** True when hinge {@code i} is a seam (the part is cut there into separate rigid pieces). */

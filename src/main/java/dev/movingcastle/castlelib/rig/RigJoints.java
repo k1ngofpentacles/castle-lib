@@ -99,19 +99,31 @@ public final class RigJoints {
     }
 
     /**
+     * A twist joint's cap (0.8.11, lq-310 refined): the mesh draws the part of the joint's twist within +-{@code deg} on
+     * the hinge {@code hinge} (spread over that hinge's twist span), the rest on the joint's {@code twist_hinge}.
+     */
+    public record TwistCap(String hinge, float deg) {
+    }
+
+    /**
      * One joint. {@code seam}: a hinge that cuts its part into separate rigid pieces (the wrist; see joints.json
      * {@code conventions.seam}). {@code twistHinge}: for a twist joint, the id of the hinge whose twist slot it writes
      * (null = the part's first hinge). {@code parts}: side ({@code right}, {@code left} or {@code center}) to the part names it moves, base part
      * first, overlays after. {@code hingePx} is NaN for joints that are not hinges.
      */
     public record Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes,
-                        Spread spread, boolean seam, String twistHinge) {
+                        Spread spread, boolean seam, String twistHinge, TwistCap twistCap) {
         public Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes) {
-            this(id, kind, hingePx, parts, axes, null, false, null);
+            this(id, kind, hingePx, parts, axes, null, false, null, null);
         }
 
         public Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes, Spread spread) {
-            this(id, kind, hingePx, parts, axes, spread, false, null);
+            this(id, kind, hingePx, parts, axes, spread, false, null, null);
+        }
+
+        public Joint(String id, String kind, float hingePx, Map<String, List<String>> parts, List<Axis> axes, Spread spread,
+                     boolean seam, String twistHinge) {
+            this(id, kind, hingePx, parts, axes, spread, seam, twistHinge, null);
         }
 
         public Axis axis(String axisId) {
@@ -178,7 +190,29 @@ public final class RigJoints {
     private Map<String, Seat> seats = Map.of();
     private SeatPlayers seatPlayers;
     private ZoneLod zoneLod;
+    private LimbTaper limbTaper;
     private List<String> warnings = List.of();
+
+    /**
+     * 0.8.11 (lq-310): {@code limb_taper}, the slight narrowing of every limb toward its far end. {@code slight} is the
+     * share of the real narrowing drawn; each limb gives, per knot (root, each hinge of its chain, end), the real girth
+     * ratio as {@code [near, far]} (equal unless the hinge is a seam).
+     */
+    public record LimbTaper(float slight, Map<String, Limb> limbs) {
+        public record Limb(List<String> parts, List<String> chain, Map<String, float[]> girth) {
+        }
+
+        /** The limb of base part {@code basePart}, or null. */
+        public Limb limbOf(String basePart) {
+            for (Limb l : limbs.values()) if (l.parts().contains(basePart)) return l;
+            return null;
+        }
+    }
+
+    /** {@code limb_taper}, or null when the file has none (no narrowing). */
+    public LimbTaper limbTaper() {
+        return limbTaper;
+    }
 
     /** The bend zones by joint id; empty when the file has no (valid) {@code zones} block. */
     public Map<String, Zone> zones() {
@@ -265,6 +299,14 @@ public final class RigJoints {
         return 0;
     }
 
+    /** The index in {@code part}'s chain of the cap hinge of twist joint {@code jointId} (its {@code twist_cap.hinge}); -1 when none. */
+    public int capHingeIndex(String part, String jointId) {
+        List<String> chain = chains.get(part);
+        Joint j = joints.get(jointId);
+        if (chain == null || j == null || j.twistCap() == null) return -1;
+        return chain.indexOf(j.twistCap().hinge());
+    }
+
     /** The spread joint of {@code part}'s chain (twist chain B: the back), or null when the part has none. */
     public Joint spreadJoint(String part) {
         List<String> chain = chains.get(part);
@@ -349,8 +391,29 @@ public final class RigJoints {
                     if (!"twist".equals(kind)) throw new IllegalArgumentException(je.getKey() + ": twist_hinge is only for a twist joint");
                     twistHinge = f.getAsString();
                 }
+                TwistCap twistCap = null;
+                if (j.has("twist_cap")) {
+                    JsonElement f = j.get("twist_cap");
+                    if (!f.isJsonObject()) throw new IllegalArgumentException(je.getKey() + ": twist_cap must be {hinge, deg}");
+                    JsonObject c = f.getAsJsonObject();
+                    if (!"twist".equals(kind)) throw new IllegalArgumentException(je.getKey() + ": twist_cap is only for a twist joint");
+                    if (twistHinge == null) throw new IllegalArgumentException(je.getKey() + ": twist_cap needs twist_hinge");
+                    if (!c.has("hinge") || !c.get("hinge").isJsonPrimitive() || !c.get("hinge").getAsJsonPrimitive().isString())
+                        throw new IllegalArgumentException(je.getKey() + ": twist_cap.hinge must be a joint id");
+                    if (!c.has("deg") || !c.get("deg").isJsonPrimitive() || !c.get("deg").getAsJsonPrimitive().isNumber())
+                        throw new IllegalArgumentException(je.getKey() + ": twist_cap.deg must be a number");
+                    float deg = c.get("deg").getAsFloat();
+                    double widest = 0;
+                    for (Axis a : axes) {
+                        if (a.channel() == Channel.TWIST) widest = Math.max(widest, Math.max(Math.abs(a.min()), Math.abs(a.max())));
+                    }
+                    if (!(deg > 0F) || deg > widest)
+                        throw new IllegalArgumentException(je.getKey() + ": twist_cap.deg " + deg + " must be above 0 and at most "
+                                + widest + " (the widest twist axis)");
+                    twistCap = new TwistCap(c.get("hinge").getAsString(), deg);
+                }
                 joints.put(je.getKey(), new Joint(je.getKey(), kind, hingePx, Collections.unmodifiableMap(parts),
-                        List.copyOf(axes), spread, seam, twistHinge));
+                        List.copyOf(axes), spread, seam, twistHinge, twistCap));
             }
             for (Joint jt : joints.values()) {
                 if (jt.twistHinge() == null) continue;
@@ -358,13 +421,106 @@ public final class RigJoints {
                 if (target == null || !"hinge".equals(target.kind()))
                     throw new IllegalArgumentException(jt.id() + ": twist_hinge " + jt.twistHinge() + " is not a hinge joint");
             }
+            for (Joint jt : joints.values()) {
+                TwistCap cap = jt.twistCap();
+                if (cap == null) continue;
+                Joint target = joints.get(cap.hinge());
+                if (target == null || !"hinge".equals(target.kind()))
+                    throw new IllegalArgumentException(jt.id() + ": twist_cap.hinge " + cap.hinge() + " is not a hinge joint");
+                if (cap.hinge().equals(jt.twistHinge()))
+                    throw new IllegalArgumentException(jt.id() + ": twist_cap.hinge equals twist_hinge");
+                for (List<String> names : jt.parts().values()) {
+                    if (names.isEmpty()) continue;
+                    List<String> chain = chains.get(names.get(0));
+                    if (chain == null || !chain.contains(cap.hinge()))
+                        throw new IllegalArgumentException(jt.id() + ": twist_cap.hinge " + cap.hinge() + " is not in the chain of "
+                                + names.get(0));
+                }
+            }
             RigJoints out = new RigJoints(version, Collections.unmodifiableMap(joints), Collections.unmodifiableMap(chains),
                     Collections.unmodifiableMap(overlay), mirrorFlip, parseRules(root));
             out.parseSmooth(root, source);
+            out.parseLimbTaper(root);
             return out;
         } catch (RuntimeException e) {
             throw new IllegalArgumentException(source + ": " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * 0.8.11 (lq-310): the {@code limb_taper} block. Refuses (IllegalArgumentException, as the joints block does) a limb
+     * part with no chain, girth keys that are not exactly root + every hinge of the chain + end, a ratio outside (0, 1.5],
+     * a {@code [near, far]} pair on a hinge that is not a seam, {@code slight} outside [0, 1]. No block: no taper.
+     */
+    private void parseLimbTaper(JsonObject root) {
+        if (!root.has("limb_taper")) return;
+        JsonObject lt = root.getAsJsonObject("limb_taper");
+        float s;
+        if (lt.has("slight")) {
+            JsonElement f = lt.get("slight");
+            if (!f.isJsonPrimitive() || !f.getAsJsonPrimitive().isNumber())
+                throw new IllegalArgumentException("limb_taper.slight must be a number");
+            s = f.getAsFloat();
+            if (!(s >= 0F && s <= 1F)) throw new IllegalArgumentException("limb_taper.slight " + s + " must be in [0, 1]");
+        } else {
+            throw new IllegalArgumentException("limb_taper.slight is missing");
+        }
+        Map<String, LimbTaper.Limb> out = new LinkedHashMap<>();
+        Set<String> seen = new HashSet<>();
+        if (!lt.has("limbs") || !lt.get("limbs").isJsonObject()) throw new IllegalArgumentException("limb_taper.limbs is missing");
+        {
+            for (var e : lt.getAsJsonObject("limbs").entrySet()) {
+                String id = "limb_taper.limbs." + e.getKey();
+                JsonObject l = e.getValue().getAsJsonObject();
+                List<String> parts = new ArrayList<>();
+                if (!l.has("parts") || !l.get("parts").isJsonArray() || l.getAsJsonArray("parts").isEmpty())
+                    throw new IllegalArgumentException(id + ": parts must list the limb's base parts");
+                for (JsonElement p : l.getAsJsonArray("parts")) parts.add(p.getAsString());
+                List<String> chain = null;
+                for (String p : parts) {
+                    List<String> c = chains.get(p);
+                    if (c == null || c.isEmpty()) throw new IllegalArgumentException(id + ": part " + p + " has no chain");
+                    if (chain != null && !chain.equals(c)) throw new IllegalArgumentException(id + ": parts have different chains");
+                    chain = c;
+                    if (!seen.add(p)) throw new IllegalArgumentException(id + ": part " + p + " is in two limbs");
+                }
+                if (!l.has("girth") || !l.get("girth").isJsonObject()) throw new IllegalArgumentException(id + ": girth is missing");
+                JsonObject g = l.getAsJsonObject("girth");
+                List<String> keys = new ArrayList<>();
+                keys.add("root");
+                keys.addAll(chain);
+                keys.add("end");
+                if (!g.keySet().equals(new HashSet<>(keys)) || g.size() != keys.size())
+                    throw new IllegalArgumentException(id + ": girth keys must be exactly " + keys + ", not " + g.keySet());
+                Map<String, float[]> girth = new LinkedHashMap<>();
+                for (String k : keys) {
+                    JsonElement v = g.get(k);
+                    float[] r;
+                    if (v.isJsonArray()) {
+                        Joint hj = joints.get(k);
+                        if (hj == null || !hj.seam())
+                            throw new IllegalArgumentException(id + ": girth." + k + " is a [near, far] pair but " + k + " is not a seam");
+                        JsonArray a = v.getAsJsonArray();
+                        if (a.size() != 2) throw new IllegalArgumentException(id + ": girth." + k + " needs [near, far]");
+                        r = new float[] {ratio(id, k, a.get(0)), ratio(id, k, a.get(1))};
+                    } else {
+                        float x = ratio(id, k, v);
+                        r = new float[] {x, x};
+                    }
+                    girth.put(k, r);
+                }
+                out.put(e.getKey(), new LimbTaper.Limb(List.copyOf(parts), List.copyOf(chain), girth));
+            }
+        }
+        limbTaper = new LimbTaper(s, Collections.unmodifiableMap(out));
+    }
+
+    private static float ratio(String id, String key, JsonElement v) {
+        if (!v.isJsonPrimitive() || !v.getAsJsonPrimitive().isNumber())
+            throw new IllegalArgumentException(id + ": girth." + key + " must be a number");
+        float r = v.getAsFloat();
+        if (!(r > 0F && r <= 1.5F)) throw new IllegalArgumentException(id + ": girth." + key + " " + r + " must be in (0, 1.5]");
+        return r;
     }
 
     /** Smooth joints blocks: each block is read alone; a bad value logs one WARN and that block is treated as absent. */

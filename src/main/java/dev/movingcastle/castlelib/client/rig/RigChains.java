@@ -2,6 +2,8 @@ package dev.movingcastle.castlelib.client.rig;
 
 import dev.movingcastle.castlelib.rig.RigJoints;
 import dev.movingcastle.castlelib.rig.math.RigChain;
+import dev.movingcastle.castlelib.rig.math.RigMesh;
+import dev.movingcastle.castlelib.rig.math.RigTaper;
 
 import java.util.List;
 import java.util.Set;
@@ -66,7 +68,54 @@ public final class RigChains {
             seams[i] = j.seam();
             anySeam |= seams[i];
         }
-        if (anySeam) return RigChain.ofSeams(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hinges, seams);
-        return RigChain.of(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hinges);
+        RigChain out = anySeam ? RigChain.ofSeams(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hinges, seams)
+                : RigChain.of(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hinges);
+        return out.withTaper(taperFor(joints, base, out));
+    }
+
+    /**
+     * 0.8.11 (lq-310): the limb narrowing of {@code chain}'s cube from the table's {@code limb_taper} for base part
+     * {@code base} (an overlay or armour cube passes its base part, as it takes its chain); null when the part has no limb
+     * entry. Knots in increasing part-space y: the root end, each hinge plane (a seam: its near ring at {@code h -
+     * SEAM_GAP} then its far ring at {@code h + SEAM_GAP}, each side's own end of the chain), the far end.
+     */
+    public static RigTaper taperFor(RigJoints joints, String base, RigChain chain) {
+        RigJoints.LimbTaper lt = joints.limbTaper();
+        if (lt == null) return null;
+        RigJoints.LimbTaper.Limb limb = lt.limbOf(base);
+        if (limb == null) return null;
+        int n = chain.hingeCount();
+        float[] ys = new float[2 * n + 2], rs = new float[2 * n + 2];
+        int k = 0;
+        ys[k] = chain.farIsMaxY ? chain.minY : chain.maxY;
+        rs[k++] = limb.girth().get("root")[0];
+        for (int i = 0; i < n; i++) {
+            float[] g = limb.girth().get(limb.chain().get(i));
+            float h = chain.hingeY(i);
+            if (chain.seam(i)) {
+                float d = chain.farIsMaxY ? RigMesh.SEAM_GAP : -RigMesh.SEAM_GAP;
+                ys[k] = h - d;
+                rs[k++] = g[0];
+                ys[k] = h + d;
+                rs[k++] = g[1];
+            } else {
+                ys[k] = h;
+                rs[k++] = g[0];
+            }
+        }
+        ys[k] = chain.farIsMaxY ? chain.maxY : chain.minY;
+        rs[k++] = limb.girth().get("end")[0];
+        float[] y = java.util.Arrays.copyOf(ys, k), r = java.util.Arrays.copyOf(rs, k);
+        if (!chain.farIsMaxY) {
+            for (int a = 0, b = k - 1; a < b; a++, b--) {
+                float t = y[a];
+                y[a] = y[b];
+                y[b] = t;
+                t = r[a];
+                r[a] = r[b];
+                r[b] = t;
+            }
+        }
+        return new RigTaper(lt.slight(), y, r);
     }
 }

@@ -25,6 +25,44 @@ public final class RigGroundMath {
     private RigGroundMath() {
     }
 
+    private static final float[] NO_INSET = new float[8];
+    /** Per-chain kept insets (small round-robin; two legs and a test chain or two). Client thread only. */
+    private static final int KEPT = 4;
+    private static final RigChain[] KEPT_CHAIN = new RigChain[KEPT];
+    private static final RigTaper[] KEPT_TAPER = new RigTaper[KEPT];
+    private static final float[] KEPT_SLIGHT = new float[KEPT];
+    private static final float[][] KEPT_INSET = new float[KEPT][8];
+    private static int keptNext;
+
+    /**
+     * 0.8.11 (lq-310): how far each of the leg's four y planes (root, knee, ankle, end) is inset in x (0..3) and z (4..7), the
+     * same absolute px the mesh insets its rings by ({@code half extent x (1 - f(y))}). All zero without a taper or with the
+     * slight at 0. Kept per (chain, taper, slight in force): per call only an identity search and one float compare, no
+     * profile interpolation and no allocation (the slight is the override or the table's, so the override is followed).
+     */
+    private static float[] insets(RigChain leg) {
+        RigTaper t = leg.taper();
+        if (t == null) return NO_INSET;
+        float s = t.slight();
+        if (s == 0F) return NO_INSET;
+        for (int k = 0; k < KEPT; k++) {
+            if (KEPT_CHAIN[k] == leg && KEPT_TAPER[k] == t && KEPT_SLIGHT[k] == s) return KEPT_INSET[k];
+        }
+        int k = keptNext;
+        keptNext = (k + 1) % KEPT;
+        float[] y = {leg.minY, leg.hingeY(0), leg.hingeY(1), leg.maxY};
+        float hx = (leg.maxX - leg.minX) / 2F, hz = (leg.maxZ - leg.minZ) / 2F;
+        for (int i = 0; i < 4; i++) {
+            float d = 1F - t.factor(y[i]);
+            KEPT_INSET[k][i] = hx * d;
+            KEPT_INSET[k][4 + i] = hz * d;
+        }
+        KEPT_CHAIN[k] = leg;
+        KEPT_TAPER[k] = t;
+        KEPT_SLIGHT[k] = s;
+        return KEPT_INSET[k];
+    }
+
     /** The y a straight leg's sole stands at: the rest pivot plus the cube height. */
     public static float reference(RigChain leg) {
         return reference(leg, REST_PIVOT_Y);
@@ -56,6 +94,7 @@ public final class RigGroundMath {
         ROT[1] = cz * cx + sz * sy * sx;
         ROT[2] = -cz * sx + sz * sy * cx;
         float knee = leg.hingeY(0), ankle = leg.hingeY(1);
+        float[] in = insets(leg); // 0.8.11: x and z inset of the root, knee, ankle and end planes ([0..3] x, [4..7] z); zeros = flat
         float best = Float.NEGATIVE_INFINITY;
         for (int seg = 0; seg < 3; seg++) {
             RigMath.farFrame(leg, seg, p, M16, WORK);
@@ -63,9 +102,10 @@ public final class RigGroundMath {
             float y1 = seg == 0 ? knee : seg == 1 ? ankle : leg.maxY;
             float g = seg == 2 ? FOOT_GROW : 0F;
             for (int i = 0; i < 8; i++) {
-                float x = (i & 4) == 0 ? leg.minX - g : leg.maxX + g;
+                int plane = (i & 2) == 0 ? seg : seg + 1;
+                float x = (i & 4) == 0 ? leg.minX - g + in[plane] : leg.maxX + g - in[plane];
                 float y = (i & 2) == 0 ? y0 : y1;
-                float z = (i & 1) == 0 ? leg.minZ - g : leg.maxZ + g;
+                float z = (i & 1) == 0 ? leg.minZ - g + in[4 + plane] : leg.maxZ + g - in[4 + plane];
                 float qx = M16[0] * x + M16[4] * y + M16[8] * z + M16[12];
                 float qy = M16[1] * x + M16[5] * y + M16[9] * z + M16[13];
                 float qz = M16[2] * x + M16[6] * y + M16[10] * z + M16[14];

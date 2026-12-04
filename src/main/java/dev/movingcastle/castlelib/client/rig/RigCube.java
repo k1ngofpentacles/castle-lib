@@ -14,6 +14,8 @@ import dev.movingcastle.castlelib.rig.RigJoints;
 import dev.movingcastle.castlelib.rig.math.RigChain;
 import dev.movingcastle.castlelib.rig.math.RigMath;
 import dev.movingcastle.castlelib.rig.math.RigMesh;
+import dev.movingcastle.castlelib.rig.math.RigTaper;
+import dev.movingcastle.castlelib.rig.math.RigTwistSplit;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.Direction;
 import org.joml.Matrix4f;
@@ -54,6 +56,16 @@ public final class RigCube extends ModelPart.Cube {
     private final String zonePart;
     private RigMeshLevels levels;
     private RigJoints builtFrom;
+    /** The capped twist split of this part ({@link RigTwistSplit}); {@code splitTwist} -1 = the part has none (no per-frame cost). */
+    private int splitTwist = -1, splitCap = -1;
+    private float splitDeg;
+    /**
+     * 0.8.11 (lq-310) the limb narrowing: {@code taperBits} is {@link RigTaper#overrideBits()} as the levels were built with
+     * (a different value rebuilds them, one int compare per compile); {@code taperDrawn} = the built meshes are narrower
+     * than the vanilla box, so a straight limb draws its mesh too (else a limb would jump narrower as it starts to bend).
+     */
+    private int taperBits;
+    private boolean taperDrawn;
     /** Rig P2: deformed positions, normals and the hinge values they were built from, per entity being drawn. */
     private RigMeshCache cache;
 
@@ -128,15 +140,57 @@ public final class RigCube extends ModelPart.Cube {
     /** (Re)builds the three meshes from {@code joints}; a zone the cube cannot hold leaves this cube on today's mesh (one WARN). */
     private void buildLevels(RigJoints joints) {
         RigMeshLevels built;
+        // 0.8.11: the narrowing comes from the table in hand (so F3+T re-derives it), on a copy of the chain the meshes use
+        RigTaper taper = null;
         try {
-            built = RigMeshLevels.build(joints, zonePart, chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
+            if (joints != null) taper = RigChains.taperFor(joints, RigChains.basePart(joints, zonePart), chain);
+        } catch (IllegalArgumentException e) { // T19: a profile the table cannot make: this part draws unnarrowed
+            LOGGER.warn("[castlelib] rig: narrowing of part {} left out ({})", zonePart, e.getMessage());
+        }
+        RigChain meshChain;
+        try {
+            meshChain = chain.withTaper(taper);
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("[castlelib] rig: narrowing of part {} left out ({})", zonePart, e.getMessage());
+            taper = null;
+            meshChain = chain.withTaper(null);
+        }
+        taperBits = RigTaper.overrideBits();
+        taperDrawn = taper != null && taper.slight() > 0F;
+        try {
+            built = RigMeshLevels.build(joints, zonePart, meshChain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
         } catch (IllegalArgumentException e) {
             LOGGER.warn("[castlelib] rig: zones of part {} left out ({})", zonePart, e.getMessage());
-            built = RigMeshLevels.build(null, zonePart, chain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
+            built = RigMeshLevels.build(null, zonePart, meshChain, texU, texV, growX, growY, growZ, mirror, texWidth, texHeight, mask);
         }
         this.levels = built;
         this.builtFrom = joints;
+        deriveSplit(joints);
         this.cache = new RigMeshCache(built.maxPositionFloats(), built.maxNormalFloats(), hingeFloats + 3, cacheCapacity);
+    }
+
+    /**
+     * 0.8.11: the capped twist this part's base part has (a twist joint with {@code twist_cap}, e.g. the forearm on the
+     * arm and its sleeve), found once per table: the stored twist hinge, the cap hinge, the table's cap. -1 = none.
+     */
+    private void deriveSplit(RigJoints joints) {
+        splitTwist = -1;
+        splitCap = -1;
+        splitDeg = 0F;
+        if (zonePart == null || joints == null) return;
+        String base = RigChains.basePart(joints, zonePart);
+        for (RigJoints.Joint j : joints.joints().values()) {
+            if (j.twistCap() == null) continue;
+            boolean onPart = false;
+            for (java.util.List<String> names : j.parts().values()) onPart |= names.contains(base);
+            if (!onPart) continue;
+            int tw = joints.hingeIndex(base, j.id()), cap = joints.capHingeIndex(base, j.id());
+            if (tw < 0 || cap < 0 || tw == cap || tw >= chain.hingeCount() || cap >= chain.hingeCount()) continue;
+            splitTwist = tw;
+            splitCap = cap;
+            splitDeg = j.twistCap().deg();
+            return;
+        }
     }
 
     public RigChain chain() {
@@ -157,6 +211,13 @@ public final class RigCube extends ModelPart.Cube {
             params = padded;
         }
         boolean bent = params != null && !RigMath.isStraight(chain, params);
+        // 0.8.11: the override of the narrowing changed (live tuning): rebuild the meshes once, here
+        // T11: the table-reload check runs before the untapered early return, so a reload that adds limb_taper narrows at once
+        RigJoints table = null;
+        if (zonePart != null) {
+            table = RigJointsReloader.current();
+            if (table != builtFrom || RigTaper.overrideBits() != taperBits) buildLevels(table);
+        }
         int key = RigMeshCache.drawing();
         // part 6: the seat's three floats (hinge array slot 5); never in the own view or with no entity (no body to sit on)
         boolean seat = false;
@@ -164,7 +225,7 @@ public final class RigCube extends ModelPart.Cube {
             seat = params[RigSeatMath.FLOAT_AT] != 0F || params[RigSeatMath.FLOAT_AT + 1] != 0F
                     || params[RigSeatMath.FLOAT_AT + 2] != 0F;
         }
-        if (!bent && !seat) {
+        if (!bent && !seat && !taperDrawn) {
             super.compile(pose, buffer, packedLight, packedOverlay, color);
             return;
         }
@@ -173,27 +234,36 @@ public final class RigCube extends ModelPart.Cube {
         long t0 = timed ? System.nanoTime() : 0L;
         RigJoints.ZoneLod lod = ALWAYS_SMOOTH; // explicit zones (no table): the smooth mesh at any distance, as part 3 drew
         if (zonePart != null) {
-            RigJoints joints = RigJointsReloader.current();
-            if (joints != builtFrom) buildLevels(joints); // F3+T changed the table
-            lod = joints.zoneLod();
+            lod = table.zoneLod();
             if (seat && !levels.seatCapable()) { // the reloaded table has no seat for this part
                 seat = false;
-                if (!bent) {
+                if (!bent && !taperDrawn) {
                     super.compile(pose, buffer, packedLight, packedOverlay, color);
                     return;
                 }
             }
         }
+        if (!bent && !seat) { // reached only with a narrowed limb at rest
+            if (!taperDrawn) { // the table was reloaded to one with no narrowing for this part
+                super.compile(pose, buffer, packedLight, packedOverlay, color);
+                return;
+            }
+            drawRest(pose, buffer, packedLight, packedOverlay, color, timed, t0);
+            return;
+        }
         // the cache compares the hinge values and the seat's three floats after them
         System.arraycopy(params, 0, withSeat, 0, hingeFloats);
         if (seat) System.arraycopy(params, RigSeatMath.FLOAT_AT, withSeat, hingeFloats, 3);
         else java.util.Arrays.fill(withSeat, hingeFloats, hingeFloats + 3, 0F);
+        // 0.8.11: the drawn copy carries the forearm's capped share on the elbow (the stored array keeps all of it on the wrist)
+        if (splitTwist >= 0) RigTwistSplit.split(withSeat, splitTwist, splitCap, RigTwistSplit.capRad(splitDeg));
         Matrix4f m = pose.pose();
         // the own view (first-person pass: the complement of the id) and anything with no entity is always near
         boolean near = key == RigMeshCache.NO_ENTITY || key < 0;
         float dist = 0F;
         if (!near && lod != null && lod != ALWAYS_SMOOTH) dist = (float) Math.sqrt(m.m30() * m.m30() + m.m31() * m.m31() + m.m32() * m.m32());
-        int level = levels.prepare(cache, key, near, dist, lod, chain, withSeat, hingeFloats + 3, work, bent, seat ? hingeFloats : -1);
+        int level = levels.prepare(cache, key, near, dist, lod, chain, withSeat, hingeFloats + 3, work,
+                bent, seat ? hingeFloats : -1);
         int s = levels.slot();
         RigMesh mesh = levels.mesh(level);
         float[] moved = cache.moved(s), normals = cache.normals(s);
@@ -226,6 +296,34 @@ public final class RigCube extends ModelPart.Cube {
             for (int i = 0; i < 4; i++) {
                 int p = quads[q * 4 + i] * 3;
                 m.transformPosition(moved[p] / 16.0F, moved[p + 1] / 16.0F, moved[p + 2] / 16.0F, v);
+                buffer.addVertex(v.x(), v.y(), v.z(), color, uvs[q * 8 + i * 2], uvs[q * 8 + i * 2 + 1], packedOverlay,
+                        packedLight, nx, ny, nz);
+            }
+        }
+        if (timed) RigMeshCounters.nanos(System.nanoTime() - t0);
+    }
+
+    /**
+     * 0.8.11 (lq-310): a straight, unseated narrowed limb. The profile is linear between its knots and the lean mesh's rings
+     * sit on them, so the lean mesh at rest is the smooth mesh's surface: its rest positions and normals (kept, computed once)
+     * go through the pose matrix. No {@code levels.prepare}, no cache slot, no deform; at any distance and in the own view.
+     */
+    private void drawRest(PoseStack.Pose pose, VertexConsumer buffer, int packedLight, int packedOverlay, int color,
+                          boolean timed, long t0) {
+        RigMesh mesh = levels.lean;
+        float[] pos = mesh.positions, normals = levels.restNormals();
+        int[] quads = mesh.quads;
+        float[] uvs = mesh.uvs;
+        Matrix4f m = pose.pose();
+        Vector3f v = scratch;
+        int n = mesh.quadCount();
+        RigMeshCounters.quads(n);
+        for (int q = 0; q < n; q++) {
+            pose.transformNormal(normals[q * 3], normals[q * 3 + 1], normals[q * 3 + 2], v);
+            float nx = v.x(), ny = v.y(), nz = v.z();
+            for (int i = 0; i < 4; i++) {
+                int p = quads[q * 4 + i] * 3;
+                m.transformPosition(pos[p] / 16.0F, pos[p + 1] / 16.0F, pos[p + 2] / 16.0F, v);
                 buffer.addVertex(v.x(), v.y(), v.z(), color, uvs[q * 8 + i * 2], uvs[q * 8 + i * 2 + 1], packedOverlay,
                         packedLight, nx, ny, nz);
             }

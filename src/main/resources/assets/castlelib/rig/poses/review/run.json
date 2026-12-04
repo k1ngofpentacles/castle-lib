@@ -9,5 +9,6 @@
   {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 12.0},
   {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": -12.0},
   {"joint": "hip", "axis": "flexion", "side": "main", "deg": 10.0},
-  {"joint": "waist", "axis": "flexion", "deg": 0.0}
+  {"joint": "hip", "axis": "abduction", "side": "main", "deg": -2.5},
+  {"joint": "waist", "axis": "flexion", "deg": -2.3}
  ]}

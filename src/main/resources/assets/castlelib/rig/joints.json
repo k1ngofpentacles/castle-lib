@@ -8,6 +8,8 @@
     "chains": "chains lists, per base part, its hinges ordered root-out (hinge_px increasing). A part with two hinges (the arm: elbow then wrist) is drawn as three segments. Overlay parts (sleeves, pants, jacket) take the chain and the angles of their base part (overlay_of).",
     "seam": "a hinge joint with \"seam\": true cuts its part into separate rigid pieces at its plane (lq-310, the hand): the far piece is drawn as its own closed box (a visible seam, no bend zone, no blend), and the hinge's twist turns the far piece about the near segment's long axis AFTER its bend, so the far piece's bend axes turn with it (hinge transform Ry(twist) x R(bend), where every other hinge is R(bend) x Ry(twist)). Straight, the pieces meet flush. Every other hinge stays a smooth bend.",
     "twist_hinge": "a kind \"twist\" joint writes the twist slot of the hinge its twist_hinge names (the forearm: the wrist, lq-310); without it, the part's first hinge (the rule before 0.8.11).",
+    "limb_taper": "every limb narrows slightly toward its far end (lq-310, USER 2026-12-03). limb_taper.limbs gives, per limb, real girth ratios r (girth / the limb root's girth) at the root end, at each hinge plane and at the far end; r is linear in y between them, and a seam hinge may give [near, far] (the hand piece is full). The drawn cross-section is the base cube scaled about the limb axis by f = 1 - slight x (1 - r): every ring at height y is inset on each side by the base cube's half-extent on that axis x (1 - f(y)) (slim arms narrow in proportion), and the same absolute inset is applied to the overlay and armour boxes, so the layers keep their offsets. Texture coordinates stay at the face corners (the skin's pixels narrow with the face, none is cut). Continuous across every smooth hinge (no step); the rest shape only: built with the mesh, nothing per frame.",
+    "twist_cap": "a twist joint with twist_cap {hinge, deg} stores its whole value in its twist_hinge's slot (what reads, limits and lints see), and the drawn mesh splits it: the part within +-deg turns the named hinge (spread along that hinge's zone twist span), the rest turns the twist_hinge. Twists about one long axis commute, so the far piece's frame is the same for every split (lq-310 refined, 0.8.11: the forearm twists with the hand up to the cap, the hand piece turns on alone past it).",
     "ranges": "min and max are anatomical degrees as one signed range: positive = the motion named by id, negative = the motion named by negative. Example: shoulder flexion min -45 max 180 = 45 extension to 180 flexion. Rest is 0.",
     "channel_value": "channel value = sign * anatomical value, converted to radians for every angle channel. Signs are written for the RIGHT side (and for single parts: head, body).",
     "mirror_rule": "LEFT side: the channels in mirror_flip change sign, all others keep it. A rotation about x and a translation along y are symmetric across the x = 0 plane, so xRot, bend_x and shift_y keep their sign; rotations about y or z flip: yRot, zRot, bend_z and twist.",
@@ -144,10 +146,12 @@
       ]
     },
     "forearm": {
-      "shown_by": "the hand's roll about the forearm's long axis at the wrist (lq-310, 0.8.11): the rigid hand piece alone turns, the forearm does not twist. Before 0.8.11 the twist of the elbow hinge turned forearm and hand together",
+      "shown_by": "the hand's roll about the forearm's long axis (lq-310 refined, 0.8.11): the forearm twists with the hand, spread from the elbow plane to the wrist seam, up to twist_cap; past it the rigid hand piece turns on alone. Before 0.8.11 the twist of the elbow hinge turned forearm and hand together over the whole range",
       "kind": "twist",
       "twist_hinge": "wrist",
-      "twist_hinge_tag": "USER lq-310 (2026-12-03, 'lets have some disjointed limbs, specifically the hands, to allow wrist rotation without messing up the whole arm'); chief split: the hand carries the whole pronation/supination range, the forearm no longer twists",
+      "twist_hinge_tag": "USER lq-310 (2026-12-03, 'lets have some disjointed limbs, specifically the hands, to allow wrist rotation without messing up the whole arm'), refined the same day: 'The forearm should still twist with the hand, but it should have a limit where the hand's own rotation exceeds it' (docs/showcase/decisions.md, Hand twist refined); the value is stored on the wrist slot, the mesh draws the part within twist_cap on the elbow",
+      "twist_cap": {"hinge": "elbow", "deg": 22, "tag": "USER",
+        "source": "USER 2026-12-03 (lq-310, docs/showcase/decisions.md:666): 22, picked from the range 15 / 18 / 22 / 26 / 30 shown in game (docs/consults/castle-lib-rig-review/v0811/taper/). The lane offered 15, CALC from geometry (rig review 0.8.11): a skin line on a twisted limb leans atan(r x twist / L). Real forearm, ANSUR II 2012 50th percentile (Gordon et al. 2015, NATICK/TR-15/007, measures 38, 67, 92): girth radius r = (forearm circumference flexed + wrist circumference) / 2 / 2pi, L = radiale-stylion length; male (31.0 + 17.6) / 2 / 2pi = 3.87 cm over 26.7 cm, lean 11.4 deg at full pronation 80; female (26.3 + 15.4) / 2 / 2pi = 3.32 cm over 24.0 cm, lean 11.6 deg at full supination 85 (an upper bound: the skin turns less than the radius). The rig forearm (4 x 4 px, girth radius 16 / 2pi = 2.55 px, twist span 4.2..7.5 = 3.3 px) leans as much at 15.0 (male) / 15.2 (female) deg of forearm twist: taken 15. For scale: 0.8.9.1 twisted it 72 deg over 3.25 px, a 45 deg lean (the 'cursed' wrung look)"},
       "parts": {"right": ["right_arm", "right_sleeve"], "left": ["left_arm", "left_sleeve"]},
       "axes": [
         {"id": "pronation", "negative": "supination", "channel": "twist", "sign": -1, "min": -85, "max": 80,
@@ -275,7 +279,7 @@
     "source": "Neumann, Kinesiology of the Musculoskeletal System, sternoclavicular ranges; the glide and elevation axes of the shoulder are L sin(angle) of these (RigShoulderGlide)"},
   "motions": {
     "note": "Twist chain D (spec docs/design/castle-lib-twist-chain.md sections 2, 3, 7): a motion is spread over members by tools/rig/chain.py expand (Java: RigMotionExpand, fixture tools/rig/fixtures/chain/expand.json). Member: joint, axis, side (motion = the motion's side; main | off | center), share (a number, or rest = 1 minus the other shares), scale_by {fn cos, joint, axis} (multiplies the share by cos of that value on the motion's side), sign (member value = sign x taken amount), range [lo, hi] (overrides the axis range; body.yaw is not a joint), follows (id of a member whose taken amount this one repeats x sign, so the feet stay), lag and late (timing, step 2: kept, not run). Every share and range is PROVISIONAL(twist-chain).",
-    "hand_roll": {"unit": "deg", "tag": "USER", "source": "lq-310 (USER 2026-12-03, disjointed hands) with the chief's split: the hand carries the whole pronation/supination range (forearm 80/85, CDC); only a roll past it goes to the shoulder, which turns the whole arm as one rigid piece (pass 2 of the spread: share 0, it takes what the hand's range cuts). Replaces T6's 60/40 spread for the hand roll only; ranges CDC and Mheducation joint table (shoulder roll 80/90)",
+    "hand_roll": {"unit": "deg", "tag": "USER", "source": "lq-310 (USER 2026-12-03, disjointed hands, refined the same day: the forearm twists with the hand up to a cap) with the chief's split: the forearm pronation/supination channel carries the whole range (80/85, CDC; drawn up to forearm.twist_cap on the forearm, the rest by the hand piece alone); only a roll past it goes to the shoulder, which turns the whole arm as one rigid piece (pass 2 of the spread: share 0, it takes what the hand's range cuts). Replaces T6's 60/40 spread for the hand roll only; ranges CDC and Mheducation joint table (shoulder roll 80/90)",
       "members": [
         {"joint": "forearm", "axis": "pronation", "side": "motion", "share": 1.0},
         {"joint": "shoulder", "axis": "roll", "side": "motion", "share": 0.0, "late": true}
@@ -313,7 +317,7 @@
       ]}
   },
   "zones": {
-    "elbow": {"zone_px": [1.5, 1.5], "steps": 4, "bulge": 0.0},
+    "elbow": {"zone_px": [1.5, 1.5], "steps": 4, "bulge": 0.0, "twist_span_px": [4.2, 7.5], "extra_rings_px": [6.6]},
     "knee": {"zone_px": [2, 2], "steps": 4, "bulge": 0.0},
     "ankle": {"zone_px": [0.75, 0.75], "steps": 2},
     "low_back": {"zone_px": [1.5, 1.5], "steps": 3, "twist_span_px": [8, 11]},
@@ -327,8 +331,46 @@
             "twist_span_px": [0, 4]},
     "players": {"within_blocks": 24, "nearest": 16, "fade_blocks": 2}
   },
+  "limb_taper": {
+    "note": "Limb narrowing (conventions.limb_taper). USER 2026-12-03, lq-310: 'Let's expand the taper effect to all limbs tuned off of realistic values but kept slight so that things dont get too warped and still read as minecraft, just a little more detailed with a lot more detail on animations and movements' (after 'can we narrow the end of the forearm slightly so twist reads a little better?').",
+    "slight": 0.25,
+    "slight_tag": "ASSUMED on the USER word 'kept slight': a quarter of the real narrowing (the 4 px forearm ends 3.5 px wide at the wrist, where the real ratio would end it at 2.0 px); one number for every limb",
+    "limbs": {
+      "arm": {
+        "parts": [
+          "right_arm",
+          "left_arm"
+        ],
+        "girth": {
+          "root": 1.0,
+          "elbow": 0.867,
+          "wrist": [
+            0.5,
+            1.0
+          ],
+          "end": 1.0
+        },
+        "tag": "SOURCE",
+        "source": "ANSUR II 2012 (Gordon et al. 2015, NATICK/TR-15/007), 50th percentiles female / male, cm; each ratio is the mean of the female and male ratios: root = biceps circumference flexed (9) 30.4 / 35.7; elbow = forearm circumference flexed (38, taken across the elbow crease) 26.3 / 31.0, ratios 0.865 / 0.868; wrist near = wrist circumference (92, at the stylion) 15.4 / 17.6, ratios 0.507 / 0.493; the hand piece past the wrist seam is full (r 1: the skin's hand box, the held item rides it unchanged)"
+      },
+      "leg": {
+        "parts": [
+          "right_leg",
+          "left_leg"
+        ],
+        "girth": {
+          "root": 1.0,
+          "knee": 0.651,
+          "ankle": 0.358,
+          "end": 0.387
+        },
+        "tag": "SOURCE",
+        "source": "ANSUR II 2012 (Gordon et al. 2015, NATICK/TR-15/007), 50th percentiles female / male, cm; each ratio is the mean of the female and male ratios: root = thigh circumference (78, at the gluteal furrow) 61.3 / 62.4; knee = lower thigh circumference (60, at the suprapatella) 39.8 / 40.8, ratios 0.649 / 0.654; ankle = ankle circumference (4, the minimum) 21.5 / 22.8, ratios 0.351 / 0.365; end (the sole) = ball of foot circumference (6) 22.7 / 25.2, ratios 0.370 / 0.404 (the foot widens a little below the ankle)"
+      }
+    }
+  },
   "zone_lod": {"smooth_within_blocks": 24, "hysteresis_blocks": 2},
-  "zones_note": "PROVISIONAL(smooth-joints), spec docs/design/castle-lib-smooth-joints-spec.md section 8 Data. zones.ankle came with the ankle joint (part 7, cards C5 and C6 ruled 2026-12-03). 0.8.11 (lq-310): the wrist is a seam, so it has no zone (a seam hinge may not carry one); the elbow lost its twist span (twist_share 0.8125, extra ring 5.4) because the forearm no longer twists.",
+  "zones_note": "PROVISIONAL(smooth-joints), spec docs/design/castle-lib-smooth-joints-spec.md section 8 Data. zones.ankle came with the ankle joint (part 7, cards C5 and C6 ruled 2026-12-03). 0.8.11 (lq-310): the wrist is a seam, so it has no zone (a seam hinge may not carry one); the elbow's twist span runs from its plane to the wrist seam (twist_span_px 4.2..7.5; before 0.8.11 twist_share 0.8125 of 3..7 with an extra ring at 5.4) and carries only the forearm's capped share (forearm.twist_cap); the extra ring at 6.6 halves the 1.8 px step from the zone's far ring (5.7) to the seam (lane call: steps 0.75, 0.75, 0.9, 0.9 px).",
   "not_in_table": [
     "Body collision: shoulder adduction across the chest and hip adduction past the other leg are limited by the boxes, not the table (pose-check box model, design section 3)."
   ],

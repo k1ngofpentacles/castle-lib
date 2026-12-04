@@ -80,8 +80,7 @@ public final class AnimCommand {
                                 return 0;
                             }
                             RigPose.setOwnBodyView(view);
-                            say(c, "own_body_view is " + v.toLowerCase(Locale.ROOT) + " for this session (the file is not changed)"
-                                    + (view == AnimBodyView.OwnView.SQUEEZE ? "; squeeze draws as today until lq-379 part b" : ""));
+                            say(c, "own_body_view is " + v.toLowerCase(Locale.ROOT) + " for this session (the file is not changed)");
                             return 1;
                         })))));
     }

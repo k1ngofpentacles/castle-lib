@@ -31,6 +31,18 @@ public final class AnimSwitches {
             "Cast clips. Off = the vanilla pose while casting.",
             "The small first-person eye motion that clips can carry (a push, a dip, a roll). Off = no eye motion at all."};
 
+    /**
+     * lq-379 (PROVISIONAL(fp-body-fov)): the enum option {@code own_body_view}, outside the bit set above (it is not a switch). Its key,
+     * display name and comment (also its tooltip) live here so "gen_anim_lang.py" writes its lang entries from them.
+     */
+    public static final String OWN_BODY_VIEW_KEY = "own_body_view";
+    public static final String OWN_BODY_VIEW_NAME = "Own arms view";
+    public static final String OWN_BODY_VIEW_COMMENT = "How your own arms are drawn on your own screen: today | c80 | squeeze. today = as now (the body at the game's 70). "
+            + "c80 = a fixed body view of 80 at any FOV setting, the arms set forward, the casting hand placed for the screen "
+            + "(cast-refresh sheet 0, \"C at 80\"). squeeze = the sheet's \"A\": the true pose from the true eye, drawn as today within 20 degrees of the line of sight "
+            + "and squeezed in past it (shown = 20 + (angle - 20) / 2); only your arms and what they hold are squeezed, the world and the aim are not. "
+            + "Until the user picks one (decisions.md:742), PROVISIONAL(fp-body-fov). /castlelib anim bodyview <value> switches it for the session.";
+
     /** The lang key ConfigurationScreen reads for a config key's name; add {@code .tooltip} for its tooltip. */
     public static String langKey(String key) {
         return "castlelib.configuration." + key;

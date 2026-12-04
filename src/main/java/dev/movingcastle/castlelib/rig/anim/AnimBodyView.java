@@ -56,8 +56,8 @@ public final class AnimBodyView {
     /**
      * lq-379, PROVISIONAL(fp-body-fov): how the player's own arms are drawn on their own screen, a client option
      * ({@code own_body_view} in {@code castlelib-anim-client.toml}) the user can switch while the two looks are compared
-     * (USER decisions.md:742). TODAY draws as before; C80 is the sheet-0 "C at 80"; SQUEEZE is the sheet's "A" and does
-     * nothing yet (lq-379 part b).
+     * (USER decisions.md:742). TODAY draws as before; C80 is the sheet-0 "C at 80"; SQUEEZE is the sheet's "A" ({@link AnimBodySqueeze}:
+     * every vertex of the hand pass squeezed, the tip with it; lq-379 part b).
      */
     public enum OwnView {
         TODAY, C80, SQUEEZE;
@@ -161,8 +161,17 @@ public final class AnimBodyView {
      * @return {@code out}: the offset from the camera in world axes
      */
     public static Vector3f toWorld(Vector3f p, Matrix4f toView, Matrix4f bob, double bodyFov, double worldFov, Vector3f out) {
+        return toWorld(p, toView, bob, bodyFov, worldFov, false, out);
+    }
+
+    /**
+     * As above; with {@code squeezed} (own_body_view squeeze, lq-379 part b) the point is first moved to where the squeeze draws it
+     * ({@link AnimBodySqueeze#apply}), so an effect starts where the wand is drawn.
+     */
+    public static Vector3f toWorld(Vector3f p, Matrix4f toView, Matrix4f bob, double bodyFov, double worldFov, boolean squeezed, Vector3f out) {
         Vector3f v = toView.transformPosition(p, new Vector3f());
         double[] view = {v.x, v.y, v.z}, scaled = new double[3];
+        if (squeezed) AnimBodySqueeze.apply(view);
         toWorldView(view, bodyFov, worldFov, scaled);
         Matrix4f inv = bob.invert(new Matrix4f());
         out.set((float) scaled[0], (float) scaled[1], (float) scaled[2]);

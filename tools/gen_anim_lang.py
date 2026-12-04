@@ -47,6 +47,13 @@ for k, c in zip(keys, comments):
     update["castlelib.configuration." + k] = NAMES[k]
     update["castlelib.configuration." + k + ".tooltip"] = c
 
+# lq-379: the enum option own_body_view (key, name, comment) sits beside the bit-set keys in AnimSwitches
+own_key = java_strings(re.search(r'String OWN_BODY_VIEW_KEY = (".*?");', text).group(1))[0]
+own_name = java_strings(re.search(r'String OWN_BODY_VIEW_NAME = (".*?");', text).group(1))[0]
+own_comment = "".join(java_strings(re.search(r"String OWN_BODY_VIEW_COMMENT = (.*?);\n", text, re.S).group(1)))
+update["castlelib.configuration." + own_key] = own_name
+update["castlelib.configuration." + own_key + ".tooltip"] = own_comment
+
 with open(LANG, encoding="utf-8") as f:
     data = json.load(f)
 data.update(update)

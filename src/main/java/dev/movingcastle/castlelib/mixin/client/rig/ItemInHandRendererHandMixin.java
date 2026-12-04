@@ -99,6 +99,17 @@ public abstract class ItemInHandRendererHandMixin {
         return original.call(from, to, slot);
     }
 
+    /**
+     * lq-379 part b, PROVISIONAL(fp-body-fov): with {@code own_body_view = squeeze} every vertex this hand draws (arm, held item, ward
+     * flash) goes through {@link dev.movingcastle.castlelib.client.rig.OwnBodySqueeze}, the sheet-0 "A" squeeze. The buffer source is
+     * the method's only MultiBufferSource argument. today / c80: one volatile read, no wrapper.
+     */
+    @ModifyVariable(method = RENDER_ARM, at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private MultiBufferSource castlelib$squeezeBuffers(MultiBufferSource buffers) {
+        if (dev.movingcastle.castlelib.rig.anim.AnimBodyView.ownView() != dev.movingcastle.castlelib.rig.anim.AnimBodyView.OwnView.SQUEEZE) return buffers;
+        return dev.movingcastle.castlelib.client.rig.OwnBodySqueeze.wrap(buffers);
+    }
+
     @Inject(method = RENDER_ARM, at = @At("HEAD"), cancellable = true)
     private void castlelib$hideHand(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
                                     ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {

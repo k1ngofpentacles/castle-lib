@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "generated_from": "tools/rig/combat_clips/react.json",
+  "_provisional": "PROVISIONAL(combat-clips-vanilla)",
+  "layer": "tell",
+  "mask": "all",
+  "mode": "add",
+  "loop": "hold",
+  "length": 5,
+  "blend_in": 1,
+  "blend_out": 3,
+  "keys": [
+    {"t": 0, "ease": "out", "rows": [{"joint": "neck", "axis": "flexion", "deg": 0}, {"joint": "waist", "axis": "flexion", "deg": 0}, {"joint": "shoulder", "axis": "elevation", "side": "main", "px": 0}, {"joint": "shoulder", "axis": "elevation", "side": "off", "px": 0}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "hip", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "hip", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "knee", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "knee", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "root", "axis": "shift_y", "px": 0}]},
+    {"t": 2, "ease": "in_out", "rows": [{"joint": "neck", "axis": "flexion", "deg": 4}, {"joint": "waist", "axis": "flexion", "deg": 5}, {"joint": "shoulder", "axis": "elevation", "side": "main", "px": 0.6}, {"joint": "shoulder", "axis": "elevation", "side": "off", "px": 0.6}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 6}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 6}, {"joint": "hip", "axis": "flexion", "side": "main", "deg": 8}, {"joint": "hip", "axis": "flexion", "side": "off", "deg": 8}, {"joint": "knee", "axis": "flexion", "side": "main", "deg": 12}, {"joint": "knee", "axis": "flexion", "side": "off", "deg": 12}, {"joint": "root", "axis": "shift_y", "px": -1.2}]},
+    {"t": 5, "ease": "linear", "rows": [{"joint": "neck", "axis": "flexion", "deg": 3.4}, {"joint": "waist", "axis": "flexion", "deg": 4.25}, {"joint": "shoulder", "axis": "elevation", "side": "main", "px": 0.51}, {"joint": "shoulder", "axis": "elevation", "side": "off", "px": 0.51}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 5.1}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 5.1}, {"joint": "hip", "axis": "flexion", "side": "main", "deg": 6.8}, {"joint": "hip", "axis": "flexion", "side": "off", "deg": 6.8}, {"joint": "knee", "axis": "flexion", "side": "main", "deg": 10.2}, {"joint": "knee", "axis": "flexion", "side": "off", "deg": 10.2}, {"joint": "root", "axis": "shift_y", "px": -1.02}]}
+  ],
+  "view": "third"
+}

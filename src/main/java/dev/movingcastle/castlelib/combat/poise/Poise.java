@@ -538,6 +538,10 @@ public final class Poise {
 
     @SubscribeEvent
     public static void onTravel(EntityTravelToDimensionEvent event) {
+        if (event.getEntity() instanceof LivingEntity living && !living.level().isClientSide() && ENTRIES.containsKey(living.getUUID())
+                && isStaggered(living)) {
+            dev.movingcastle.castlelib.anim.AnimSignalWiring.staggerEnded(living); // lq-344 S4: the entry goes, so the stagger ends early
+        }
         drop(event.getEntity());
     }
 
@@ -603,6 +607,7 @@ public final class Poise {
                     it.remove();
                     if (!isStaggered(entity)) {
                         clearModifier(entity);
+                        dev.movingcastle.castlelib.anim.AnimSignalWiring.staggerEnded(entity); // lq-344 S4: the stagger ran out
                     }
                 }
             }

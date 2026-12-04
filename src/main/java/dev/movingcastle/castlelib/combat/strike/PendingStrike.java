@@ -1,7 +1,6 @@
 package dev.movingcastle.castlelib.combat.strike;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
@@ -16,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
  * dropped by the landing without an attack; {@link #cancelled()} holds the reason, set once.
  */
 public final class PendingStrike {
-    private final ServerPlayer attacker;
+    private final LivingEntity attacker;
     private final LivingEntity target;
     private final ServerLevel level;
     private final ItemStack stack;
@@ -29,8 +28,9 @@ public final class PendingStrike {
     private final int delivery;
     private final int hold;
     private StrikeEvent.Reason cancelled;
+    private CastleStrikes.Landing landing;
 
-    public PendingStrike(ServerPlayer attacker, LivingEntity target, ServerLevel level, ItemStack stack, int ticker, int side, long due,
+    public PendingStrike(LivingEntity attacker, LivingEntity target, ServerLevel level, ItemStack stack, int ticker, int side, long due,
                          int variant, float yaw, double trackDeg, int delivery, int hold) {
         this.attacker = attacker;
         this.target = target;
@@ -46,7 +46,8 @@ public final class PendingStrike {
         this.hold = hold;
     }
 
-    public ServerPlayer attacker() {
+    /** The one striking: a player, or a mob (lq-344 S4). */
+    public LivingEntity attacker() {
         return attacker;
     }
 
@@ -107,6 +108,15 @@ public final class PendingStrike {
     /** Why the strike was cancelled, or null while it stands. */
     public StrikeEvent.Reason cancelled() {
         return cancelled;
+    }
+
+    /** A mob's own landing (lq-344 S4, {@code CastleStrikes.windUp}); null: the mob's {@code doHurtTarget}. Always null for a player. */
+    CastleStrikes.Landing landing() {
+        return landing;
+    }
+
+    void landing(CastleStrikes.Landing landing) {
+        this.landing = landing;
     }
 
     void cancel(StrikeEvent.Reason reason) {

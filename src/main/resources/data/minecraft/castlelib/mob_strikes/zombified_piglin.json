@@ -1,0 +1,3 @@
+{
+  "_note": "Castle Lib lq-344 S4 (user card 5, decisions.md:690: humanoids from the start). Listed: this type winds up when strikeWindup is players_and_mobs. No windup_ticks: the held weapon's W from its moveset, bare-handed 8 ticks (PROVISIONAL(mob-windup-unarmed)); no windup_hold: the weapon's hold, bare-handed 0 (any stun interrupts)."
+}

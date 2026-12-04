@@ -7,11 +7,15 @@ import dev.movingcastle.castlelib.combat.dodge.PerfectDodgeEvent;
 import dev.movingcastle.castlelib.combat.hitstun.HitstunEvent;
 import dev.movingcastle.castlelib.combat.poise.StaggerEvent;
 import dev.movingcastle.castlelib.combat.stagger.FizzleEvent;
+import dev.movingcastle.castlelib.combat.window.CombatWindows;
+import dev.movingcastle.castlelib.combat.window.PerfectBlock;
+import dev.movingcastle.castlelib.combat.window.PerfectBlockEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 
 /**
  * Animation batch 0 part C: the combat events become animation signals, beside today's self-only messages (they stay: they
@@ -35,6 +39,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
  *   <li>The cancel (lq-344 S3c, {@code Strikes.cancel}): a {@code castlelib:strike} entry of <b>duration 0</b> with the strike's own
  *       arg, at once, to the trackers and the attacker, for a feint, dodge, item switch, hit or stagger. The binding for that arg
  *       is resolved and its clip stopped (a release); the attacker's own client also cuts its latest own strike clip.</li>
+ *   <li>Mobs (lq-344 S4): a monster a {@code mob_strikes} file names sends the same {@code strike} (W = its wind-up, arg = plain or
+ *       guard_break | its side << 3) and {@code strike_land}; its cancel is the same duration-0 {@code strike}. It has no own client.</li>
+ *   <li>{@link #STAGGER_END}, {@link #BLOCK_HIT}, {@link #PERFECT_BLOCK} (lq-344 S4): one-shots, duration {@link #ONE_SHOT_TICKS}, arg 0,
+ *       to the body and its trackers. {@link #GUARD_BROKEN} is registered and not sent: no event fires when a shield is disabled.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = CastleLib.MODID)
@@ -44,6 +52,14 @@ public final class AnimSignalWiring {
     public static final ResourceLocation DODGE = id("dodge");
     public static final ResourceLocation PERFECT_DODGE = id("perfect_dodge");
     public static final ResourceLocation FIZZLE = id("fizzle");
+    /** lq-344 S4: one-shot, arg 0, at the tick a stagger runs out ({@code Poise.StaggerClock}) or is dropped by a dimension change. */
+    public static final ResourceLocation STAGGER_END = id("stagger_end");
+    /** lq-344 S4: one-shot, arg 0, to the defender and its trackers when a shield takes a hit that is not a perfect block. */
+    public static final ResourceLocation BLOCK_HIT = id("block_hit");
+    /** lq-344 S4: one-shot, arg 0, from {@link PerfectBlockEvent}. */
+    public static final ResourceLocation PERFECT_BLOCK = id("perfect_block");
+    /** Registered and not sent: no event fires when a shield is disabled (see the S4 notes). */
+    public static final ResourceLocation GUARD_BROKEN = id("guard_broken");
     public static final ResourceLocation STRIKE = id("strike");
     public static final ResourceLocation STRIKE_LAND = id("strike_land");
     /**
@@ -93,5 +109,31 @@ public final class AnimSignalWiring {
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)
     public static void onFizzle(FizzleEvent event) {
         AnimSignals.send(event.getCaster(), FIZZLE, ONE_SHOT_TICKS, event.getHand().ordinal());
+    }
+
+    /**
+     * lq-344 S4: {@code stagger_end}, called by {@code Poise} when a stagger ends (its clock found the entity no longer staggered)
+     * or is dropped by a dimension change. One-shot, arg 0, to the body and its trackers.
+     */
+    public static void staggerEnded(LivingEntity entity) {
+        AnimSignals.send(entity, STAGGER_END, ONE_SHOT_TICKS, 0);
+    }
+
+    /**
+     * lq-344 S4: a shield takes a hit. At LOW, before {@code PerfectBlock.blocked} (LOWEST) uses the window up: a hit that lands inside
+     * the open perfect-block window is a perfect block (its own signal, below), not a block hit. Both are one-shots, arg 0.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW, receiveCanceled = false)
+    public static void onShieldBlock(LivingShieldBlockEvent event) {
+        LivingEntity defender = event.getEntity();
+        if (!event.getBlocked() || defender.level().isClientSide() || CombatWindows.isOpen(defender, PerfectBlock.KIND)) {
+            return;
+        }
+        AnimSignals.send(defender, BLOCK_HIT, ONE_SHOT_TICKS, 0);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)
+    public static void onPerfectBlock(PerfectBlockEvent event) {
+        AnimSignals.send(event.defender(), PERFECT_BLOCK, ONE_SHOT_TICKS, 0);
     }
 }

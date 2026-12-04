@@ -27,6 +27,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
@@ -203,7 +204,7 @@ public final class Strikes {
     }
 
     /** The strike pending for the player, or null (tests). */
-    public static PendingStrike pendingOf(ServerPlayer player) {
+    public static PendingStrike pendingOf(LivingEntity player) {
         State st = STATES.get(player.getUUID());
         return st == null ? null : st.pending;
     }
@@ -215,14 +216,14 @@ public final class Strikes {
         return PoiseData.hitstunRules().base(HitTier.LIGHT) + 1; // 9 shipped: a light hit never interrupts the arm coming down, whatever a pack tunes
     }
 
-    /** The player's strike that is still loading (queued, not cancelled, not yet due), or null. Never allocates. */
-    public static PendingStrike loading(ServerPlayer player) {
+    /** The player's (or, lq-344 S4, the mob's) strike that is still loading (queued, not cancelled, not yet due), or null. Never allocates. */
+    public static PendingStrike loading(LivingEntity striker) {
         if (STATES.isEmpty()) {
             return null;
         }
-        State st = STATES.get(player.getUUID());
+        State st = STATES.get(striker.getUUID());
         PendingStrike p = st == null ? null : st.pending;
-        return p != null && p.cancelled() == null && player.level().getGameTime() < p.due() ? p : null;
+        return p != null && p.cancelled() == null && striker.level().getGameTime() < p.due() ? p : null;
     }
 
     /** True from the commit point (the start of the delivery) on; false before it or with no strike loading. */
@@ -250,14 +251,14 @@ public final class Strikes {
      * hold or longer (which then cancels the strike: {@link StrikeCancels#onHitstun}).
      */
     public static boolean poisedThrough(LivingEntity victim, LivingEntity hitter, HitTier tier, int ticks, int chain) {
-        if (STATES.isEmpty() || !(victim instanceof ServerPlayer player)) {
+        if (STATES.isEmpty()) {
             return false;
         }
-        PendingStrike p = loading(player);
+        PendingStrike p = loading(victim);
         if (p == null) {
             return false;
         }
-        long now = player.level().getGameTime();
+        long now = victim.level().getGameTime();
         if (ticks >= holdNow(p, now, PoiseData.hitstunRules().base(HitTier.MEDIUM))) {
             return false;
         }
@@ -271,7 +272,7 @@ public final class Strikes {
      * duration-0 {@code castlelib:strike} with the strike's own argument). The strike stays queued until its due tick, so no new
      * strike can start before it would have landed, and the recharge stays as the click set it. False when nothing was loading.
      */
-    public static boolean cancel(ServerPlayer player, StrikeEvent.Reason reason) {
+    public static boolean cancel(LivingEntity player, StrikeEvent.Reason reason) {
         PendingStrike p = loading(player);
         if (p == null) {
             return false;
@@ -299,6 +300,9 @@ public final class Strikes {
             State st = STATES.get(p.attacker().getUUID());
             if (st != null && st.pending == p) {
                 st.pending = null;
+                if (!(p.attacker() instanceof ServerPlayer)) {
+                    STATES.remove(p.attacker().getUUID()); // a mob keeps no state between strikes
+                }
             }
             if (check(p)) {
                 go.add(p);
@@ -320,7 +324,7 @@ public final class Strikes {
         }
     }
 
-    private static final List<ServerPlayer> TRADERS = new ArrayList<>(2);
+    private static final List<LivingEntity> TRADERS = new ArrayList<>(2);
 
     /** True while the landing phase runs and {@code attacker} was free to strike when the tick began. */
     public static boolean tradesNow(LivingEntity attacker) {
@@ -337,7 +341,7 @@ public final class Strikes {
 
     /** The landing checks, in the design's order; true when the blow goes ahead. A failed check posts the miss. */
     private static boolean check(PendingStrike p) {
-        ServerPlayer attacker = p.attacker();
+        LivingEntity attacker = p.attacker();
         LivingEntity target = p.target();
         if (p.cancelled() != null) {
             // cancelled during the wind-up (the event was posted and the clip cut then): no attack and no landing signal, whatever the
@@ -357,7 +361,11 @@ public final class Strikes {
             return false;
         }
         // vanilla's own reach rule (ServerGamePacketListenerImpl.java:1557-1558), so Sable's and other mods' changes apply
-        if (!attacker.canInteractWithEntity(target.getBoundingBox(), 1.0)) {
+        // a mob: the goal's own rule (MeleeAttackGoal.canPerformAttack: within melee range and in line of sight)
+        boolean inReach = attacker instanceof Mob mob
+                ? mob.isWithinMeleeAttackRange(target) && mob.getSensing().hasLineOfSight(target)
+                : ((ServerPlayer) attacker).canInteractWithEntity(target.getBoundingBox(), 1.0);
+        if (!inReach) {
             miss(p, StrikeEvent.Reason.OUT_OF_REACH, true);
             return false;
         }
@@ -408,7 +416,10 @@ public final class Strikes {
 
     /** The blow: the click's charge in, vanilla's attack, the server's ticker back. */
     private static void attack(PendingStrike p) {
-        ServerPlayer attacker = p.attacker();
+        if (!(p.attacker() instanceof ServerPlayer attacker)) {
+            attackMob(p);
+            return;
+        }
         LivingEntity target = p.target();
         int saved = attacker.attackStrengthTicker;
         attacker.attackStrengthTicker = p.ticker();
@@ -446,6 +457,80 @@ public final class Strikes {
         }
     }
 
+    /**
+     * A mob's blow (lq-344 S4): its own {@code doHurtTarget}, or the landing the goal gave {@link CastleStrikes#windUp}. Mobs have no
+     * charge, crit, sprint, sweep or smash: the variant is plain, or guard_break when the blow disabled a shield.
+     */
+    private static void attackMob(PendingStrike p) {
+        LivingEntity attacker = p.attacker();
+        LivingEntity target = p.target();
+        try {
+            boolean guard = guardBreak(attacker, target);
+            if (p.landing() != null) {
+                p.landing().land((Mob) attacker, target);
+            } else {
+                ((Mob) attacker).doHurtTarget(target);
+            }
+            int variant = guard && target.isAlive() && !target.isBlocking() ? StrikeVariant.GUARD_BREAK : StrikeVariant.PLAIN;
+            AnimSignals.send(attacker, STRIKE_LAND, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(variant, p.side()));
+        } catch (RuntimeException e) {
+            LOG.error("Castle Lib: the strike of mob {} threw", attacker, e);
+        }
+    }
+
+    /** The target is blocking and the striker's main-hand item can disable its shield (NeoForge's {@code ItemStack.canDisableShield}). */
+    private static boolean guardBreak(LivingEntity attacker, LivingEntity target) {
+        return target.isBlocking() && attacker.getMainHandItem().canDisableShield(target.getUseItem(), target, attacker);
+    }
+
+    // ------------------------------------------------------------------ mobs (lq-344 S4)
+
+    /** Per mob: the side its next strike carries (weak: a mob that is gone takes its entry with it). Server thread only. */
+    private static final java.util.Map<LivingEntity, Integer> MOB_SIDES = new java.util.WeakHashMap<>();
+
+    /** True while the mob has a strike queued (loading, or cancelled and waiting for its due tick). */
+    public static boolean busy(LivingEntity mob) {
+        return !STATES.isEmpty() && pendingOf(mob) != null;
+    }
+
+    /**
+     * Queues a mob's blow: the {@code strike} signal to the trackers now, the blow {@code spec.windup()} ticks later through the
+     * landing checks of a player's strike (alive, same item, target there, reach by the goal's own rule, facing, the steer limit,
+     * {@link StrikeEvent.Land}). Returns true when the library has taken the blow (queued, or {@link StrikeEvent.Start} cancelled it),
+     * false when the caller should strike at once: the mode is not {@code players_and_mobs}, the mob or the target is not on a
+     * server level, the mob is stunned or staggered (its blow is vanilla's and Poise cancels it), a strike is already queued,
+     * or the length came to 0.
+     */
+    static boolean windUpMob(Mob mob, LivingEntity target, MobStrikes.Spec spec, CastleStrikes.Landing landing) {
+        if (StrikeConfig.mode() != StrikeConfig.Mode.PLAYERS_AND_MOBS || !(mob.level() instanceof ServerLevel level)
+                || target.level() != level || busy(mob) || Poise.isStunned(mob) || Poise.isStaggered(mob)) {
+            return false;
+        }
+        int windup = Math.min(spec.windup(), MAX_WINDUP);
+        if (windup <= 0) {
+            return false;
+        }
+        StrikeEvent.Start start = new StrikeEvent.Start(mob, target, mob.getMainHandItem(), windup);
+        NeoForge.EVENT_BUS.post(start);
+        if (start.isCanceled()) {
+            return true; // refused: no blow (the goal's cooldown is spent as for a blow)
+        }
+        windup = Math.min(start.getWindup(), MAX_WINDUP);
+        if (windup <= 0) {
+            return false;
+        }
+        int side = MOB_SIDES.getOrDefault(mob, 0);
+        MOB_SIDES.put(mob, side ^ 1);
+        int variant = guardBreak(mob, target) ? StrikeVariant.GUARD_BREAK : StrikeVariant.PLAIN;
+        PendingStrike p = new PendingStrike(mob, target, level, mob.getMainHandItem().copy(), 0, side, level.getGameTime() + windup, variant,
+                mob.getYRot(), spec.trackDeg(), Math.min(spec.delivery(), windup), spec.hold());
+        p.landing(landing);
+        STATES.computeIfAbsent(mob.getUUID(), k -> new State()).pending = p;
+        CombatClock.schedule(p);
+        AnimSignals.sendToTrackers(mob, STRIKE, windup, StrikeVariant.arg(variant, side));
+        return true;
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onCrit(CriticalHitEvent event) {
         if (landing != null && event.getEntity() == landing) {
@@ -475,6 +560,7 @@ public final class Strikes {
     /** Forgets every pending strike and counter, and stops the clock (server stop, tests). */
     public static void reset() {
         STATES.clear();
+        MOB_SIDES.clear();
         CombatClock.clear();
         landing = null;
     }
@@ -485,6 +571,23 @@ public final class Strikes {
         if (!wrapApplied()) {
             LOG.warn("Castle Lib: the strike wind-up wrap did not apply to the interact handler; strikes are off (fail closed)");
         }
+        if (!hasMethod("net.minecraft.world.entity.ai.behavior.MeleeAttack", "castlelib$brainWrap")) {
+            LOG.warn("Castle Lib: the mob wind-up wrap did not apply to the brain's MeleeAttack behaviour; piglins strike at once (fail closed)");
+        }
+    }
+
+    /** True when the named class carries a method whose name contains {@code fragment} (a merged mixin handler). */
+    public static boolean hasMethod(String className, String fragment) {
+        try {
+            for (java.lang.reflect.Method m : Class.forName(className).getDeclaredMethods()) {
+                if (m.getName().contains(fragment)) {
+                    return true;
+                }
+            }
+        } catch (ReflectiveOperationException | LinkageError e) {
+            LOG.warn("Castle Lib: could not inspect {}: {}", className, e.toString());
+        }
+        return false;
     }
 
     /** True when the interact handler class carries the wrap's handler (the mixin merged it; MixinExtras adds a wrapOperation method). */

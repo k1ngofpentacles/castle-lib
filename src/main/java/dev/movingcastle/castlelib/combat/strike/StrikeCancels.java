@@ -31,7 +31,8 @@ import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
  *   <li>{@link HitstunEvent}: HIT (a stun of the hold or longer; a shorter one never gets here, {@code Poise.stun} poises it
  *       through); {@link StaggerEvent}: STAGGER; {@link LivingDeathEvent}: DIED_OR_LEFT.</li>
  * </ul>
- * Server side only; mobs have no pending strike until S4.
+ * Server side only. Hit, stagger and death also cancel a mob's strike (lq-344 S4: a mob has no feint, item use, dodge or
+ * switch hook; the landing's item check is its backstop).
  */
 @EventBusSubscriber(modid = CastleLib.MODID)
 public final class StrikeCancels {
@@ -77,22 +78,16 @@ public final class StrikeCancels {
 
     @SubscribeEvent
     public static void onHitstun(HitstunEvent event) {
-        if (event.getTarget() instanceof ServerPlayer player) {
-            Strikes.cancel(player, StrikeEvent.Reason.HIT);
-        }
+        Strikes.cancel(event.getTarget(), StrikeEvent.Reason.HIT); // a player or a mob (lq-344 S4)
     }
 
     @SubscribeEvent
     public static void onStagger(StaggerEvent event) {
-        if (event.getTarget() instanceof ServerPlayer player) {
-            Strikes.cancel(player, StrikeEvent.Reason.STAGGER);
-        }
+        Strikes.cancel(event.getTarget(), StrikeEvent.Reason.STAGGER);
     }
 
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            Strikes.cancel(player, StrikeEvent.Reason.DIED_OR_LEFT);
-        }
+        Strikes.cancel(event.getEntity(), StrikeEvent.Reason.DIED_OR_LEFT);
     }
 }

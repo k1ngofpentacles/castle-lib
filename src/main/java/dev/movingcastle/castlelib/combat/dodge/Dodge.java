@@ -107,8 +107,18 @@ public final class Dodge {
         return true;
     }
 
+    /**
+     * The argument of the {@code castlelib:dodge} signal for a request (dx, dz) from {@code entity}: the direction code of the request
+     * against the entity's yaw, as {@code AnimSignalWiring.onDodge} sends it. Shared with the player's own client, which delivers the
+     * signal locally at the key press. The duration is {@link #iframeTicks}.
+     */
+    public static int signalArg(LivingEntity entity, double dx, double dz) {
+        Vec3 dir = direction(entity, dx, dz);
+        return dev.movingcastle.castlelib.anim.AnimSignalMath.direction(dir.x, dir.z, entity.getYRot());
+    }
+
     /** The request's direction as a horizontal unit vector; backwards from the player's facing when it is unusable. */
-    static Vec3 direction(LivingEntity entity, double dx, double dz) {
+    public static Vec3 direction(LivingEntity entity, double dx, double dz) {
         double len = Math.sqrt(dx * dx + dz * dz);
         if (Double.isFinite(len) && len > 1.0E-4) {
             return new Vec3(dx / len, 0.0, dz / len);

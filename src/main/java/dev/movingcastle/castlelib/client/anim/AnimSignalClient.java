@@ -35,6 +35,8 @@ import java.util.Set;
 public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
     private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
     private static final AnimSignalClient INSTANCE = new AnimSignalClient();
+    /** lq-344 S3h: read once; true logs the signal line at INFO (it then lands in latest.log). */
+    private static final boolean SIGNAL_LOG = Boolean.getBoolean("castlelib.anim.signalLog");
     private static volatile List<AnimSignalDef> defs = List.of();
     private static final Set<ResourceLocation> NO_ROW_LOGGED = new HashSet<>();
     private static final Set<Integer> BAD_INDEX_LOGGED = new HashSet<>();
@@ -111,14 +113,27 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
                 if (en.duration() == 0) {
                     // lq-344 S3c: a cancelled strike. Stop the clip this entity's strike started (recorded below), never re-resolve the
                     // binding: after an item switch the row would resolve against the new item. The own player cuts its latest own clip.
-                    if (entity == mc.player) dev.movingcastle.castlelib.client.combat.StrikeClient.cutOwn();
-                    dev.movingcastle.castlelib.client.combat.StrikeClient.cutWatched(entity);
+                    ResourceLocation cut = entity == mc.player ? dev.movingcastle.castlelib.client.combat.StrikeClient.cutOwn() : null;
+                    ResourceLocation cutW = dev.movingcastle.castlelib.client.combat.StrikeClient.cutWatched(entity);
+                    if (cut == null) cut = cutW;
+                    if (SIGNAL_LOG || LOGGER.isDebugEnabled()) { // lq-344 S3h: the cut is logged too (it skips deliver)
+                        logLine("[castlelib] anim signal {} arg {} dur 0 server entity {} clip {} cut", table.get(en.index()).id(), en.arg(),
+                                entity.getId(), cut == null ? "none" : cut);
+                    }
                     continue;
                 }
                 dev.movingcastle.castlelib.client.combat.StrikeClient.noteStrike(entity); // lq-344 S3b: the recharge restarts here
                 ResourceLocation started = deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson, false);
                 dev.movingcastle.castlelib.client.combat.StrikeClient.noteClip(entity, started);
                 continue;
+            }
+            if (entity == mc.player && table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.STRIKE_LAND)) {
+                // lq-344 S3h: the server's landing for the own strike ends the contact hold (any arg); the entry is delivered as before
+                dev.movingcastle.castlelib.client.combat.StrikeClient.releaseOwn();
+            }
+            if (entity == mc.player && table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE)) {
+                // lq-344 S4: the server accepted the predicted dodge: it stands, and the entry is not delivered again (no restart)
+                if (dev.movingcastle.castlelib.combat.dodge.client.DodgeClient.confirm()) continue;
             }
             deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson, false);
         }
@@ -150,11 +165,17 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
     private static ResourceLocation deliver(ClientLevel level, LivingEntity entity, AnimSignalDef def, int index, int arg, long start,
                                             int duration, float partial, boolean firstPerson, boolean local) {
         ResourceLocation clip = deliver(level, entity, def, index, arg, start, duration, partial, firstPerson);
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("[castlelib] anim signal {} arg {} dur {} {} entity {} clip {}", def.id(), arg, duration, local ? "local" : "server",
+        if (SIGNAL_LOG || LOGGER.isDebugEnabled()) {
+            logLine("[castlelib] anim signal {} arg {} dur {} {} entity {} clip {}", def.id(), arg, duration, local ? "local" : "server",
                     entity.getId(), clip == null ? "none" : clip);
         }
         return clip;
+    }
+
+    /** lq-344 S3h: INFO when {@code -Dcastlelib.anim.signalLog=true} (the harness client writes no DEBUG), else DEBUG. Callers guard it. */
+    private static void logLine(String format, Object... args) {
+        if (SIGNAL_LOG) LOGGER.info(format, args);
+        else LOGGER.debug(format, args);
     }
 
     private static ResourceLocation deliver(ClientLevel level, LivingEntity entity, AnimSignalDef def, int index, int arg, long start,

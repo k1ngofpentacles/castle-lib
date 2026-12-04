@@ -2,12 +2,15 @@ package dev.movingcastle.castlelib.combat.dodge.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.client.anim.AnimPlayer;
 import dev.movingcastle.castlelib.combat.dodge.Dodge;
+import dev.movingcastle.castlelib.combat.dodge.DodgeRefusal;
 import dev.movingcastle.castlelib.combat.dodge.DodgeRequest;
 import dev.movingcastle.castlelib.combat.stagger.StaggerGates;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.phys.Vec3;
@@ -45,7 +48,43 @@ public final class DodgeClient {
      */
     private static float[] buffered;
 
+    /** The local player's predicted tell clip waiting for the server's {@code dodge} signal (lq-344 S4); null when none. */
+    private static ResourceLocation predictedClip;
+    private static long predictedAt;
+    private static boolean confirmed;
+
     private DodgeClient() {
+    }
+
+    /**
+     * lq-344 S4: the local player started a predicted tell clip ({@code Anim.predictTell}). It is cut if no {@code castlelib:dodge}
+     * signal for the player arrives within the timeout ({@link DodgeRefusal}, PROVISIONAL(dodge-refusal-timeout)): the server sends
+     * nothing back on a refusal.
+     */
+    public static void predicted(ResourceLocation clip, long now) {
+        predictedClip = clip;
+        predictedAt = now;
+        confirmed = false;
+    }
+
+    /**
+     * The server's {@code dodge} signal for the local player arrived: true when a prediction was pending (it stands, and the caller
+     * does not deliver the signal again: no restart); false when none was (deliver as usual).
+     */
+    public static boolean confirm() {
+        if (predictedClip != null && !confirmed) {
+            confirmed = true;
+            return true;
+        }
+        return false;
+    }
+
+    private static void cutRefused(LocalPlayer player) {
+        ResourceLocation clip = predictedClip;
+        predictedClip = null;
+        if (clip != null) {
+            AnimPlayer.stop(player, clip);
+        }
     }
 
     @EventBusSubscriber(modid = CastleLib.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
@@ -76,6 +115,13 @@ public final class DodgeClient {
             LocalPlayer player = mc.player;
             if (player == null) {
                 return;
+            }
+            if (predictedClip != null) { // one field read per tick while idle
+                if (confirmed) {
+                    predictedClip = null;
+                } else if (DodgeRefusal.refused(predictedAt, false, player.level().getGameTime(), DodgeClientConfig.predictionTimeoutTicks())) {
+                    cutRefused(player);
+                }
             }
             float[] tap = DodgeClientConfig.doubleTap() ? pollTaps(mc, player.tickCount) : null;
             long cut = StaggerGates.takeClientDodgeReadyAt();
@@ -115,6 +161,7 @@ public final class DodgeClient {
         public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
             readyAt = Long.MIN_VALUE;
             buffered = null;
+            predictedClip = null;
         }
     }
 
@@ -167,5 +214,13 @@ public final class DodgeClient {
         player.setDeltaMovement(v.x + dx * Dodge.DODGE_SPEED, Math.max(v.y, 0.0) + Dodge.DODGE_HOP, v.z + dz * Dodge.DODGE_SPEED);
         readyAt = now + Dodge.cooldownTicks(player);
         PacketDistributor.sendToServer(new DodgeRequest(dx, dz));
+        // lq-344 S4 fix 3: the own screen starts at once (design API 16 row 5): the signal the server will send for this request, delivered locally
+        // with the server's own duration and argument (Dodge.iframeTicks, Dodge.signalArg). The server's iframe scale hook is not on the client:
+        // a pack that sets it shows a clip of the unscaled length until the server's entry (which does not restart it) arrives.
+        ResourceLocation clip = dev.movingcastle.castlelib.client.anim.AnimSignalClient.deliverLocal(player,
+                dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, Dodge.iframeTicks(player), Dodge.signalArg(player, dx, dz));
+        if (clip != null) {
+            predicted(clip, now);
+        }
     }
 }

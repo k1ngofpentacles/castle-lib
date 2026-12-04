@@ -139,16 +139,56 @@ public final class AnimStack {
             return Math.max(def.blendOut(), floor(g));
         }
 
+        // lq-344 S3h: a held time (the own strike's contact waits for the server's landing). NaN holdClip = no hold.
+        private double holdClip = Double.NaN, holdUntil, holdEnd = Double.NaN;
+
+        /**
+         * Holds the clip at {@code clipTime} (a TIME clip only): once its time reaches it, it stays there until
+         * {@link #release} or {@code until} (absolute ticks, the clock {@code now} uses), whichever comes first; then time resumes from
+         * {@code clipTime}, so the rest of the clip, its end and {@link #expired} shift by the time held. Distance and state clips ignore it.
+         */
+        public void holdAt(double clipTime, double until) {
+            if (def.phase().kind() != AnimClipDef.PhaseKind.TIME || !(clipTime > startOffset)) return;
+            holdClip = clipTime;
+            holdUntil = until;
+            holdEnd = Double.NaN;
+        }
+
+        /** Ends a hold at {@code now}; before the hold point is reached it cancels the hold (the clip never stops). */
+        public void release(double now) {
+            if (Double.isNaN(holdClip) || !Double.isNaN(holdEnd)) return;
+            if (now < start + holdClip - startOffset) holdClip = Double.NaN;
+            else holdEnd = now;
+        }
+
+        /** True while a hold has been set and has not ended (tests). */
+        public boolean heldAt(double now) {
+            return !Double.isNaN(holdClip) && now >= start + holdClip - startOffset && now < holdRelease();
+        }
+
+        private double holdRelease() {
+            return Double.isNaN(holdEnd) ? holdUntil : Math.min(holdEnd, holdUntil);
+        }
+
+        /** Ticks the clip has waited at its hold by {@code now}: 0 with no hold (one comparison). */
+        private double shift(double now) {
+            if (Double.isNaN(holdClip)) return 0;
+            double from = start + holdClip - startOffset;
+            if (now <= from) return 0;
+            double to = Math.min(now, holdRelease());
+            return Math.max(0, to - from);
+        }
+
         /** When the clip ends by itself (the blend out starts), or NaN when only a stop ends it. */
-        double endAt() {
+        double endAt(double now) {
             if (scrubbed() || holdFlag || def.loop() != AnimClipDef.Loop.NONE || def.phase().kind() != AnimClipDef.PhaseKind.TIME) return Double.NaN;
-            return start + Math.max(0, def.length() - startOffset);
+            return start + Math.max(0, def.length() - startOffset) + shift(now);
         }
 
         /** The clip clock at {@code now} (ticks into the clip, loop wrapped). */
         public double clipTime(double now) {
             if (scrubbed()) return scrub;
-            double elapsed = def.phase().kind() == AnimClipDef.PhaseKind.TIME ? now - start + startOffset : phase + startOffset;
+            double elapsed = def.phase().kind() == AnimClipDef.PhaseKind.TIME ? now - start + startOffset - shift(now) : phase + startOffset;
             return def.clipTime(elapsed);
         }
 
@@ -167,7 +207,7 @@ public final class AnimStack {
             if (dt <= 0) return 0;
             double in = blendInLen(g);
             double w = dt >= in ? 1 : smooth(dt / in);
-            double end = endAt();
+            double end = endAt(t);
             if (!Double.isNaN(end) && t > end) {
                 double len = blendOutLen(g);
                 w *= len <= 0 ? 0 : 1 - smooth((t - end) / len);
@@ -209,14 +249,14 @@ public final class AnimStack {
                 if ((live & g) != 0) longest = Math.max(longest, blendOutLen(g));
             }
             if (stopped()) return now >= stopAt + longest;
-            double end = endAt();
+            double end = endAt(now);
             return !Double.isNaN(end) && now >= end + longest;
         }
 
         /** Playing and not winding down: what {@link AnimStack#isBusy} counts. */
         boolean active(double now) {
             if (stopped()) return false;
-            double end = endAt();
+            double end = endAt(now);
             return Double.isNaN(end) || now <= end;
         }
 
@@ -324,6 +364,35 @@ public final class AnimStack {
             }
         }
         return k;
+    }
+
+    /**
+     * lq-344 S3h: holds every live playback of the clip id whose hold point is still ahead ({@link Playback#holdAt}); the number
+     * found. An older playback of the same id already past the point (the last strike's clip, cut and fading) is left alone: a
+     * hold would pull its time back to the point.
+     */
+    public int hold(ResourceLocation id, double clipTime, double until, double now) {
+        int k = 0;
+        for (ArrayList<Playback> l : layers) {
+            for (int i = 0; i < l.size(); i++) {
+                Playback p = l.get(i);
+                if (p.id.equals(id) && !p.stopped() && !p.expired(now) && now < p.start + clipTime - p.startOffset) {
+                    p.holdAt(clipTime, until);
+                    k++;
+                }
+            }
+        }
+        return k;
+    }
+
+    /** lq-344 S3h: releases the holds of the clip id at {@code now} ({@link Playback#release}). */
+    public void release(ResourceLocation id, double now) {
+        for (ArrayList<Playback> l : layers) {
+            for (int i = 0; i < l.size(); i++) {
+                Playback p = l.get(i);
+                if (p.id.equals(id)) p.release(now);
+            }
+        }
     }
 
     /** Stops every playback of a layer; the number stopped. */

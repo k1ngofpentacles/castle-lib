@@ -5,10 +5,11 @@
   "layer": "tell",
   "mask": "all",
   "mode": "add",
-  "loop": "hold",
+  "loop": "none",
   "length": 16,
   "blend_in": 0,
   "blend_out": 3,
+  "suppress_equip": true,
   "keys": [
     {"t": 0, "ease": "out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 0}, {"joint": "waist", "axis": "rotation_right", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 0}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 0}, {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": 0}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "hip", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "hip", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "knee", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "knee", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "root", "axis": "shift_y", "px": 0}, {"joint": "root", "axis": "shift_z", "px": 0}, {"joint": "root", "axis": "pitch", "deg": 0}]},
     {"t": 2, "ease": "out", "rows": [{"joint": "waist", "axis": "flexion", "deg": -6}, {"joint": "waist", "axis": "rotation_right", "deg": 15}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 15}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 12}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 50}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 10}, {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": -20}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 10}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 10}, {"joint": "hip", "axis": "flexion", "side": "main", "deg": 6}, {"joint": "hip", "axis": "flexion", "side": "off", "deg": 6}, {"joint": "knee", "axis": "flexion", "side": "main", "deg": 10}, {"joint": "knee", "axis": "flexion", "side": "off", "deg": 10}, {"joint": "root", "axis": "shift_y", "px": -0.8}, {"joint": "root", "axis": "shift_z", "px": -0.8}, {"joint": "root", "axis": "pitch", "deg": -3}]},

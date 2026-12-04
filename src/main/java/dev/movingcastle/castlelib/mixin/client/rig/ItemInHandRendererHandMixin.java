@@ -71,18 +71,31 @@ public abstract class ItemInHandRendererHandMixin {
      * lq-344 S3t: {@code suppress_equip}. {@code ItemInHandRenderer.tick} calls {@code ClientHooks.shouldCauseReequipAnimation(old, new, slot)}
      * twice, main hand first (javap offset 127), off hand second (offset 138); each answers false while a clip with the field holds that
      * hand's arm group on the local player. After the clip, vanilla as before.
+     *
+     * <p>lq-380 (USER decisions.md:748): a blocking shield stays in view. Each also answers false when the local player is blocking with
+     * that hand and the stack changed by damage alone ({@link dev.movingcastle.castlelib.combat.use.ShieldHold#keepsUp}); for the main
+     * hand only while the selected slot is the one seen last tick (the off hand's slot is always -1). Idle: a slot compare and
+     * {@code isUsingItem}.
      */
     @WrapOperation(method = "tick()V", at = @At(value = "INVOKE", target = REEQUIP, ordinal = 0))
     private boolean castlelib$noEquipMain(ItemStack from, ItemStack to, int slot, Operation<Boolean> original) {
         net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        boolean sameSlot = slot == castlelib$lastMainSlot;
+        castlelib$lastMainSlot = slot;
         if (p != null && AnimPlayer.suppressesEquip(p, AnimMask.G_MAIN_ARM)) return false;
+        if (p != null && sameSlot && dev.movingcastle.castlelib.combat.use.ShieldHold.keepsUp(p, InteractionHand.MAIN_HAND, from, to)) return false;
         return original.call(from, to, slot);
     }
+
+    /** lq-380: the selected slot at the last main-hand check (a slot change is a real swap and dips). */
+    @org.spongepowered.asm.mixin.Unique
+    private static int castlelib$lastMainSlot = -1;
 
     @WrapOperation(method = "tick()V", at = @At(value = "INVOKE", target = REEQUIP, ordinal = 1))
     private boolean castlelib$noEquipOff(ItemStack from, ItemStack to, int slot, Operation<Boolean> original) {
         net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
         if (p != null && AnimPlayer.suppressesEquip(p, AnimMask.G_OFF_ARM)) return false;
+        if (p != null && dev.movingcastle.castlelib.combat.use.ShieldHold.keepsUp(p, InteractionHand.OFF_HAND, from, to)) return false;
         return original.call(from, to, slot);
     }
 

@@ -19,8 +19,9 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 public final class BrainOrders {
     /** PROVISIONAL(wb-3): the goal priority when the mode entry gives none (just after a type's panic goal). */
     static final int DEFAULT_GOAL_PRIORITY = 2;
-    /** PROVISIONAL(wb-4): path requests from orders started per server tick, whole server. */
-    static final int PATH_REQUESTS_PER_TICK = 4;
+    /** wb-4 (chief 2026-12-03, card C2 option a): path requests from orders started per server tick, whole server; pathing
+     *  runs in the mob's own goal tick, outside the brain allowance, as vanilla panic's does (one request about 232 us mean). */
+    static final int PATH_REQUESTS_PER_TICK = 2;
     private static final int TRACE_LENGTH = 8;
 
     /** One line of a mob's order history. */

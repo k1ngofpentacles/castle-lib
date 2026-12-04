@@ -188,6 +188,60 @@ public final class WorldBrainTestAccess {
         return BURN_DONE.get();
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger> CLASS_BURN_DONE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Queues {@code count} busy-wait items of {@code micros} microseconds on one named work class (part 1h clock test). */
+    public static void submitBurnClass(String classId, int count, int micros) {
+        WorkClass target = null;
+        for (WorkClass c : WorkClass.values()) {
+            if (c.id().equals(classId)) {
+                target = c;
+            }
+        }
+        if (target == null) {
+            throw new IllegalArgumentException("unknown work class " + classId);
+        }
+        java.util.concurrent.atomic.AtomicInteger done = CLASS_BURN_DONE.computeIfAbsent(classId, k -> new java.util.concurrent.atomic.AtomicInteger());
+        for (int i = 0; i < count; i++) {
+            BrainClock.submit(target, () -> {
+                long end = System.nanoTime() + micros * 1000L;
+                while (System.nanoTime() < end) {
+                    Thread.onSpinWait();
+                }
+                done.incrementAndGet();
+                return true;
+            });
+        }
+    }
+
+    public static int burnDoneClass(String classId) {
+        var d = CLASS_BURN_DONE.get(classId);
+        return d == null ? 0 : d.get();
+    }
+
+    /** Drops all queued clock work and the done counters (part 1h clock test). */
+    public static void clockClear() {
+        BrainClock.clear();
+        CLASS_BURN_DONE.clear();
+    }
+
+    /** The allowance's last working tick: server tick, spent ns, box ns, items run, longest item ns. */
+    public static long[] clockLastTick(boolean events) {
+        var t = BrainClock.lastTick(events ? BrainClock.Allowance.EVENTS : BrainClock.Allowance.EVERYDAY);
+        return new long[] {t.serverTick(), t.spent(), t.budget(), t.items(), t.longestItem()};
+    }
+
+    /** Which allowance a work class is bound to now, as a boolean: true for events. */
+    public static boolean classIsEvents(String classId) {
+        for (WorkClass c : WorkClass.values()) {
+            if (c.id().equals(classId)) {
+                return c.allowance() == BrainClock.Allowance.EVENTS;
+            }
+        }
+        throw new IllegalArgumentException("unknown work class " + classId);
+    }
+
     public static int clockPending(boolean events) {
         return BrainClock.pending(events ? BrainClock.Allowance.EVENTS : BrainClock.Allowance.EVERYDAY);
     }

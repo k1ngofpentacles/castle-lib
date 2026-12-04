@@ -27,6 +27,25 @@ public final class BrainClock {
     public static final long SERVER_NANOS_PER_SECOND = 2_000_000L;
     private static final int WINDOW = 20;
     private static final int RING = 512;
+    /** PROVISIONAL(wb-22): running average of item cost per class, exponential with alpha 1/2^AVG_SHIFT (1/8), seeded from the first item. */
+    private static final int AVG_SHIFT = 3;
+    private static final long[] AVG_NANOS = new long[WorkClass.values().length];
+    /** Longest item run in the last tick per allowance, and items run that tick (read-only, for the clock test). */
+    private static final long[] TICK_MAX_ITEM = new long[2];
+    private static final int[] TICK_ITEMS = new int[2];
+    private static final long[] TICK_SPENT = new long[2];
+    private static final long[] TICK_BUDGET = new long[2];
+
+    /** Last working tick of an allowance: nanoseconds spent, the box it had, items run and the longest item (clock test). */
+    public record LastTick(long serverTick, long spent, long budget, int items, long longestItem) {
+    }
+
+    private static final long[] TICK_SERIAL = {-1L, -1L};
+
+    public static LastTick lastTick(Allowance a) {
+        int i = a.ordinal();
+        return new LastTick(TICK_SERIAL[i], TICK_SPENT[i], TICK_BUDGET[i], TICK_ITEMS[i], TICK_MAX_ITEM[i]);
+    }
 
     /** A small piece of work. {@code run} returns true when finished, false to be resumed on a later tick. */
     public interface WorkItem {
@@ -58,6 +77,18 @@ public final class BrainClock {
         long totalNanos;
         long maxNanos;
         long itemsRun;
+    }
+
+    private static WorkClass[] classesOf(Allowance a) {
+        WorkClass[] all = WorkClass.values();
+        WorkClass[] out = new WorkClass[all.length];
+        int n = 0;
+        for (WorkClass c : all) {
+            if (c.allowance() == a) {
+                out[n++] = c;
+            }
+        }
+        return Arrays.copyOf(out, n);
     }
 
     private static final Queue[] QUEUES = new Queue[WorkClass.values().length];
@@ -274,12 +305,21 @@ public final class BrainClock {
             long budget = Math.min(BOX_NANOS, remaining);
             long t0 = System.nanoTime();
             long spent = 0L;
-            for (WorkClass c : WorkClass.values()) {
-                if (c.allowance() != a) {
-                    continue;
-                }
+            WorkClass[] mine = classesOf(a); // read each working tick: the class-to-allowance table is data and can reload
+            int n = mine.length;
+            int start = (int) (now % n); // fair start: the scan begins one class later each tick
+            boolean ranOne = false;
+            int tickItems = 0;
+            long tickLongest = 0L;
+            for (int k = 0; k < n; k++) {
+                WorkClass c = mine[(start + k) % n];
                 Queue q = QUEUES[c.ordinal()];
                 while (!q.items.isEmpty() && spent < budget) {
+                    // predictive stop: skip an item the class's average cost says would pass the box (one item always runs)
+                    if (ranOne && spent + AVG_NANOS[c.ordinal()] > budget) {
+                        break;
+                    }
+                    ranOne = true;
                     long before = spent;
                     WorkItem item = q.items.pollFirst();
                     try {
@@ -291,11 +331,21 @@ public final class BrainClock {
                     }
                     st.itemsRun++;
                     spent = System.nanoTime() - t0;
-                    if (spent - before > ITEM_MAX[c.ordinal()]) {
-                        ITEM_MAX[c.ordinal()] = spent - before;
+                    long cost = spent - before;
+                    tickItems++;
+                    tickLongest = Math.max(tickLongest, cost);
+                    if (cost > ITEM_MAX[c.ordinal()]) {
+                        ITEM_MAX[c.ordinal()] = cost;
                     }
+                    long avg = AVG_NANOS[c.ordinal()];
+                    AVG_NANOS[c.ordinal()] = avg == 0 ? cost : avg + ((cost - avg) >> AVG_SHIFT);
                 }
             }
+            TICK_SERIAL[a.ordinal()] = now;
+            TICK_SPENT[a.ordinal()] = spent;
+            TICK_BUDGET[a.ordinal()] = budget;
+            TICK_ITEMS[a.ordinal()] = tickItems;
+            TICK_MAX_ITEM[a.ordinal()] = tickLongest;
             inWindow += spent;
             WINDOW_SPENT[slot] += spent;
             st.ring[(int) (st.ticksWorked % RING)] = spent;

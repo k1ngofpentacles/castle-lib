@@ -46,6 +46,10 @@ public final class Dodge {
     private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
     /** Entity UUID -> opening tick of the dodge window that already gave a perfect dodge (one per window). */
     private static final Map<UUID, Long> PERFECT = new HashMap<>();
+    /** lq-375: player UUID -> the {@code Poise.stunnedUntil} value of the stun whose panic press was already signalled. */
+    private static final Map<UUID, Long> PANIC = new HashMap<>();
+    /** lq-375: player UUID -> the end tick of the player's latest hitstun. */
+    private static final Map<UUID, Long> LAST_STUN = new HashMap<>();
 
     private Dodge() {
     }
@@ -103,8 +107,56 @@ public final class Dodge {
         // Already scaled by iframeScale; openExact skips windowScale.
         CombatWindows.openExact(player, CombatWindows.DODGE, ticks);
         COOLDOWN.put(player.getUUID(), player.level().getGameTime() + cooldownTicks(player));
-        NeoForge.EVENT_BUS.post(new DodgeEvent(player, dir, ticks));
+        NeoForge.EVENT_BUS.post(new DodgeEvent(player, dir, ticks, noDirection(dx, dz)));
         return true;
+    }
+
+    /** lq-375: whether a request names no direction (the client held none): the backstep. Same epsilon as {@link #direction}. */
+    public static boolean noDirection(double dx, double dz) {
+        double len = Math.sqrt(dx * dx + dz * dz);
+        return !(Double.isFinite(len) && len > 1.0E-4);
+    }
+
+    /** lq-375: bit 2 of the {@code dodge} signal argument: no direction held (a backstep); {@code arg & 3} stays the direction. */
+    public static final int BACKSTEP_BIT = 4;
+
+    /**
+     * lq-375: the server half of the panic press. The client buffered a dodge press during hitstun and sent
+     * {@code castlelib:panic_press} once for that stun. When the player is stunned now, or the stun ended no more than
+     * {@code dodge_stun_slack} ticks ago, and this stun has not been signalled yet, {@code panic_press} goes to the trackers only (the
+     * own client delivered it at the press). Anything else is ignored and nothing is sent back.
+     */
+    public static boolean panicPress(Player player) {
+        if (player == null || player.level().isClientSide || !player.isAlive()) {
+            return false;
+        }
+        long now = player.level().getGameTime();
+        long stun = Poise.stunnedUntil(player);
+        if (stun == Long.MIN_VALUE) {
+            Long last = LAST_STUN.get(player.getUUID());
+            if (last == null || now > last + PoiseData.hitstunRules().dodgeStunSlack()) {
+                return false;
+            }
+            stun = last;
+        }
+        Long done = PANIC.get(player.getUUID());
+        if (done != null && done == stun) {
+            return false; // one panic press per stun
+        }
+        PANIC.put(player.getUUID(), stun);
+        dev.movingcastle.castlelib.anim.AnimSignalWiring.panicPress(player);
+        return true;
+    }
+
+    /** Remembers the end of each player's latest hitstun, for {@link #panicPress} (a press that arrives just after the stun ended). */
+    @SubscribeEvent
+    public static void onHitstun(dev.movingcastle.castlelib.combat.hitstun.HitstunEvent event) {
+        if (event.getTarget() instanceof Player p && !p.level().isClientSide) {
+            long until = Poise.stunnedUntil(p);
+            if (until != Long.MIN_VALUE) {
+                LAST_STUN.put(p.getUUID(), until);
+            }
+        }
     }
 
     /**
@@ -114,7 +166,8 @@ public final class Dodge {
      */
     public static int signalArg(LivingEntity entity, double dx, double dz) {
         Vec3 dir = direction(entity, dx, dz);
-        return dev.movingcastle.castlelib.anim.AnimSignalMath.direction(dir.x, dir.z, entity.getYRot());
+        int code = dev.movingcastle.castlelib.anim.AnimSignalMath.direction(dir.x, dir.z, entity.getYRot());
+        return noDirection(dx, dz) ? code | BACKSTEP_BIT : code;
     }
 
     /** The request's direction as a horizontal unit vector; backwards from the player's facing when it is unusable. */
@@ -187,11 +240,21 @@ public final class Dodge {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         clearCooldown(event.getEntity());
         PERFECT.remove(event.getEntity().getUUID());
+        PANIC.remove(event.getEntity().getUUID());
+        LAST_STUN.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         COOLDOWN.clear();
         PERFECT.clear();
+        PANIC.clear();
+        LAST_STUN.clear();
+    }
+
+    /** Clears the panic memory of {@code player} (tests). */
+    public static void clearPanic(Player player) {
+        PANIC.remove(player.getUUID());
+        LAST_STUN.remove(player.getUUID());
     }
 }

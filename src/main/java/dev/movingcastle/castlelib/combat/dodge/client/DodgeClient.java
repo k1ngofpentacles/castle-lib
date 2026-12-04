@@ -6,6 +6,7 @@ import dev.movingcastle.castlelib.client.anim.AnimPlayer;
 import dev.movingcastle.castlelib.combat.dodge.Dodge;
 import dev.movingcastle.castlelib.combat.dodge.DodgeRefusal;
 import dev.movingcastle.castlelib.combat.dodge.DodgeRequest;
+import dev.movingcastle.castlelib.combat.dodge.PanicPressRequest;
 import dev.movingcastle.castlelib.combat.stagger.StaggerGates;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -151,6 +152,13 @@ public final class DodgeClient {
                 forward = player.input.forwardImpulse;
             }
             if (stunned) {
+                if (buffered == null) {
+                    // lq-375 (C15): the first press of this stun: the own screen at once, the server tells the trackers
+                    dev.movingcastle.castlelib.client.anim.AnimSignalClient.deliverLocal(player,
+                            dev.movingcastle.castlelib.anim.AnimSignalWiring.PANIC_PRESS,
+                            dev.movingcastle.castlelib.anim.AnimSignalWiring.ONE_SHOT_TICKS, 0);
+                    PacketDistributor.sendToServer(PanicPressRequest.INSTANCE);
+                }
                 buffered = new float[]{left, forward}; // the latest press wins
                 return;
             }
@@ -197,7 +205,8 @@ public final class DodgeClient {
             return;
         }
         float len = Mth.sqrt(left * left + forward * forward);
-        if (len < 1.0E-4F) {
+        boolean backstep = len < 1.0E-4F;   // lq-375: no direction held; the request says so with (0, 0)
+        if (backstep) {
             left = 0F;
             forward = -1F;   // no input: backwards
             len = 1F;
@@ -213,12 +222,13 @@ public final class DodgeClient {
         Vec3 v = player.getDeltaMovement();
         player.setDeltaMovement(v.x + dx * Dodge.DODGE_SPEED, Math.max(v.y, 0.0) + Dodge.DODGE_HOP, v.z + dz * Dodge.DODGE_SPEED);
         readyAt = now + Dodge.cooldownTicks(player);
-        PacketDistributor.sendToServer(new DodgeRequest(dx, dz));
+        // lq-375: a backstep sends (0, 0): the server reads zero as backwards from the facing and signals it as a backstep
+        PacketDistributor.sendToServer(backstep ? new DodgeRequest(0F, 0F) : new DodgeRequest(dx, dz));
         // lq-344 S4 fix 3: the own screen starts at once (design API 16 row 5): the signal the server will send for this request, delivered locally
         // with the server's own duration and argument (Dodge.iframeTicks, Dodge.signalArg). The server's iframe scale hook is not on the client:
         // a pack that sets it shows a clip of the unscaled length until the server's entry (which does not restart it) arrives.
         ResourceLocation clip = dev.movingcastle.castlelib.client.anim.AnimSignalClient.deliverLocal(player,
-                dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, Dodge.iframeTicks(player), Dodge.signalArg(player, dx, dz));
+                dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, Dodge.iframeTicks(player), backstep ? Dodge.signalArg(player, 0, 0) : Dodge.signalArg(player, dx, dz));
         if (clip != null) {
             predicted(clip, now);
         }

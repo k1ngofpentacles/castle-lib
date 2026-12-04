@@ -1,0 +1,9 @@
+{
+  "_note": "lq-375: a dodge pressed during hitstun (the panic roll's press), once per stun; one-shot, arg 0; the pressing client delivers it locally, the server sends it to the trackers only; max_ticks 40 is a GUESS",
+  "tell": true,
+  "hold": false,
+  "cancels": [
+    "gesture"
+  ],
+  "max_ticks": 40
+}

@@ -44,6 +44,10 @@ import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
  *   <li>{@link #STAGGER_END}, {@link #BLOCK_HIT}, {@link #PERFECT_BLOCK} (lq-344 S4): one-shots, duration {@link #ONE_SHOT_TICKS}, arg 0,
  *       to the body and its trackers. {@link #GUARD_BROKEN} is registered and not sent: no event fires when a shield is disabled.</li>
  * </ul>
+ *
+ * <p><b>The dodge signal</b> (lq-375): {@code arg = direction | noDirection << 2}. {@code arg & 3} is the direction (FRONT 0, BACK 1,
+ * LEFT 2, RIGHT 3) for every reader; bit 2 (value 4) is set when no direction was held (a backstep), so a backstep is 5 and a back
+ * roll 1. {@link #PANIC_PRESS} {@code castlelib:panic_press}: one-shot, arg 0, at the press of a dodge during hitstun (once per stun).
  */
 @EventBusSubscriber(modid = CastleLib.MODID)
 public final class AnimSignalWiring {
@@ -51,6 +55,8 @@ public final class AnimSignalWiring {
     public static final ResourceLocation HITSTUN = id("hitstun");
     public static final ResourceLocation DODGE = id("dodge");
     public static final ResourceLocation PERFECT_DODGE = id("perfect_dodge");
+    /** lq-375: one-shot, arg 0: a dodge was pressed during hitstun (the panic roll's press). Own client delivers it locally; trackers get it from the server. */
+    public static final ResourceLocation PANIC_PRESS = id("panic_press");
     public static final ResourceLocation FIZZLE = id("fizzle");
     /** lq-344 S4: one-shot, arg 0, at the tick a stagger runs out ({@code Poise.StaggerClock}) or is dropped by a dimension change. */
     public static final ResourceLocation STAGGER_END = id("stagger_end");
@@ -98,7 +104,15 @@ public final class AnimSignalWiring {
     public static void onDodge(DodgeEvent event) {
         LivingEntity e = event.getEntity();
         int dir = AnimSignalMath.direction(event.getDirection().x, event.getDirection().z, e.getYRot());
-        AnimSignals.send(e, DODGE, event.getIframeTicks(), dir);
+        AnimSignals.send(e, DODGE, event.getIframeTicks(), event.isBackstep() ? dir | dev.movingcastle.castlelib.combat.dodge.Dodge.BACKSTEP_BIT : dir);
+    }
+
+    /**
+     * lq-375: {@code panic_press}, to the trackers only (the pressing client delivered it locally at the press): a dodge was pressed
+     * during hitstun. One-shot, arg 0. Called by {@code Dodge.panicPress}.
+     */
+    public static void panicPress(LivingEntity entity) {
+        AnimSignals.sendToTrackers(entity, PANIC_PRESS, ONE_SHOT_TICKS, 0);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)

@@ -13,10 +13,22 @@ public class DodgeEvent extends Event {
     private final Vec3 direction;
     private final int iframeTicks;
 
+    private final boolean backstep;
+
     public DodgeEvent(LivingEntity entity, Vec3 direction, int iframeTicks) {
+        this(entity, direction, iframeTicks, false);
+    }
+
+    public DodgeEvent(LivingEntity entity, Vec3 direction, int iframeTicks, boolean backstep) {
         this.entity = entity;
         this.direction = direction;
         this.iframeTicks = iframeTicks;
+        this.backstep = backstep;
+    }
+
+    /** lq-375: true when the request named no direction (none held): a backstep; the direction is then straight back. */
+    public boolean isBackstep() {
+        return backstep;
     }
 
     /** The entity that dodged. */

@@ -1,5 +1,5 @@
 {
-  "_note": "max_ticks 200 is a GUESS (lane call, batch 0 part C)",
+  "_note": "arg = direction | noDirection << 2 (lq-375): arg & 3 is the direction (0 front, 1 back, 2 left, 3 right); bit 2 (value 4) is set when no direction was held (a backstep: 5); the own client delivers it locally at the press; max_ticks 200 is a GUESS (lane call, batch 0 part C)",
   "tell": true,
   "hold": false,
   "cancels": [

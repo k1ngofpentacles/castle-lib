@@ -59,6 +59,8 @@ public final class AnimPlayer {
     private static final class Data {
         final ResolvedClip resolved;
         final ResourceLocation state;
+        /** lq-344 S3t: the items a {@code hide_item} clip hid, as held at its start (null: that hand is not hidden). */
+        net.minecraft.world.item.Item hidMain, hidOff;
 
         Data(ResolvedClip resolved, ResourceLocation state) {
             this.resolved = resolved;
@@ -120,6 +122,12 @@ public final class AnimPlayer {
         p.client = new Data(AnimClips.resolved(def), def.phase().kind() == AnimClipDef.PhaseKind.STATE ? ResourceLocation.tryParse(def.phase().stateId()) : null);
         if (wasEmpty) RigPose.activate(SOURCE);
         if (def.suppressSwing()) suppressSeen = true;
+        if (def.hideItem() != 0 || def.suppressEquip()) {
+            Data d = (Data) p.client;
+            if ((def.hideItem() & AnimClipDef.HIDE_MAIN) != 0 && !entity.getMainHandItem().isEmpty()) d.hidMain = entity.getMainHandItem().getItem();
+            if ((def.hideItem() & AnimClipDef.HIDE_OFF) != 0 && !entity.getOffhandItem().isEmpty()) d.hidOff = entity.getOffhandItem().getItem();
+            itemSeen = true;
+        }
         if (entity == Minecraft.getInstance().player) {
             AnimViewCue.arm(def);
             AnimFirstPersonHand.arm(def);
@@ -145,6 +153,56 @@ public final class AnimPlayer {
             for (int i = 0; i < count; i++) {
                 AnimStack.Playback p = h.stack.get(layer, i);
                 if (p.def.suppressSwing() && (p.claimed & group) != 0 && p.def.view().shows(firstPerson) && !p.stopped() && !p.expired(now)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** True from the first start of a {@code hide_item} or {@code suppress_equip} clip until nothing plays any more (lq-344 S3t). */
+    private static volatile boolean itemSeen;
+
+    /**
+     * lq-344 S3t: true while a {@code hide_item} clip of the entity is playing (started, not stopped, not expired) and {@code drawn}, the
+     * stack the item layer is about to draw for {@code hand}, is still the item that hand held at the clip's start. The layer then draws
+     * an empty stack. Both views alike, whichever view the clip itself shows in (the item has left the hand; parity, decisions.md:708).
+     * The drawn stack, not the slot: first person draws {@code ItemInHandRenderer}'s cached stack, which keeps the old item until the
+     * renderer's next tick swaps it, so a test of the live slot would let the item flash back between the inventory sync and that
+     * swap (executive review). Idle: one volatile boolean read.
+     */
+    public static boolean itemHidden(LivingEntity entity, net.minecraft.world.InteractionHand hand, net.minecraft.world.item.ItemStack drawn,
+                                     float partialTick) {
+        if (!itemSeen || drawn.isEmpty()) return false;
+        Held h = PLAYING.get(entity.getId());
+        if (h == null) return false;
+        boolean main = hand == net.minecraft.world.InteractionHand.MAIN_HAND;
+        net.minecraft.world.item.Item item = drawn.getItem();
+        double now = entity.tickCount + partialTick;
+        for (AnimClipDef.Layer layer : ORDER) {
+            int count = h.stack.count(layer);
+            for (int i = 0; i < count; i++) {
+                AnimStack.Playback p = h.stack.get(layer, i);
+                if (p.def.hideItem() == 0 || p.stopped() || p.expired(now)) continue;
+                Data d = (Data) p.client;
+                if (d != null && (main ? d.hidMain : d.hidOff) == item) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * lq-344 S3t: true while a {@code suppress_equip} clip that holds {@code group} ({@code G_MAIN_ARM} / {@code G_OFF_ARM}) plays on the
+     * local player's first-person view: vanilla's re-equip dip is not started for that hand. Idle: one volatile boolean read.
+     */
+    public static boolean suppressesEquip(LivingEntity entity, int group) {
+        if (!itemSeen) return false;
+        Held h = PLAYING.get(entity.getId());
+        if (h == null) return false;
+        double now = entity.tickCount;
+        for (AnimClipDef.Layer layer : ORDER) {
+            int count = h.stack.count(layer);
+            for (int i = 0; i < count; i++) {
+                AnimStack.Playback p = h.stack.get(layer, i);
+                if (p.def.suppressEquip() && (p.claimed & group) != 0 && p.def.view().shows(true) && !p.stopped() && !p.expired(now)) return true;
             }
         }
         return false;
@@ -248,7 +306,7 @@ public final class AnimPlayer {
 
     private static void drop(int entityId) {
         if (PLAYING.remove(entityId) != null && PLAYING.isEmpty()) {
-            suppressSeen = false;
+            suppressSeen = false; itemSeen = false;
             RigPose.deactivate(SOURCE);
         }
     }
@@ -256,7 +314,7 @@ public final class AnimPlayer {
     static synchronized void clear() {
         if (!PLAYING.isEmpty()) {
             PLAYING.clear();
-            suppressSeen = false;
+            suppressSeen = false; itemSeen = false;
             RigPose.deactivate(SOURCE);
         }
     }
@@ -276,7 +334,7 @@ public final class AnimPlayer {
             if (h.entity.isRemoved() || h.stack.update(h.entity.tickCount) == 0) it.remove();
         }
         if (PLAYING.isEmpty()) {
-            suppressSeen = false;
+            suppressSeen = false; itemSeen = false;
             RigPose.deactivate(SOURCE);
         }
     }

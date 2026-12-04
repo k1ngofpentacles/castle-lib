@@ -30,7 +30,8 @@ NOTES = {
     "release": "PROVISIONAL(release-signal): sent when an item use ends by release (lq-344 S3r) to the player's trackers; the "
                "player's own client delivers it locally; duration 1; arg 0 nothing happened (released early, or a riptide "
                "trident out of water and rain), 1 the item fired (trident thrown, arrow loosed, crossbow loaded, any other use), "
-               "2 riptide",
+               "2 riptide; bit 4 'gone' (lq-344 S3t) is added to 1 when the item left the hand for good (a thrown trident of a "
+               "player without infinite materials): 5 = survival throw, 1 = creative throw",
 }
 MAX_TICKS = {"strike_land": 40, "release": 40}
 

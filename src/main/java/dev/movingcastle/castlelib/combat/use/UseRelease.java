@@ -25,6 +25,12 @@ public final class UseRelease {
     public static final int NOTHING = 0;
     public static final int FIRED = 1;
     public static final int RIPTIDE = 2;
+    /**
+     * lq-344 S3t (PROVISIONAL(release-signal)): bit added to {@link #FIRED} when the item left the hand for good: a trident thrown by a
+     * player without infinite materials ({@code TridentItem.releaseUsing} removes it only when {@code !player.hasInfiniteMaterials()},
+     * javap offsets 188-200). A survival throw is 5, a creative throw 1.
+     */
+    public static final int GONE = 4;
     /** BowItem.releaseUsing's own cut (a literal there): below this power the arrow is not loosed. */
     private static final float BOW_MIN_POWER = 0.1F;
 
@@ -37,10 +43,15 @@ public final class UseRelease {
      * @param crossbowChargeTicks {@code CrossbowItem.getChargeDuration} (crossbow only)
      */
     public static int arg(UseAnim anim, int ticksUsed, float spin, boolean inWaterOrRain, int crossbowChargeTicks) {
+        return arg(anim, ticksUsed, spin, inWaterOrRain, crossbowChargeTicks, true);
+    }
+
+    /** As above; {@code infiniteMaterials} = {@code Player.hasInfiniteMaterials()}: false adds {@link #GONE} to a thrown trident. */
+    public static int arg(UseAnim anim, int ticksUsed, float spin, boolean inWaterOrRain, int crossbowChargeTicks, boolean infiniteMaterials) {
         if (anim == UseAnim.SPEAR) {
             if (ticksUsed < TridentItem.THROW_THRESHOLD_TIME) return NOTHING;
             if (spin > 0.0F) return inWaterOrRain ? RIPTIDE : NOTHING;
-            return FIRED;
+            return infiniteMaterials ? FIRED : FIRED | GONE;
         }
         if (anim == UseAnim.BOW) return BowItem.getPowerForTime(ticksUsed) >= BOW_MIN_POWER ? FIRED : NOTHING;
         if (anim == UseAnim.CROSSBOW) return ticksUsed >= crossbowChargeTicks ? FIRED : NOTHING;
@@ -54,7 +65,8 @@ public final class UseRelease {
         if (anim == UseAnim.SPEAR) {
             float spin = EnchantmentHelper.getTridentSpinAttackStrength(stack, entity);
             boolean wet = entity instanceof Player p && p.isInWaterOrRain();
-            return arg(anim, used, spin, wet, 0);
+            boolean infinite = !(entity instanceof Player pl) || pl.hasInfiniteMaterials();
+            return arg(anim, used, spin, wet, 0, infinite);
         }
         if (anim == UseAnim.CROSSBOW) return arg(anim, used, 0.0F, false, CrossbowItem.getChargeDuration(stack, entity));
         return arg(anim, used, 0.0F, false, 0);

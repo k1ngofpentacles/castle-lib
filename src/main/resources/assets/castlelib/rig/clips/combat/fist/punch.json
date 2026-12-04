@@ -19,20 +19,12 @@
   "markers": [
     {"t": 1, "id": "castlelib:contact"}
   ],
-  "first_person": {
-    "hand": [
-      {"t": 0, "ease": "out", "side": "main", "pos_px": [0, -0.2023, 0.1434], "rot_deg": [1, 0, 0]},
-      {"t": 1, "ease": "linear", "side": "main", "pos_px": [-0.1125, -1.1186, 1.0047], "rot_deg": [4, 3, 2]},
-      {"t": 2, "ease": "out", "side": "main", "pos_px": [-0.1125, -1.1186, 1.0047], "rot_deg": [4, 3, 2]},
-      {"t": 4, "ease": "in_out", "side": "main", "pos_px": [0.0462, -1.2807, 0.8577], "rot_deg": [4, 2, 3]},
-      {"t": 6, "ease": "linear", "side": "main", "pos_px": [0, -0.2023, 0.1434], "rot_deg": [1, 0, 0]}
-    ]
-  },
   "held": [
     {"t": 0, "ease": "out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
     {"t": 1, "ease": "linear", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
     {"t": 2, "ease": "out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
     {"t": 4, "ease": "in_out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
     {"t": 6, "ease": "linear", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]}
-  ]
+  ],
+  "view": "third"
 }

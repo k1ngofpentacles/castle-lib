@@ -183,6 +183,11 @@ public final class RigOwnViewScreen {
         return shieldModelFrame(new Matrix4f(), grip, hold, d, left, segment).transformPosition(new Vector3f(x * PX, y * PX, z * PX));
     }
 
+    /** lq-406e2: the perfect-block flash's point, the plate's middle on its outer face (ShieldModel box x -6..6, y -11..11, z -2..-1: outer z -2), in view space. */
+    public static Vector3f flashPoint(RigHandFov.Grip grip, RigHolds.Hold hold, Display d, boolean left, Matrix4f segment) {
+        return shieldPoint(grip, hold, d, left, segment, 0F, 0F, -2F);
+    }
+
     // ---- lq-406 G3b, PROVISIONAL(shield-block-pose): the blocking arm in the own view and in the third person ----
 
     /** The hand region of arm {@code f} (arm box y 6..10, the four corners at both ends): {minX, maxX, minY (top), maxY} in shares of the picture; NaN when a corner is behind the eye. */

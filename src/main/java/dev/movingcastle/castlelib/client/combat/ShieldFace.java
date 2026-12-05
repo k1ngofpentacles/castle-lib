@@ -2,6 +2,7 @@ package dev.movingcastle.castlelib.client.combat;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.movingcastle.castlelib.client.cast.CastTip;
+import dev.movingcastle.castlelib.client.rig.RigHoldModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.model.BakedModel;
@@ -49,6 +50,19 @@ public final class ShieldFace {
         return e.isBlocking() && e.getUsedItemHand() == hand && stack.canPerformAction(ItemAbilities.SHIELD_BLOCK);
     }
 
+    /**
+     * lq-406e2: the model the held shield is DRAWN with. A forearm hold draws the base model ({@link RigHoldModel}: no {@code shield_blocking}
+     * display, which moves the plate off the forearm); the face is recorded through the same model, so the point is the drawn plate's middle.
+     */
+    private static BakedModel drawnModel(ItemStack stack, LivingEntity entity, ItemDisplayContext context) {
+        RigHoldModel.begin(context, stack);
+        try {
+            return Minecraft.getInstance().getItemRenderer().getModel(stack, entity.level(), entity, 0);
+        } finally {
+            RigHoldModel.end();
+        }
+    }
+
     /** Third person: called from the item-in-hand layer just before the item is drawn; the pose is the hand frame. */
     public static void recordThirdPerson(LivingEntity entity, ItemStack stack, HumanoidArm arm, PoseStack pose) {
         if (broken || !entity.isBlocking()) return;
@@ -56,7 +70,7 @@ public final class ShieldFace {
         if (!holdsBlocking(entity, hand, stack)) return;
         try {
             boolean left = arm == HumanoidArm.LEFT;
-            BakedModel model = Minecraft.getInstance().getItemRenderer().getModel(stack, entity.level(), entity, 0);
+            BakedModel model = drawnModel(stack, entity, left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND);
             SCRATCH.pushPose();
             SCRATCH.setIdentity();
             model.applyTransform(left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, SCRATCH, left);
@@ -89,7 +103,8 @@ public final class ShieldFace {
         try {
             Minecraft mc = Minecraft.getInstance();
             boolean left = (hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite()) == HumanoidArm.LEFT;
-            BakedModel model = mc.getItemRenderer().getModel(stack, player.level(), player, 0);
+            BakedModel model = drawnModel(stack, player, drawnThird ? (left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)
+                    : (left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND));
             SCRATCH.pushPose();
             SCRATCH.setIdentity();
             model.applyTransform(drawnThird ? (left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)

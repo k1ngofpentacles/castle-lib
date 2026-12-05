@@ -30,6 +30,7 @@ public abstract class PlayerModelRigMixin implements RigPlayerModel {
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("RETURN"))
     private void castlelib$rigOverlays(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks,
                                        float netHeadYaw, float headPitch, CallbackInfo ci) {
+        dev.movingcastle.castlelib.client.rig.RigEyeHead.bow((PlayerModel<?>) (Object) this, entity, netHeadYaw, headPitch); // lq-440 A: head bows on the neck hinges
         if (RigLayers.active()) RigLayers.copyOverlayHinges((PlayerModel<?>) (Object) this); // sleeves, pants, jacket
     }
 }

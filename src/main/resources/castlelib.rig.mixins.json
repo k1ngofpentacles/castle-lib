@@ -20,7 +20,8 @@
     "GameRendererViewCueMixin",
     "ItemInHandRendererHandMixin",
     "ItemRendererBaseModelMixin",
-    "BeamAnchorCastTipMixin"
+    "BeamAnchorCastTipMixin",
+    "CameraEyeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

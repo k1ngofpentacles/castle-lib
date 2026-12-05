@@ -25,6 +25,9 @@ public final class AnimClientConfig {
     /** lq-379, PROVISIONAL(fp-body-fov): how the own arms are drawn on the own screen. */
     public static final String OWN_BODY_VIEW_KEY = AnimSwitches.OWN_BODY_VIEW_KEY;
     public static final ModConfigSpec.EnumValue<AnimBodyView.OwnView> OWN_BODY_VIEW;
+    /** lq-440 part A: the eye on the neck (cached in {@link #eyeOnNeck}). */
+    public static final ModConfigSpec.BooleanValue EYE_ON_NECK;
+    private static volatile boolean eyeOnNeck = true;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -38,6 +41,8 @@ public final class AnimClientConfig {
         VIEW_CUE = b.comment(AnimSwitches.COMMENTS[6]).define(AnimSwitches.KEYS[6], true);
         OWN_BODY_VIEW = b.comment(AnimSwitches.OWN_BODY_VIEW_COMMENT)
                 .defineEnum(OWN_BODY_VIEW_KEY, AnimBodyView.OwnView.TODAY);
+        EYE_ON_NECK = b.comment("lq-440, PROVISIONAL(eye-on-the-neck): the first-person eye moves on arcs about the neck when you look up, down or turn the head, and the third-person head bows on the same curve. Off: vanilla's camera and head.")
+                .define("eye_on_neck", true);
         b.pop();
         SPEC = b.build();
     }
@@ -66,6 +71,12 @@ public final class AnimClientConfig {
                 | (COMBAT.get() ? AnimSwitches.B_COMBAT : 0) | (CASTS.get() ? AnimSwitches.B_CASTS : 0)
                 | (VIEW_CUE.get() ? AnimSwitches.B_VIEW_CUE : 0);
         dev.movingcastle.castlelib.client.rig.RigPose.setOwnBodyView(OWN_BODY_VIEW.get());
+        eyeOnNeck = EYE_ON_NECK.get();
+    }
+
+    /** True while the eye on the neck is on (one volatile read; lq-440 part A). */
+    public static boolean eyeOnNeck() {
+        return eyeOnNeck;
     }
 
     /** The gate {@link AnimStack#setGate} gets: reads the cached bits only. */

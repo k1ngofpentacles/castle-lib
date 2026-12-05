@@ -1,0 +1,49 @@
+package dev.movingcastle.castlelib.client.rig;
+
+import dev.movingcastle.castlelib.client.anim.AnimClientConfig;
+import dev.movingcastle.castlelib.rig.RigEye;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
+
+/**
+ * lq-440 part A, PROVISIONAL(eye-on-the-neck): the third-person head bows on the same two hinges as the first-person eye
+ * ({@link RigEye}). Players only. Vanilla keeps the head part's rotation ({@code xRot = pitch}, {@code yRot = yaw}); this moves the part's
+ * origin by {@link RigEye#headOriginPx}, so the head is the rigid body the chain moves and its eye lands where {@link RigEye#offset} puts it. The
+ * hat layer (copied from the head by vanilla before this runs) is copied again; nothing else moves. Standing and crouching only, like the
+ * camera. Idle cost: one volatile read.
+ */
+public final class RigEyeHead {
+    private static final float[] T = new float[3];
+
+    private RigEyeHead() {
+    }
+
+    /** Called at RETURN of {@code PlayerModel.setupAnim} (client thread, one scratch array). */
+    public static void bow(PlayerModel<?> model, LivingEntity entity, float netHeadYaw, float headPitch) {
+        if (!(entity instanceof Player)) return;
+        Pose pose = entity.getPose();
+        if (!AnimClientConfig.eyeOnNeck() || entity.isSleeping() || entity.isFallFlying() || entity.isVisuallySwimming() || entity.isAutoSpinAttack()
+                || (pose != Pose.STANDING && pose != Pose.CROUCHING)) {
+            // vanilla never resets head x and z, so take back what this wrote last (and only that)
+            if (model.head.x == lastX && model.head.z == lastZ && (lastX != 0F || lastZ != 0F)) {
+                model.head.x = 0F;
+                model.head.z = 0F;
+                model.hat.copyFrom(model.head);
+            }
+            lastX = 0F;
+            lastZ = 0F;
+            return;
+        }
+        RigEye.headOriginPx(headPitch, netHeadYaw, T);
+        model.head.x = T[0];
+        model.head.z = T[2];
+        model.head.y += T[1]; // vanilla sets head.y every call (0, or 4.2 crouching)
+        lastX = T[0];
+        lastZ = T[2];
+        model.hat.copyFrom(model.head);
+    }
+
+    private static float lastX, lastZ;
+}

@@ -97,6 +97,38 @@ public final class RigOwnArm {
     public static final float NECK_BELOW_EYE_PX = 3.65F;
 
     /**
+     * lq-440 part A, PROVISIONAL(eye-on-the-neck): the neck pivot in view space (blocks, eye at the origin) when the head pitches {@code pitchDeg}
+     * (positive down) on the two hinges of {@link dev.movingcastle.castlelib.rig.RigEye} (yaw 0: the own arm follows the view's yaw, G5c). The body's
+     * frame is the view turned by {@code Rx(pitch)}; the eye in the body frame is the level eye over the pivot plus the function's offset, so the
+     * pivot sits at {@code Rx(pitch) x (-eye)}. With one hinge at the pivot this is G5c's {@code (0, -3.65 px, 0)}.
+     */
+    public static Vector3f eyeNeckPivot(float pitchDeg, Vector3f out) {
+        float[] o = new float[3];
+        dev.movingcastle.castlelib.rig.RigEye.offset(pitchDeg, 0F, o);
+        // body frame: x right, y up, z forward is view -z
+        out.set(o[0], NECK_BELOW_EYE_PX * PX + o[1], -o[2]).negate();
+        return new Matrix4f().rotateX((float) Math.toRadians(pitchDeg)).transformPosition(out);
+    }
+
+    /** lq-440 part A: {@link #bodyChain(Matrix4f, int, float, double)} with the neck pivot of {@link #eyeNeckPivot}: the arm stays put while the eye moves. */
+    public static Matrix4f bodyChainEye(Matrix4f out, int f, float pitchDeg, double forwardBlocks) {
+        Matrix4f r = new Matrix4f().rotateZ((float) Math.PI);
+        Vector3f p = r.transformPosition(new Vector3f(f * RigOwnViewScreen.PIVOT_X * PX, RigOwnViewScreen.PIVOT_Y * PX, 0F));
+        Vector3f piv = eyeNeckPivot(pitchDeg, new Vector3f());
+        float fwd = (float) forwardBlocks;
+        return out.identity().translate(-f * ANCHOR_X, -ANCHOR_Y, -ANCHOR_Z)
+                .translate(0F, 0F, fwd).translate(piv).rotateX((float) Math.toRadians(pitchDeg)).translate(0F, 0F, -fwd)
+                .translate(f * BODY_SHOULDER_X_PX * PX - p.x, -(BODY_SHOULDER_DOWN_PX - NECK_BELOW_EYE_PX) * PX - p.y, -p.z).mul(r);
+    }
+
+    /** lq-440 part A: {@link #bodyPartFrame(Matrix4f, int, double, float)} with the neck pivot of {@link #eyeNeckPivot}. */
+    public static Matrix4f bodyPartFrameEye(Matrix4f out, int f, double forwardBlocks, float pitchDeg) {
+        Matrix4f r = new Matrix4f().rotateZ((float) Math.PI);
+        return out.identity().translate(eyeNeckPivot(pitchDeg, new Vector3f())).rotateX((float) Math.toRadians(pitchDeg))
+                .translate(f * BODY_SHOULDER_X_PX * PX, -(BODY_SHOULDER_DOWN_PX - NECK_BELOW_EYE_PX) * PX, -(float) forwardBlocks).mul(r);
+    }
+
+    /**
      * lq-406 G5a3: the posed arm part's frame in view space (its origin is the pivot, before the shoulder rotation), with the c80 forward set
      * {@code forwardBlocks}; the frame {@link #bodyChain} and the part's own pivot translate leave.
      */

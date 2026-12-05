@@ -204,6 +204,11 @@ public final class RigOwnCarry {
 
         /** lq-406 G5c: {@code pitchDeg} the look's pitch (positive down); the arm hangs from the body, so the view moves, not the arm. */
         public Fk(RigJoints joints, RigChain chain, int f, double forwardBlocks, float pitchDeg) {
+            this(joints, chain, f, forwardBlocks, pitchDeg, false);
+        }
+
+        /** lq-440 part A: {@code eyeOnNeck} puts the body frame on the two-hinge eye of {@code RigEye} (the draw's {@code bodyChainEye}). */
+        public Fk(RigJoints joints, RigChain chain, int f, double forwardBlocks, float pitchDeg, boolean eyeOnNeck) {
             this.joints = joints;
             this.chain = chain;
             this.f = f;
@@ -220,7 +225,8 @@ public final class RigOwnCarry {
             hWrist = joints.hingeIndex(partName, "wrist");
             // lq-406 G5a3 (USER decisions.md:832): the arm hangs from the BODY's shoulder (RigOwnArm.bodyPartFrame), as the draw's bodyChain
             // places it; no idle bob: the shoulder angles are the pose's
-            base = RigOwnArm.bodyPartFrame(new Matrix4f(), f, forwardBlocks, pitchDeg);
+            base = eyeOnNeck ? RigOwnArm.bodyPartFrameEye(new Matrix4f(), f, forwardBlocks, pitchDeg)
+                    : RigOwnArm.bodyPartFrame(new Matrix4f(), f, forwardBlocks, pitchDeg);
         }
 
         public String side() {

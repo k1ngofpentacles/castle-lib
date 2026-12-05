@@ -1,6 +1,7 @@
 package dev.movingcastle.castlelib.client.anim;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.movingcastle.castlelib.client.rig.RigEyeCamera;
 import dev.movingcastle.castlelib.client.rig.RigHandFov;
 import dev.movingcastle.castlelib.client.rig.RigHandFovEvents;
 import dev.movingcastle.castlelib.client.rig.RigHold;
@@ -67,8 +68,11 @@ public final class AnimOwnArmDraw {
         // lq-406 G5a3 (USER decisions.md:829, :832): a posed class hangs the arm from the BODY's shoulder (no vanilla first-person place under it);
         // the equip drop, c80 forward set, hand clip and the view's bob and sway still apply (they are on the stack). Unposed items: vanilla's place.
         // lq-406 G5c (USER decisions.md:842): the posed arm hangs from the trunk, so it is composed in body space: the look's pitch is undone about the neck pivot
-        pose.mulPose(carryPose != null ? RigOwnArm.bodyChain(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks())
-                : RigOwnArm.chain(CHAIN, right ? 1 : -1, grip));
+        // lq-440 part A, PROVISIONAL(eye-on-the-neck): with the eye on the neck the pivot is where RigEye's two hinges put it (the camera moves, the arm does not)
+        pose.mulPose(carryPose == null ? RigOwnArm.chain(CHAIN, right ? 1 : -1, grip)
+                : RigEyeCamera.applies(player)
+                        ? RigOwnArm.bodyChainEye(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks())
+                        : RigOwnArm.bodyChain(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks()));
         if (right) renderer.renderRightHand(pose, buffers, light, player);
         else renderer.renderLeftHand(pose, buffers, light, player);
         PlayerModel<AbstractClientPlayer> model = renderer.getModel();

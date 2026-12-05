@@ -41,11 +41,17 @@ public final class RigEye {
     /** Kang et al. 2019: C1-C2 37.9 + Oc-C1 3.9 of 69.7 total is 0.60; the rest, 0.40. */
     public static final float UPPER_YAW = 0.60F, LOWER_YAW = 0.40F;
     /**
-     * PROVISIONAL(eye-on-the-neck): the pitch upper hinge (atlanto-occipital joint), model px, z forward (behind the camera is negative), y above the
-     * pivot. Anatomy: level with the eye (the ear canal) and about 8 cm behind it, about 3 px on this model; chief 2026-12-04, anatomy over the
-     * card's 1/5 block estimate.
+     * USER :1000 (Oc-C1, T5d; docs/showcase/decisions.md:1000): the pitch upper hinge moved from 3 px behind the eye, level with it, to the
+     * anatomical Oc-C1 joint (T5d, option C mapping, logs/rig-blender/head-hinge.json): 2.9925 px forward and 0.0888 px up. The skull moves with
+     * the pivot. At level the eye and the head box are unchanged (the hinge only shows when the head pitches).
      */
-    public static final float UP_Z_PX = -3.0F, UP_Y_PX = EYE_UP_PX;
+    public static final float OC_C1_FORWARD_PX = 2.9925F, OC_C1_UP_PX = 0.0888F;
+    /**
+     * USER :1000 (Oc-C1, T5d): the pitch upper hinge (atlanto-occipital joint), model px, z forward (behind the camera is negative), y above the
+     * pivot: the old place (3 px behind the eye, level with it) plus the move above. The one source the camera, the reach, the third-person head
+     * ({@link #headOriginPx}) and the own body read.
+     */
+    public static final float UP_Z_PX = -3.0F + OC_C1_FORWARD_PX, UP_Y_PX = EYE_UP_PX + OC_C1_UP_PX;
     /** PROVISIONAL(eye-on-the-neck): the yaw upper axis, z in model px (3 px behind the camera on the neck's axis). */
     public static final float YAW_AXIS_Z_PX = -3.0F;
 

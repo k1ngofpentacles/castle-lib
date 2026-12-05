@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The head nods about the skull joint (Oc-C1) instead of a point 3 px behind the eye (USER :1000): the pivot of the
+  upper pitch hinge moves 2.99 px forward and 0.09 px up. A level look is unchanged. Looking down 60 degrees, the eye
+  sits about 1 px higher and 1 px further forward than before; looking up 45, about 0.9 px lower and 0.7 px further
+  forward. At straight down the eye now travels about 0.15 block forward (was 0.03) with the head box moving with it.
+
 ## 0.9.3.1 (2026-12-05, motion smoothing on; DEMO pack only, tested headless)
 
 - Motion smoothing (inertia) is now on by default (USER :959; the look judge passed it). When an animation is stopped

@@ -48,6 +48,16 @@ public interface EventKind {
     }
 
     /**
+     * World brain h1: a key that narrows the one-event-at-a-time guard and the region cooldown to one party (the herd flight keys by
+     * herd, so a cow herd and a chicken flock may flee together). Null (the default, and for a cause with nobody behind it) keeps the
+     * guard by kind alone. Must not change anything; it runs in the trigger path.
+     */
+    @Nullable
+    default ResourceLocation guardKey(ServerLevel level, EventCause cause) {
+        return null;
+    }
+
+    /**
      * Called when the runner accepts a cause (guards passed), before its cast is queued: the place for a tell that cannot wait for the
      * cast. The cast may still find nobody (refusal NOBODY), so a tell here must make sense alone (a lone animal startles and calls).
      */

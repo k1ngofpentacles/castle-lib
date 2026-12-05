@@ -513,6 +513,16 @@ public final class WorldBrainTestAccess {
         dev.movingcastle.castlelib.world.brain.event.HerdSampler.trackSamples(on);
     }
 
+    /** World brain h1: true when the sampler walks chunks nearest first (tests written for it are presence-gated on this). */
+    public static boolean samplerPerChunk() {
+        return dev.movingcastle.castlelib.world.brain.event.HerdSampler.perChunk();
+    }
+
+    /** World brain h1: chunks in the level's current candidate list. */
+    public static int samplerLapChunks(ServerLevel level) {
+        return dev.movingcastle.castlelib.world.brain.event.HerdSampler.lapChunks(level);
+    }
+
     /** lq-439 part 4c: times the sampler took this id since tracking began. */
     public static int samplerSampledOf(int id) {
         return dev.movingcastle.castlelib.world.brain.event.HerdSampler.sampledCount(id);

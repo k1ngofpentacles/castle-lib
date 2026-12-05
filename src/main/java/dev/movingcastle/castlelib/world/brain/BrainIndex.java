@@ -43,6 +43,16 @@ public final class BrainIndex {
         final IntOpenHashSet predIds = new IntOpenHashSet();
         /** The roster epoch this predator index was built for; behind {@link #rosterEpoch} means it is rebuilt before it is read. */
         int predEpoch = -1;
+        /**
+         * The type of every indexed id. A rebuild reads types from here, never from {@code level.getEntity}: an animal that has moved
+         * into a section nobody can access (an unloaded chunk) is out of the level's id lookup, and would lose its predator mark.
+         */
+        final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<EntityType<?>> typeOf = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+
+        /** g4g ghost sweep: a snapshot of the indexed ids, the next one to check, and whether a sweep item is queued. */
+        IntArrayList sweepIds = new IntArrayList();
+        int sweepNext;
+        boolean sweepQueued;
 
         void predAdd(int id, long chunk) {
             predIds.add(id);
@@ -65,8 +75,8 @@ public final class BrainIndex {
             predIds.clear();
             Set<EntityType<?>> types = predatorTypes();
             for (it.unimi.dsi.fastutil.ints.Int2LongMap.Entry en : where.int2LongEntrySet()) {
-                Entity e = level.getEntity(en.getIntKey());
-                if (e != null && types.contains(e.getType())) {
+                EntityType<?> t = typeOf.get(en.getIntKey());
+                if (t != null && types.contains(t)) {
                     predAdd(en.getIntKey(), en.getLongValue());
                 }
             }
@@ -207,6 +217,7 @@ public final class BrainIndex {
                 return;
             }
             long chunk = where.remove(id);
+            typeOf.remove(id);
             byMode[modeOf.remove(id)]--;
             if (predIds.remove(id)) {
                 predRemoveFrom(chunk, id);
@@ -407,6 +418,7 @@ public final class BrainIndex {
         LevelIndex joined = INDEXES.computeIfAbsent(level, l -> new LevelIndex());
         syncRoster(level);
         joined.add(entity.getId(), entity.chunkPosition().toLong(), mode, predTypes.contains(entity.getType()));
+        joined.typeOf.put(entity.getId(), entity.getType());
         if (mode == BrainMode.DIRECTED) {
             dev.movingcastle.castlelib.world.brain.event.HerdSampler.ensure();
         }
@@ -421,6 +433,12 @@ public final class BrainIndex {
             return;
         }
         Entity.RemovalReason reason = event.getEntity().getRemovalReason();
+        if (reason == null) {
+            // Not removed: the host ended tracking because the entity moved into a section nobody can access (an unloaded chunk). It
+            // stays in the world, and no join event comes when it is tracked again, so it stays indexed and keeps following its
+            // section crossings. (Dropping it here lost the animal, and its predator mark, for good: g4f.)
+            return;
+        }
         if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK) {
             // The animal is only leaving with its chunk (the entity-unload path of far fauna, point 7). Today it is dropped as for
             // any leave; a later phase may turn it into a herd-only entry here (see the herd index and ChunkEvents).
@@ -587,6 +605,68 @@ public final class BrainIndex {
     /** Test seam: indexes an id with no entity behind it, as a cancelled join would leave it. */
     static void injectForTest(ServerLevel level, int id, long chunk, BrainMode mode) {
         INDEXES.computeIfAbsent(level, l -> new LevelIndex()).add(id, chunk, mode, false);
+    }
+
+    // ---- g4g: the ghost sweep ----
+    // A chunk unload ends tracking with no removal reason (kept by onLeave, g4f), and the later unload-removal posts nothing, so an
+    // animal of an unloaded chunk would stay indexed for good. The sweep drops an id whose entity is gone and whose chunk's
+    // entities are no longer loaded; a merely hidden chunk keeps its entries.
+
+    /** Ids checked per sweep run. */
+    static final int SWEEP_PER_RUN = 32;
+    private static long sweepDrops;
+
+    static long sweepDrops() {
+        return sweepDrops;
+    }
+
+    /** Called on the brain's near-pulse wake: queues one bounded sweep run for a level that has an index with entries. */
+    public static void sweepWake(ServerLevel level) {
+        LevelIndex index = INDEXES.get(level);
+        // no player in the level: no chunk is loading or unloading because of one, and idle content costs nothing
+        if (index == null || index.sweepQueued || index.where.isEmpty() || level.players().isEmpty()) {
+            return;
+        }
+        index.sweepQueued = true;
+        BrainClock.submit(WorkClass.NEAR_PULSE, () -> {
+            index.sweepQueued = false;
+            sweepRun(level, index, SWEEP_PER_RUN);
+            return true;
+        });
+    }
+
+    /** One full pass at once (tests). */
+    static void sweepNow(ServerLevel level) {
+        LevelIndex index = INDEXES.get(level);
+        if (index == null) {
+            return;
+        }
+        index.sweepIds.clear();
+        index.sweepNext = 0;
+        sweepRun(level, index, Integer.MAX_VALUE);
+    }
+
+    private static void sweepRun(ServerLevel level, LevelIndex index, int budget) {
+        long t0 = System.nanoTime();
+        if (index.sweepNext >= index.sweepIds.size()) {
+            index.sweepIds.clear();
+            index.sweepIds.addAll(index.where.keySet());
+            index.sweepNext = 0;
+        }
+        int checked = 0;
+        while (checked < budget && index.sweepNext < index.sweepIds.size()) {
+            int id = index.sweepIds.getInt(index.sweepNext++);
+            checked++;
+            if (!index.where.containsKey(id)) {
+                continue;
+            }
+            Entity e = level.getEntity(id);
+            if ((e == null || e.isRemoved()) && !level.areEntitiesLoaded(index.where.get(id))) {
+                index.remove(id);
+                sweepDrops++;
+            }
+        }
+        BrainClock.recordStage(BrainClock.Stage.INDEX_SWEEP, System.nanoTime() - t0);
     }
 
     static void removeForTest(ServerLevel level, int id) {

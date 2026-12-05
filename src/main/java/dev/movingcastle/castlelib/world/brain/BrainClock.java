@@ -596,6 +596,8 @@ public final class BrainClock {
         /** lq-439 part 2: the everyday sampler. SAMPLE_COLLECT = a gather's first run; SAMPLE = one member's sample (with its trigger);
          *  SAMPLE_BOX and SAMPLE_REPICK are sub-stages inside SAMPLE (recorded with recordSub, CPU only). */
         SAMPLE_COLLECT, SAMPLE, SAMPLE_BOX, SAMPLE_REPICK, SAMPLE_RAY,
+        /** lq-439 g4g: one run of the index ghost sweep. */
+        INDEX_SWEEP,
         /** PROVISIONAL(ga): group awareness: the box query, the cells, one leader ray, the orders. */
         GA_GATHER, GA_CELLS, GA_RAY, GA_ORDERS
     }

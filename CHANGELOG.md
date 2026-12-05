@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.2 (2026-12-05, world brain step G: group disturbance; demo pack not yet, tested headless)
+
+- Animals react only to what they can see. A herd animal notices a player or a predator only with a clear line of
+  sight, using the same sight test as every vanilla mob: walls, glass and leaves hide you.
+- A wary stare before the flight. Just outside an animal's alarm range, the first sighting makes it lift its head and
+  stare in silence. If the threat stays there or comes closer, it calls and bolts and the herd runs. If the threat
+  leaves, it goes back to grazing. Inside the range, it bolts at once, as before. After a flight the herd rests about
+  30 seconds as before, then is jumpy for a few seconds: one more sighting sends it straight off. How far out the stare
+  starts and how long it lasts are marked placeholders.
+- The animal that calls is the one the threat is nearest to, measured against each animal's own alarm range, across
+  herds. It is no longer whichever one the sampler happened to look at first.
+- Cheaper: predators are found from the brain's own index instead of an entity search around each sampled animal. The
+  sampler's list of animals is built in small slices and reused for two seconds.
+- An animal that walks out of view (its chunk hidden but still loaded) stays known to the brain, so a herd keeps its
+  members when one of them strays to the edge of the loaded area. Animals whose chunk has unloaded are cleared out in
+  small slices, so the brain's lists do not grow as players travel.
+- Fixes from the step's code review: a wary stare in one dimension can no longer be ended by the clock of another, the
+  sampler keeps no list from a level that has closed, and a pending slice is dropped when its level leaves.
+- Measured headless with 100, 400 and 1,600 animals (this run without Sable): every brain work item stays under its
+  time limit, and the level tick with the brain on was no slower than with it off.
+
 ## 0.9.1 (2026-12-04, world brain step 2: the tells; demo pack not yet, tested headless)
 
 The world brain runs while its server switch is on (`castlelib-server.toml`, `worldBrain.enabled`, on by default).

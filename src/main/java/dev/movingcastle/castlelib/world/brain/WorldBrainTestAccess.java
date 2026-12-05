@@ -238,6 +238,7 @@ public final class WorldBrainTestAccess {
     /** Drops all queued clock work and the done counters (part 1h clock test). */
     public static void clockClear() {
         BrainClock.clear();
+        dev.movingcastle.castlelib.world.brain.event.HerdSampler.resetGatherPending();
         CLASS_BURN_DONE.clear();
     }
 
@@ -862,6 +863,15 @@ public final class WorldBrainTestAccess {
     /** Test seam (lq-311 p2a5): indexes an id with no entity behind it, in the given mode ordinal (an add of an indexed id is a move). */
     public static void indexAdd(ServerLevel level, int id, long chunk, int modeOrdinal) {
         BrainIndex.injectForTest(level, id, chunk, BrainMode.values()[modeOrdinal]);
+    }
+
+    /** g4g: one full ghost-sweep pass at once. */
+    public static void indexSweepNow(ServerLevel level) {
+        BrainIndex.sweepNow(level);
+    }
+
+    public static long indexSweepDrops() {
+        return BrainIndex.sweepDrops();
     }
 
     public static void indexLeave(ServerLevel level, int id) {

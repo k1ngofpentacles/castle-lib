@@ -20,6 +20,12 @@ public final class AnimInertia {
     private static final double VELOCITY_DRIVEN = 0.1;
     /** A velocity difference below this fraction of the larger of the two speeds is not a kink (see {@code settle}). */
     private static final double KINK_FRACTION = 0.25;
+    /**
+     * The peak of the quintic with x0 = 0, a0 = 0 is {@code PEAK_FRACTION * v0 * t1}. With s = t / t1 the curve is
+     * {@code v0 t1 (s - 6 s^3 + 8 s^4 - 3 s^5)}; its derivative {@code 1 - 18 s^2 + 32 s^3 - 15 s^4 = (s - 1)^2 (1 + 2 s - 15 s^2)}
+     * is 0 at s = 1/3 (the other roots: s = 1 double, s = -1/5), where the curve is {@code 48/243 = 16/81 = 0.1975}.
+     */
+    static final double PEAK_FRACTION = 16.0 / 81.0;
     /** Frames closer than this (ticks) are the same frame (several render passes of one frame). */
     private static final double SAME_FRAME = 1.0E-6;
     /** History older than this many ticks is stale (a gap in rendering): a handover then has no velocity to use. */
@@ -90,6 +96,16 @@ public final class AnimInertia {
         private final double[] x0 = new double[CAPACITY], v0 = new double[CAPACITY], a0 = new double[CAPACITY], t1 = new double[CAPACITY], ts = new double[CAPACITY];
         // per group handover detection
         private final int[] sig = new int[6];
+        // M1c: the blend floor of each group as last seen by observe, the group each slot belongs to (-1: unbound, the arm floor),
+        // the output at the last handover (the start of the travel) and the travel of the pending handover
+        private final double[] floorOf = {AnimStack.FLOOR_ARMS, AnimStack.FLOOR_ARMS, AnimStack.FLOOR_ARMS, AnimStack.FLOOR_ARMS, AnimStack.FLOOR_ARMS, AnimStack.FLOOR_ARMS};
+        private final int[] grp = new int[CAPACITY];
+        private final double[] anchor = new double[CAPACITY], travelStash = new double[CAPACITY];
+
+        /** Tells the holder which group (index, as in {@link #observe}) a slot's channel belongs to, so its handover floor is known. */
+        public void bind(int s, int groupIndex) {
+            grp[s] = groupIndex;
+        }
 
         /** The slot of a channel key, allocated when new; -1 when the table is full (that channel then goes without inertia). */
         public int slot(int k) {
@@ -103,6 +119,7 @@ public final class AnimInertia {
             used[free] = true;
             key[free] = k;
             n[free] = 0;
+            grp[free] = -1;
             active[free] = false;
             pending[free] = false;
             return free;
@@ -135,6 +152,7 @@ public final class AnimInertia {
             int s = stack.signature(groupBit, now);
             if (s == sig[g]) return 0;
             sig[g] = s;
+            floorOf[g] = AnimStack.floor(groupBit);
             return stack.handoverLength(groupBit, now);
         }
 
@@ -146,6 +164,7 @@ public final class AnimInertia {
         public double step(int s, double mix, double now, double handoverLen) {
             boolean repeat = n[s] > 0 && Math.abs(now - ot0[s]) <= SAME_FRAME;
             if (n[s] > 0 && now < ot0[s] - SAME_FRAME) { n[s] = 0; pending[s] = false; active[s] = false; } // time went back (a new world): forget
+            if (n[s] == 0) anchor[s] = mix; // the first frame of a channel: where its travel starts
             if (!repeat && pending[s]) settle(s, mix, now);
             if (!repeat && handoverLen > 0 && n[s] > 0 && now - ot0[s] <= STALE) capture(s, mix, now, handoverLen);
             double off = offsetAt(s, now);
@@ -180,6 +199,8 @@ public final class AnimInertia {
             // The new mix's velocity cannot be seen on the handover frame itself (the frame before ran the old configuration), so the
             // velocity is settled one frame later ({@link #settle}); this frame only shows the position, x0 away from the new mix.
             x0[s] = xPred - mix;
+            travelStash[s] = xPred - anchor[s]; // what the output travelled since the last handover (or the first frame)
+            anchor[s] = xPred;
             v0[s] = 0;
             a0[s] = 0;
             aStash[s] = aOut;
@@ -211,6 +232,14 @@ public final class AnimInertia {
             // sign would cut t1 to nothing and throw the velocity away (found 2026-12-05, the stop test).
             boolean velocityDriven = Math.abs(x0[s]) < VELOCITY_DRIVEN * Math.abs(v0[s]) * lenStash[s];
             t1[s] = velocityDriven ? Math.max(MIN_T1, lenStash[s]) : clampT1(x0[s], v0[s], a0[s], lenStash[s]);
+            // M1c, carry never larger than the travel: when the offset carries on in the direction the channel had been travelling,
+            // its peak (PEAK_FRACTION * |v0| * t1, derived at the constant) is held to the travel by shortening t1, not by a degree cap.
+            // The blend floor of the group still holds (design line 59): a tiny travel may then still be exceeded.
+            if (v0[s] * travelStash[s] > 0) {
+                double bound = Math.abs(travelStash[s]) / (PEAK_FRACTION * Math.abs(v0[s]));
+                double floor = grp[s] >= 0 ? floorOf[grp[s]] : AnimStack.FLOOR_ARMS;
+                t1[s] = Math.min(t1[s], Math.max(floor, bound));
+            }
             active[s] = Math.abs(x0[s]) > 1.0E-9 || Math.abs(v0[s]) > 1.0E-9;
         }
     }

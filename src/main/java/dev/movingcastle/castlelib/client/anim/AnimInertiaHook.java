@@ -40,6 +40,7 @@ final class AnimInertiaHook {
             part[s] = en.part[i];
             hinge[s] = en.hinge[i];
             group[s] = Integer.numberOfTrailingZeros(groupBit);
+            holder.bind(s, group[s]);
             touched[s] = true;
         }
 

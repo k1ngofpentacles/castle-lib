@@ -1,6 +1,7 @@
 package dev.movingcastle.castlelib.client.rig;
 
 import dev.movingcastle.castlelib.rig.RigJoints;
+import dev.movingcastle.castlelib.rig.SoftLimit;
 
 import java.util.List;
 
@@ -159,11 +160,11 @@ public final class RigPoseMath {
         return Math.max(axis.min(), Math.min(axis.max(), value));
     }
 
-    /** {@code current + delta}, kept from passing a limit that {@code current} had not already passed. */
+    /**
+     * {@code current + delta}, kept from passing a limit that {@code current} had not already passed. M1c: eased in the last
+     * {@link SoftLimit#KNEE_DEG} degrees instead of stopping dead.
+     */
     public static double clampAdd(RigJoints.Axis axis, double current, double delta) {
-        double r = current + delta;
-        if (delta > 0 && r > axis.max()) r = Math.max(current, axis.max());
-        else if (delta < 0 && r < axis.min()) r = Math.min(current, axis.min());
-        return r;
+        return SoftLimit.add(current, delta, axis.min(), axis.max(), SoftLimit.KNEE_DEG);
     }
 }

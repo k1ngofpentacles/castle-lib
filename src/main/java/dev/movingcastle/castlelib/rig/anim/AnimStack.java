@@ -409,12 +409,13 @@ public final class AnimStack {
             for (int i = 0; i < l.size(); i++) {
                 Playback p = l.get(i);
                 if ((p.live(now) & groupBit) == 0) continue;
-                int h = System.identityHashCode(p) | 8;
-                if (p.stopped()) h ^= 0x1000193;
-                if (!Double.isNaN(p.cutAt[s])) h ^= 0x2000127;
+                // A playback that is fading out (stopped, past its end, or cut out of the group) leaves the sum at the moment the fade
+                // begins, and that is the one handover. M1c: it used to flip a flag then and leave the sum again when the finished fade
+                // dropped it, a second handover on a mix that was already at rest (the 0.9 degree second swing, M1b).
+                if (p.stopped() || !Double.isNaN(p.cutAt[s])) continue;
                 double end = p.endAt(now);
-                if (!Double.isNaN(end) && now > end) h ^= 0x4000051;
-                sig += h * 0x9E3779B1;
+                if (!Double.isNaN(end) && now > end) continue;
+                sig += (System.identityHashCode(p) | 8) * 0x9E3779B1;
             }
         }
         return sig;

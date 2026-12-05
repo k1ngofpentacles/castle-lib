@@ -64,7 +64,14 @@ public final class AnimOwnArmDraw {
         if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return false;
         pose.pushPose();
         // lq-406 G5a, PROVISIONAL(own-view-carry-pose): a class with a carry pose writes it on the arm's joints during renderHand's setupAnim
-        var carryPose = RigOwnCarryPose.begin(player, hand, stack, right);
+        final dev.movingcastle.castlelib.client.rig.RigOwnCarryTable.Solved carryPose;
+        try { // F1b (triage 0.9.3.1): a throw inside begin itself (after it set its rows) also ends the pose and pops the push
+            carryPose = RigOwnCarryPose.begin(player, hand, stack, right);
+        } catch (Throwable t) {
+            RigOwnCarryPose.end();
+            pose.popPose();
+            throw t;
+        }
         // lq-406 G5a3 (USER decisions.md:829, :832): a posed class hangs the arm from the BODY's shoulder (no vanilla first-person place under it);
         // the equip drop, c80 forward set, hand clip and the view's bob and sway still apply (they are on the stack). Unposed items: vanilla's place.
         // lq-406 G5c (USER decisions.md:842): the posed arm hangs from the trunk, so it is composed in body space: the look's pitch is undone about the neck pivot

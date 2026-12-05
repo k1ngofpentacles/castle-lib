@@ -5,8 +5,9 @@ import dev.movingcastle.castlelib.combat.window.PerfectBlockFx;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Vector3f;
@@ -53,14 +54,12 @@ public final class PerfectBlockCue {
                 face.z() + n.z * WardFlashMath.OFF_FACE, n));
         // the sparks: vanilla electric sparks (white-blue, glowing), velocity times 4 undoes the provider's 0.25 factor, life set after
         double ox = face.x() + n.x * WardFlashMath.OFF_FACE, oy = face.y() + n.y * WardFlashMath.OFF_FACE, oz = face.z() + n.z * WardFlashMath.OFF_FACE;
-        float k = 1F / RimSparkMath.PROVIDER_SPEED_FACTOR;
         PerfectBlockFx.Payload p = event.payload();
+        // lq-406e part 5: our shrinking copy of the vanilla electric spark, on its own sprite set (spriteSets opened in accesstransformer.cfg)
+        SpriteSet sprites = mc.particleEngine.spriteSets.get(BuiltInRegistries.PARTICLE_TYPE.getKey(ParticleTypes.ELECTRIC_SPARK));
+        if (sprites == null) return;
         for (RimSparkMath.Spark s : RimSparkMath.sparks(RANDOM, face.nx(), face.ny(), face.nz(), p.dx(), p.dy(), p.dz())) {
-            Particle particle = mc.particleEngine.createParticle(ParticleTypes.ELECTRIC_SPARK, ox, oy, oz, s.vx() * k, s.vy() * k, s.vz() * k);
-            if (particle == null) continue;
-            particle.setLifetime(s.life());
-            particle.friction = RimSparkMath.FRICTION; // lq-406e part 4: slows hard (vanilla's 0.96 floats); field opened in accesstransformer.cfg
-            particle.scale(RimSparkMath.SPARK_SCALE);
+            mc.particleEngine.add(new RimSparkParticle(level, ox, oy, oz, s.vx(), s.vy(), s.vz(), s.life(), sprites));
         }
     }
 }

@@ -17,6 +17,19 @@ public final class RimSparkMath {
      */
     public static final float SPEED_MIN = 0.452F, SPEED_MAX = 0.458F;
     /**
+     * PROVISIONAL(perfect-block-sparks), lq-406e part 5: each spark's speed is the base above times a factor in this range (so the slowest, 0.8 of the
+     * base, is still 0.452 after tick 1), and its in-plane angle is off the even spread by up to this many degrees either way.
+     */
+    public static final float SPEED_FACTOR_MIN = 1.0F, SPEED_FACTOR_MAX = 1.2F, ANGLE_JITTER_DEG = 15F;
+    /** PROVISIONAL(perfect-block-sparks), lq-406e part 5: a spark's drawn size at the end of its life, as a share of its size at birth (linear fall). */
+    public static final float END_SIZE = 0.5F;
+
+    /** The drawn-size factor of a spark {@code age} ticks (with partial tick) into a life of {@code life} ticks: 1 at birth, {@link #END_SIZE} at death. */
+    public static float sizeFactor(float age, int life) {
+        float t = Math.max(0F, Math.min(1F, age / Math.max(1, life)));
+        return 1F - (1F - END_SIZE) * t;
+    }
+    /**
      * PROVISIONAL(perfect-block-sparks): the share of a spark's total speed along the plate's outer normal (toward the attacker), so the fan opens
      * toward the attacker as well as past the rim. The old attacker-side gaussian bias ({@code BIASED_SHARE}, {@code BIAS_SIGMA_RAD}) is removed:
      * the in-plane angle is now spread evenly round the whole circle (one spark per equal slice, jittered).
@@ -84,9 +97,11 @@ public final class RimSparkMath {
         double slice = 2.0 * Math.PI / count, offset = rnd.nextDouble() * 2.0 * Math.PI;
         for (int i = 0; i < count; i++) {
             // one spark per equal slice of the circle, jittered inside it: every quadrant of the plate gets some
-            double theta = offset + (i + rnd.nextDouble()) * slice;
+            double theta = offset + (i + rnd.nextDouble()) * slice
+                    + Math.toRadians((rnd.nextDouble() * 2.0 - 1.0) * ANGLE_JITTER_DEG);
             int life = MIN_LIFE + rnd.nextInt(MAX_LIFE - MIN_LIFE + 1);
-            float inPlaneSpeed = SPEED_MIN + rnd.nextFloat() * (SPEED_MAX - SPEED_MIN);
+            float inPlaneSpeed = (SPEED_MIN + rnd.nextFloat() * (SPEED_MAX - SPEED_MIN))
+                    * (SPEED_FACTOR_MIN + rnd.nextFloat() * (SPEED_FACTOR_MAX - SPEED_FACTOR_MIN));
             float lean = NORMAL_SHARE_MIN + rnd.nextFloat() * (NORMAL_SHARE_MAX - NORMAL_SHARE_MIN);
             float inPlane = (float) Math.sqrt(1F - lean * lean);
             float speed = inPlaneSpeed / inPlane; // total speed: the normal part is lean of it

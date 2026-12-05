@@ -41,6 +41,8 @@ public final class CastleLib {
         // without it. This class names no Sable type.
         if (mods.isLoaded("sable")) {
             dev.movingcastle.castlelib.portal.PortalBootstrap.init(modBus, container);
+            // Sable chunk guard (USER :913): its placeholder chunks are dropped when the server stops.
+            dev.movingcastle.castlelib.compat.sable.SablePlaceholders.init();
         }
     }
 }

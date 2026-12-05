@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.2.2 (2026-12-05, world brain: herds per chunk, zombie groups off by default; demo pack not yet, tested headless)
+
+- Herds notice you sooner and evenly. The brain now checks herds chunk by chunk, nearest chunks to a player first, and in
+  each chunk the animal nearest that player. Headless, a still player in range of a herd set off its flight in a median
+  of 10 to 13 ticks (was 29 to 94) with 100 to 1,600 animals around, and never went unnoticed (was 8 misses in 20 at
+  1,600).
+- One flight at a time per herd, not per kind: two different herds near each other (cows beside chickens) can both run.
+- PROVISIONAL, off by default (`castlelib-server.toml`, `[groupAwareness] enabled = false`): zombie groups. A blast makes
+  the zombies within hearing react in small groups: in each group the one nearest the blast reacts at once and the rest
+  follow a moment later, each stepping away from the blast. If the leader can see who lit it, the group turns on that
+  player; an invisible player is shared only as far as the leader could notice them, the vanilla rule. Server side only;
+  the zombies' own AI takes over again after a few seconds.
+- Measured headless without Sable, but both herd bench runs shared the machine with another lane's test server (marked
+  CONTENDED), so neither is a clean reading. First run: every brain time limit held, level tick on/off 1.006. Second
+  run: on/off 1.056 (limit 1.05) and one 400-animal window at 229 µs CPU p99 against a 200 µs limit; the other windows
+  and sizes held.
+
 ## 0.9.2.1 (2026-12-05, Sable chunk guard; demo pack not yet, tested headless)
 
 - With Sable 2.0.6 installed, a block change at the edge of the loaded area no longer makes Sable load the chunk next to

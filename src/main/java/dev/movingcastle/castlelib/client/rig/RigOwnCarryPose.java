@@ -1,0 +1,69 @@
+package dev.movingcastle.castlelib.client.rig;
+
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+
+/**
+ * PROVISIONAL(own-view-carry-pose) (lq-406 G5a, USER decisions.md:829, :832): plays the held carry pose ({@link RigOwnCarryTable}) on the
+ * own arm in the first-person hand pass, on the same hinge channels the third person's poses write. {@code AnimOwnArmDraw.begin} calls
+ * {@link #begin} just before it draws the arm and {@link #end} after the item; in between, the first-person {@link RigPoseEvent} (posted by
+ * {@code PlayerRenderer.renderHand}'s {@code setupAnim}) carries this pose into the model. The pose event fires only while a source is
+ * active ({@link RigPose#activate}): this one is active only between {@link #begin} and {@link #end} of a hand that holds a posed class, so
+ * every other frame, hand and mob costs nothing. The pose is the carry only: not while the hand swings or uses its item, and only with the
+ * rig's hinged arm on ({@link RigLayers#active}); otherwise nothing is written and the arm is vanilla's.
+ */
+@EventBusSubscriber(modid = dev.movingcastle.castlelib.CastleLib.MODID, value = Dist.CLIENT)
+public final class RigOwnCarryPose {
+    private static final Object SOURCE = new Object();
+    private static RigOwnCarry.Row[] current;
+    private static boolean active;
+
+    private RigOwnCarryPose() {
+    }
+
+    /** True when this hand's stack is carried with a pose: the hand does not swing (the main hand) or use. Pure on its inputs. */
+    public static boolean carrying(boolean swinging, boolean usingThisHand) {
+        return !swinging && !usingThisHand;
+    }
+
+    /** Before the own arm is drawn for {@code hand}: sets the pose for this arm, or clears it. Returns the pose that will be written, or null. */
+    public static RigOwnCarryTable.Solved begin(AbstractClientPlayer player, InteractionHand hand, ItemStack stack, boolean rightArm) {
+        RigOwnCarryTable.Carry carry = RigOwnCarryTable.carryFor(stack);
+        RigOwnCarryTable.Solved solved = null;
+        if (carry != null && RigLayers.active()
+                && carrying(hand == InteractionHand.MAIN_HAND && player.swinging, player.isUsingItem() && player.getUsedItemHand() == hand)) {
+            solved = carry.forArm(!rightArm);
+        }
+        if (solved == null) {
+            end();
+            return null;
+        }
+        current = solved.rows();
+        if (!active) {
+            active = true;
+            RigPose.activate(SOURCE);
+        }
+        return solved;
+    }
+
+    /** After the item is drawn: nothing is posed and the source is inactive again. */
+    public static void end() {
+        current = null;
+        if (active) {
+            active = false;
+            RigPose.deactivate(SOURCE);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onPose(RigPoseEvent e) {
+        RigOwnCarry.Row[] rows = current;
+        if (rows == null || !e.firstPerson()) return;
+        RigOwnCarry.apply(rows, e);
+    }
+}

@@ -7,6 +7,7 @@ import dev.movingcastle.castlelib.client.rig.RigHold;
 import dev.movingcastle.castlelib.client.rig.RigHoldTable;
 import dev.movingcastle.castlelib.client.rig.RigHolds;
 import dev.movingcastle.castlelib.client.rig.RigOwnArm;
+import dev.movingcastle.castlelib.client.rig.RigOwnCarryPose;
 import dev.movingcastle.castlelib.client.rig.RigPose;
 import dev.movingcastle.castlelib.rig.anim.AnimBodyView;
 import net.minecraft.client.Minecraft;
@@ -61,6 +62,8 @@ public final class AnimOwnArmDraw {
         RigHandFov.Grip grip = RigHandFovEvents.gripFor(stack, blocking);
         if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return false;
         pose.pushPose();
+        // lq-406 G5a, PROVISIONAL(own-view-carry-pose): a class with a carry pose writes it on the arm's joints during renderHand's setupAnim
+        var carryPose = RigOwnCarryPose.begin(player, hand, stack, right);
         pose.mulPose(RigOwnArm.chain(CHAIN, right ? 1 : -1, grip));
         if (right) renderer.renderRightHand(pose, buffers, light, player);
         else renderer.renderLeftHand(pose, buffers, light, player);
@@ -68,6 +71,7 @@ public final class AnimOwnArmDraw {
         model.translateToHand(arm, pose);
         lastLeft = !right;
         // lq-406 G1b: the per-item hold's bone (hand, or the forearm for a strapped hold), the hold, then the clip's grip channel
+        // lq-406 G5a2: one hold (the holds table) serves both views; a pose carries none
         RigHolds.Hold hold = RigHoldTable.holdFor(stack);
         boolean framed = hold.forearm() ? RigPose.forearmFrame(model, arm, HAND) : RigPose.handFrame(model, arm, HAND);
         pose.mulPose(RigHold.local(LOCAL, framed ? HAND : null, lastLeft, hold.matrix()));
@@ -86,6 +90,7 @@ public final class AnimOwnArmDraw {
     }
 
     public static void end(PoseStack pose) {
+        RigOwnCarryPose.end();
         pose.popPose();
     }
 }

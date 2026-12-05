@@ -32,8 +32,11 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
     private static volatile RigJoints current;
 
     /** What {@code prepare} read; a null half keeps the previous value. */
-    record Prepared(RigJoints joints, RigHandFov.Settings firstPerson, RigHolds.Table holds) {
+    record Prepared(RigJoints joints, RigHandFov.Settings firstPerson, RigHolds.Table holds, RigOwnCarry.Table carry) {
     }
+
+    /** lq-406 G5a, PROVISIONAL(own-view-carry-pose): the own-view carry poses, keyed like the holds. */
+    public static final ResourceLocation OWN_VIEW_CARRY = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "rig/own_view_carry.json");
 
     /** One read of joints.json: the table and (lq-406 G1b) its holds; a null half keeps the previous value. */
     private record JointsRead(RigJoints joints, RigHolds.Table holds) {
@@ -60,7 +63,20 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
     @Override
     protected Prepared prepare(ResourceManager manager, ProfilerFiller profiler) {
         JointsRead read = prepareJoints(manager);
-        return new Prepared(read == null ? null : read.joints(), prepareFirstPerson(manager), read == null ? null : read.holds());
+        return new Prepared(read == null ? null : read.joints(), prepareFirstPerson(manager), read == null ? null : read.holds(),
+                prepareCarry(manager, read == null ? current() : read.joints()));
+    }
+
+    private static RigOwnCarry.Table prepareCarry(ResourceManager manager, RigJoints joints) {
+        Optional<Resource> res = manager.getResource(OWN_VIEW_CARRY);
+        if (res.isEmpty()) return null; // no file: no carry poses (c_grip carries, as before G5a)
+        String source = OWN_VIEW_CARRY + " (" + res.get().sourcePackId() + ")";
+        try (Reader reader = res.get().openAsReader()) {
+            return RigOwnCarry.parse(JsonParser.parseReader(reader), joints);
+        } catch (Exception e) {
+            LOGGER.warn("[castlelib] own view carry: {} skipped ({}); keeping the previous poses", source, e.toString());
+            return null;
+        }
     }
 
     private static JointsRead prepareJoints(ResourceManager manager) {
@@ -105,6 +121,10 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
         if (prepared.holds() != null) {
             RigHoldTable.publish(prepared.holds());
             for (String s : prepared.holds().skipped()) LOGGER.warn("[castlelib] rig holds: {}", s);
+        }
+        if (prepared.carry() != null) {
+            RigOwnCarryTable.publish(prepared.carry());
+            for (String s : prepared.carry().skipped()) LOGGER.warn("[castlelib] own view carry: {}", s);
         }
         RigHandFov.Settings fp = prepared.firstPerson();
         if (fp != null) {

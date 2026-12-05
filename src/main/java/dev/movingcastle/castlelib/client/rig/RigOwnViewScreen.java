@@ -267,6 +267,20 @@ public final class RigOwnViewScreen {
         return tridentModelFrame(new Matrix4f(), grip, hold, d).transformPosition(new Vector3f(xPx * PX, yPx * PX, 0F));
     }
 
+    /**
+     * lq-406 G5a, PROVISIONAL(own-view-carry-pose): {@link #tridentPoint} for a posed arm: {@code partToView} is the arm part's frame in view
+     * space with the shoulder rotation ({@link RigOwnCarry.Fk#partToView}), {@code hand} the hand segment's frame ({@link RigOwnCarry.Fk#handFrame}),
+     * or null for a straight hand.
+     */
+    public static Vector3f tridentPoint(Matrix4f partToView, Matrix4f hand, RigHolds.Hold hold, Display d, float xPx, float yPx) {
+        Matrix4f m = new Matrix4f(partToView).mul(RigHold.local(new Matrix4f(), hand, false, hold.matrix()));
+        m.translate(d.tr()[0] * PX, d.tr()[1] * PX, d.tr()[2] * PX)
+                .rotate(new Quaternionf().rotationXYZ((float) Math.toRadians(d.rot()[0]), (float) Math.toRadians(d.rot()[1]), (float) Math.toRadians(d.rot()[2])))
+                .scale(d.scale()[0], d.scale()[1], d.scale()[2])
+                .translate(-0.5F, -0.5F, -0.5F).scale(1F, -1F, -1F);
+        return m.transformPosition(new Vector3f(xPx * PX, yPx * PX, 0F));
+    }
+
     /** A trident model point in the arm part's frame (blocks): the hold's place on the arm, the same in the third person (G1a parity). */
     public static Vector3f partPoint(RigHolds.Hold hold, Display d, float xPx, float yPx) {
         Matrix4f m = RigHold.local(new Matrix4f(), null, false, hold.matrix());

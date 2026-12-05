@@ -66,7 +66,9 @@ public final class AnimOwnArmDraw {
         var carryPose = RigOwnCarryPose.begin(player, hand, stack, right);
         // lq-406 G5a3 (USER decisions.md:829, :832): a posed class hangs the arm from the BODY's shoulder (no vanilla first-person place under it);
         // the equip drop, c80 forward set, hand clip and the view's bob and sway still apply (they are on the stack). Unposed items: vanilla's place.
-        pose.mulPose(carryPose != null ? RigOwnArm.bodyChain(CHAIN, right ? 1 : -1) : RigOwnArm.chain(CHAIN, right ? 1 : -1, grip));
+        // lq-406 G5c (USER decisions.md:842): the posed arm hangs from the trunk, so it is composed in body space: the look's pitch is undone about the neck pivot
+        pose.mulPose(carryPose != null ? RigOwnArm.bodyChain(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks())
+                : RigOwnArm.chain(CHAIN, right ? 1 : -1, grip));
         if (right) renderer.renderRightHand(pose, buffers, light, player);
         else renderer.renderLeftHand(pose, buffers, light, player);
         PlayerModel<AbstractClientPlayer> model = renderer.getModel();

@@ -74,19 +74,41 @@ public final class RigOwnArm {
      * a posed class; an unposed item keeps {@link #chain}.
      */
     public static Matrix4f bodyChain(Matrix4f out, int f) {
+        return bodyChain(out, f, 0F, 0.0);
+    }
+
+    /**
+     * lq-406 G5c, PROVISIONAL(own-view-carry-pose) (USER decisions.md:842): the own arm hangs from the trunk, not the view. The head pitches
+     * {@code pitchDeg} (positive looking down) about the neck pivot, {@link #NECK_BELOW_EYE_PX} below the eye; the shoulders stay with the
+     * torso, so the arm's place in the world does not change with the look: the eye moves, the arm does not. In view space the body frame (origin
+     * at the neck pivot) is {@code T(0, -neck, 0) x Rx(pitch)}; the c80 push ({@code forwardBlocks}) stays along the body's level forward, so it is
+     * taken off the view-space stack here and put back inside the pitch. Pitch 0 is {@link #bodyChain(Matrix4f, int)} as G5a3 had it.
+     */
+    public static Matrix4f bodyChain(Matrix4f out, int f, float pitchDeg, double forwardBlocks) {
         Matrix4f r = new Matrix4f().rotateZ((float) Math.PI);
         Vector3f p = r.transformPosition(new Vector3f(f * RigOwnViewScreen.PIVOT_X * PX, RigOwnViewScreen.PIVOT_Y * PX, 0F));
+        float fwd = (float) forwardBlocks;
         return out.identity().translate(-f * ANCHOR_X, -ANCHOR_Y, -ANCHOR_Z)
-                .translate(f * BODY_SHOULDER_X_PX * PX - p.x, -BODY_SHOULDER_DOWN_PX * PX - p.y, -p.z).mul(r);
+                .translate(0F, 0F, fwd).translate(0F, -NECK_BELOW_EYE_PX * PX, 0F).rotateX((float) Math.toRadians(pitchDeg)).translate(0F, 0F, -fwd)
+                .translate(f * BODY_SHOULDER_X_PX * PX - p.x, -(BODY_SHOULDER_DOWN_PX - NECK_BELOW_EYE_PX) * PX - p.y, -p.z).mul(r);
     }
+
+    /** lq-406 G5c: the neck pivot below the eye (tools/rig/own_view.py:30, frames.md); the head pitches about it. */
+    public static final float NECK_BELOW_EYE_PX = 3.65F;
 
     /**
      * lq-406 G5a3: the posed arm part's frame in view space (its origin is the pivot, before the shoulder rotation), with the c80 forward set
      * {@code forwardBlocks}; the frame {@link #bodyChain} and the part's own pivot translate leave.
      */
     public static Matrix4f bodyPartFrame(Matrix4f out, int f, double forwardBlocks) {
+        return bodyPartFrame(out, f, forwardBlocks, 0F);
+    }
+
+    /** lq-406 G5c: {@link #bodyPartFrame(Matrix4f, int, double)} with the look pitched {@code pitchDeg} (positive down) about the neck pivot. */
+    public static Matrix4f bodyPartFrame(Matrix4f out, int f, double forwardBlocks, float pitchDeg) {
         Matrix4f r = new Matrix4f().rotateZ((float) Math.PI);
-        return out.identity().translate(f * BODY_SHOULDER_X_PX * PX, -BODY_SHOULDER_DOWN_PX * PX, -(float) forwardBlocks).mul(r);
+        return out.identity().translate(0F, -NECK_BELOW_EYE_PX * PX, 0F).rotateX((float) Math.toRadians(pitchDeg))
+                .translate(f * BODY_SHOULDER_X_PX * PX, -(BODY_SHOULDER_DOWN_PX - NECK_BELOW_EYE_PX) * PX, -(float) forwardBlocks).mul(r);
     }
 
     /**

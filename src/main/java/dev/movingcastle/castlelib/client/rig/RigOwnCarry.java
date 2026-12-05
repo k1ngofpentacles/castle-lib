@@ -199,6 +199,11 @@ public final class RigOwnCarry {
                 thumb = new Vector3f(), handLong = new Vector3f(), palm = new Vector3f(), handCentre = new Vector3f();
 
         public Fk(RigJoints joints, RigChain chain, int f, double forwardBlocks) {
+            this(joints, chain, f, forwardBlocks, 0F);
+        }
+
+        /** lq-406 G5c: {@code pitchDeg} the look's pitch (positive down); the arm hangs from the body, so the view moves, not the arm. */
+        public Fk(RigJoints joints, RigChain chain, int f, double forwardBlocks, float pitchDeg) {
             this.joints = joints;
             this.chain = chain;
             this.f = f;
@@ -215,7 +220,7 @@ public final class RigOwnCarry {
             hWrist = joints.hingeIndex(partName, "wrist");
             // lq-406 G5a3 (USER decisions.md:832): the arm hangs from the BODY's shoulder (RigOwnArm.bodyPartFrame), as the draw's bodyChain
             // places it; no idle bob: the shoulder angles are the pose's
-            base = RigOwnArm.bodyPartFrame(new Matrix4f(), f, forwardBlocks);
+            base = RigOwnArm.bodyPartFrame(new Matrix4f(), f, forwardBlocks, pitchDeg);
         }
 
         public String side() {

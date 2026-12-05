@@ -144,12 +144,28 @@ public final class BrainOrders {
             return false;
         }
         net.minecraft.world.entity.EntityType<?> type = mob.getType();
-        if (!type.is(GA_TAG) || type.is(BOSS_TAG) || WorldBrainConfig.gaExcluded().contains(
+        if (!inGroup(type) || type.is(BOSS_TAG) || WorldBrainConfig.gaExcluded().contains(
                 net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type))) {
             return false;
         }
         return !KeptAnimals.isKept(mob) && !mob.isPassenger() && !mob.isNoAi() && mob.getTarget() == null
-                && !mob.goalSelector.getAvailableGoals().isEmpty();
+                && !mob.goalSelector.getAvailableGoals().isEmpty() && mob.getBrain().getActiveActivities().isEmpty(); // a Brain-driven mob (goat) is left alone
+    }
+
+    /** Test seam: entity types put into the group beside the tag (empty outside tests; see {@code WorldBrainTestAccess.groupAddType}). */
+    private static final java.util.Set<net.minecraft.world.entity.EntityType<?>> TEST_TYPES = new java.util.HashSet<>();
+
+    /** Whether the type takes part in a blast's reaction: the group awareness tag (or a test type). */
+    public static boolean inGroup(net.minecraft.world.entity.EntityType<?> type) {
+        return type.is(GA_TAG) || (!TEST_TYPES.isEmpty() && TEST_TYPES.contains(type));
+    }
+
+    static void testTypes(net.minecraft.world.entity.EntityType<?> add) {
+        if (add == null) {
+            TEST_TYPES.clear();
+        } else {
+            TEST_TYPES.add(add);
+        }
     }
 
     /** PROVISIONAL(ga): the group awareness tag, the mobs that take part in a blast's reaction. */

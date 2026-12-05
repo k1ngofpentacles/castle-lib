@@ -68,6 +68,10 @@ public final class WorldBrain {
             EV + "ScavengerGatheringKind$ScavengerCast", EV + "ScavengerGatheringKind$ScavengerCast$BySize", EV + "ScavengerGatheringKind$ScavengerCast$Found",
             // lq-333 p2c: the tell classes
             EV + "BrainTells$AlarmItem", EV + "BrainTells$RepeatCall", EV + "BrainTells$Gathering", EV + "BrainTells$GrowlItem",
+            // PROVISIONAL(ga): group awareness (the blast cast, its plan and sorters, the target hold)
+            EV + "GroupAwarenessKind", EV + "GroupAwarenessKind$GaCast", EV + "GroupAwarenessKind$Plan", EV + "GroupAwarenessKind$Cand",
+            EV + "GroupAwarenessKind$InTag", EV + "GroupAwarenessKind$ByCell", EV + "GroupAwarenessKind$ByDistance",
+            BR + "GroupTargetHold", BR + "GroupTargetHold$Removal",
             EV + "BrainTells$EndItem", EV + "BrainTells$Tracker", EV + "EventEntry$Call", BR + "EyeShinePayload",
             "it.unimi.dsi.fastutil.ints.IntOpenHashSet","it.unimi.dsi.fastutil.ints.IntOpenHashSet$SetIterator", "it.unimi.dsi.fastutil.ints.IntIterators",
             "it.unimi.dsi.fastutil.ints.IntIterators$EmptyIterator", "it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap",

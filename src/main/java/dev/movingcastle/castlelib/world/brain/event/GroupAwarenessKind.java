@@ -3,6 +3,7 @@ package dev.movingcastle.castlelib.world.brain.event;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.world.brain.BrainClock;
 import dev.movingcastle.castlelib.world.brain.BrainOrders;
+import dev.movingcastle.castlelib.world.brain.GroupTargetHold;
 import dev.movingcastle.castlelib.world.brain.Order;
 import dev.movingcastle.castlelib.world.brain.WorldBrainConfig;
 import java.util.ArrayList;
@@ -60,6 +61,8 @@ public final class GroupAwarenessKind implements EventKind {
         long[] cells = new long[0];
         boolean[] seen = new boolean[0];
         double[] threat = new double[0];
+        /** PROVISIONAL(ga) part 2: the member's cell shares its leader's target (the cause entity) instead of steering. */
+        boolean[] share = new boolean[0];
         int rays;
     }
 
@@ -104,7 +107,7 @@ public final class GroupAwarenessKind implements EventKind {
     private static final class InTag implements Predicate<Mob> {
         @Override
         public boolean test(Mob m) {
-            return m.getType().is(BrainOrders.GA_TAG);
+            return BrainOrders.inGroup(m.getType());
         }
     }
 
@@ -262,6 +265,15 @@ public final class GroupAwarenessKind implements EventKind {
             return seen;
         }
 
+        /** Whether the blast's cause entity is a valid target for this leader (alive, same level, not creative or spectator, vanilla's combat check). */
+        private boolean shareable(int leaderId) {
+            if (cause.alarmedId() < 0) {
+                return false;
+            }
+            return level.getEntity(leaderId) instanceof Mob m && level.getEntity(cause.alarmedId()) instanceof LivingEntity t
+                    && GroupTargetHold.validTarget(m, t);
+        }
+
         private EventCast finish() {
             int min = WorldBrainConfig.gaStaggerMin();
             int max = Math.max(min, WorldBrainConfig.gaStaggerMax());
@@ -273,6 +285,7 @@ public final class GroupAwarenessKind implements EventKind {
             p.cells = new long[n];
             p.seen = new boolean[n];
             p.threat = new double[n];
+            p.share = new boolean[n];
             p.rays = rays;
             List<Integer> members = new ArrayList<>(n);
             int at = 0;
@@ -285,6 +298,7 @@ public final class GroupAwarenessKind implements EventKind {
                 p.cells[at] = c.cell();
                 p.seen[at] = seen;
                 p.threat[at] = threat;
+                p.share[at] = seen && shareable(c.id());
                 members.add(c.id());
                 at++;
             }
@@ -297,6 +311,7 @@ public final class GroupAwarenessKind implements EventKind {
                     if (leaders.get(j).cell() == c.cell()) {
                         p.seen[at] = p.seen[j];
                         p.threat[at] = p.threat[j];
+                        p.share[at] = p.share[j];
                         break;
                     }
                 }
@@ -343,13 +358,19 @@ public final class GroupAwarenessKind implements EventKind {
         double flee = WorldBrainConfig.gaFleeDistance();
         int aware = WorldBrainConfig.gaAwarenessTicks();
         int end = Math.min(p.ids.length, ev.cursor + ORDERS_PER_RUN);
+        LivingEntity target = ev.cause.alarmedId() >= 0 && level.getEntity(ev.cause.alarmedId()) instanceof LivingEntity le ? le : null;
         for (; ev.cursor < end; ev.cursor++) {
             if (!(level.getEntity(p.ids[ev.cursor]) instanceof Mob m)) {
                 continue;
             }
+            if (target != null && p.share[ev.cursor] && GroupTargetHold.give(m, target, p.delays[ev.cursor], aware)) {
+                continue; // a member with a share does not steer away
+            }
             Vec3 away = new Vec3(m.getX() - blast.x, 0.0, m.getZ() - blast.z);
             Vec3 heading = away.horizontalDistanceSqr() < 1.0E-6 ? null : away.normalize();
-            BrainOrders.giveGroup(m, Order.fleeFrom(blast, flee, heading, 1.0, p.delays[ev.cursor], aware));
+            // the flee runs to a point `amount` from `pos` (the blast): so the amount is the member's own distance plus the flee distance
+            double amount = Math.sqrt(away.horizontalDistanceSqr()) + flee;
+            BrainOrders.giveGroup(m, Order.fleeFrom(blast, amount, heading, 1.0, p.delays[ev.cursor], aware));
         }
         if (timed) {
             BrainClock.recordStage(BrainClock.Stage.GA_ORDERS, System.nanoTime() - t0, k0);
@@ -367,7 +388,7 @@ public final class GroupAwarenessKind implements EventKind {
         for (int i = 0; i < out.length; i++) {
             long c = p.cells[i];
             out[i] = new long[] {p.ids[i], BlockPos.getX(c), BlockPos.getY(c), BlockPos.getZ(c), p.leader[i] ? 1 : 0, p.delays[i],
-                    p.seen[i] ? 1 : 0, Math.round(p.threat[i] * 1000.0)};
+                    p.seen[i] ? 1 : 0, Math.round(p.threat[i] * 1000.0), p.share[i] ? 1 : 0};
         }
         return out;
     }

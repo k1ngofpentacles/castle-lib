@@ -1050,6 +1050,41 @@ public final class WorldBrainTestAccess {
     public static void groupReset() {
         WorldBrainConfig.gaReset();
         dev.movingcastle.castlelib.world.brain.event.GroupAwarenessKind.forget();
+        GroupTargetHold.forget();
+        BrainOrders.testTypes(null);
+    }
+
+    /** Puts an entity type (by id) into the group beside the tag, until the next {@code groupReset}. False when the id is unknown. */
+    public static boolean groupAddType(String id) {
+        java.util.Optional<net.minecraft.world.entity.EntityType<?>> t = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                .getOptional(net.minecraft.resources.ResourceLocation.parse(id));
+        t.ifPresent(BrainOrders::testTypes);
+        return t.isPresent();
+    }
+
+    /** PROVISIONAL(ga) part 2: mobs holding a shared target right now. */
+    public static int groupHolds() {
+        return GroupTargetHold.holds();
+    }
+
+    /** Shares given since the last {@code groupReset}. */
+    public static long groupShares() {
+        return GroupTargetHold.shares();
+    }
+
+    /** Whether the mob's target was put there by a share since the last {@code groupReset}. */
+    public static boolean groupShared(Mob mob) {
+        return GroupTargetHold.setByShare(mob);
+    }
+
+    /** Whether the mob has a hold goal on its target selector. */
+    public static boolean groupHasHold(Mob mob) {
+        return GroupTargetHold.hasHold(mob);
+    }
+
+    /** Goal counts: {goalSelector goals, targetSelector goals}. */
+    public static int[] groupGoalCounts(Mob mob) {
+        return new int[] {mob.goalSelector.getAvailableGoals().size(), mob.targetSelector.getAvailableGoals().size()};
     }
 
     /** The last accepted blast cast, one row per member: id, cellX, cellY, cellZ, leader (1/0), startDelay, seen (1/0), threat in thousandths. */

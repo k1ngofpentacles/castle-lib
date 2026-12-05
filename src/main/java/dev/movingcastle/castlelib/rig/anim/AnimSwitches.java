@@ -45,9 +45,9 @@ public final class AnimSwitches {
 
     /**
      * Canon motions M1: inertialization at clip handovers ({@link AnimInertia}). Outside the bit set and the config file (a session
-     * switch, default on; {@code /castlelib anim inertia on|off}). Off restores the weight-ramp output exactly.
+     * switch, default OFF until the look judge rules on the overshoot (USER :958, PROVISIONAL(inertia-default-off)); {@code /castlelib anim inertia on|off}). Off restores the weight-ramp output exactly.
      */
-    private static volatile boolean inertia = true;
+    private static volatile boolean inertia = false; // USER :958: off until judged
 
     public static boolean inertia() {
         return inertia;

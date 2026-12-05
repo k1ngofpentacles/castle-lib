@@ -92,3 +92,7 @@ config = "castlelib.homeostatic.mixins.json"
 # Combat gaps no event covers (common side, optional config): a perfect block keeps the shield up against an axe.
 [[mixins]]
 config = "castlelib.combat.mixins.json"
+
+# lq-440 part B: the eye on the neck for reach gates, aim-by-look hits and the scan ray (common side; the scan one is soft).
+[[mixins]]
+config = "castlelib.eye.mixins.json"

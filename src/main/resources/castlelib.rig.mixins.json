@@ -21,7 +21,8 @@
     "ItemInHandRendererHandMixin",
     "ItemRendererBaseModelMixin",
     "BeamAnchorCastTipMixin",
-    "CameraEyeMixin"
+    "CameraEyeMixin",
+    "GameRendererPickEyeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

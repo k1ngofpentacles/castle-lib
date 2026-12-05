@@ -92,6 +92,29 @@ public final class RigEye {
         out[2] *= BLOCKS_PER_PX;
     }
 
+    /** True when this player's eye is on the neck: the player's switch is on ({@link RigEyeSwitch}) and the body is upright under the head. */
+    public static boolean active(net.minecraft.world.entity.player.Player player) {
+        if (!RigEyeSwitch.isOn(player.getUUID())) return false;
+        if (player.isSleeping() || player.isFallFlying() || player.isVisuallySwimming() || player.isAutoSpinAttack()) return false;
+        net.minecraft.world.entity.Pose pose = player.getPose();
+        return pose == net.minecraft.world.entity.Pose.STANDING || pose == net.minecraft.world.entity.Pose.CROUCHING;
+    }
+
+    /**
+     * lq-440 part B: the one eye point the crosshair, the block and entity reach (both sides) and the aim-by-look hits start from. Vanilla's
+     * {@code getEyePosition(partial)} plus {@link #offset} for this player's head pitch and head-minus-body yaw; vanilla's point when the eye is
+     * off for this player or the body is not upright. {@code Entity.getEyePosition} itself is not changed (mob targeting and line of sight stay).
+     */
+    public static net.minecraft.world.phys.Vec3 eyePosition(net.minecraft.world.entity.player.Player player, float partial) {
+        net.minecraft.world.phys.Vec3 v = player.getEyePosition(partial);
+        if (!active(player)) return v;
+        float[] o = new float[3];
+        float bodyYaw = net.minecraft.util.Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+        float yawRel = net.minecraft.util.Mth.wrapDegrees(net.minecraft.util.Mth.rotLerp(partial, player.yHeadRotO, player.yHeadRot) - bodyYaw);
+        offset(player.getViewXRot(partial), yawRel, o);
+        return v.add(worldX(o, bodyYaw), o[1], worldZ(o, bodyYaw));
+    }
+
     /** The offset's world x for a body yaw (Minecraft degrees: yaw 0 faces +z, forward is (-sin, cos)); {@code o} from {@link #offset}. */
     public static double worldX(float[] o, float bodyYawDeg) {
         double r = Math.toRadians(bodyYawDeg);

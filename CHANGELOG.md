@@ -11,7 +11,7 @@
   leave from that same eye.
 - The trident is carried on the anatomy-based arm: upper arm near the side, elbow at 70, thumb up (USER :896, :935).
 - Animations can hand over without a velocity snap (inertialization), but it is OFF by default until judged
-  ( to try it; USER :958).
+  (`/castlelib anim inertia on` to try it for the session; USER :958).
 - A ground probe for carried poles is in the code but has no visible effect yet (USER :956 parked it).
 - Tests: rig, animation, combat, world brain and the Sable guard, headless without Sable: 604 of 605; the one failure
   is a known world brain test bug, not this build.

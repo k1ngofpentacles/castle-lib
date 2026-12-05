@@ -179,12 +179,16 @@ public abstract class ItemInHandRendererHandMixin {
         // lq-440 part D: a posed hand's arm and item are the own body's (drawn at the head of the hand pass); nothing is drawn here for it
         if (entity instanceof AbstractClientPlayer own0 && dev.movingcastle.castlelib.client.rig.OwnBodyDraw.replaces(own0, hand, stack)) return;
         if (entity instanceof AbstractClientPlayer player && dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.begin(player, hand, stack, pose, buffers, light, partialTick)) {
-            if (player instanceof net.minecraft.client.player.LocalPlayer own) {
-                dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick, true); // the tip, from the frame it is drawn in
-                dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick, true);
+            // F1 (triage 0.9.3): end() runs even if a record or the item draw throws (carry pose cleared, push popped)
+            try {
+                if (player instanceof net.minecraft.client.player.LocalPlayer own) {
+                    dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick, true); // the tip, from the frame it is drawn in
+                    dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick, true);
+                }
+                original.call(self, entity, stack, dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.context(), dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.left(), pose, buffers, light);
+            } finally {
+                dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.end(pose);
             }
-            original.call(self, entity, stack, dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.context(), dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.left(), pose, buffers, light);
-            dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.end(pose);
             return;
         }
         if (entity instanceof net.minecraft.client.player.LocalPlayer own) {

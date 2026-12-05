@@ -99,6 +99,25 @@ public final class RigOwnCarryPose {
         return solved;
     }
 
+    /**
+     * F1 (triage 0.9.3): runs {@code body} (the own arm's draw after {@link #begin}); if it throws, the pose is ended, {@code undo} runs
+     * (the caller's pose-stack pop) and the exception is rethrown, so no stale rows or pushed pose outlive a failed draw. Nothing thrown: no effect.
+     */
+    public static void guarded(Runnable body, Runnable undo) {
+        try {
+            body.run();
+        } catch (Throwable t) {
+            end();
+            undo.run();
+            throw t;
+        }
+    }
+
+    /** F1: true while a carry pose or the pose source is held (test seam: false again after any {@link #end}). */
+    public static boolean armed() {
+        return current != null || active;
+    }
+
     /** After the item is drawn: nothing is posed and the source is inactive again. */
     public static void end() {
         current = null;

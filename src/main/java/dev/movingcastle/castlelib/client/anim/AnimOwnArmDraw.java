@@ -69,21 +69,24 @@ public final class AnimOwnArmDraw {
         // the equip drop, c80 forward set, hand clip and the view's bob and sway still apply (they are on the stack). Unposed items: vanilla's place.
         // lq-406 G5c (USER decisions.md:842): the posed arm hangs from the trunk, so it is composed in body space: the look's pitch is undone about the neck pivot
         // lq-440 part A, PROVISIONAL(eye-on-the-neck): with the eye on the neck the pivot is where RigEye's two hinges put it (the camera moves, the arm does not)
-        pose.mulPose(carryPose == null ? RigOwnArm.chain(CHAIN, right ? 1 : -1, grip)
-                : RigEyeCamera.applies(player)
-                        ? RigOwnArm.bodyChainEye(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks())
-                        : RigOwnArm.bodyChain(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks()));
-        if (right) renderer.renderRightHand(pose, buffers, light, player);
-        else renderer.renderLeftHand(pose, buffers, light, player);
-        PlayerModel<AbstractClientPlayer> model = renderer.getModel();
-        model.translateToHand(arm, pose);
-        lastLeft = !right;
-        // lq-406 G1b: the per-item hold's bone (hand, or the forearm for a strapped hold), the hold, then the clip's grip channel
-        // lq-406 G5a2: one hold (the holds table) serves both views; a pose carries none
-        RigHolds.Hold hold = RigHoldTable.holdFor(stack);
-        boolean framed = hold.forearm() ? RigPose.forearmFrame(model, arm, HAND) : RigPose.handFrame(model, arm, HAND);
-        pose.mulPose(RigHold.local(LOCAL, framed ? HAND : null, lastLeft, hold.matrix()));
-        AnimHeldItem.applyFirstPerson(player, hand, hold, pose, partialTick);
+        // F1 (triage 0.9.3): a throw from here on ends the carry pose and pops the push before it propagates (no stale rows, no leaked push)
+        RigOwnCarryPose.guarded(() -> {
+            pose.mulPose(carryPose == null ? RigOwnArm.chain(CHAIN, right ? 1 : -1, grip)
+                    : RigEyeCamera.applies(player)
+                            ? RigOwnArm.bodyChainEye(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks())
+                            : RigOwnArm.bodyChain(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks()));
+            if (right) renderer.renderRightHand(pose, buffers, light, player);
+            else renderer.renderLeftHand(pose, buffers, light, player);
+            PlayerModel<AbstractClientPlayer> model = renderer.getModel();
+            model.translateToHand(arm, pose);
+            lastLeft = !right;
+            // lq-406 G1b: the per-item hold's bone (hand, or the forearm for a strapped hold), the hold, then the clip's grip channel
+            // lq-406 G5a2: one hold (the holds table) serves both views; a pose carries none
+            RigHolds.Hold hold = RigHoldTable.holdFor(stack);
+            boolean framed = hold.forearm() ? RigPose.forearmFrame(model, arm, HAND) : RigPose.handFrame(model, arm, HAND);
+            pose.mulPose(RigHold.local(LOCAL, framed ? HAND : null, lastLeft, hold.matrix()));
+            AnimHeldItem.applyFirstPerson(player, hand, hold, pose, partialTick);
+        }, pose::popPose);
         return true;
     }
 

@@ -119,8 +119,52 @@ public final class RigPose {
         }
     }
 
+    private static final RigPoseEvent CARRY_EVENT = new RigPoseEvent();
+
+    /**
+     * PROVISIONAL(trident-carry-pose) (lq-406 G2c, chief call 2026-12-04, USER decisions.md:809, :811, :818): one pose source for both views. While a living
+     * entity carries a stack whose class has an own-view carry pose ({@link RigOwnCarryTable}; shipped: the trident), in hand and neither swinging nor using it
+     * (the throw wind-up keeps vanilla's raised pose), the third-person arm takes that pose's joints, written like the own view writes them (same rows, the
+     * same clamps, shoulder glide and rolls), without the own view's 3 px forward push (the true body). Mobs included. Idle cost: two empty-hand tests.
+     */
+    private static void poseCarriedItem(HumanoidModel<?> hm, LivingEntity entity, float partialTick) {
+        ItemStack main = entity.getMainHandItem(), off = entity.getOffhandItem();
+        if (main.isEmpty() && off.isEmpty()) return;
+        if (!RigLayers.active()) return;
+        for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
+            ItemStack stack = hand == net.minecraft.world.InteractionHand.MAIN_HAND ? main : off;
+            if (stack.isEmpty()) continue;
+            RigOwnCarryTable.Carry carry = RigOwnCarryTable.carryFor(stack);
+            if (carry == null) continue;
+            if (!RigOwnCarryPose.carryingThird(entity.swinging && entity.swingingArm == hand, entity.isUsingItem() && entity.getUsedItemHand() == hand)) continue;
+            boolean right = (hand == net.minecraft.world.InteractionHand.MAIN_HAND ? entity.getMainArm() : entity.getMainArm().getOpposite()) == HumanoidArm.RIGHT;
+            ModelPart arm = right ? hm.rightArm : hm.leftArm;
+            if (chainOf(arm) == null) continue; // not a hinged cube: vanilla's pose stays
+            RigOwnCarryTable.Solved solved = carry.forArm(!right);
+            if (solved == null) continue;
+            RigPoseEvent e = CARRY_EVENT;
+            e.reset(hm, entity, partialTick, false, RigJointsReloader.current());
+            try {
+                RigOwnCarry.apply(solved.rows(), e);
+                if (e.written() != 0L) RigPoseLimits.apply(e.joints(), e, e.written(), !entity.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).isEmpty());
+                e.applyShoulderGlide();
+                e.applyRolls();
+            } finally {
+                e.release();
+            }
+            if (hm instanceof PlayerModel<?> p) {
+                ModelPart sleeve = right ? p.rightSleeve : p.leftSleeve;
+                sleeve.copyFrom(arm);
+                ((RigPart) (Object) sleeve).castlelib$copyHinges((RigPart) (Object) arm);
+            }
+        }
+    }
+
     private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
-        if (model instanceof HumanoidModel<?> blocker) poseBlockingForearm(blocker, entity);
+        if (model instanceof HumanoidModel<?> blocker) {
+            poseBlockingForearm(blocker, entity);
+            poseCarriedItem(blocker, entity, partialTick); // PROVISIONAL(trident-carry-pose)
+        }
         RigMeshCache.drawing(entity.getId());
         if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(entity, false, partialTick); // lq-214: state rows start their clips here, before `firing` is read
         boolean fire = firing, dbg = RigDebug.isActive();

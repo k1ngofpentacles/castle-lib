@@ -31,6 +31,14 @@ public final class RigOwnCarryPose {
         return !swinging && !usingThisHand;
     }
 
+    /**
+     * PROVISIONAL(trident-carry-pose) (lq-406 G2c): the third person's gate, the same as {@link #carrying} for one hand: the stack is in a hand that is
+     * neither swinging nor using it (a used trident keeps vanilla's raised throw pose). Pure on its inputs.
+     */
+    public static boolean carryingThird(boolean swingingThisHand, boolean usingThisHand) {
+        return carrying(swingingThisHand, usingThisHand);
+    }
+
     /** Before the own arm is drawn for {@code hand}: sets the pose for this arm, or clears it. Returns the pose that will be written, or null. */
     public static RigOwnCarryTable.Solved begin(AbstractClientPlayer player, InteractionHand hand, ItemStack stack, boolean rightArm) {
         RigOwnCarryTable.Carry carry = RigOwnCarryTable.carryFor(stack);

@@ -507,6 +507,21 @@ public final class HerdFlightKind implements EventKind {
         return e.isPresent() ? e.get().herdWith() : Optional.empty();
     }
 
+    /**
+     * World brain h1 (USER decisions.md:929): the one-flight guard and the region cooldown key by herd. A herd is the {@code herd_with}
+     * id of the alarmed animal's type when its mode entry names one (the cast joins those types), else the type id (the cast joins the
+     * type). A cause whose animal is gone has no key: the guard then acts as before, by kind alone.
+     */
+    @Override
+    @Nullable
+    public ResourceLocation guardKey(ServerLevel level, EventCause cause) {
+        if (!(level.getEntity(cause.alarmedId()) instanceof Mob m)) {
+            return null;
+        }
+        Optional<ResourceLocation> with = herdWithOf(m.getType());
+        return with.isPresent() ? with.get() : BuiltInRegistries.ENTITY_TYPE.getKey(m.getType());
+    }
+
     @Override
     public void onStart(ServerLevel level, EventEntry entry, RunningEvent event) {
         long now = level.getGameTime();

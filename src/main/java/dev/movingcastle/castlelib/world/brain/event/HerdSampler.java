@@ -11,6 +11,8 @@ import dev.movingcastle.castlelib.world.brain.WorldBrain;
 import dev.movingcastle.castlelib.world.brain.WorldBrainTables;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
@@ -46,13 +48,12 @@ public final class HerdSampler {
     /** 64 blocks: the sampler looks at animals in chunks this close to a player (a square of chunks). */
     static final int NEAR_CHUNKS = 4;
     static final int MAX_CANDIDATES = 256;
-    /** PROVISIONAL(wb-9b): members sampled per wake (round-robin via the cursor), so a big herd near a player costs a few
-     *  box queries per wake, not one per animal (design: "a few indexed members per tick"; executive review fix). */
+    /** PROVISIONAL(wb-9b): samples per wake (one per chunk, nearest chunks first, lap by lap since h1), so a big herd near a player costs
+     *  a few box queries per wake, not one per animal (design: "a few indexed members per tick"; executive review fix). */
     static final int SAMPLES_PER_WAKE = 8;
 
     private static HerdSampler instance;
     private static boolean gatherPending;
-    private static int cursor;
     private static long wakes;
     private static long gathers;
     private static long sampled;
@@ -78,6 +79,7 @@ public final class HerdSampler {
             instance = null;
         }
         KEPT.clear();
+        LAPS.clear();
         gatherPending = false;
     }
 
@@ -159,9 +161,11 @@ public final class HerdSampler {
     /** One pass: first run lists the candidates, each later run samples one of them. */
     private static final class Gather implements BrainClock.WorkItem {
         private final ServerLevel level;
-        private IntArrayList candidates;
-        private int next;
-        private int start;
+        /** h1: the chunks (longs) that hold a directed animal, nearest a player first. */
+        private LongArrayList candidates;
+        /** The next entry of {@link #candidates} to look at, and the samples this gather has taken. */
+        private int scan;
+        private int samples;
         /** Watchers whose recheck is due, taken off the list when the gather lists its candidates; sampled before the round-robin. */
         private final int[] rechecks = new int[HerdFlightKind.WATCH_LIST_MAX];
         private int recheckCount;
@@ -173,10 +177,11 @@ public final class HerdSampler {
 
         // lq-439 part 4c: the collect state (phase 0 not begun, 1 reading slices, 2 sort and finish)
         private int phase;
-        private IntOpenHashSet seen;
-        private IntArrayList building;
+        private LongOpenHashSet seen;
+        private LongArrayList building;
         private int[] pcx;
         private int[] pcz;
+        private int players;
         private int slot;
         private int slots;
 
@@ -204,23 +209,20 @@ public final class HerdSampler {
                 }
                 pcx = xs;
                 pcz = zs;
-                slots = n * 81;
-                seen = new IntOpenHashSet();
-                building = new IntArrayList();
+                players = n;
+                slots = n * NEAR_ORDER_X.length;
+                seen = new LongOpenHashSet();
+                building = new LongArrayList();
                 phase = 1;
             }
             if (phase == 1) {
-                int side = NEAR_CHUNKS * 2 + 1;
-                int perPlayer = side * side;
+                // h1: the slots go ring by ring (nearest offsets first), every player in turn, so the cap of 256 chunks drops the farthest
                 for (int n = 0; n < COLLECT_CHUNKS_PER_RUN && slot < slots; n++, slot++) {
-                    int pi = slot / perPlayer;
-                    int c = slot % perPlayer;
-                    int[] ids = BrainIndex.snapshotIn(level, ChunkPos.asLong(pcx[pi] + c / side - NEAR_CHUNKS, pcz[pi] + c % side - NEAR_CHUNKS));
-                    for (int i = 0; i < ids.length; i++) {
-                        int id = ids[i];
-                        if (building.size() < MAX_CANDIDATES && BrainIndex.modeOf(level, id) == BrainMode.DIRECTED && seen.add(id)) {
-                            building.add(id);
-                        }
+                    int pi = slot % players;
+                    int ring = slot / players;
+                    long chunk = ChunkPos.asLong(pcx[pi] + NEAR_ORDER_X[ring], pcz[pi] + NEAR_ORDER_Z[ring]);
+                    if (building.size() < MAX_CANDIDATES && seen.add(chunk) && hasDirected(level, chunk)) {
+                        building.add(chunk);
                     }
                 }
                 if (slot >= slots) {
@@ -228,7 +230,6 @@ public final class HerdSampler {
                 }
                 return false;
             }
-            building.sort(null);
             candidates = building;
             if (!building.isEmpty() && level.getServer().getLevel(level.dimension()) == level) {
                 KEPT.put(level, new Kept(building, wakes));
@@ -264,7 +265,6 @@ public final class HerdSampler {
                     }
                     gathers++;
                     raysLeft = RAYS_PER_GATHER;
-                    start = candidates.isEmpty() ? 0 : Math.floorMod(cursor, candidates.size());
                     if (candidates.isEmpty()) {
                         gatherPending = false;
                         return true;
@@ -280,15 +280,34 @@ public final class HerdSampler {
                     sampleTimed(rechecks[recheckNext++]);
                     return false;
                 }
-                int id = candidates.getInt((start + next) % candidates.size());
-                next++;
-                cursor++;
-                sampled++;
-                if (trackSamples) {
-                    SAMPLE_COUNTS.addTo(id, 1);
+                // h1: the next chunk of this lap that holds a directed animal; the animal nearest a player is the sample. A chunk already
+                // sampled this lap, an empty one and a gone one cost no sample.
+                LongOpenHashSet lap = lapOf(level);
+                int looked = 0;
+                while (scan < candidates.size() && looked < SCAN_PER_RUN) {
+                    long chunk = candidates.getLong(scan++);
+                    looked++;
+                    if (!lap.add(chunk)) {
+                        continue;
+                    }
+                    int id = nearestDirected(level, chunk);
+                    if (id < 0) {
+                        continue;
+                    }
+                    samples++;
+                    sampled++;
+                    if (trackSamples) {
+                        SAMPLE_COUNTS.addTo(id, 1);
+                    }
+                    sampleTimed(id);
+                    break;
                 }
-                sampleTimed(id);
-                if (next >= candidates.size() || next >= SAMPLES_PER_WAKE) {
+                boolean end = scan >= candidates.size();
+                if (end) {
+                    // every chunk of the list is in the lap set now: the lap is whole, the next one starts from the nearest
+                    lap.clear();
+                }
+                if (end || samples >= SAMPLES_PER_WAKE) {
                     gatherPending = false;
                     return true;
                 }
@@ -305,10 +324,95 @@ public final class HerdSampler {
     /** PROVISIONAL(wb-9c): wakes (40 ticks) a finished candidate list is kept per level before a fresh collect; a cost figure, no behaviour source. */
     static final int KEEP_WAKES = 4;
 
-    private record Kept(IntArrayList list, long wake) {
+    private record Kept(LongArrayList list, long wake) {
     }
 
     private static final java.util.Map<ServerLevel, Kept> KEPT = new java.util.HashMap<>();
+    /** h1: per level, the chunks sampled in the current lap; survives a fresh collect, so far chunks are reached even when the list is rebuilt. */
+    private static final java.util.Map<ServerLevel, LongOpenHashSet> LAPS = new java.util.HashMap<>();
+    /** List entries one run looks at when it finds nothing to sample (skipped chunks cost a hash lookup each). */
+    static final int SCAN_PER_RUN = 32;
+    /** The 9 x 9 offsets of a player's chunk square, sorted by dx squared plus dz squared (ties by dx, then dz); built once. */
+    private static final int[] NEAR_ORDER_X;
+    private static final int[] NEAR_ORDER_Z;
+
+    static {
+        int side = NEAR_CHUNKS * 2 + 1;
+        long[] keyed = new long[side * side];
+        for (int i = 0; i < keyed.length; i++) {
+            int dx = i / side - NEAR_CHUNKS;
+            int dz = i % side - NEAR_CHUNKS;
+            keyed[i] = ((long) (dx * dx + dz * dz) << 16) | ((long) (dx + NEAR_CHUNKS) << 8) | (dz + NEAR_CHUNKS);
+        }
+        java.util.Arrays.sort(keyed);
+        NEAR_ORDER_X = new int[keyed.length];
+        NEAR_ORDER_Z = new int[keyed.length];
+        for (int i = 0; i < keyed.length; i++) {
+            NEAR_ORDER_X[i] = (int) ((keyed[i] >> 8) & 0xFF) - NEAR_CHUNKS;
+            NEAR_ORDER_Z[i] = (int) (keyed[i] & 0xFF) - NEAR_CHUNKS;
+        }
+    }
+
+    private static LongOpenHashSet lapOf(ServerLevel level) {
+        LongOpenHashSet lap = LAPS.get(level);
+        if (lap == null) {
+            lap = new LongOpenHashSet();
+            LAPS.put(level, lap);
+        }
+        return lap;
+    }
+
+    /** Whether the chunk holds an indexed directed animal. */
+    private static boolean hasDirected(ServerLevel level, long chunk) {
+        int[] ids = BrainIndex.snapshotIn(level, chunk);
+        for (int i = 0; i < ids.length; i++) {
+            if (BrainIndex.modeOf(level, ids[i]) == BrainMode.DIRECTED) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The directed animal of the chunk nearest any non-spectator player now (fresh positions, no world query); -1 when none is left. */
+    private static int nearestDirected(ServerLevel level, long chunk) {
+        int[] ids = BrainIndex.snapshotIn(level, chunk);
+        List<ServerPlayer> players = level.players();
+        int best = -1;
+        double bestD = Double.MAX_VALUE;
+        for (int i = 0; i < ids.length; i++) {
+            int id = ids[i];
+            if (BrainIndex.modeOf(level, id) != BrainMode.DIRECTED) {
+                continue;
+            }
+            Entity e = level.getEntity(id);
+            if (e == null || e.isRemoved()) {
+                continue;
+            }
+            double d = Double.MAX_VALUE;
+            for (int k = 0; k < players.size(); k++) {
+                ServerPlayer p = players.get(k);
+                if (!p.isSpectator()) {
+                    d = Math.min(d, p.distanceToSqr(e));
+                }
+            }
+            if (best < 0 || d < bestD) {
+                best = id;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    /** Test seam: true when the sampler walks the chunks (h1), so a test written for it skips on a jar without it. */
+    public static boolean perChunk() {
+        return true;
+    }
+
+    /** Test seam: chunks in the level's current candidate list (0 when none is kept). */
+    public static int lapChunks(ServerLevel level) {
+        Kept kept = KEPT.get(level);
+        return kept == null ? 0 : kept.list().size();
+    }
     private static long collects;
     private static boolean trackSamples;
     private static final it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap SAMPLE_COUNTS = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
@@ -316,12 +420,14 @@ public final class HerdSampler {
     /** Drops every kept list (level unload, server stop, the tests' resetEvents). */
     public static void dropKept() {
         KEPT.clear();
+        LAPS.clear();
         SAMPLE_COUNTS.clear();
         trackSamples = false;
     }
 
     private static void dropKept(ServerLevel level) {
         KEPT.remove(level);
+        LAPS.remove(level);
     }
 
     public static long collects() {

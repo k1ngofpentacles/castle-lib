@@ -27,7 +27,8 @@ public final class EventRunner {
     /** PROVISIONAL(wb-8): the cooldown region is 256 blocks square (a shift of 8 bits); the length is the entry's cooldown_ticks. */
     public static final int REGION_SHIFT = 8;
 
-    private record RegionKey(ServerLevel level, ResourceLocation kind, long region) {
+    /** The cooldown's key: level, kind, the kind's guard key (the herd; null for a kind that has none) and the region. */
+    private record RegionKey(ServerLevel level, ResourceLocation kind, @Nullable ResourceLocation key, long region) {
     }
 
     private static final List<RunningEvent> RUNNING = new ArrayList<>();
@@ -92,12 +93,18 @@ public final class EventRunner {
     /** Why an event could not start now, as text, or null. Changes nothing. */
     @Nullable
     public static String guard(ServerLevel level, EventTables.Named named, EventKind kind, Vec3 pos) {
-        Refusal r = guard(level, named, kind, pos, null);
+        Refusal r = guard(level, named, kind, pos, null, null);
         return r == null ? null : r.text();
     }
 
+    /** Whether an event with key {@code a} and one with key {@code b} are one party to the guard: a null key meets every key (the old guard by kind). */
+    private static boolean sameParty(@Nullable ResourceLocation a, @Nullable ResourceLocation b) {
+        return a == null || b == null || a.equals(b);
+    }
+
     @Nullable
-    private static Refusal guard(ServerLevel level, EventTables.Named named, EventKind kind, Vec3 pos, @Nullable Pending except) {
+    private static Refusal guard(ServerLevel level, EventTables.Named named, EventKind kind, Vec3 pos, @Nullable ResourceLocation key,
+            @Nullable Pending except) {
         if (!named.entry().enabled()) {
             return new Refusal(Refusal.Code.SWITCHED_OFF, named.id(), 0);
         }
@@ -105,25 +112,26 @@ public final class EventRunner {
             return new Refusal(Refusal.Code.INACTIVE, level.dimension().location(), 0);
         }
         for (RunningEvent r : RUNNING) {
-            if (r.level == level && r.kind == kind && r.cause.pos().distanceToSqr(pos) <= EARSHOT * EARSHOT) {
+            if (r.level == level && r.kind == kind && sameParty(r.guardKey, key) && r.cause.pos().distanceToSqr(pos) <= EARSHOT * EARSHOT) {
                 return new Refusal(Refusal.Code.RUNNING, kind.id(), 0);
             }
         }
         for (Pending q : PENDING) {
-            if (q != except && q.level == level && q.kind == kind && q.cause.pos().distanceToSqr(pos) <= EARSHOT * EARSHOT) {
+            if (q != except && q.level == level && q.kind == kind && sameParty(q.guardKey, key)
+                    && q.cause.pos().distanceToSqr(pos) <= EARSHOT * EARSHOT) {
                 return new Refusal(Refusal.Code.CASTING, kind.id(), 0);
             }
         }
-        Long until = REGION_UNTIL.get(regionKey(level, kind, pos));
+        Long until = REGION_UNTIL.get(regionKey(level, kind, key, pos));
         if (until != null && until > level.getGameTime()) {
             return new Refusal(Refusal.Code.COOLING, null, until - level.getGameTime());
         }
         return null;
     }
 
-    private static RegionKey regionKey(ServerLevel level, EventKind kind, Vec3 pos) {
+    private static RegionKey regionKey(ServerLevel level, EventKind kind, @Nullable ResourceLocation key, Vec3 pos) {
         BlockPos b = BlockPos.containing(pos);
-        return new RegionKey(level, kind.id(), net.minecraft.world.level.ChunkPos.asLong(b.getX() >> REGION_SHIFT, b.getZ() >> REGION_SHIFT));
+        return new RegionKey(level, kind.id(), key, net.minecraft.world.level.ChunkPos.asLong(b.getX() >> REGION_SHIFT, b.getZ() >> REGION_SHIFT));
     }
 
     /**
@@ -148,8 +156,12 @@ public final class EventRunner {
         EventKind.CastJob job;
         /** The game tick the cause was accepted (lq-333 p2a7: start delays count from here). */
         final long queuedTick;
+        /** World brain h1: the guard key of the cause (the herd), null when the kind has none or the animal was gone. */
+        @Nullable
+        final ResourceLocation guardKey;
 
-        Pending(EventKind kind, EventTables.Named named, ServerLevel level, EventCause cause) {
+        Pending(EventKind kind, EventTables.Named named, ServerLevel level, EventCause cause, @Nullable ResourceLocation guardKey) {
+            this.guardKey = guardKey;
             this.kind = kind;
             this.named = named;
             this.level = level;
@@ -176,12 +188,13 @@ public final class EventRunner {
         if (kind == null) {
             return refuse(new Refusal(Refusal.Code.UNKNOWN_KIND, named.entry().kind(), 0));
         }
-        Refusal blocked = guard(level, named, kind, cause.pos(), null);
+        ResourceLocation key = kind.guardKey(level, cause);
+        Refusal blocked = guard(level, named, kind, cause.pos(), key, null);
         if (blocked != null) {
             return refuse(blocked);
         }
         cause = kind.refine(level, named.entry(), cause);
-        Pending p = new Pending(kind, named, level, cause);
+        Pending p = new Pending(kind, named, level, cause, key);
         PENDING.add(p);
         castsQueued++;
         BrainClock.traceMark("queued");
@@ -255,7 +268,8 @@ public final class EventRunner {
         boolean timed = BrainClock.stageTiming();
         long t0 = timed ? System.nanoTime() : 0L;
         long k0 = timed ? BrainClock.stageClock() : 0L;
-        Refusal blocked = guard(level, named, kind, cause.pos(), self);
+        ResourceLocation key = self != null ? self.guardKey : kind.guardKey(level, cause);
+        Refusal blocked = guard(level, named, kind, cause.pos(), key, self);
         if (blocked == null && cast.isEmpty()) {
             blocked = new Refusal(Refusal.Code.NOBODY, cast, 0);
         }
@@ -272,6 +286,7 @@ public final class EventRunner {
             k0 = BrainClock.stageClock();
         }
         RunningEvent ev = new RunningEvent(kind, named, level, cause, cast, self == null ? level.getGameTime() : self.queuedTick);
+        ev.guardKey = key;
         if (ev.group != null) {
             // the group's id comes from the level's saved counter, after the event is accepted (a dry run issues none)
             ev.group = ev.group.withId(WorldBrainSaved.of(level).nextGroupId());
@@ -288,7 +303,7 @@ public final class EventRunner {
         STARTED.put(kind.id(), startedBefore == null ? 1 : startedBefore + 1);
         long now = level.getGameTime();
         pruneRegions(now);
-        REGION_UNTIL.put(regionKey(level, kind, cause.pos()), now + Math.max(0, named.entry().cooldownTicks()));
+        REGION_UNTIL.put(regionKey(level, kind, key, cause.pos()), now +Math.max(0, named.entry().cooldownTicks()));
         if (timed) {
             // START_SUBMIT is the rest of the start in two runs: the registrations above and the submit below (onStart between)
             BrainClock.recordStage(BrainClock.Stage.START_SUBMIT, System.nanoTime() - t0, k0);

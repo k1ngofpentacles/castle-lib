@@ -17,6 +17,9 @@ public final class RunningEvent {
     public final EventCause cause;
     public final EventCast cast;
     public final long startTick;
+    /** World brain h1: the guard key of the cause (see {@link EventKind#guardKey}); null keys by kind alone. Set by the runner when the event starts. */
+    @javax.annotation.Nullable
+    public net.minecraft.resources.ResourceLocation guardKey;
     public Stage stage = Stage.TELL;
     public int cursor;
     public boolean baseSet;

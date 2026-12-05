@@ -237,6 +237,10 @@ public final class HerdFlightKind implements EventKind {
         int cx = ChunkPos.getX(chunk);
         int cz = ChunkPos.getZ(chunk);
         int looked = 0;
+        EntityType<?> cacheType0 = sampled.getType();
+        double cacheRange0 = sampledRange;
+        EntityType<?> cacheType1 = null;
+        double cacheRange1 = 0.0;
         for (int ring = 0; ring <= 2 && looked < REFINE_ID_LIMIT; ring++) {
           for (int dx = -ring; dx <= ring && looked < REFINE_ID_LIMIT; dx++) {
             for (int dz = -ring; dz <= ring && looked < REFINE_ID_LIMIT; dz++) {
@@ -250,23 +254,41 @@ public final class HerdFlightKind implements EventKind {
                     if (id == bestId && id == sampled.getId()) {
                         continue;
                     }
-                    if (!(level.getEntity(id) instanceof Mob m) || !m.isAlive() || !BrainOrders.accepts(m)) {
+                    // cheapest test first: the walk range from a small cache local to this call, then the score; the dear checks only
+                    // for a candidate that would beat the best
+                    if (!(level.getEntity(id) instanceof Mob m)) {
                         continue;
                     }
-                    if ((threat != null && m.getType().is(threat)) || meterNow(id, now, calm) >= fleeLine || !level.isPositionEntityTicking(m.blockPosition())) {
-                        continue;
+                    EntityType<?> type = m.getType();
+                    double range;
+                    if (type == cacheType0) {
+                        range = cacheRange0;
+                    } else if (type == cacheType1) {
+                        range = cacheRange1;
+                    } else {
+                        range = HerdSampler.walkRange(entry, type);
+                        cacheType1 = cacheType0;
+                        cacheRange1 = cacheRange0;
+                        cacheType0 = type;
+                        cacheRange0 = range;
                     }
-                    double range = HerdSampler.walkRange(entry, m.getType());
                     if (range <= 0.0) {
                         continue;
                     }
                     double mx = m.getX() - cause.pos().x;
                     double mz = m.getZ() - cause.pos().z;
                     double score = Math.sqrt(mx * mx + mz * mz) / range;
-                    if (score < bestScore || (score == bestScore && id < bestId)) {
-                        bestScore = score;
-                        bestId = id;
+                    if (!(score < bestScore || (score == bestScore && id < bestId))) {
+                        continue;
                     }
+                    if (!m.isAlive() || !BrainOrders.accepts(m)) {
+                        continue;
+                    }
+                    if ((threat != null && type.is(threat)) || meterNow(id, now, calm) >= fleeLine || !level.isPositionEntityTicking(m.blockPosition())) {
+                        continue;
+                    }
+                    bestScore = score;
+                    bestId = id;
                 }
             }
           }

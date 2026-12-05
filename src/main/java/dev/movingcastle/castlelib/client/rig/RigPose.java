@@ -131,6 +131,9 @@ public final class RigPose {
         ItemStack main = entity.getMainHandItem(), off = entity.getOffhandItem();
         if (main.isEmpty() && off.isEmpty()) return;
         if (!RigLayers.active()) return;
+        // G2d: a raised pose of the model's own wins (any use, aggressive zombie-family arms; crossbow/bow/throw/block/spyglass arm poses are checked per arm below)
+        if (entity.isUsingItem()) return;
+        if (hm instanceof net.minecraft.client.model.AbstractZombieModel<?> zm && zombieAggressive(zm, entity)) return;
         for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
             ItemStack stack = hand == net.minecraft.world.InteractionHand.MAIN_HAND ? main : off;
             if (stack.isEmpty()) continue;
@@ -140,6 +143,7 @@ public final class RigPose {
             boolean right = (hand == net.minecraft.world.InteractionHand.MAIN_HAND ? entity.getMainArm() : entity.getMainArm().getOpposite()) == HumanoidArm.RIGHT;
             ModelPart arm = right ? hm.rightArm : hm.leftArm;
             if (chainOf(arm) == null) continue; // not a hinged cube: vanilla's pose stays
+            if (!RigOwnCarryPose.restArmPose(right ? hm.rightArmPose : hm.leftArmPose)) continue;
             RigOwnCarryTable.Solved solved = carry.forArm(!right);
             if (solved == null) continue;
             RigPoseEvent e = CARRY_EVENT;
@@ -152,12 +156,24 @@ public final class RigPose {
             } finally {
                 e.release();
             }
+            // G2d: the walk swing and idle bob of vanilla's setupAnim, from the same inputs, ride on the rest pose
+            float ls = entity.walkAnimation.position(partialTick), amt = Math.min(entity.walkAnimation.speed(partialTick), 1F);
+            if (entity.isBaby()) ls *= 3F;
+            float age = entity.tickCount + partialTick;
+            arm.xRot += RigOwnCarryPose.walkSwing(ls, amt, right, entity.getFallFlyingTicks() > 4 ? (float) entity.getDeltaMovement().lengthSqr() / 0.2F : 1F)
+                    + RigOwnCarryPose.bobX(age, right);
+            arm.zRot += RigOwnCarryPose.bobZ(age, right);
             if (hm instanceof PlayerModel<?> p) {
                 ModelPart sleeve = right ? p.rightSleeve : p.leftSleeve;
                 sleeve.copyFrom(arm);
                 ((RigPart) (Object) sleeve).castlelib$copyHinges((RigPart) (Object) arm);
             }
         }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static boolean zombieAggressive(net.minecraft.client.model.AbstractZombieModel zm, LivingEntity entity) {
+        return entity instanceof net.minecraft.world.entity.monster.Monster m && zm.isAggressive(m);
     }
 
     private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {

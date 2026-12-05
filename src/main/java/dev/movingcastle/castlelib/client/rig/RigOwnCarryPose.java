@@ -39,6 +39,31 @@ public final class RigOwnCarryPose {
         return carrying(swingingThisHand, usingThisHand);
     }
 
+    /**
+     * G2d: vanilla's {@code HumanoidModel.setupAnim} arm swing term (xRot, radians): right {@code cos(ls*0.6662+pi)}, left {@code cos(ls*0.6662)}, times
+     * {@code amount}, divided by {@code f} (floored at 1 as vanilla). Pure.
+     */
+    public static float walkSwing(float limbSwing, float amount, boolean rightArm, float f) {
+        if (f < 1F) f = 1F;
+        return net.minecraft.util.Mth.cos(limbSwing * 0.6662F + (rightArm ? (float) Math.PI : 0F)) * 2F * amount * 0.5F / f;
+    }
+
+    /** G2d: vanilla's {@code AnimationUtils.bobModelPart} xRot term (right +1, left -1). Pure. */
+    public static float bobX(float age, boolean rightArm) {
+        return (rightArm ? 1F : -1F) * net.minecraft.util.Mth.sin(age * 0.067F) * 0.05F;
+    }
+
+    /** G2d: vanilla's {@code bobModelPart} zRot term. Pure. */
+    public static float bobZ(float age, boolean rightArm) {
+        return (rightArm ? 1F : -1F) * (net.minecraft.util.Mth.cos(age * 0.09F) * 0.05F + 0.05F);
+    }
+
+    /** G2d: only the plain arm poses carry the rest pose; a bow, crossbow, throw, block, spyglass, horn or brush pose is the model's own raise. */
+    public static boolean restArmPose(Enum<?> pose) {
+        String n = pose.name();
+        return n.equals("EMPTY") || n.equals("ITEM");
+    }
+
     /** Before the own arm is drawn for {@code hand}: sets the pose for this arm, or clears it. Returns the pose that will be written, or null. */
     public static RigOwnCarryTable.Solved begin(AbstractClientPlayer player, InteractionHand hand, ItemStack stack, boolean rightArm) {
         RigOwnCarryTable.Carry carry = RigOwnCarryTable.carryFor(stack);

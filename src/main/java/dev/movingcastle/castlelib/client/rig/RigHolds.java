@@ -30,7 +30,13 @@ public final class RigHolds {
     }
 
     /** One hold. {@code matrix} = Rz Ry Rx(rot_deg) x translate(-grip_px / 16), composed once at load. */
-    public record Hold(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, Matrix4f matrix, float[] alongPx) {
+    public record Hold(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, Matrix4f matrix, float[] alongPx,
+                       dev.movingcastle.castlelib.rig.CarryGroundMath.Limits ground) {
+        /** lq-440g (ground probe): {@code ground} is the entry's optional ground-probe limits; null when absent (the probe then asks nothing for the item). */
+        public Hold(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, Matrix4f matrix, float[] alongPx) {
+            this(forearm, gripPx, rotDeg, handle, matrix, alongPx, null);
+        }
+
         public boolean isIdentity() {
             return matrix.equals(RigHold.IDENTITY, 1e-7F);
         }
@@ -61,8 +67,13 @@ public final class RigHolds {
 
     /** {@code alongPx}: {min, max} of the grip's slide along the handle in item px, or null for none. */
     public static Hold build(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, float[] alongPx) {
+        return build(forearm, gripPx, rotDeg, handle, alongPx, null);
+    }
+
+    /** {@code ground}: the ground-probe limits of the entry, or null. */
+    public static Hold build(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, float[] alongPx, dev.movingcastle.castlelib.rig.CarryGroundMath.Limits ground) {
         Matrix4f m = new Matrix4f().rotateZYX(rotDeg[2] * RAD, rotDeg[1] * RAD, rotDeg[0] * RAD).translate(-gripPx[0] / 16F, -gripPx[1] / 16F, -gripPx[2] / 16F);
-        return new Hold(forearm, gripPx.clone(), rotDeg.clone(), handle.clone(), m, alongPx == null ? null : alongPx.clone());
+        return new Hold(forearm, gripPx.clone(), rotDeg.clone(), handle.clone(), m, alongPx == null ? null : alongPx.clone(), ground);
     }
 
     /** Parses the {@code holds} element (null or absent: the empty table); never throws. */
@@ -98,10 +109,13 @@ public final class RigHolds {
         String where = "holds[" + key + "].";
         boolean forearm = false;
         float[] grip = new float[3], rot = new float[3], handle = DEFAULT_HANDLE.clone(), along = null;
+        dev.movingcastle.castlelib.rig.CarryGroundMath.Limits ground = null;
         for (var f : o.entrySet()) {
             String name = f.getKey();
             JsonElement v = f.getValue();
+            if (name.startsWith("_")) continue; // _ground and the like: comments
             switch (name) {
+                case "ground" -> ground = ground(v, where + name, skipped);
                 case "bone" -> {
                     String s = v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() ? v.getAsString() : null;
                     if (BONE_HAND.equals(s)) forearm = false;
@@ -140,7 +154,39 @@ public final class RigHolds {
                 default -> skipped.add(where + name + " dropped: unknown field");
             }
         }
-        return build(forearm, grip, rot, handle, along);
+        return build(forearm, grip, rot, handle, along, ground);
+    }
+
+    /**
+     * lq-440g, PLACEHOLDER(ground-probe): {@code {"lift_px": [min, max], "tilt_deg": [min, max], "tau_s": s}}; all three required, tilt min at least 0,
+     * tau above 0. A bad value drops the whole key (the probe then asks nothing for the item) with one named line.
+     */
+    private static dev.movingcastle.castlelib.rig.CarryGroundMath.Limits ground(JsonElement v, String where, List<String> skipped) {
+        if (!v.isJsonObject()) {
+            skipped.add(where + " dropped: not an object");
+            return null;
+        }
+        JsonObject o = v.getAsJsonObject();
+        float[] lift = pair(o.get("lift_px")), tilt = pair(o.get("tilt_deg"));
+        float tau = Float.NaN;
+        if (o.get("tau_s") instanceof JsonPrimitive p && p.isNumber()) tau = p.getAsFloat();
+        if (lift == null || tilt == null || !(tau > 0F) || !Float.isFinite(tau) || lift[0] > lift[1] || tilt[0] > tilt[1] || tilt[0] < 0F) {
+            skipped.add(where + " dropped: needs lift_px [min, max], tilt_deg [min >= 0, max] and tau_s > 0, got " + v);
+            return null;
+        }
+        return new dev.movingcastle.castlelib.rig.CarryGroundMath.Limits(lift[0], lift[1], tilt[0], tilt[1], tau);
+    }
+
+    private static float[] pair(JsonElement v) {
+        if (v == null || !v.isJsonArray() || v.getAsJsonArray().size() != 2) return null;
+        float[] r = new float[2];
+        for (int i = 0; i < 2; i++) {
+            JsonElement c = v.getAsJsonArray().get(i);
+            if (!c.isJsonPrimitive() || !((JsonPrimitive) c).isNumber()) return null;
+            r[i] = c.getAsFloat();
+            if (!Float.isFinite(r[i])) return null;
+        }
+        return r;
     }
 
     /** A list of 3 finite numbers, else {@code fallback} and one dropped line. */

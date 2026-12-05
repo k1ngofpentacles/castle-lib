@@ -94,6 +94,7 @@ public final class RigOwnCarryTable {
         rules = list.toArray(new Rule[0]);
         any = !list.isEmpty() || wand != null || dflt != null;
         cache = new HashMap<>();
+        CarryGroundPoints.clear(); // lq-440g: the cached butt and grip points belong to the old solved poses
     }
 
     @SubscribeEvent
@@ -119,11 +120,16 @@ public final class RigOwnCarryTable {
         return h;
     }
 
+    /** The designer's slim arm chain a carry is solved on (shared with the ground probe's points, lq-440g). */
+    static RigChain slimChain(RigJoints joints, boolean left) {
+        return left ? RigChains.chainFor(joints, "left_arm", -1, -2, -2, 2, 10, 2) : RigChains.chainFor(joints, "right_arm", -2, -2, -2, 1, 10, 2);
+    }
+
     private static Solved build(RigOwnCarry.Entry e, boolean left) {
         try {
             RigJoints joints = RigJointsReloader.current();
             // lq-406 G5a3: the designer's body arm is the SLIM arm (3 px wide, middle line 0.5 px out: frames.md); a wide arm differs by half a pixel
-            RigChain chain = left ? RigChains.chainFor(joints, "left_arm", -1, -2, -2, 2, 10, 2) : RigChains.chainFor(joints, "right_arm", -2, -2, -2, 1, 10, 2);
+            RigChain chain = slimChain(joints, left);
             int f = left ? -1 : 1;
             RigOwnCarry.Solution s = e.body() != null ? RigOwnCarry.fromBody(e, joints, chain, f, AnimBodyView.armsForwardBlocks())
                     : RigOwnCarry.solve(e, joints, chain, f, AnimBodyView.armsForwardBlocks());

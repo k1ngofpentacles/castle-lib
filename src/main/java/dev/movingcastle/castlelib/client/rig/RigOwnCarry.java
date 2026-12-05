@@ -552,4 +552,13 @@ public final class RigOwnCarry {
     public static void apply(Row[] rows, RigChannels out) {
         for (Row r : rows) RigPoseMath.applyResolved(out, r.axis, r.side, r.part, r.channel, r.hinge, r.value, false);
     }
+
+    /**
+     * lq-440g (USER decisions.md:934): {@link #apply(Row[], RigChannels)}, then, only when the ground probe asks for something, the arm's answer to it
+     * ({@link CarryGroundAnswer}). With {@code CarryGroundMath.Request.NONE} this is the two-argument apply, bit for bit.
+     */
+    public static void apply(Row[] rows, RigChannels out, dev.movingcastle.castlelib.rig.CarryGroundMath.Request req, boolean leftArm) {
+        apply(rows, out);
+        if (req != null && !req.isNone()) CarryGroundAnswer.apply(req, out, leftArm);
+    }
 }

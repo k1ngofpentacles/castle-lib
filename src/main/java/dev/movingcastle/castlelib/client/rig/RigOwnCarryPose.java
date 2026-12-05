@@ -22,6 +22,9 @@ public final class RigOwnCarryPose {
     private static final Object SOURCE = new Object();
     private static RigOwnCarry.Row[] current;
     private static boolean active;
+    /** lq-440g: the ground probe's request for the hand being drawn, and which arm it is (set in {@link #begin}, cleared in {@link #end}). */
+    private static dev.movingcastle.castlelib.rig.CarryGroundMath.Request ground = dev.movingcastle.castlelib.rig.CarryGroundMath.Request.NONE;
+    private static boolean groundLeft;
 
     private RigOwnCarryPose() {
     }
@@ -85,6 +88,10 @@ public final class RigOwnCarryPose {
             return null;
         }
         current = solved.rows();
+        // through Object: passing AbstractClientPlayer where a LivingEntity is wanted makes the verifier load the client class, which the server-side tests cannot
+        Object carrier = player;
+        ground = CarryGroundProbe.request((net.minecraft.world.entity.LivingEntity) carrier, stack, hand, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+        groundLeft = !rightArm;
         if (!active) {
             active = true;
             RigPose.activate(SOURCE);
@@ -95,6 +102,7 @@ public final class RigOwnCarryPose {
     /** After the item is drawn: nothing is posed and the source is inactive again. */
     public static void end() {
         current = null;
+        ground = dev.movingcastle.castlelib.rig.CarryGroundMath.Request.NONE;
         if (active) {
             active = false;
             RigPose.deactivate(SOURCE);
@@ -105,6 +113,6 @@ public final class RigOwnCarryPose {
     public static void onPose(RigPoseEvent e) {
         RigOwnCarry.Row[] rows = current;
         if (rows == null || !e.firstPerson()) return;
-        RigOwnCarry.apply(rows, e);
+        RigOwnCarry.apply(rows, e, ground, groundLeft);
     }
 }

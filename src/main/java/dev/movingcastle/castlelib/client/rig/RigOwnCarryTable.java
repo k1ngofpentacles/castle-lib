@@ -122,13 +122,15 @@ public final class RigOwnCarryTable {
     private static Solved build(RigOwnCarry.Entry e, boolean left) {
         try {
             RigJoints joints = RigJointsReloader.current();
-            // the wide arm's cube (RigOwnViewScreen): the pose is solved on it; a slim arm differs by half a pixel
-            RigChain chain = left ? RigChains.chainFor(joints, "left_arm", -1, -2, -2, 3, 10, 2) : RigChains.chainFor(joints, "right_arm", -3, -2, -2, 1, 10, 2);
-            RigOwnCarry.Solution s = RigOwnCarry.solve(e, joints, chain, left ? -1 : 1, AnimBodyView.armsForwardBlocks());
+            // lq-406 G5a3: the designer's body arm is the SLIM arm (3 px wide, middle line 0.5 px out: frames.md); a wide arm differs by half a pixel
+            RigChain chain = left ? RigChains.chainFor(joints, "left_arm", -1, -2, -2, 2, 10, 2) : RigChains.chainFor(joints, "right_arm", -2, -2, -2, 1, 10, 2);
+            int f = left ? -1 : 1;
+            RigOwnCarry.Solution s = e.body() != null ? RigOwnCarry.fromBody(e, joints, chain, f, AnimBodyView.armsForwardBlocks())
+                    : RigOwnCarry.solve(e, joints, chain, f, AnimBodyView.armsForwardBlocks());
             String side = left ? "left" : "right";
             AnimClipDef clip = RigOwnCarry.toClip(s, joints, side, "own_view_carry[" + e.key() + "]");
             if (clip == null) return Solved.NONE;
-            LOGGER.info("[castlelib] own view carry: {} ({}) solved, wrist residual {} px, reachable {}{}", e.key(), side, String.format("%.2f", s.residualPx()),
+            LOGGER.info("[castlelib] own view carry: {} ({}) solved ({}), wrist residual {} px, reachable {}{}", e.key(), side, e.body() != null ? "designer joints" : "reach solver", String.format("%.2f", s.residualPx()),
                     s.reachable(), e.target().isEmpty() ? "" : " (" + e.target() + ")");
             return new Solved(s, clip, RigOwnCarry.rows(clip, joints, side));
         } catch (RuntimeException ex) {

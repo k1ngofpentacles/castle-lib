@@ -1,14 +1,16 @@
 {
-  "_comment": "PROVISIONAL(own-view-carry-pose), lq-406 G5a (USER decisions.md:829: the own-view carry must bend the arm at its joints; :832: the own-view arm is exactly the body's arm, no segment lengthened, scaled or offset). One own-view carry pose per class, keyed like joints.json holds (item:<id>, kind:wand, tag:<id>, default; precedence item, wand, tag, default). Authored for the RIGHT arm in eye space (x right, y up, -z ahead, model px); the left arm mirrors x. wrist_px and forearm_dir (and thumb_axis, the hand's thumb direction, which fixes the roll about the forearm) are the designer frame's TARGETS; twist (forearm pronation +), flexion (wrist flexion +) and deviation (radial +) are the frame's distance-free wrist joints, used as given. The shoulder angles and the elbow flexion are NOT here: client/rig/RigOwnCarry.solve finds those, inside joints.json's ranges, whose wrist lands nearest the target (the body's arm cannot stretch, so a target beyond its reach gets the nearest wrist and the residual is logged); the pose is built as a held clip in the clip file format and written on the same hinge channels the third person plays. A redrawn frame replaces these numbers only. No c_grip translate on a class that has a pose here (first_person.json c_grip row is zero).",
+  "_comment": "PROVISIONAL(own-view-carry-pose), lq-406 G5a (USER decisions.md:829: the own-view carry must bend the arm at its joints; :832: the own-view arm is exactly the body's arm, no segment lengthened, scaled or offset). One own-view carry pose per class, keyed like joints.json holds (item:<id>, kind:wand, tag:<id>, default; precedence item, wand, tag, default). Authored for the RIGHT arm in eye space (x right, y up, -z ahead, model px); the left arm mirrors x. wrist_px and forearm_dir (and thumb_axis, the hand's thumb direction, which fixes the roll about the forearm) are the designer frame's TARGETS; twist (forearm pronation +), flexion (wrist flexion +) and deviation (radial +) are the frame's distance-free wrist joints, used as given. G5a3: an entry may carry the designer body-arm joints (shoulder [forward lift, out to the side, internal turn] and elbow, body/body_frames.py convention, mapped to the rig by RigOwnCarry.fromBodyShoulder); the wrist, forearm and thumb targets are then only the check. Without them the shoulder angles and the elbow flexion are NOT here: client/rig/RigOwnCarry.solve finds those, inside joints.json's ranges, whose wrist lands nearest the target (the body's arm cannot stretch, so a target beyond its reach gets the nearest wrist and the residual is logged); the pose is built as a held clip in the clip file format and written on the same hinge channels the third person plays. A redrawn frame replaces these numbers only. No c_grip translate on a class that has a pose here (first_person.json c_grip row is zero).",
   "item:minecraft:trident": {
-    "target": "canted r2, out of reach, awaiting the redrawn frame (USER :832)",
-    "source": "docs/concepts/combat-own-view/canted/frames.md ## trident, pose block (wrist, forearm direction, thumb axis, joints)",
-    "wrist_px": [20.05, -15.93, -22.03],
-    "forearm_dir": [0.379, -0.079, -0.922],
-    "thumb_axis": [0.484, 0.866, -0.128],
-    "twist": -27.2,
-    "flexion": 12.4,
-    "deviation": -13.8,
-    "_hold_note": "G5a2: no hold here (a pose never carries one); both views use joints.json holds item:minecraft:trident, the designer's true grip."
+    "target": "the user's reference carry_trident (G5a3), on the body's arm; wrist, forearm and thumb are the check",
+    "source": "docs/concepts/combat-own-view/body/poses.json reference carry_trident (stage 1, kept: body/KEPT.md); numbers: body/frames.md",
+    "shoulder": [38.85, -7.92, -39.98],
+    "elbow": 78.38,
+    "twist": 13.95,
+    "flexion": -3.74,
+    "deviation": -18.4,
+    "wrist_px": [6.766, -8.314, -7.914],
+    "forearm_dir": [0.5956, 0.2479, -0.7641],
+    "thumb_axis": [0.2728, 0.9557, 0.1105],
+    "_hold_note": "G5a2: no hold here (a pose never carries one); both views use joints.json holds item:minecraft:trident, the designer's grip (G5a3: 17.75 px from the butt, turned 141.86 degrees about the shaft)."
   }
 }

@@ -49,7 +49,7 @@ public final class RigOwnCarry {
     public static final String[] JOINT_NAMES = {"shoulder.flexion", "shoulder.abduction", "shoulder.internal_rotation", "elbow.flexion",
             "forearm.pronation", "wrist.flexion", "wrist.radial_deviation"};
     private static final float PX = 1F / 16F;
-    private static final Set<String> FIELDS = Set.of("wrist_px", "forearm_dir", "thumb_axis", "twist", "flexion", "deviation", "target", "source");
+    private static final Set<String> FIELDS = Set.of("wrist_px", "forearm_dir", "thumb_axis", "twist", "flexion", "deviation", "target", "source", "shoulder", "elbow");
 
     private RigOwnCarry() {
     }
@@ -58,9 +58,12 @@ public final class RigOwnCarry {
 
     /**
      * One class's pose, authored for the RIGHT arm (the left mirrors: x of the targets negates, the anatomical joint values stay).
-     * {@code thumbAxis} may be null (the roll about the forearm is then free).
+     * {@code thumbAxis} may be null (the roll about the forearm is then free). {@code body} (lq-406 G5a3) may be null: the designer's body-arm
+     * shoulder and elbow angles {forward lift, out to the side, internal turn, elbow flexion} (degrees, the convention of
+     * {@code docs/concepts/combat-own-view/body/body_frames.py}; see {@link #fromBody}); when present the pose IS these joints and the wrist,
+     * forearm and thumb targets are the check, when null the solver finds the four.
      */
-    public record Entry(String key, double[] wristPx, double[] forearmDir, double[] thumbAxis, double twist, double flexion, double deviation, String target) {
+    public record Entry(String key, double[] wristPx, double[] forearmDir, double[] thumbAxis, double twist, double flexion, double deviation, String target, double[] body) {
     }
 
     /** {@code skipped}: one named line per dropped entry or field. */
@@ -125,7 +128,17 @@ public final class RigOwnCarry {
             return null;
         }
         String target = o.has("target") && o.get("target").isJsonPrimitive() ? o.get("target").getAsString() : "";
-        return new Entry(key, wrist, dir, thumb, tw, fl, de, target);
+        double[] body = null;
+        if (o.has("shoulder") || o.has("elbow")) {
+            double[] sh = o.has("shoulder") ? vec(o, "shoulder", true, at, skipped) : null;
+            double el = num(o, "elbow", at, skipped);
+            if (sh == null || !o.has("elbow") || Double.isNaN(el)) {
+                skipped.add(at + " skipped: shoulder (three numbers) and elbow go together");
+                return null;
+            }
+            body = new double[] {sh[0], sh[1], sh[2], el};
+        }
+        return new Entry(key, wrist, dir, thumb, tw, fl, de, target, body);
     }
 
     private static String range(String what, double v, RigJoints.Axis ax) {
@@ -200,10 +213,9 @@ public final class RigOwnCarry {
             wDev = joints.joint("wrist").axis("radial_deviation");
             hElbow = joints.hingeIndex(partName, "elbow");
             hWrist = joints.hingeIndex(partName, "wrist");
-            // RigOwnViewScreen.partFrame without the idle bob: the shoulder angles are the pose's
-            base = new Matrix4f().translate(f * RigOwnArm.ANCHOR_X, RigOwnArm.ANCHOR_Y, RigOwnArm.ANCHOR_Z - (float) forwardBlocks)
-                    .mul(RigOwnArm.chain(new Matrix4f(), f, RigHandFov.Grip.ZERO))
-                    .translate(f * RigOwnViewScreen.PIVOT_X * PX, RigOwnViewScreen.PIVOT_Y * PX, 0F);
+            // lq-406 G5a3 (USER decisions.md:832): the arm hangs from the BODY's shoulder (RigOwnArm.bodyPartFrame), as the draw's bodyChain
+            // places it; no idle bob: the shoulder angles are the pose's
+            base = RigOwnArm.bodyPartFrame(new Matrix4f(), f, forwardBlocks);
         }
 
         public String side() {
@@ -348,6 +360,44 @@ public final class RigOwnCarry {
         j[6] = e.deviation;
         fk.pose(j);
         double res = Math.sqrt(sq(fk.wrist.x - tw[0]) + sq(fk.wrist.y - tw[1]) + sq(fk.wrist.z - tw[2]));
+        return new Solution(j, res, res <= REACHABLE_PX, Math.toDegrees(angle(fk.forearm, td)),
+                tt == null ? Double.NaN : Math.toDegrees(angle(fk.thumb, tt)), new double[] {fk.wrist.x, fk.wrist.y, fk.wrist.z});
+    }
+
+    /**
+     * lq-406 G5a3, PROVISIONAL(own-view-carry-pose) (USER decisions.md:832): the CONVENTION MAP from the designer's body-arm joints to the rig's.
+     * The designer ({@code body_frames.chain}) turns the hanging arm by internal rotation about its own axis, THEN the lift to the side, THEN the
+     * forward lift (the shoulder frame {@code Rx(sf) Rz(sg sa) Ry(sg sr)} in eye space, {@code sg} +1 right, -1 left); the rig's part rotates
+     * {@code rotateZYX(z, y, x)} (x innermost). They are the same turn in different Euler orders, so the numbers do not carry over one for one:
+     * in the part's frame (the eye frame turned by {@code rotZ(180)}, {@link RigOwnArm#bodyChain}) the designer's turn is
+     * {@code Q = Rx(-sf) Rz(sg sa) Ry(-sg sr)}, and the rig's three channels are {@code Q}'s ZYX Euler angles (then {@code fromChannel} to
+     * anatomical degrees). The elbow flexion, pronation, wrist flexion and deviation are the same numbers (hinge channels, same signs: tested).
+     *
+     * @return {shoulder flexion, abduction, internal rotation} in the rig's anatomical degrees for arm {@code side}
+     */
+    public static double[] fromBodyShoulder(RigJoints joints, int f, double sf, double sa, double sr) {
+        String side = f > 0 ? "right" : "left";
+        double sg = f;
+        org.joml.Matrix3f q = new org.joml.Matrix3f().rotateX((float) Math.toRadians(-sf)).rotateZ((float) Math.toRadians(sg * sa))
+                .rotateY((float) Math.toRadians(-sg * sr));
+        org.joml.Vector3f e = q.getEulerAnglesZYX(new org.joml.Vector3f()); // x, y, z of rotateZYX(z, y, x)
+        return new double[] {joints.joint("shoulder").axis("flexion").fromChannel(side, e.x), joints.joint("shoulder").axis("abduction").fromChannel(side, e.z),
+                joints.joint("shoulder").axis("internal_rotation").fromChannel(side, e.y)};
+    }
+
+    /**
+     * The entry's designer body-arm joints as a {@link Solution} (no search): the shoulder converted by {@link #fromBodyShoulder}, the elbow
+     * and the entry's wrist joints as given, the residual the wrist's distance from the entry's wrist target (the check; {@code reachable} when
+     * within {@link #REACHABLE_PX}). The entry must have {@code body}.
+     */
+    public static Solution fromBody(Entry e, RigJoints joints, RigChain chain, int f, double forwardBlocks) {
+        Fk fk = new Fk(joints, chain, f, forwardBlocks);
+        double[] sh = fromBodyShoulder(joints, f, e.body[0], e.body[1], e.body[2]);
+        double[] j = {sh[0], sh[1], sh[2], e.body[3], e.twist, e.flexion, e.deviation};
+        fk.pose(j);
+        double[] tw = {f * e.wristPx[0], e.wristPx[1], e.wristPx[2]}, td = {f * e.forearmDir[0], e.forearmDir[1], e.forearmDir[2]};
+        double res = Math.sqrt(sq(fk.wrist.x - tw[0]) + sq(fk.wrist.y - tw[1]) + sq(fk.wrist.z - tw[2]));
+        double[] tt = e.thumbAxis == null ? null : new double[] {f * e.thumbAxis[0], e.thumbAxis[1], e.thumbAxis[2]};
         return new Solution(j, res, res <= REACHABLE_PX, Math.toDegrees(angle(fk.forearm, td)),
                 tt == null ? Double.NaN : Math.toDegrees(angle(fk.thumb, tt)), new double[] {fk.wrist.x, fk.wrist.y, fk.wrist.z});
     }

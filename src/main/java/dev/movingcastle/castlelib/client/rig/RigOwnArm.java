@@ -58,6 +58,38 @@ public final class RigOwnArm {
     }
 
     /**
+     * lq-406 G5a3, PROVISIONAL(own-view-carry-pose) (USER decisions.md:829, :832): the body's shoulder pivot in eye space, model px, before the c80
+     * forward set: 5 px to the side of the eye and 3.65 (eye to neck pivot, tools/rig/own_view.py:30) + 2 (arm pivot below the neck,
+     * joints.json) = 5.65 px below it (docs/concepts/combat-own-view/body/frames.md, :26-27 above, RigOwnViewScreen :29-30).
+     */
+    public static final float BODY_SHOULDER_X_PX = 5F, BODY_SHOULDER_DOWN_PX = 5.65F;
+
+    /**
+     * lq-406 G5a3: the posed arm's chain. The arm is the body's: model space as the entity renderer has it (the third person draws with
+     * {@code scale(-1, -1, 1)}: model x to the left, y down, front at -z, so eye x = -x, y = -y, z = z, which is {@code R = rotZ(180)}), the
+     * arm part's pivot on the BODY's shoulder ({@link #BODY_SHOULDER_X_PX}), the joint angles the anatomical ones on the part (zero is the arm
+     * hanging), with no vanilla first-person place or rest offset under it: {@code T(-anchor) x T(shoulder - R p) x R}, {@code p} the arm part's
+     * pivot in the part's own frame. The pose stack arrives with the vanilla anchor on it
+     * (equip drop, c80 forward set, hand clip and the view's bob and sway outside it); this takes the anchor off and leaves those. Use only for
+     * a posed class; an unposed item keeps {@link #chain}.
+     */
+    public static Matrix4f bodyChain(Matrix4f out, int f) {
+        Matrix4f r = new Matrix4f().rotateZ((float) Math.PI);
+        Vector3f p = r.transformPosition(new Vector3f(f * RigOwnViewScreen.PIVOT_X * PX, RigOwnViewScreen.PIVOT_Y * PX, 0F));
+        return out.identity().translate(-f * ANCHOR_X, -ANCHOR_Y, -ANCHOR_Z)
+                .translate(f * BODY_SHOULDER_X_PX * PX - p.x, -BODY_SHOULDER_DOWN_PX * PX - p.y, -p.z).mul(r);
+    }
+
+    /**
+     * lq-406 G5a3: the posed arm part's frame in view space (its origin is the pivot, before the shoulder rotation), with the c80 forward set
+     * {@code forwardBlocks}; the frame {@link #bodyChain} and the part's own pivot translate leave.
+     */
+    public static Matrix4f bodyPartFrame(Matrix4f out, int f, double forwardBlocks) {
+        Matrix4f r = new Matrix4f().rotateZ((float) Math.PI);
+        return out.identity().translate(f * BODY_SHOULDER_X_PX * PX, -BODY_SHOULDER_DOWN_PX * PX, -(float) forwardBlocks).mul(r);
+    }
+
+    /**
      * Where a point of the arm model (model pixels, arm axis x of the shoulder / hand) lands in view space, idle (equip 0, no swing),
      * with the c80 forward set {@code forwardBlocks} (view space, blocks, positive pushes the arms away from the eye).
      */

@@ -70,7 +70,7 @@ public final class StreamPourClient {
         }
         // LOOK: placeholder, chief owns the look
         RandomSource rand = level.getRandom();
-        Vec3 from = player.getEyePosition().add(player.getLookAngle().scale(0.8)).add(0.0, -0.35, 0.0);
+        Vec3 from = dev.movingcastle.castlelib.rig.RigEye.eyePosition(player, 1.0F).add(player.getLookAngle().scale(0.8)).add(0.0, -0.35, 0.0);
         Vec3 to = Vec3.atCenterOf(pos);
         for (int i = 0; i < StreamTuning.CLIENT_PARTICLES_PER_TICK; i++) {
             Vec3 start = from.add(rand.triangle(0.0, 0.15), rand.triangle(0.0, 0.1), rand.triangle(0.0, 0.15));
@@ -81,7 +81,7 @@ public final class StreamPourClient {
     }
 
     private static BlockHitResult aim(LocalPlayer player) {
-        HitResult hit = player.pick(player.blockInteractionRange(), 1.0F, false);
+        HitResult hit = dev.movingcastle.castlelib.rig.RigEye.pick(player, player.blockInteractionRange());
         return hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK ? b : null;
     }
 

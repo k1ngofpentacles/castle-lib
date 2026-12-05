@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.movingcastle.castlelib.mixin.eye",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["PlayerReachEyeMixin", "ItemPovHitEyeMixin", "ScanRaycastEyeMixin"],
+  "mixins": ["PlayerReachEyeMixin", "ItemPovHitEyeMixin", "ScanRaycastEyeMixin", "AbstractArrowEyeMixin", "ThrowableProjectileEyeMixin", "FishingHookEyeMixin", "CrossbowFireworkEyeMixin", "SpellTargetEyeMixin"],
   "injectors": { "defaultRequire": 1 }
 }

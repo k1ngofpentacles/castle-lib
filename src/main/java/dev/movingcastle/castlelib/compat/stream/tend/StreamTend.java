@@ -100,7 +100,7 @@ public final class StreamTend {
         if (!(player.level() instanceof ServerLevel level)) {
             return;
         }
-        HitResult hit = player.pick(player.blockInteractionRange(), 1.0F, false);
+        HitResult hit = dev.movingcastle.castlelib.rig.RigEye.pick(player, player.blockInteractionRange());
         if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK) {
             return;
         }
@@ -202,7 +202,7 @@ public final class StreamTend {
     /** The aimed block is within 1 block horizontally of the trunk column, from the soil to 12 above; else more than 10 ticks off ends the pour. */
     private static boolean aimHolds(ServerPlayer player, State s) {
         boolean on = false;
-        HitResult hit = player.pick(player.blockInteractionRange(), 1.0F, false);
+        HitResult hit = dev.movingcastle.castlelib.rig.RigEye.pick(player, player.blockInteractionRange());
         if (hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK) {
             BlockPos p = b.getBlockPos();
             on = Math.abs(p.getX() - s.pos.getX()) <= StreamTuning.AIM_HORIZONTAL

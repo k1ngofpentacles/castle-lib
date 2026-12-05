@@ -117,6 +117,43 @@ public final class RigEye {
         return v.add(worldX(o, bodyYaw), o[1], worldZ(o, bodyYaw));
     }
 
+    /**
+     * lq-440 part C: the moved eye minus vanilla's eye at {@code partial}; {@link net.minecraft.world.phys.Vec3#ZERO} when not {@link #active}.
+     * Player-aimed projectile spawns and casts add this to vanilla's eye-based origin (server uses 1.0).
+     */
+    public static net.minecraft.world.phys.Vec3 eyeShift(net.minecraft.world.entity.player.Player player, float partial) {
+        if (!active(player)) return net.minecraft.world.phys.Vec3.ZERO;
+        return eyePosition(player, partial).subtract(player.getEyePosition(partial));
+    }
+
+    /**
+     * lq-440 part C: moves a just-built projectile that a {@code Player} owner threw by {@link #eyeShift}, the position and the old position (no
+     * streak on the first frame). No-op for a non-player owner or a zero shift.
+     */
+    public static void shiftSpawn(net.minecraft.world.entity.Entity projectile, net.minecraft.world.entity.Entity owner) {
+        if (!(owner instanceof net.minecraft.world.entity.player.Player player)) return;
+        net.minecraft.world.phys.Vec3 d = eyeShift(player, 1.0F);
+        if (d.x == 0.0 && d.y == 0.0 && d.z == 0.0) return;
+        projectile.setPos(projectile.getX() + d.x, projectile.getY() + d.y, projectile.getZ() + d.z);
+        projectile.xo = projectile.getX();
+        projectile.yo = projectile.getY();
+        projectile.zo = projectile.getZ();
+        projectile.xOld = projectile.getX();
+        projectile.yOld = projectile.getY();
+        projectile.zOld = projectile.getZ();
+    }
+
+    /**
+     * lq-440 part C: {@code Entity.pick(reach, 1.0F, false)} re-done from the shared eye (same ClipContext as vanilla Entity.java:1599-1604), for
+     * castle-lib's own player aim rays. Vanilla's pick when the eye is not {@link #active}.
+     */
+    public static net.minecraft.world.phys.HitResult pick(net.minecraft.world.entity.player.Player player, double reach) {
+        net.minecraft.world.phys.Vec3 from = eyePosition(player, 1.0F);
+        net.minecraft.world.phys.Vec3 to = from.add(player.getViewVector(1.0F).scale(reach));
+        return player.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+    }
+
     /** The offset's world x for a body yaw (Minecraft degrees: yaw 0 faces +z, forward is (-sin, cos)); {@code o} from {@link #offset}. */
     public static double worldX(float[] o, float bodyYawDeg) {
         double r = Math.toRadians(bodyYawDeg);

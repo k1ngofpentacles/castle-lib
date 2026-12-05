@@ -59,6 +59,7 @@ public final class PerfectBlockCue {
             Particle particle = mc.particleEngine.createParticle(ParticleTypes.ELECTRIC_SPARK, ox, oy, oz, s.vx() * k, s.vy() * k, s.vz() * k);
             if (particle == null) continue;
             particle.setLifetime(s.life());
+            particle.friction = RimSparkMath.FRICTION; // lq-406e part 4: slows hard (vanilla's 0.96 floats); field opened in accesstransformer.cfg
             particle.scale(RimSparkMath.SPARK_SCALE);
         }
     }

@@ -58,6 +58,76 @@ public final class HerdFlightKind implements EventKind {
 
     static void resetCooldowns() {
         COOLDOWN_UNTIL.clear();
+        repicks = 0;
+    }
+
+    /** Causes whose caller {@link #refine} changed since the last reset (tests). */
+    private static int repicks;
+    /** Most ids {@link #refine} looks at. */
+    private static final int REFINE_ID_LIMIT = 64;
+
+    public static int repicks() {
+        return repicks;
+    }
+
+    /**
+     * lq-439 part 1: for a sighted threat the caller is the animal that would notice it first: the lowest horizontal distance to the
+     * threat divided by the animal's own walk alarm range (the gait factor is the same for every type). Ties keep the sampled animal,
+     * then the smaller id. No lambda or method reference: it runs inside a work item.
+     */
+    @Override
+    public EventCause refine(ServerLevel level, EventEntry entry, EventCause cause) {
+        if (cause.kind() != EventCause.Kind.SIGHT || !(level.getEntity(cause.alarmedId()) instanceof Mob sampled)) {
+            return cause;
+        }
+        double sx = sampled.getX() - cause.pos().x;
+        double sz = sampled.getZ() - cause.pos().z;
+        double sampledRange = HerdSampler.walkRange(entry, sampled.getType());
+        if (sampledRange <= 0.0) {
+            return cause;
+        }
+        double bestScore = Math.sqrt(sx * sx + sz * sz) / sampledRange;
+        int bestId = sampled.getId();
+        net.minecraft.tags.TagKey<EntityType<?>> threat = entry.roleTag("threat");
+        long now = level.getGameTime();
+        long chunk = ChunkPos.asLong(sampled.blockPosition());
+        int cx = ChunkPos.getX(chunk);
+        int cz = ChunkPos.getZ(chunk);
+        int looked = 0;
+        for (int dx = -1; dx <= 1 && looked < REFINE_ID_LIMIT; dx++) {
+            for (int dz = -1; dz <= 1 && looked < REFINE_ID_LIMIT; dz++) {
+                int[] ids = BrainIndex.snapshotIn(level, ChunkPos.asLong(cx + dx, cz + dz));
+                for (int i = 0; i < ids.length && looked < REFINE_ID_LIMIT; i++) {
+                    looked++;
+                    int id = ids[i];
+                    if (id == bestId && id == sampled.getId()) {
+                        continue;
+                    }
+                    if (!(level.getEntity(id) instanceof Mob m) || !m.isAlive() || !BrainOrders.accepts(m)) {
+                        continue;
+                    }
+                    if ((threat != null && m.getType().is(threat)) || onCooldown(id, now) || !level.isPositionEntityTicking(m.blockPosition())) {
+                        continue;
+                    }
+                    double range = HerdSampler.walkRange(entry, m.getType());
+                    if (range <= 0.0) {
+                        continue;
+                    }
+                    double mx = m.getX() - cause.pos().x;
+                    double mz = m.getZ() - cause.pos().z;
+                    double score = Math.sqrt(mx * mx + mz * mz) / range;
+                    if (score < bestScore || (score == bestScore && id < bestId)) {
+                        bestScore = score;
+                        bestId = id;
+                    }
+                }
+            }
+        }
+        if (bestId == cause.alarmedId()) {
+            return cause;
+        }
+        repicks++;
+        return new EventCause(cause.pos(), bestId, cause.why(), cause.kind());
     }
 
     /** Whether the animal fled within the herd cooldown. */

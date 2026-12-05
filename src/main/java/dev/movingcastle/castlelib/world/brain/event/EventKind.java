@@ -40,6 +40,14 @@ public interface EventKind {
     }
 
     /**
+     * Called once for an accepted cause (guards passed), before its pending cast is made: a kind may pick a better cause (lq-439: the
+     * alarm's caller is the animal nearest the threat). The result is what the pending cast, {@link #onAccept} and the cast see.
+     */
+    default EventCause refine(ServerLevel level, EventEntry entry, EventCause cause) {
+        return cause;
+    }
+
+    /**
      * Called when the runner accepts a cause (guards passed), before its cast is queued: the place for a tell that cannot wait for the
      * cast. The cast may still find nobody (refusal NOBODY), so a tell here must make sense alone (a lone animal startles and calls).
      */

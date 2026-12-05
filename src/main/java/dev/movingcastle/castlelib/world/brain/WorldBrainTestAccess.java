@@ -602,6 +602,16 @@ public final class WorldBrainTestAccess {
         return dev.movingcastle.castlelib.world.brain.event.EventRunner.started(dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.ID);
     }
 
+    /** Causes whose caller the herd flight re-picked since the last reset (lq-439). */
+    public static int herdRepicks() {
+        return dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.repicks();
+    }
+
+    /** Samples one chosen member now, as the sampler's round-robin would (lq-439 test seam). */
+    public static void sampleHerdMember(ServerLevel level, int id) {
+        dev.movingcastle.castlelib.world.brain.event.HerdSampler.sampleOne(level, id);
+    }
+
     public static int eventsRunning() {
         return dev.movingcastle.castlelib.world.brain.event.EventRunner.runningCount();
     }

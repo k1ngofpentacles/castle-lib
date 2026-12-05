@@ -178,6 +178,7 @@ public final class EventRunner {
         if (blocked != null) {
             return refuse(blocked);
         }
+        cause = kind.refine(level, named.entry(), cause);
         Pending p = new Pending(kind, named, level, cause);
         PENDING.add(p);
         castsQueued++;

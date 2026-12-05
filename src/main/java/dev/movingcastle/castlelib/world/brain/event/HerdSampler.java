@@ -209,6 +209,11 @@ public final class HerdSampler {
     }
 
     /** One member: skipped unless it is an unkept directed animal in an entity-ticking chunk that is not cooling down. */
+    /** Test seam (lq-439): samples one chosen member now, so a test can force the round-robin order. */
+    public static void sampleOne(ServerLevel level, int id) {
+        sample(level, id);
+    }
+
     private static void sample(ServerLevel level, int id) {
         if (!WorldBrain.active(level) || !(level.getEntity(id) instanceof Mob m) || !m.isAlive() || !BrainOrders.accepts(m)) {
             return;
@@ -268,7 +273,7 @@ public final class HerdSampler {
     private static final double SNEAK_FACTOR = 0.0;
 
     /** The walking alarm range for a type: its mode entry's {@code alarm_walk_range}, else the instance's {@code walk_range}. */
-    private static double walkRange(EventEntry entry, EntityType<?> type) {
+    static double walkRange(EventEntry entry, EntityType<?> type) {
         return WorldBrainTables.entryFor(type).flatMap(ModeEntry::alarmWalkRange).orElseGet(() -> entry.num("walk_range", DEFAULT_WALK_RANGE));
     }
 

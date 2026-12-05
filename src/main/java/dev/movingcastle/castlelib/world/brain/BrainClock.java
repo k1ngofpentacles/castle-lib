@@ -595,7 +595,9 @@ public final class BrainClock {
         SFIN_SELECT, SFIN_MEMBERS, SFIN_CAST,
         /** lq-439 part 2: the everyday sampler. SAMPLE_COLLECT = a gather's first run; SAMPLE = one member's sample (with its trigger);
          *  SAMPLE_BOX and SAMPLE_REPICK are sub-stages inside SAMPLE (recorded with recordSub, CPU only). */
-        SAMPLE_COLLECT, SAMPLE, SAMPLE_BOX, SAMPLE_REPICK, SAMPLE_RAY
+        SAMPLE_COLLECT, SAMPLE, SAMPLE_BOX, SAMPLE_REPICK, SAMPLE_RAY,
+        /** lq-439 g4g: one run of the index ghost sweep. */
+        INDEX_SWEEP
     }
 
     // ---- p2a9: CPU samples kept for the bench's verdict (test only: filled only while the CPU clock is on) ----

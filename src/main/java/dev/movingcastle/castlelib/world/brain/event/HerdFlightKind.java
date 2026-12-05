@@ -58,6 +58,8 @@ public final class HerdFlightKind implements EventKind {
     static final int WATCH_LIST_MAX = 16;
     private static final IntArrayList WATCH_IDS = new IntArrayList();
     private static final LongArrayList WATCH_DUE = new LongArrayList();
+    /** The dimension of each watcher (parallel to the two lists above); entity ids repeat across levels. */
+    private static final List<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>> WATCH_LEVELS = new ArrayList<>();
     /** Watch orders the band gave since the last reset (tests). */
     private static int bandWatches;
 
@@ -77,6 +79,7 @@ public final class HerdFlightKind implements EventKind {
         METER_STAMP.clear();
         WATCH_IDS.clear();
         WATCH_DUE.clear();
+        WATCH_LEVELS.clear();
         pruneAt = 64;
         bandWatches = 0;
         repicks = 0;
@@ -150,25 +153,30 @@ public final class HerdFlightKind implements EventKind {
     }
 
     /** Puts a watcher on the recheck list, due at {@code due}; false when the list is full (the stare still holds). */
-    static boolean addWatcher(int id, long due) {
-        int at = WATCH_IDS.indexOf(id);
-        if (at >= 0) {
-            WATCH_DUE.set(at, due);
-            return true;
+    static boolean addWatcher(ServerLevel level, int id, long due) {
+        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim = level.dimension();
+        for (int at = 0; at < WATCH_IDS.size(); at++) {
+            if (WATCH_IDS.getInt(at) == id && WATCH_LEVELS.get(at) == dim) {
+                WATCH_DUE.set(at, due);
+                return true;
+            }
         }
         if (WATCH_IDS.size() >= WATCH_LIST_MAX) {
             return false;
         }
         WATCH_IDS.add(id);
         WATCH_DUE.add(due);
+        WATCH_LEVELS.add(dim);
         return true;
     }
 
-    /** Takes up to {@code max} due watchers off the list into {@code out} (earliest in list order first); returns how many. */
-    static int takeDueWatchers(long now, int max, int[] out) {
+    /** Takes up to {@code max} of this level's due watchers off the list into {@code out} (earliest in list order first); returns how many. */
+    static int takeDueWatchers(ServerLevel level, long now, int max, int[] out) {
+        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim = level.dimension();
         int n = 0;
         for (int i = 0; i < WATCH_IDS.size() && n < max && n < out.length;) {
-            if (WATCH_DUE.getLong(i) <= now) {
+            if (WATCH_LEVELS.get(i) == dim && WATCH_DUE.getLong(i) <= now) {
+                WATCH_LEVELS.remove(i);
                 out[n++] = WATCH_IDS.getInt(i);
                 WATCH_IDS.removeInt(i);
                 WATCH_DUE.removeLong(i);

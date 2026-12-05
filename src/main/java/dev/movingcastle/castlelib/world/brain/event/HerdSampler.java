@@ -12,6 +12,7 @@ import dev.movingcastle.castlelib.world.brain.WorldBrainTables;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -77,6 +78,12 @@ public final class HerdSampler {
             instance = null;
         }
         KEPT.clear();
+        gatherPending = false;
+    }
+
+    /** Clears the pending-gather flag (a gather dropped with the clock never resets it; test seam and leave). */
+    public static void resetGatherPending() {
+        gatherPending = false;
     }
 
     // ---- cause A ----
@@ -115,6 +122,7 @@ public final class HerdSampler {
         wakes++;
         boolean anyDirected = false;
         for (ServerLevel level : server.getAllLevels()) {
+            BrainIndex.sweepWake(level);
             if (BrainIndex.count(level, BrainMode.DIRECTED) == 0) {
                 continue;
             }
@@ -222,7 +230,7 @@ public final class HerdSampler {
             }
             building.sort(null);
             candidates = building;
-            if (!building.isEmpty()) {
+            if (!building.isEmpty() && level.getServer().getLevel(level.dimension()) == level) {
                 KEPT.put(level, new Kept(building, wakes));
             }
             phase = 3;
@@ -264,7 +272,7 @@ public final class HerdSampler {
                     EventTables.Named named = EventTables.firstEnabled(HerdFlightKind.ID);
                     int per = named == null ? HerdFlightKind.DEFAULT_WATCH_RECHECK_PER_GATHER
                             : (int) named.entry().num("watch_recheck_per_gather", HerdFlightKind.DEFAULT_WATCH_RECHECK_PER_GATHER);
-                    recheckCount = per <= 0 ? 0 : HerdFlightKind.takeDueWatchers(level.getGameTime(), per, rechecks);
+                    recheckCount = per <= 0 ? 0 : HerdFlightKind.takeDueWatchers(level, level.getGameTime(), per, rechecks);
                     return false;
                 }
                 if (recheckNext < recheckCount) {
@@ -479,7 +487,7 @@ public final class HerdSampler {
                 Vec3 eye = bandCause.add(0.0, BrainTells.THREAT_EYE_HEIGHT, 0.0);
                 if (BrainOrders.give(m, Order.watch(eye, (int) entry.num("watch_ticks", HerdFlightKind.DEFAULT_WATCH_TICKS)))) {
                     HerdFlightKind.noteBandWatch();
-                    HerdFlightKind.addWatcher(id, now + (long) entry.num("watch_recheck_ticks", HerdFlightKind.DEFAULT_WATCH_RECHECK_TICKS));
+                    HerdFlightKind.addWatcher(level, id, now + (long) entry.num("watch_recheck_ticks", HerdFlightKind.DEFAULT_WATCH_RECHECK_TICKS));
                 }
             }
         }
@@ -545,7 +553,14 @@ public final class HerdSampler {
 
     /** The walking alarm range for a type: its mode entry's {@code alarm_walk_range}, else the instance's {@code walk_range}. */
     static double walkRange(EventEntry entry, EntityType<?> type) {
-        return WorldBrainTables.entryFor(type).flatMap(ModeEntry::alarmWalkRange).orElseGet(() -> entry.num("walk_range", DEFAULT_WALK_RANGE));
+        Optional<ModeEntry> mode = WorldBrainTables.entryFor(type);
+        if (mode.isPresent()) {
+            Optional<Double> own = mode.get().alarmWalkRange();
+            if (own.isPresent()) {
+                return own.get();
+            }
+        }
+        return entry.num("walk_range", DEFAULT_WALK_RANGE);
     }
 
     /** Read for tests: gait 0 walking, 1 sprinting, 2 sneaking; -1 when no herd event is loaded. */

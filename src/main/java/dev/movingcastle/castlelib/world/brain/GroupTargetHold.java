@@ -53,9 +53,21 @@ public final class GroupTargetHold extends Goal {
         return CONDITIONS.test(mob, target);
     }
 
+    /**
+     * Follower's range test (world-brain-ga2b brief): vanilla's own range rule with the sight test off. The range is scaled by the
+     * target's visibility percent (TargetingConditions.java:77-79), so an invisible target is out of range of a mob that could not
+     * have found it itself. Not a copy of the arithmetic: vanilla's class does it.
+     */
     private static boolean inFollowRange(Mob mob, LivingEntity target) {
-        double r = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
-        return mob.distanceToSqr(target) <= r * r;
+        return TargetingConditions.forCombat().range(mob.getAttributeValue(Attributes.FOLLOW_RANGE)).ignoreLineOfSight().test(mob, target);
+    }
+
+    /**
+     * Leader's detection test (world-brain-ga2b brief): the same test as a mob's own search (NearestAttackableTargetGoal.java:41),
+     * range = its FOLLOW_RANGE with the sight test and the invisibility scaling on (TargetingConditions.java:77-86).
+     */
+    public static boolean detects(Mob leader, LivingEntity target) {
+        return TargetingConditions.forCombat().range(leader.getAttributeValue(Attributes.FOLLOW_RANGE)).test(leader, target);
     }
 
     /**

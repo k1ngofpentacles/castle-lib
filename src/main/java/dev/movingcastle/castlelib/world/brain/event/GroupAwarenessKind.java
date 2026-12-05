@@ -271,7 +271,10 @@ public final class GroupAwarenessKind implements EventKind {
                 return false;
             }
             return level.getEntity(leaderId) instanceof Mob m && level.getEntity(cause.alarmedId()) instanceof LivingEntity t
-                    && GroupTargetHold.validTarget(m, t);
+                    && GroupTargetHold.validTarget(m, t)
+                    // ga2b: the leader must detect the cause by vanilla's own rule (invisibility scaling, TargetingConditions.java:77-79);
+                    // `sees` stays the raw ray because the blast itself is visible even when its cause is not.
+                    && GroupTargetHold.detects(m, t);
         }
 
         private EventCast finish() {

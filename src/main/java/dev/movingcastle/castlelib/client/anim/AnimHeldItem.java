@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.movingcastle.castlelib.client.rig.RigHold;
 import dev.movingcastle.castlelib.client.rig.RigHolds;
 import dev.movingcastle.castlelib.rig.anim.AnimClipDef;
+import dev.movingcastle.castlelib.rig.anim.AnimHandTrack;
 import dev.movingcastle.castlelib.rig.anim.AnimHandMath;
 import dev.movingcastle.castlelib.rig.anim.AnimMask;
 import dev.movingcastle.castlelib.rig.anim.AnimStack;
@@ -28,7 +29,26 @@ public final class AnimHeldItem {
     private static final Quaternionf Q = new Quaternionf();
     private static final Matrix4f DELTA = new Matrix4f();
 
+    /** Holds already warned per clip (weak: a reload replaces the holds). Allocates only the first time a clip meets a hold. */
+    private static final java.util.Map<RigHolds.Hold, java.util.Set<String>> WARNED = new java.util.WeakHashMap<>();
+
     private AnimHeldItem() {
+    }
+
+    /** One named line per clip and hold: a clip slides the grip but the hold names no {@code along_px}, so the slide is clamped to 0. */
+    private static void warnNoRange(RigHolds.Hold hold, net.minecraft.resources.ResourceLocation clip, AnimHandTrack track) {
+        java.util.Set<String> seen = WARNED.get(hold);
+        String id = String.valueOf(clip);
+        if (seen != null && seen.contains(id)) return;
+        if (seen == null) WARNED.put(hold, seen = new java.util.HashSet<>());
+        seen.add(id);
+        for (int i = 0; i < track.size(); i++) {
+            if (track.pos(i, 1) != 0F) {
+                org.slf4j.LoggerFactory.getLogger("castlelib").warn("[castlelib] rig holds: clip {} slides the grip along_px but the hold (grip_px {}) has no along_px range: clamped to 0",
+                        id, java.util.Arrays.toString(hold.gripPx()));
+                return;
+            }
+        }
     }
 
     /** Third person: the grip delta for the item in {@code arm} of {@code entity}, onto the pose stack in the item frame (after the hold). */
@@ -58,12 +78,14 @@ public final class AnimHeldItem {
             for (int i = 0; i < count; i++) {
                 AnimStack.Playback p = stack.get(layer, i);
                 if (!p.def.hasGrip() || p.def.grip(side) == null || !p.def.view().shows(firstPerson)) continue;
+                if (!hold.hasAlong()) warnNoRange(hold, p.id, p.def.grip(side));
                 AnimHandMath.accumulate(p.def.grip(side), p.clipTime(now), p.weight(group, now), ACC, TMP);
             }
         }
         if (AnimHandMath.isIdentity(ACC)) return false;
         if (left) AnimHandMath.mirrorLeft(ACC);
-        RigHold.grip(DELTA, hold, ACC[1], Q.set(ACC[3], ACC[4], ACC[5], ACC[6]));
+        // lq-406 G7 (USER decisions.md:821): the hand never lets go, so the slide stays inside the hold's range (none: 0)
+        RigHold.grip(DELTA, hold, hold.clampAlong(ACC[1]), Q.set(ACC[3], ACC[4], ACC[5], ACC[6]));
         return true;
     }
 }

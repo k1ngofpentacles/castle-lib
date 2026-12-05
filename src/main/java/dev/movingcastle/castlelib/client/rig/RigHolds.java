@@ -30,9 +30,20 @@ public final class RigHolds {
     }
 
     /** One hold. {@code matrix} = Rz Ry Rx(rot_deg) x translate(-grip_px / 16), composed once at load. */
-    public record Hold(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, Matrix4f matrix) {
+    public record Hold(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, Matrix4f matrix, float[] alongPx) {
         public boolean isIdentity() {
             return matrix.equals(RigHold.IDENTITY, 1e-7F);
+        }
+
+        /** True when the entry names an {@code along_px} range ({@code alongPx} is then {min, max}; null: no slide allowed). */
+        public boolean hasAlong() {
+            return alongPx != null;
+        }
+
+        /** lq-406 G7 (USER decisions.md:821): the clip grip channel's slide, clamped to this hold's range (0 when it has none). No allocation. */
+        public float clampAlong(float along) {
+            if (alongPx == null) return 0F;
+            return Math.max(alongPx[0], Math.min(alongPx[1], along));
         }
     }
 
@@ -45,8 +56,13 @@ public final class RigHolds {
     }
 
     public static Hold build(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle) {
+        return build(forearm, gripPx, rotDeg, handle, null);
+    }
+
+    /** {@code alongPx}: {min, max} of the grip's slide along the handle in item px, or null for none. */
+    public static Hold build(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, float[] alongPx) {
         Matrix4f m = new Matrix4f().rotateZYX(rotDeg[2] * RAD, rotDeg[1] * RAD, rotDeg[0] * RAD).translate(-gripPx[0] / 16F, -gripPx[1] / 16F, -gripPx[2] / 16F);
-        return new Hold(forearm, gripPx.clone(), rotDeg.clone(), handle.clone(), m);
+        return new Hold(forearm, gripPx.clone(), rotDeg.clone(), handle.clone(), m, alongPx == null ? null : alongPx.clone());
     }
 
     /** Parses the {@code holds} element (null or absent: the empty table); never throws. */
@@ -81,7 +97,7 @@ public final class RigHolds {
     private static Hold entry(String key, JsonObject o, List<String> skipped) {
         String where = "holds[" + key + "].";
         boolean forearm = false;
-        float[] grip = new float[3], rot = new float[3], handle = DEFAULT_HANDLE.clone();
+        float[] grip = new float[3], rot = new float[3], handle = DEFAULT_HANDLE.clone(), along = null;
         for (var f : o.entrySet()) {
             String name = f.getKey();
             JsonElement v = f.getValue();
@@ -102,10 +118,29 @@ public final class RigHolds {
                         else handle = new float[] {(float) (h[0] / len), (float) (h[1] / len), (float) (h[2] / len)};
                     }
                 }
+                case "along_px" -> {
+                    float[] r = null;
+                    if (v.isJsonArray() && v.getAsJsonArray().size() == 2) {
+                        float[] t = new float[2];
+                        boolean ok = true;
+                        for (int i = 0; i < 2 && ok; i++) {
+                            JsonElement c = v.getAsJsonArray().get(i);
+                            if (!c.isJsonPrimitive() || !((JsonPrimitive) c).isNumber()) ok = false;
+                            else {
+                                t[i] = c.getAsFloat();
+                                ok = Float.isFinite(t[i]);
+                            }
+                        }
+                        if (ok && t[0] > t[1]) skipped.add(where + name + " dropped: min " + t[0] + " is above max " + t[1]);
+                        else if (ok) r = t;
+                        else skipped.add(where + name + " dropped: must be [min, max], two numbers, got " + v);
+                    } else skipped.add(where + name + " dropped: must be [min, max], two numbers, got " + v);
+                    along = r;
+                }
                 default -> skipped.add(where + name + " dropped: unknown field");
             }
         }
-        return build(forearm, grip, rot, handle);
+        return build(forearm, grip, rot, handle, along);
     }
 
     /** A list of 3 finite numbers, else {@code fallback} and one dropped line. */

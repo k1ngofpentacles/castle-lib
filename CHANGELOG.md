@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.3 (2026-12-05, player body and look; DEMO pack only, tested headless)
+
+- Includes 0.9.2.1 (Sable chunk guard) and 0.9.2.2 (herds per chunk, zombie groups off by default) from master.
+- Looking down past about 65 degrees, your head stops and the body leans forward from the hips, up to 25 degrees at
+  straight down, with the head kept over the feet; everyone nearby sees it (PROVISIONAL(look-down-lean), USER :950;
+  a smoother spine and the lean while crouching come later).
+- Your own body is drawn in first person: look down and you see your torso, legs and what you hold, from an eye set
+  where the head is (2 px behind the face, USER :919). Arrows, thrown items, fishing hooks, fireworks and spell targets
+  leave from that same eye.
+- The trident is carried on the anatomy-based arm: upper arm near the side, elbow at 70, thumb up (USER :896, :935).
+- Animations can hand over without a velocity snap (inertialization), but it is OFF by default until judged
+  ( to try it; USER :958).
+- A ground probe for carried poles is in the code but has no visible effect yet (USER :956 parked it).
+- Tests: rig, animation, combat, world brain and the Sable guard, headless without Sable: 604 of 605; the one failure
+  is a known world brain test bug, not this build.
+
 ## 0.9.2.2 (2026-12-05, world brain: herds per chunk, zombie groups off by default; demo pack not yet, tested headless)
 
 - Herds notice you sooner and evenly. The brain now checks herds chunk by chunk, nearest chunks to a player first, and in

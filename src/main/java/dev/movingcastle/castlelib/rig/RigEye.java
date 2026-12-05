@@ -25,10 +25,8 @@ package dev.movingcastle.castlelib.rig;
  * used).
  *
  * <p>Placement (PROVISIONAL(eye-on-the-neck)): the model's head is an 8 px cube on the neck with the camera on the neck's axis (vanilla puts it
- * at the entity's x and z), 3.65 px above the pivot. The pitch upper hinge sits 0.5 px behind that axis and 1.0 px above the pivot, 2.65 px below
- * the eye: the head's base, where the skull meets the atlas (anatomically the atlanto-occipital joint is level with the ear canal and about 8 cm
- * behind the eye, which on this head would be 3 px behind the eye and level with it; that placement gives only about 0.08 block forward at
- * pitch 90 against the user's 1/5, so the hinge is held near the neck axis; see the notes). The yaw upper axis is 3 px behind the camera (C1-C2
+ * at the entity's x and z), 3.65 px above the pivot. The pitch upper hinge (atlanto-occipital joint) is level with the eye and 3 px behind it (about
+ * 8 cm on a real head); chief 2026-12-04: anatomy wins over the 1/5 block estimate, so the eye moves about 0.07-0.13 block forward at pitch 90. The yaw upper axis is 3 px behind the camera (C1-C2
  * behind the eye), so the eye is 3 px in front of it. No allocation: out-params.
  */
 public final class RigEye {
@@ -42,8 +40,12 @@ public final class RigEye {
     public static final float UPPER_PITCH = 35.0F / 71.7F, LOWER_PITCH = 36.7F / 71.7F;
     /** Kang et al. 2019: C1-C2 37.9 + Oc-C1 3.9 of 69.7 total is 0.60; the rest, 0.40. */
     public static final float UPPER_YAW = 0.60F, LOWER_YAW = 0.40F;
-    /** PROVISIONAL(eye-on-the-neck): the pitch upper hinge, model px: z forward (behind the camera is negative), y above the pivot. */
-    public static final float UP_Z_PX = -0.5F, UP_Y_PX = 1.0F;
+    /**
+     * PROVISIONAL(eye-on-the-neck): the pitch upper hinge (atlanto-occipital joint), model px, z forward (behind the camera is negative), y above the
+     * pivot. Anatomy: level with the eye (the ear canal) and about 8 cm behind it, about 3 px on this model; chief 2026-12-04, anatomy over the
+     * card's 1/5 block estimate.
+     */
+    public static final float UP_Z_PX = -3.0F, UP_Y_PX = EYE_UP_PX;
     /** PROVISIONAL(eye-on-the-neck): the yaw upper axis, z in model px (3 px behind the camera on the neck's axis). */
     public static final float YAW_AXIS_Z_PX = -3.0F;
 

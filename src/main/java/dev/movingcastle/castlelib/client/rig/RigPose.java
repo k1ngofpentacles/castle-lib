@@ -85,6 +85,7 @@ public final class RigPose {
 
     /** After {@code setupAnim} in {@code LivingEntityRenderer.render}. */
     public static void afterSetupAnim(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
+        if (EmfStepAside.animated(model)) return; // council P8: EMF animates this model, so the hinge layer poses nothing on it (soft dependency, constant false without EMF)
         if (!dev.movingcastle.castlelib.client.anim.AnimBench.ON) { // part E: the bench off costs this one boolean test
             afterSetupAnimBody(model, entity, partialTick, stack);
             return;

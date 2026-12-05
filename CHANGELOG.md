@@ -16,7 +16,7 @@
   straight down, with the head kept over the feet; everyone nearby sees it (PROVISIONAL(look-down-lean), USER :950;
   a smoother spine and the lean while crouching come later).
 - Your own body is drawn in first person: look down and you see your torso, legs and what you hold, from an eye set
-  on the neck axis, 4 px behind the face (RigEye, PROVISIONAL(eye-on-the-neck)). Arrows, thrown items, fishing hooks, fireworks and spell targets
+  at the head's centre, 4 px behind the face (RigEye); in first person the body is drawn 2 px further back so the eye is over the front of the chest (USER :912). Arrows, thrown items, fishing hooks, fireworks and spell targets
   leave from that same eye.
 - The trident is carried on the anatomy-based arm: upper arm near the side, elbow at 70, thumb up (USER :896, :935).
 - Animations can hand over without a velocity snap (inertialization), but it is OFF by default until judged

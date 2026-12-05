@@ -13,6 +13,8 @@ public final class WardFlashMath {
     public static final int FRAMES = 16;
     /** The host's life: 12 plus nextInt(5). */
     public static final int BASE_LIFE = 12, LIFE_JITTER = 5;
+    /** lq-406e part 3 (USER decisions.md:844): our flash is the effect's core, 2 to 3 ticks (this plus nextInt(CORE_JITTER)). PROVISIONAL(perfect-block-sparks). */
+    public static final int CORE_LIFE = 2, CORE_JITTER = 2;
     /** The quad stands this far off the shield's face (blocks; brief lq-378). */
     public static final float OFF_FACE = 0.02F;
     /**

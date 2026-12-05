@@ -164,3 +164,5 @@ runpy.run_path(os.path.join(HERE, "gen_consumables.py"), run_name="__main__")
 runpy.run_path(os.path.join(HERE, "gen_wine.py"), run_name="__main__")
 # the animation settings' names and tooltips for the config screen (animation batch 1 needs)
 runpy.run_path(os.path.join(HERE, "gen_anim_lang.py"), run_name="__main__")
+# the sound events (lq-406e part 3): sounds.json and the subtitle lines
+runpy.run_path(os.path.join(HERE, "gen_sounds.py"), run_name="__main__")

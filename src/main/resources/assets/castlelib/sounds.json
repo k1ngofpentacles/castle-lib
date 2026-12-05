@@ -1,0 +1,8 @@
+{
+  "combat.perfect_block": {
+    "sounds": [
+      "castlelib:combat/perfect_block"
+    ],
+    "subtitle": "subtitles.castlelib.combat.perfect_block"
+  }
+}

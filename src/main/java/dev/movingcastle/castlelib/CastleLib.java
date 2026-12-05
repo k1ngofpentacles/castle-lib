@@ -28,6 +28,7 @@ public final class CastleLib {
         // Physic and Wine leave later (always on until then); they used to ride ElectrumContent.init.
         dev.movingcastle.castlelib.content.PhysicContent.init(modBus);
         dev.movingcastle.castlelib.content.WineContent.init(modBus);
+        dev.movingcastle.castlelib.combat.window.PerfectBlockFx.init(modBus); // lq-406e3: the perfect block's sound
         dev.movingcastle.castlelib.physiology.Physiology.init(modBus);
         // World brain phase 1a: switch, tables, index, commands (SERVER config castlelib-server.toml).
         dev.movingcastle.castlelib.world.brain.WorldBrain.init(modBus, container);

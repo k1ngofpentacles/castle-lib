@@ -261,5 +261,6 @@ public final class AnimSignalWiring {
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)
     public static void onPerfectBlock(PerfectBlockEvent event) {
         AnimSignals.send(event.defender(), PERFECT_BLOCK, ONE_SHOT_TICKS, 0);
+        dev.movingcastle.castlelib.combat.window.PerfectBlockFx.announce(event.defender(), event.attacker(), event.source()); // lq-406e3: sparks payload + sound
     }
 }

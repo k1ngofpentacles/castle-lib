@@ -5,7 +5,7 @@ import java.util.function.Predicate;
 /**
  * lq-406c: the one perfect-block flash the local blocker's first-person camera draws a second time over the hand pass. At most one flash
  * (two particles) at a time: a new flash replaces the old, and the holder empties itself once every held particle is dead. Pure (no
- * Minecraft types) so it runs in the headless test; {@link FlashOverHand} uses it with {@code Particle}. No allocation after
+ * Minecraft types) so it runs in the headless test; the over-hand draw that used it (FlashOverHand) is retired (lq-406e part 3); the gate and the holder stay for the tests. No allocation after
  * construction.
  */
 public final class HeldFlash<T> {

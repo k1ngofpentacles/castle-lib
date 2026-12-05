@@ -238,6 +238,8 @@ public final class AnimPlayer {
     /** The {@code layers} command: one line per playing clip, per layer (lowest first): its claimed groups and their weights now. */
     public static java.util.List<String> describe(LivingEntity entity, float partialTick) {
         java.util.List<String> out = new java.util.ArrayList<>();
+        String sneak = SneakWalk.describe(entity, partialTick); // canon T4 part B: the sneak layer is not a clip, but it is a layer
+        if (sneak != null) out.add(sneak);
         Held h = PLAYING.get(entity.getId());
         if (h == null) return out;
         double now = entity.tickCount + partialTick;

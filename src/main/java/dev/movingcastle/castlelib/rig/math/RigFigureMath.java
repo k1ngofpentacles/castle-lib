@@ -66,6 +66,44 @@ public final class RigFigureMath {
         return best[0];
     }
 
+    /**
+     * Canon T4 part B fix round: the figure's joint points for a set of joint values and a root, model space, px, y down, z back (front is -z), after
+     * the root and its lift. Keys: {@code neck} (the head pivot, top of the trunk), {@code head} (the head cube's centre), {@code hip}, {@code knee},
+     * {@code ankle}, {@code sole} (the right leg's, bottom of the foot box below the ankle). A test compares these for the clip's rows and for the values
+     * a layer wrote into the pose channels (read back as rows).
+     */
+    public static Map<String, double[]> points(RigJoints joints, Map<String, Double> rows, boolean hip) {
+        Chan ch = new Chan(joints, rows);
+        double py = hip ? RigRootMath.HIP_Y_PX : RigRootMath.FEET_Y_PX;
+        // the root as RigRootMath.matrix builds it: shifts outermost (x and z toward the body's right / forward, y up), then the turn about the pivot
+        double[] rootM = chain(trans(-rows.getOrDefault("root.shift_x.center", 0.0), -rows.getOrDefault("root.shift_y.center", 0.0),
+                        -rows.getOrDefault("root.shift_z.center", 0.0)), trans(0, py, 0), rotY(Math.toRadians(rows.getOrDefault("root.yaw.center", 0.0))),
+                rotX(Math.toRadians(rows.getOrDefault("root.pitch.center", 0.0))), rotZ(Math.toRadians(-rows.getOrDefault("root.roll.center", 0.0))),
+                trans(0, -py, 0));
+        Map<String, double[]> out = new java.util.LinkedHashMap<>();
+        double knee = joints.joint("knee").hingePx(), ankle = joints.joint("ankle").hingePx();
+        Sink sink = (m, lo, hi) -> {
+            double[] t = mul(rootM, m);
+            if (lo[0] == -4 && lo[1] == -8 && lo[2] == -4) { // the head cube
+                out.put("neck", pt(t, 0, 0, 0));
+                out.put("head", pt(t, 0, -4, 0));
+            } else if (lo[0] == -2 && lo[1] == 0 && lo[2] == -2 && !out.containsKey("hip")) { // the right thigh: the leg frame
+                out.put("hip", pt(t, 0, 0, 0));
+                out.put("knee", pt(t, 0, knee, 0));
+            } else if (lo[0] == -2 && lo[1] == knee && lo[2] == -2 && !out.containsKey("ankle")) { // the right shin
+                out.put("ankle", pt(t, 0, ankle, 0));
+            } else if (lo[0] == -2.05 && lo[1] == ankle && !out.containsKey("sole")) { // the right foot
+                out.put("sole", pt(t, 0, 12, 0));
+            }
+        };
+        figure(joints, ch, sink);
+        return out;
+    }
+
+    private static double[] pt(double[] m, double x, double y, double z) {
+        return new double[] {m[0] * x + m[1] * y + m[2] * z + m[3], m[4] * x + m[5] * y + m[6] * z + m[7], m[8] * x + m[9] * y + m[10] * z + m[11]};
+    }
+
     private interface Sink {
         void box(double[] m, double[] lo, double[] hi);
     }

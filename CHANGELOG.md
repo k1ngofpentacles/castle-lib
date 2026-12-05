@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Sneaking now uses the anatomical crouch (canon T4 part B, PROVISIONAL(sneak-walk)): standing still, the body holds the
+  measured crouch (hip 33.9, knee 82.3, ankle 30, trunk about 45) instead of vanilla's straight-legged sneak; sneaking
+  and moving plays the Blender sneak walk (14 tick loop, measured bob, 0.4 px contact slide), phased by the walk
+  animation and faded with the walk speed. Data: `assets/castlelib/rig/canon/sneak_walk.json` and `sneak_base.json`.
+  Entering and leaving blends; EMF still takes over the model. The camera keeps vanilla's crouch eye height.
+  Fix round: the clip's values now reach the body exactly (they went through an eased add, so the ankle stood at 27 instead
+  of 30 degrees and the back shift at 2.15 instead of 2.41 px), and the figure is no longer lowered a second time by the
+  leg ground contact (1.87 px at the crouch), which had sunk the feet into the floor.
+
 - The head nods about the skull joint (Oc-C1) instead of a point 3 px behind the eye (USER :1000): the pivot of the
   upper pitch hinge moves 2.99 px forward and 0.09 px up. A level look is unchanged. Looking down 60 degrees, the eye
   sits about 1 px higher and 1 px further forward than before; looking up 45, about 0.9 px lower and 0.7 px further

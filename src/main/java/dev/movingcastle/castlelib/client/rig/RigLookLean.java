@@ -87,7 +87,7 @@ public final class RigLookLean {
     }
 
     /** The part's rotation with a turn of {@code rad} about the model's x axis put in front of it: {@code Rx(rad) (Rz Ry Rx)}, written back as the part's angles. */
-    private static void turn(ModelPart p, double rad) {
+    public static void turn(ModelPart p, double rad) {
         RigWaistFollow.toMatrix(p.xRot, p.yRot, p.zRot, R);
         double c = Math.cos(rad), s = Math.sin(rad);
         RX[0] = 1; RX[1] = 0; RX[2] = 0;

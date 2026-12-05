@@ -32,6 +32,7 @@ public final class CastleLibClient {
             RigLayers.register(ModelLayers.PLAYER_SLIM_OUTER_ARMOR);
             dev.movingcastle.castlelib.client.rig.RigPoses.init(); // rig P4a: the one pose-event listener, idle until a pose plays
             dev.movingcastle.castlelib.client.anim.AnimPlayer.init(); // animation batch 0: the clip stack's pose listener, idle until a clip plays
+            dev.movingcastle.castlelib.client.anim.SneakWalk.init(); // canon T4 part B, PROVISIONAL(sneak-walk): the sneak walk's pose listener, idle until a player sneaks
             dev.movingcastle.castlelib.client.anim.AnimBuiltinStates.init(); // lq-214 P1: always, using_item, swing, passenger, and the state watcher's listeners (idle without state rows)
             dev.movingcastle.castlelib.client.anim.AnimSignalClient.init(); // animation batch 0 part C: signal, table and moveset kind payload handlers
             dev.movingcastle.castlelib.client.rig.BandPoseModifier.register(); // rig P4c: body-state band offsets, idle for FRESH

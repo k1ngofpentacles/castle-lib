@@ -186,6 +186,7 @@ public final class RigPose {
         }
         RigMeshCache.drawing(entity.getId());
         if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(entity, false, partialTick); // lq-214: state rows start their clips here, before `firing` is read
+        if (model instanceof PlayerModel<?> sneaker) dev.movingcastle.castlelib.client.anim.SneakWalk.watch(entity, partialTick, stack, sneaker); // canon T4 part B, PROVISIONAL(sneak-walk): before `firing` is read, so its pose source is active in time
         boolean fire = firing, dbg = RigDebug.isActive();
         if (!fire && !dbg) {
             // smooth joints part 6: the seats are on for every player in every animation, ahead of the firing gate
@@ -231,6 +232,11 @@ public final class RigPose {
         float ground = Float.NaN; // rig review finding 1: the figure comes down when a Castle Lib leg write bends the legs
         if (posed && stack != null && (postLegs || (dbg && RigDebug.legsOverridden(entity)))) {
             ground = groundOffset(hm, entity, partialTick);
+            // canon T4 part B fix: the sneak clip's own root shift already stands the figure on the floor (the Blender solve), so the leg-only ground
+            // contact would lower it a second time (1.87 px at the base pose); it counts only for the share of the pose that is not the clip
+            if (!Float.isNaN(ground) && ground != 0F && dev.movingcastle.castlelib.client.anim.SneakWalk.recordCount() != 0) {
+                ground *= 1F - (float) dev.movingcastle.castlelib.client.anim.SneakWalk.weight(entity.getId());
+            }
             if (!Float.isNaN(ground) && ground != 0F) stack.translate(0.0, ground / 16.0, 0.0);
         }
         lastGroundId = entity.getId();
@@ -242,6 +248,37 @@ public final class RigPose {
             finish(hm, player);
         }
         if (RigLayers.active()) RigSeats.apply(hm, entity, posed, saved > 0 && SAVED_MODEL[saved - 1] == hm);
+        if (posed && dev.movingcastle.castlelib.client.anim.SneakWalk.recordCount() != 0) captureDrawn(hm, entity);
+    }
+
+    // ---- canon T4 part B fix round 2: the pose as drawn, after every hook (debug read, only while a sneak record exists) ----
+
+    private static final float[] DRAWN = new float[40];
+    private static int drawnId = -1;
+
+    /**
+     * The drawn part poses of {@code entity}'s last frame, after every hook: head, body, right leg, left leg, each x y z xRot yRot (px, radians), then the
+     * body's hinge triplet and the right leg's two hinge triplets (radians), or null. Render thread; harness and test read.
+     */
+    public static float[] lastDrawn(net.minecraft.world.entity.Entity entity) {
+        return entity.getId() == drawnId ? DRAWN : null;
+    }
+
+    private static void captureDrawn(HumanoidModel<?> hm, LivingEntity entity) {
+        ModelPart[] ps = {hm.head, hm.body, hm.rightLeg, hm.leftLeg};
+        for (int i = 0; i < 4; i++) {
+            ModelPart p = ps[i];
+            DRAWN[i * 5] = p.x;
+            DRAWN[i * 5 + 1] = p.y;
+            DRAWN[i * 5 + 2] = p.z;
+            DRAWN[i * 5 + 3] = p.xRot;
+            DRAWN[i * 5 + 4] = p.yRot;
+        }
+        float[] hb = ((RigPart) (Object) hm.body).castlelib$hinges();
+        float[] hl = ((RigPart) (Object) hm.rightLeg).castlelib$hinges();
+        for (int i = 0; i < 3; i++) DRAWN[20 + i] = hb != null && hb.length > i ? hb[i] : 0F;
+        for (int i = 0; i < 6; i++) DRAWN[23 + i] = hl != null && hl.length > i ? hl[i] : 0F;
+        drawnId = entity.getId();
     }
 
     // ---- animation batch 0 part B: the root ----

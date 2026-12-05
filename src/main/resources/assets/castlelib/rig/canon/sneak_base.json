@@ -1,0 +1,143 @@
+{
+ "format": 1,
+ "layer": "action",
+ "mode": "set",
+ "length": 1.0,
+ "loop": "hold",
+ "view": "both",
+ "keys": [
+  {
+   "t": 0.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.712186
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.243359
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.971749
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.215108
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.937292
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.937292
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.15789
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.15789
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 33.94187
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 33.94187
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 82.266314
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 82.266314
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 30.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 30.0
+    }
+   ]
+  }
+ ],
+ "canon": {
+  "source": "PROVISIONAL(sneak-walk): the base pose of the sneak walk, the anatomical crouch as measured (CMU 17_04 frames 184-216, t5e-sneak-walk.json base block); neck holds the head level; arms are the walk means (not written by the layer). Made by tools/gen_canon_sneak.py",
+  "look_target": [],
+  "parameters": {}
+ },
+ "root_pivot": "hip"
+}

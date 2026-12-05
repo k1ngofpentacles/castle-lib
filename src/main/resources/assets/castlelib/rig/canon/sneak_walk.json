@@ -1,0 +1,7255 @@
+{
+ "format": 1,
+ "layer": "action",
+ "mode": "set",
+ "length": 14.0,
+ "loop": "loop",
+ "view": "both",
+ "keys": [
+  {
+   "t": 0.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.887636
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.627575
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.96254
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.086024
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -8.283596
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.650783
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.781907
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -1.150326
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.769622
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.982662
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.788213
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.465817
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.983691
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 59.108154
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 18.167418
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.322417
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.278025
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 58.075661
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 77.03764
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -19.384432
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.911728
+    }
+   ]
+  },
+  {
+   "t": 0.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.889775
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.693221
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 1.073185
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.294639
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -8.423396
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.675845
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.671497
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -1.315568
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.020498
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 4.003821
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.612555
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.305164
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 69.045158
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 59.908833
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 16.686811
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.454008
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.346372
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 59.842084
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 76.762954
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -18.203202
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.94478
+    }
+   ]
+  },
+  {
+   "t": 0.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.860376
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.735658
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 1.141012
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.530976
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -8.374689
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.588992
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.46155
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -1.382789
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.183577
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.980646
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.498412
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.182277
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 69.048065
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 60.287406
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 14.891062
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.576671
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.415885
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 62.359195
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 75.652623
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -15.831759
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.959249
+    }
+   ]
+  },
+  {
+   "t": 0.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.798398
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.750187
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 1.15857
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.738215
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -8.096763
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.425436
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.135677
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -1.346322
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.235271
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.882346
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.467775
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.127981
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.983297
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 60.138975
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 12.645993
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.659905
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.45663
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 65.101769
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 73.504708
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -12.747462
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.96297
+    }
+   ]
+  },
+  {
+   "t": 1.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.708284
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.742412
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 1.122546
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.866028
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -7.58451
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.240629
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 3.703001
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -1.2174
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.179438
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.696954
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.531343
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.156993
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.856771
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 59.527047
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 9.897296
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.670523
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.436479
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.674348
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 70.309023
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -9.456942
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.958509
+    }
+   ]
+  },
+  {
+   "t": 1.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.598667
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.725263
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 1.034019
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.89089
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -6.871778
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.084206
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 3.198816
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -1.021837
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.042201
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.431323
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.684444
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.265055
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.688947
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 58.633178
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 6.674439
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.585544
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.336145
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 69.984761
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 66.211516
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -6.252944
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.944533
+    }
+   ]
+  },
+  {
+   "t": 1.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.48004
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.713469
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.898448
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.825284
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -6.023695
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.978454
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 2.67639
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.794504
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.859716
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.106359
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.906786
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.431509
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.510285
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 57.593926
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.069786
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.40315
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.159735
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 72.249313
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 61.433252
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -3.038776
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.915807
+    }
+   ]
+  },
+  {
+   "t": 1.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.36209
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.717787
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.72536
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.711737
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -5.120186
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.910981
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 2.192257
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.572022
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.664517
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.750145
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.167105
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.626159
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.353633
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 56.513859
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -0.812058
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.147136
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 2.934712
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 74.61893
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 56.149638
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 0.277474
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.860709
+    }
+   ]
+  },
+  {
+   "t": 2.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.251481
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.741246
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.527713
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.60417
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -4.235493
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.844642
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 1.789442
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.385508
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.476099
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.391673
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.431905
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.818061
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.245528
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 55.439171
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -4.693997
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -2.859526
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 2.701348
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 77.098502
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 50.688202
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 3.709495
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.758392
+    }
+   ]
+  },
+  {
+   "t": 2.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.150705
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.778785
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.320869
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.544607
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -3.41975
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.739864
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 1.483831
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.255168
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.299279
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.05694
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.675685
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.983476
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.198849
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 54.349056
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -7.78783
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -2.585264
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 2.496011
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 79.560088
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 46.196268
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 7.191607
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.615273
+    }
+   ]
+  },
+  {
+   "t": 2.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.05828
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.820134
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.121196
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.545279
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -2.687982
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.578751
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 1.258074
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.187916
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.129841
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.767652
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.889022
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.11074
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.209019
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 53.175101
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -9.178487
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -2.356069
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 2.335214
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 81.809553
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 44.254228
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 10.608045
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.542636
+    }
+   ]
+  },
+  {
+   "t": 2.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.029827
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.854469
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.055629
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.583894
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -2.019694
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.379456
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 1.065198
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.178335
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.964074
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.54152
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.081223
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.200907
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.255067
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 51.837933
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -8.08885
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -2.179266
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 2.209084
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 83.672613
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 46.258991
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 13.837205
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.490023
+    }
+   ]
+  },
+  {
+   "t": 3.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.118082
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.874712
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.196441
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.614104
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -1.368961
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.193532
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 0.841182
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.212344
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.806617
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.392638
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.275984
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.264503
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.305479
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 50.281152
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -4.073263
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -2.0347
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 2.087063
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 85.061748
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 53.075353
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 16.792795
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.108014
+    }
+   ]
+  },
+  {
+   "t": 3.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.209271
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.879624
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.292288
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.586649
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -0.681812
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.086646
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 0.523045
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.27223
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.6726
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.330774
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.501072
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.315849
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.327322
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 48.493723
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.034163
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -1.880493
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 1.933126
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 85.998739
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 62.904964
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 19.442067
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 28.023546
+    }
+   ]
+  },
+  {
+   "t": 3.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.303095
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.872955
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.339713
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.472013
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 0.084489
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.11061
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 0.067252
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.341442
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.582629
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.359414
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.775422
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.367089
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.296071
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 46.513298
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 9.258879
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -1.665976
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 1.715377
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 86.589268
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 73.477843
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 21.794971
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 25.999393
+    }
+   ]
+  },
+  {
+   "t": 3.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.395925
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.86028
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.341366
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.274773
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 0.946154
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.278927
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.536894
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.407766
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.552992
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.473381
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 4.098346
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.423908
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.203192
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 44.415836
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 17.112238
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -1.3479
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 1.413394
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 86.96382
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 83.42759
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 23.864146
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 22.954853
+    }
+   ]
+  },
+  {
+   "t": 4.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.481805
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.845239
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.305783
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.033431
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 1.886178
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.556925
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -1.26279
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.464143
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.58603
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.657424
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 4.445141
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.484228
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.059107
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 42.293047
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 25.334301
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -0.904373
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 1.021879
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 87.209678
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 91.867695
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 25.621852
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 18.940199
+    }
+   ]
+  },
+  {
+   "t": 4.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.554357
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.827104
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.246282
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.805801
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 2.858157
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.871535
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -2.052305
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.507224
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.665853
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.886946
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 4.77126
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.540032
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.890471
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 40.217133
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 33.690505
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -0.342082
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 0.549498
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 87.321946
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 98.150741
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 27.004114
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 14.111142
+    }
+   ]
+  },
+  {
+   "t": 4.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.608986
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.800985
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.17914
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.646248
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 3.799267
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.137387
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -2.830093
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.534548
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.762099
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.131217
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 5.024188
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.581477
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.732429
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 38.200605
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 41.830873
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.304504
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 0.015916
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 87.191914
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 101.800645
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 27.977035
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 8.703289
+    }
+   ]
+  },
+  {
+   "t": 4.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.64462
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.760667
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.121299
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.584584
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 4.648245
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.288792
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -3.522254
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.541665
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.840789
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.35834
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 5.159293
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.601671
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.618074
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 36.185727
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 49.230713
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.980644
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.549917
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 86.651258
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 102.537514
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 28.588674
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 3.0066
+    }
+   ]
+  },
+  {
+   "t": 5.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.664416
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.7028
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.087988
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.615615
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 5.36268
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.304459
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.073959
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.520518
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.878001
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.540518
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 5.154302
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.600404
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.568301
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 34.085835
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 55.272038
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 1.623358
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -1.111111
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 85.566872
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 100.343456
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 28.940322
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -2.660152
+    }
+   ]
+  },
+  {
+   "t": 5.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.675124
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.630427
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.090634
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.703663
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 5.930189
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.214622
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.461009
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.459952
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.87056
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.658023
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 5.017355
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.585469
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.585192
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 31.844473
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 59.457906
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 2.175832
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -1.628053
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 83.935474
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 95.512898
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.131883
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -7.974924
+    }
+   ]
+  },
+  {
+   "t": 5.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.685251
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.553997
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.135391
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.799855
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 6.369962
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.087582
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.69224
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.348451
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.839188
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.700923
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 4.785734
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.571058
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.651051
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 29.474819
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 61.620651
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 2.600973
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -2.06891
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 81.929654
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 88.641209
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.241663
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -12.637942
+    }
+   ]
+  },
+  {
+   "t": 5.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.702544
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.489062
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.222475
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.864422
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 6.724199
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.001215
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.802442
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.178363
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.822156
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.668552
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 4.515538
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.573641
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.733479
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 27.067795
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 61.987154
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 2.889472
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -2.419933
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 79.875861
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 80.565287
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.331335
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -16.397244
+    }
+   ]
+  },
+  {
+   "t": 6.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.731527
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.451319
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.346353
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.884141
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 7.04212
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.011274
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.838335
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.049715
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.86146
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.567659
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 4.265678
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.606575
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.795007
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 24.767478
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 61.107874
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.059055
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -2.687972
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 78.1611
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 72.304914
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.444755
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -19.074223
+    }
+   ]
+  },
+  {
+   "t": 6.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.77185
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.450878
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.496675
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.877266
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 7.361588
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.129525
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.84217
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.323941
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.986271
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.410468
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 4.081427
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.675098
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.804381
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 22.717511
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 59.735076
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.14543
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -2.893053
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 77.088674
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 65.017476
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.590306
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -20.589164
+    }
+   ]
+  },
+  {
+   "t": 6.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.817976
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.488103
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.659723
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.883858
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 7.694161
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.320466
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.83813
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.620856
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.200208
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.21359
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.982728
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.77333
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.746063
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 20.989421
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 58.666817
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.189664
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.05671
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 76.73093
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 59.871982
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.736391
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -20.98679
+    }
+   ]
+  },
+  {
+   "t": 6.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.86033
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.552851
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.820123
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.945888
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 8.018379
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.517436
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.8257
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.908171
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.477462
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.997851
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.960677
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.884368
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.625084
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 19.529252
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 58.472609
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.226787
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.195065
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 76.862667
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 57.647631
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.846379
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -20.461802
+    }
+   ]
+  },
+  {
+   "t": 7.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.887636
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.627575
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.96254
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.086024
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 8.283596
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.650783
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.781907
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 1.150326
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.769622
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.788213
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.982662
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.983691
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.465817
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 18.167395
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 59.108167
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.278027
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.322417
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 77.03759
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 58.075693
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.911727
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -19.384412
+    }
+   ]
+  },
+  {
+   "t": 7.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.889775
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.693221
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -1.073185
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.294639
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 8.423396
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.675845
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.671497
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 1.315568
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.020498
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.612555
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 4.003821
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 69.045158
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.305164
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 16.686806
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 59.908821
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.346377
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.454008
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 76.762973
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 59.842066
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.944781
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -18.203209
+    }
+   ]
+  },
+  {
+   "t": 7.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.860376
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.735658
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -1.141012
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.530976
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 8.374689
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.588992
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.46155
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 1.382789
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.183577
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.498412
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.980646
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 69.048065
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.182277
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 14.891036
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 60.287398
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.415883
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.576672
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 75.652584
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 62.35915
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.959249
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -15.831795
+    }
+   ]
+  },
+  {
+   "t": 7.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.798398
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.750187
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -1.15857
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.738215
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 8.096763
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.425436
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -4.135677
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 1.346322
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.235271
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.467775
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.882346
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.983297
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.127981
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 12.645979
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 60.138945
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.456627
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.659902
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 73.504704
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 65.101768
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.96297
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -12.747441
+    }
+   ]
+  },
+  {
+   "t": 8.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.708284
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.742412
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -1.122546
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.866028
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 7.58451
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.240629
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -3.703001
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 1.2174
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.179438
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.531343
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.696954
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.856771
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.156993
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 9.897299
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 59.52706
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.436479
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.670523
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 70.309025
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.674311
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.958509
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -9.456986
+    }
+   ]
+  },
+  {
+   "t": 8.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.598667
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.725263
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -1.034019
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.89089
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 6.871778
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.084206
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -3.198816
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 1.021837
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -46.042201
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.684444
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.431323
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.688947
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.265055
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 6.674432
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 58.633217
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.336144
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.585545
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 66.211501
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 69.98477
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.944533
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -6.252978
+    }
+   ]
+  },
+  {
+   "t": 8.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.48004
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.713469
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.898448
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.825284
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 6.023695
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.978454
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -2.67639
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.794504
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.859716
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.906786
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 3.106359
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.510285
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.431509
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.069777
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 57.593912
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 3.159735
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.403146
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 61.43323
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 72.249354
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.915807
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -3.038723
+    }
+   ]
+  },
+  {
+   "t": 8.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.36209
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.717787
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.72536
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.711737
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 5.120186
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.910981
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -2.192257
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.572022
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.664517
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.167105
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.750145
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.353633
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.626159
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -0.812056
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 56.513907
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 2.934711
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -3.147137
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 56.149659
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 74.618918
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.860709
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 0.277413
+    }
+   ]
+  },
+  {
+   "t": 9.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.251481
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.741246
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.527713
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.60417
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 4.235493
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.844642
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -1.789442
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.385508
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.476099
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.431905
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.391673
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.245528
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.818061
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -4.693998
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 55.439178
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 2.701348
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -2.859525
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 50.688206
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 77.098476
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.758393
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 3.709472
+    }
+   ]
+  },
+  {
+   "t": 9.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.150705
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.778785
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.320869
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.544607
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 3.41975
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.739864
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -1.483831
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.255168
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.299279
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.675685
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.05694
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.198849
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 67.983476
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -7.787836
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 54.349006
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 2.496011
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -2.585264
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 46.196266
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 79.5601
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.615272
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 7.191657
+    }
+   ]
+  },
+  {
+   "t": 9.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.05828
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.820134
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": -0.121196
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.545279
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 2.687982
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.578751
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -1.258074
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.187916
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.129841
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.889022
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.767652
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.209019
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.11074
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -9.178429
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 53.175116
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 2.335214
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -2.356067
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 44.254329
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 81.809544
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.542642
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 10.608023
+    }
+   ]
+  },
+  {
+   "t": 9.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.029827
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.854469
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.055629
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.583894
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 2.019694
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.379456
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -1.065198
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.178335
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.964074
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.081223
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.54152
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.255067
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.200907
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -8.088883
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 51.83791
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 2.209088
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -2.179263
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 46.258956
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 83.672641
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.490023
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 13.837219
+    }
+   ]
+  },
+  {
+   "t": 10.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.118082
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.874712
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.196441
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.614104
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 1.368961
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.193532
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.841182
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.212344
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.806617
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.275984
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.392638
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.305479
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.264503
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -4.073243
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 50.281175
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 2.087062
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -2.0347
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 53.075396
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 85.061802
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 29.108014
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 16.792834
+    }
+   ]
+  },
+  {
+   "t": 10.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.209271
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.879624
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.292288
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.586649
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": 0.681812
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.086646
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.523045
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.27223
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.6726
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.501072
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.330774
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.327322
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.315849
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 2.034159
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 48.493709
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 1.933125
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -1.88049
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 62.904963
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 85.998714
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 28.023546
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 19.44206
+    }
+   ]
+  },
+  {
+   "t": 10.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.303095
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.872955
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.339713
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.472013
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -0.084489
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.11061
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.067252
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.341442
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.582629
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.775422
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.359414
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.296071
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.367089
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 9.258882
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 46.513288
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 1.715377
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -1.665975
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 73.477846
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 86.58923
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 25.999393
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 21.794943
+    }
+   ]
+  },
+  {
+   "t": 10.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.395925
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.86028
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.341366
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.274773
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -0.946154
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.278927
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 0.536894
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.407766
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.552992
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 4.098346
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.473381
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.203192
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.423908
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 17.112249
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 44.415823
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 1.413395
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -1.3479
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 83.427607
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 86.963765
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 22.954853
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 23.864111
+    }
+   ]
+  },
+  {
+   "t": 11.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.481805
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.845239
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.305783
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.033431
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -1.886178
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.556925
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 1.26279
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.464143
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.58603
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 4.445141
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.657424
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 68.059107
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.484228
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 25.3343
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 42.293054
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 1.021879
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.904372
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 91.867689
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 87.20968
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 18.940199
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 25.621855
+    }
+   ]
+  },
+  {
+   "t": 11.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.554357
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.827104
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.246282
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.805801
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -2.858157
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 33.871535
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 2.052305
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.507224
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.665853
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 4.77126
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.886946
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.890471
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.540032
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 33.690499
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 40.217132
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.549499
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.342079
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 98.150733
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 87.321935
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 14.111142
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 27.004109
+    }
+   ]
+  },
+  {
+   "t": 11.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.608986
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.800985
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.17914
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.646248
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -3.799267
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.137387
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 2.830093
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.534548
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.762099
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 5.024188
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.131217
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.732429
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.581477
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 41.830878
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 38.200624
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.015916
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 0.304504
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 101.800653
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 87.191922
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 8.703289
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 27.977025
+    }
+   ]
+  },
+  {
+   "t": 11.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.64462
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.760667
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.121299
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.584584
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -4.648245
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.288792
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 3.522254
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.541665
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.840789
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 5.159293
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.35834
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.618074
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.601671
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 49.230731
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 36.185744
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -0.549916
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 0.980642
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 102.53752
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 86.651257
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": 3.0066
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 28.588667
+    }
+   ]
+  },
+  {
+   "t": 12.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.664416
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.7028
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.087988
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.615615
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -5.36268
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.304459
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.073959
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.520518
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.878001
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 5.154302
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.540518
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.568301
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.600404
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 55.272023
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 34.085801
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -1.11111
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 1.623358
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 100.343463
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 85.566803
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -2.660152
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 28.94031
+    }
+   ]
+  },
+  {
+   "t": 12.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.675124
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.630427
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.090634
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.703663
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -5.930189
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.214622
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.461009
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.459952
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.87056
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 5.017355
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.658023
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.585192
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.585469
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 59.457911
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 31.844466
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -1.628052
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 2.17583
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 95.512899
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 83.935463
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -7.974924
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.131883
+    }
+   ]
+  },
+  {
+   "t": 12.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.685251
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.553997
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.135391
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.799855
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -6.369962
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.087582
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.69224
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.348451
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.839188
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 4.785734
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.700923
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.651051
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.571058
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 61.620643
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 29.474836
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -2.06891
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 2.600974
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 88.641199
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 81.929685
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -12.637942
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.241667
+    }
+   ]
+  },
+  {
+   "t": 12.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.702544
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.489062
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.222475
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.864422
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -6.724199
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.001215
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.802442
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.178363
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.822156
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 4.515538
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.668552
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.733479
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.573641
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 61.987158
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 27.067771
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -2.419932
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 2.889482
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 80.565297
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 79.875822
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -16.397244
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.331333
+    }
+   ]
+  },
+  {
+   "t": 13.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.731527
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.451319
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.346353
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.884141
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -7.04212
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.011274
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.838335
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.049715
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.86146
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 4.265678
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.567659
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.795007
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.606575
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 61.107872
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 24.767451
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -2.687972
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.059058
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 72.304914
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 78.16107
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -19.074223
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.444753
+    }
+   ]
+  },
+  {
+   "t": 13.25,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.77185
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.450878
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.496675
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.877266
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -7.361588
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.129525
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.84217
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.323941
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -44.986271
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 4.081427
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.410468
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.804381
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.675098
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 59.735075
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 22.717512
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -2.893053
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.14543
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 65.017477
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 77.088653
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -20.589164
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.590303
+    }
+   ]
+  },
+  {
+   "t": 13.5,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.817976
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.488103
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.659723
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.883858
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -7.694161
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.320466
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.83813
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.620856
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.200208
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.982728
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 2.21359
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.746063
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.77333
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 58.666797
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 20.989409
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.056709
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.189664
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 59.871952
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 76.730876
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -20.98679
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.736387
+    }
+   ]
+  },
+  {
+   "t": 13.75,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.86033
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.552851
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.820123
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 10.945888
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -8.018379
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.517436
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.8257
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -0.908171
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.477462
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.960677
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.997851
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.625084
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.884368
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 58.472537
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 19.529215
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.195066
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.226787
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 57.647512
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 76.862601
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -20.461802
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.846377
+    }
+   ]
+  },
+  {
+   "t": 14.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": -0.887636
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -1.627575
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -2.406929
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.96254
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 11.086024
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -8.283596
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 34.650783
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": 4.781907
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": -1.150326
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": -45.769622
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 3.982662
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.788213
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 67.465817
+    },
+    {
+     "joint": "elbow",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 68.983691
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 59.108154
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 18.167418
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": -3.322417
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": 3.278025
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 58.075661
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 77.03764
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -19.384432
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": 29.911728
+    }
+   ]
+  }
+ ],
+ "canon": {
+  "source": "PROVISIONAL(sneak-walk): a sneak walk on the mapped skeleton (tools/rig-blender/sneak_walk.py, canon T5e). Base pose: the anatomical crouch as measured, CMU 17_04 frames 184-216; gait timing, bob, sway, arms from the symmetrised CMU 17_03 strides, file frames 1251-1420 and 1086-1251; legs solved so the stance foot is planted at the game sneak speed 1.1052 px per tick (0.0648 blocks per tick)",
+  "look_target": [],
+  "parameters": {}
+ },
+ "root_pivot": "hip"
+}

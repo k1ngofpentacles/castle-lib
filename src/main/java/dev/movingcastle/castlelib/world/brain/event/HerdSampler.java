@@ -5,6 +5,7 @@ import dev.movingcastle.castlelib.world.brain.BrainIndex;
 import dev.movingcastle.castlelib.world.brain.BrainMode;
 import dev.movingcastle.castlelib.world.brain.BrainOrders;
 import dev.movingcastle.castlelib.world.brain.ModeEntry;
+import dev.movingcastle.castlelib.world.brain.Order;
 import dev.movingcastle.castlelib.world.brain.WorkClass;
 import dev.movingcastle.castlelib.world.brain.WorldBrain;
 import dev.movingcastle.castlelib.world.brain.WorldBrainTables;
@@ -150,9 +151,24 @@ public final class HerdSampler {
         private IntArrayList candidates;
         private int next;
         private int start;
+        /** Watchers whose recheck is due, taken off the list when the gather lists its candidates; sampled before the round-robin. */
+        private final int[] rechecks = new int[HerdFlightKind.WATCH_LIST_MAX];
+        private int recheckCount;
+        private int recheckNext;
 
         Gather(ServerLevel level) {
             this.level = level;
+        }
+
+        /** One sample with the SAMPLE stage record (part 2). */
+        private void sampleTimed(int id) {
+            boolean timed = BrainClock.stageTiming();
+            long w1 = timed ? System.nanoTime() : 0L;
+            long k1 = timed ? BrainClock.stageClock() : 0L;
+            sample(level, id);
+            if (timed) {
+                BrainClock.recordStage(BrainClock.Stage.SAMPLE, System.nanoTime() - w1, k1);
+            }
         }
 
         @Override
@@ -172,19 +188,22 @@ public final class HerdSampler {
                         gatherPending = false;
                         return true;
                     }
+                    EventTables.Named named = EventTables.firstEnabled(HerdFlightKind.ID);
+                    int per = named == null ? HerdFlightKind.DEFAULT_WATCH_RECHECK_PER_GATHER
+                            : (int) named.entry().num("watch_recheck_per_gather", HerdFlightKind.DEFAULT_WATCH_RECHECK_PER_GATHER);
+                    recheckCount = per <= 0 ? 0 : HerdFlightKind.takeDueWatchers(level.getGameTime(), per, rechecks);
+                    return false;
+                }
+                if (recheckNext < recheckCount) {
+                    // a due watcher is looked at again before the round-robin (sample drops one that is gone or fleeing)
+                    sampleTimed(rechecks[recheckNext++]);
                     return false;
                 }
                 int id = candidates.getInt((start + next) % candidates.size());
                 next++;
                 cursor++;
                 sampled++;
-                boolean timed = BrainClock.stageTiming();
-                long w1 = timed ? System.nanoTime() : 0L;
-                long k1 = timed ? BrainClock.stageClock() : 0L;
-                sample(level, id);
-                if (timed) {
-                    BrainClock.recordStage(BrainClock.Stage.SAMPLE, System.nanoTime() - w1, k1);
-                }
+                sampleTimed(id);
                 if (next >= candidates.size() || next >= SAMPLES_PER_WAKE) {
                     gatherPending = false;
                     return true;
@@ -231,14 +250,14 @@ public final class HerdSampler {
             return;
         }
         long now = level.getGameTime();
-        if (HerdFlightKind.onCooldown(id, now) || !level.isPositionEntityTicking(m.blockPosition())) {
-            return;
-        }
         EventTables.Named named = EventTables.firstEnabled(HerdFlightKind.ID);
         if (named == null) {
             return;
         }
         EventEntry entry = named.entry();
+        if (HerdFlightKind.fleeing(entry, id, now) || !level.isPositionEntityTicking(m.blockPosition())) {
+            return;
+        }
         TagKey<EntityType<?>> threat = entry.roleTag("threat");
         if (threat != null && m.getType().is(threat)) {
             return; // a predator does not flee predators
@@ -246,8 +265,11 @@ public final class HerdSampler {
         double walk = walkRange(entry, m.getType());
         double sprint = walk * entry.num("sprint_factor", SPRINT_FACTOR);
         double sneak = walk * entry.num("sneak_factor", SNEAK_FACTOR);
+        double alert = Math.max(1.0, entry.num("alert_factor", HerdFlightKind.DEFAULT_ALERT_FACTOR));
         Vec3 cause = null;
         double best = Double.MAX_VALUE;
+        Vec3 bandCause = null;
+        double bandBest = Double.MAX_VALUE;
         // players come from the level's player list (a short list), not from the box query
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator() || !p.isAlive()) {
@@ -255,32 +277,66 @@ public final class HerdSampler {
             }
             double r = p.isShiftKeyDown() ? sneak : p.isSprinting() ? sprint : walk;
             double d2 = p.distanceToSqr(m);
-            if (r > 0.0 && d2 <= r * r && d2 < best) {
-                best = d2;
-                cause = p.position();
+            if (r > 0.0 && d2 <= r * r) {
+                if (d2 < best) {
+                    best = d2;
+                    cause = p.position();
+                }
+            } else if (r > 0.0 && d2 <= r * alert * r * alert && d2 < bandBest) {
+                bandBest = d2;
+                bandCause = p.position();
             }
         }
-        // the one entity box query for this member: a mob of the predators tag
+        // the one entity box query for this member: a mob of the predators tag, out to the band's outer edge
         if (threat != null && sprint > 0.0) {
             long b0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
-            AABB box = m.getBoundingBox().inflate(sprint);
+            double outer = sprint * alert;
+            AABB box = m.getBoundingBox().inflate(outer);
             List<Entity> found = level.getEntities(m, box, e -> e.isAlive() && e.getType().is(threat));
             for (Entity e : found) {
                 double d2 = e.distanceToSqr(m);
-                if (d2 <= sprint * sprint && d2 < best) {
-                    best = d2;
-                    cause = e.position();
+                if (d2 <= sprint * sprint) {
+                    if (d2 < best) {
+                        best = d2;
+                        cause = e.position();
+                    }
+                } else if (d2 <= outer * outer && d2 < bandBest) {
+                    bandBest = d2;
+                    bandCause = e.position();
                 }
             }
             if (b0 != 0L) {
                 BrainClock.recordSub(BrainClock.Stage.SAMPLE_BOX, b0);
             }
         }
+        double calm = entry.num("meter_calm_ticks", HerdFlightKind.DEFAULT_METER_CALM_TICKS);
+        double fleeLine = entry.num("meter_flee", HerdFlightKind.DEFAULT_METER_FLEE);
         if (cause != null) {
-            causesFound++;
-            if (EventRunner.trigger(level, HerdFlightKind.ID, new EventCause(cause, id, "a herd animal was alarmed", EventCause.Kind.SIGHT)) == null) {
-                triggersAccepted++;
+            // inside the flight distance: flee at once, as before. The flight's start (onStart) puts the meter above the flee line;
+            // it is not raised here, because the cast leaves out an animal that is already fleeing, the alarmed one included
+            trigger(level, id, cause);
+        } else if (bandCause != null) {
+            // the watch band: one sighting is a stare, a second (or a skittish animal's first) is a flight
+            double meter = HerdFlightKind.meterNow(id, now, calm) + 1.0;
+            if (meter >= fleeLine) {
+                trigger(level, id, bandCause);
+            } else {
+                HerdFlightKind.addMeter(id, now, calm, 1.0);
             }
+            if (meter < fleeLine && meter >= entry.num("meter_watch", HerdFlightKind.DEFAULT_METER_WATCH)) {
+                Vec3 eye = bandCause.add(0.0, BrainTells.THREAT_EYE_HEIGHT, 0.0);
+                if (BrainOrders.give(m, Order.watch(eye, (int) entry.num("watch_ticks", HerdFlightKind.DEFAULT_WATCH_TICKS)))) {
+                    HerdFlightKind.noteBandWatch();
+                    HerdFlightKind.addWatcher(id, now + (long) entry.num("watch_recheck_ticks", HerdFlightKind.DEFAULT_WATCH_RECHECK_TICKS));
+                }
+            }
+        }
+    }
+
+    private static void trigger(ServerLevel level, int id, Vec3 cause) {
+        causesFound++;
+        if (EventRunner.trigger(level, HerdFlightKind.ID, new EventCause(cause, id, "a herd animal was alarmed", EventCause.Kind.SIGHT)) == null) {
+            triggersAccepted++;
         }
     }
 

@@ -11,8 +11,10 @@ import dev.movingcastle.castlelib.world.brain.KeptAnimals;
 import dev.movingcastle.castlelib.world.brain.ModeEntry;
 import dev.movingcastle.castlelib.world.brain.Order;
 import dev.movingcastle.castlelib.world.brain.WorldBrainTables;
+import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -43,12 +45,26 @@ public final class HerdFlightKind implements EventKind {
     static final int ACT_SLICE = 2;
     private static final int NOTE_LIMIT = 12;
 
-    /** Entity id -> game tick until which that animal is in its herd's flight cooldown (PROVISIONAL(wb-12): 30 s, in the instance data). */
-    private static final Int2LongOpenHashMap COOLDOWN_UNTIL = new Int2LongOpenHashMap();
+    /**
+     * lq-439 part 3: the alarm meter per animal, volatile (never saved; entity ids do not survive an unload). The value is stored as
+     * of the stamp tick; the decay {@code max(0, value - (now - stamp) / meter_calm_ticks)} is computed on read, with no tick work.
+     * PLACEHOLDER(lq-439, decisions.md:815, :834): every number is in the instance data.
+     */
+    private static final Int2FloatOpenHashMap METER_VALUE = new Int2FloatOpenHashMap();
+    private static final Int2LongOpenHashMap METER_STAMP = new Int2LongOpenHashMap();
+    /** Map size at which the next prune runs (64, then the size after a prune plus 32, so a crowd of live meters is not rescanned per write). */
+    private static int pruneAt = 64;
+    /** Most watchers kept for a recheck. */
+    static final int WATCH_LIST_MAX = 16;
+    private static final IntArrayList WATCH_IDS = new IntArrayList();
+    private static final LongArrayList WATCH_DUE = new LongArrayList();
+    /** Watch orders the band gave since the last reset (tests). */
+    private static int bandWatches;
 
     static {
-        // lq-311 p2a5: load the key-set and iterator classes the cooldown prune uses now, at server start, not in the first cast
+        // lq-311 p2a5: load the key-set and iterator classes the meter prune uses now, at server start, not in the first cast
         new Int2LongOpenHashMap().keySet().iterator();
+        new Int2FloatOpenHashMap().keySet().iterator();
     }
 
     @Override
@@ -56,9 +72,124 @@ public final class HerdFlightKind implements EventKind {
         return ID;
     }
 
-    static void resetCooldowns() {
-        COOLDOWN_UNTIL.clear();
+    static void resetMeters() {
+        METER_VALUE.clear();
+        METER_STAMP.clear();
+        WATCH_IDS.clear();
+        WATCH_DUE.clear();
+        pruneAt = 64;
+        bandWatches = 0;
         repicks = 0;
+    }
+
+    /** The meter of an animal now (decay applied). */
+    public static double meterNow(int entityId, long gameTime, double calmTicks) {
+        float v = METER_VALUE.get(entityId);
+        if (v <= 0.0F) {
+            return 0.0;
+        }
+        return Math.max(0.0, v - (gameTime - METER_STAMP.get(entityId)) / Math.max(1.0, calmTicks));
+    }
+
+    /** Stores the value as of now. */
+    static void putMeter(int entityId, long gameTime, double value) {
+        METER_VALUE.put(entityId, (float) value);
+        METER_STAMP.put(entityId, gameTime);
+    }
+
+    /** Test seam: sets a meter as of {@code gameTime}. */
+    public static void setMeterForTest(int entityId, long gameTime, double value) {
+        putMeter(entityId, gameTime, value);
+    }
+
+    /**
+     * Adds to the decayed meter and stores it; returns the new value. The sampler stores only a value below the flee line: a flight's
+     * members are set by {@link #onStart}, and the cast leaves out an animal already at the flee line, the alarmed one too.
+     */
+    static double addMeter(int entityId, long gameTime, double calmTicks, double delta) {
+        double v = meterNow(entityId, gameTime, calmTicks) + delta;
+        pruneMeters(gameTime, calmTicks);
+        putMeter(entityId, gameTime, v);
+        return v;
+    }
+
+    /** A plain loop, no lambda (the sampler runs it inside a work item): drops entries that decayed to 0 once the maps pass the prune size. */
+    private static void pruneMeters(long now, double calm) {
+        if (METER_VALUE.size() <= pruneAt) {
+            return;
+        }
+        for (it.unimi.dsi.fastutil.ints.IntIterator keys = METER_VALUE.keySet().iterator(); keys.hasNext();) {
+            int id = keys.nextInt();
+            if (meterNow(id, now, calm) <= 0.0) {
+                keys.remove();
+                METER_STAMP.remove(id);
+            }
+        }
+        pruneAt = Math.max(64, METER_VALUE.size() + 32);
+    }
+
+    /** The calm-down time of the loaded instance, for the test seams. */
+    public static double calmTicks() {
+        EventTables.Named named = EventTables.firstEnabled(ID);
+        return named == null ? DEFAULT_METER_CALM_TICKS : named.entry().num("meter_calm_ticks", DEFAULT_METER_CALM_TICKS);
+    }
+
+    /** PLACEHOLDER(lq-439, decisions.md:815, :834): the defaults when the instance names none (the numbers live in herd_flight.json). */
+    static final double DEFAULT_METER_WATCH = 1.0;
+    static final double DEFAULT_METER_FLEE = 1.5;
+    static final double DEFAULT_METER_CALM_TICKS = 200.0;
+    static final double DEFAULT_ALERT_FACTOR = 1.5;
+    static final int DEFAULT_WATCH_TICKS = 40;
+    static final int DEFAULT_WATCH_RECHECK_TICKS = 30;
+    static final int DEFAULT_WATCH_RECHECK_PER_GATHER = 4;
+
+    /** Whether the animal is fleeing: its meter is at or above the flee line (replaces the flight cooldown). */
+    public static boolean fleeing(EventEntry entry, int entityId, long gameTime) {
+        return meterNow(entityId, gameTime, entry.num("meter_calm_ticks", DEFAULT_METER_CALM_TICKS))
+                >= entry.num("meter_flee", DEFAULT_METER_FLEE);
+    }
+
+    /** Puts a watcher on the recheck list, due at {@code due}; false when the list is full (the stare still holds). */
+    static boolean addWatcher(int id, long due) {
+        int at = WATCH_IDS.indexOf(id);
+        if (at >= 0) {
+            WATCH_DUE.set(at, due);
+            return true;
+        }
+        if (WATCH_IDS.size() >= WATCH_LIST_MAX) {
+            return false;
+        }
+        WATCH_IDS.add(id);
+        WATCH_DUE.add(due);
+        return true;
+    }
+
+    /** Takes up to {@code max} due watchers off the list into {@code out} (earliest in list order first); returns how many. */
+    static int takeDueWatchers(long now, int max, int[] out) {
+        int n = 0;
+        for (int i = 0; i < WATCH_IDS.size() && n < max && n < out.length;) {
+            if (WATCH_DUE.getLong(i) <= now) {
+                out[n++] = WATCH_IDS.getInt(i);
+                WATCH_IDS.removeInt(i);
+                WATCH_DUE.removeLong(i);
+            } else {
+                i++;
+            }
+        }
+        return n;
+    }
+
+    /** Size of the recheck list (tests). */
+    public static int watcherCount() {
+        return WATCH_IDS.size();
+    }
+
+    static void noteBandWatch() {
+        bandWatches++;
+    }
+
+    public static int bandWatches() {
+        return bandWatches;
     }
 
     /** Causes whose caller {@link #refine} changed since the last reset (tests). */
@@ -99,6 +230,8 @@ public final class HerdFlightKind implements EventKind {
         int bestId = sampled.getId();
         net.minecraft.tags.TagKey<EntityType<?>> threat = entry.roleTag("threat");
         long now = level.getGameTime();
+        double calm = entry.num("meter_calm_ticks", DEFAULT_METER_CALM_TICKS);
+        double fleeLine = entry.num("meter_flee", DEFAULT_METER_FLEE);
         long chunk = ChunkPos.asLong(sampled.blockPosition());
         int cx = ChunkPos.getX(chunk);
         int cz = ChunkPos.getZ(chunk);
@@ -115,7 +248,7 @@ public final class HerdFlightKind implements EventKind {
                     if (!(level.getEntity(id) instanceof Mob m) || !m.isAlive() || !BrainOrders.accepts(m)) {
                         continue;
                     }
-                    if ((threat != null && m.getType().is(threat)) || onCooldown(id, now) || !level.isPositionEntityTicking(m.blockPosition())) {
+                    if ((threat != null && m.getType().is(threat)) || meterNow(id, now, calm) >= fleeLine || !level.isPositionEntityTicking(m.blockPosition())) {
                         continue;
                     }
                     double range = HerdSampler.walkRange(entry, m.getType());
@@ -137,11 +270,6 @@ public final class HerdFlightKind implements EventKind {
         }
         repicks++;
         return new EventCause(cause.pos(), bestId, cause.why(), cause.kind());
-    }
-
-    /** Whether the animal fled within the herd cooldown. */
-    public static boolean onCooldown(int entityId, long gameTime) {
-        return COOLDOWN_UNTIL.getOrDefault(entityId, 0L) > gameTime;
     }
 
     @Nullable
@@ -194,6 +322,8 @@ public final class HerdFlightKind implements EventKind {
         private final double radius;
         private final int maxMembers;
         private final long now;
+        private final double meterCalm;
+        private final double meterFlee;
         /** The passing ids with the smallest values, sorted, at most maxMembers (lq-311 p2a3: the finish never sorts a crowd). */
         private final int[] keptIds;
         private final EntityType<?>[] keptTypes;
@@ -214,6 +344,8 @@ public final class HerdFlightKind implements EventKind {
             this.radius = entry.num("cast_radius", 16.0);
             this.maxMembers = (int) entry.num("max_members", 32.0);
             this.now = level.getGameTime();
+            this.meterCalm = entry.num("meter_calm_ticks", DEFAULT_METER_CALM_TICKS);
+            this.meterFlee = entry.num("meter_flee", DEFAULT_METER_FLEE);
             // lq-333 p2a7: a StringBuilder, not a string join (an invokedynamic site) inside a work item
             this.largerReason = new StringBuilder("herd larger than ").append(maxMembers).toString();
             this.keptIds = new int[Math.max(0, maxMembers)];
@@ -237,8 +369,8 @@ public final class HerdFlightKind implements EventKind {
             String left = null;
             if (!BrainOrders.accepts(m)) {
                 left = KeptAnimals.isKept(m) ? "kept animal" : "not directed";
-            } else if (onCooldown(id, now)) {
-                left = "fled within the herd cooldown";
+            } else if (meterNow(id, now, meterCalm) >= meterFlee) {
+                left = "still fleeing";
             } else if (!level.isPositionEntityTicking(m.blockPosition())) {
                 left = "not in an entity-ticking chunk";
             }
@@ -342,17 +474,12 @@ public final class HerdFlightKind implements EventKind {
     @Override
     public void onStart(ServerLevel level, EventEntry entry, RunningEvent event) {
         long now = level.getGameTime();
-        long until = now + (long) entry.num("herd_cooldown_ticks", 600.0);
-        if (COOLDOWN_UNTIL.size() > 64) {
-            // a plain loop: the lambda was linked (classes loaded, about 1 ms) the first time the map passed 64 (lq-311 p2a3)
-            for (it.unimi.dsi.fastutil.ints.IntIterator keys = COOLDOWN_UNTIL.keySet().iterator(); keys.hasNext();) {
-                if (COOLDOWN_UNTIL.get(keys.nextInt()) <= now) {
-                    keys.remove();
-                }
-            }
-        }
+        // lq-439 part 3: a member stays at or above the flee line for herd_cooldown_ticks, then spends a stretch at watch level
+        double calm = entry.num("meter_calm_ticks", DEFAULT_METER_CALM_TICKS);
+        double start = entry.num("meter_flee", DEFAULT_METER_FLEE) + entry.num("herd_cooldown_ticks", 600.0) / Math.max(1.0, calm);
+        pruneMeters(now, calm);
         for (int id : event.cast.members()) {
-            COOLDOWN_UNTIL.put(id, until);
+            putMeter(id, now, start);
         }
     }
 

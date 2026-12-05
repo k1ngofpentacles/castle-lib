@@ -607,6 +607,27 @@ public final class WorldBrainTestAccess {
         return dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.repicks();
     }
 
+    /** lq-439 part 3: the mob's alarm meter now (decay applied). */
+    public static double meterValue(Mob mob) {
+        return dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.meterNow(mob.getId(), mob.level().getGameTime(),
+                dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.calmTicks());
+    }
+
+    /** lq-439 part 3: sets the mob's alarm meter, stamped now. */
+    public static void setMeter(Mob mob, double value) {
+        dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.setMeterForTest(mob.getId(), mob.level().getGameTime(), value);
+    }
+
+    /** lq-439 part 3: watchers on the recheck list. */
+    public static int watcherCount() {
+        return dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.watcherCount();
+    }
+
+    /** lq-439 part 3: watch orders the band gave since the last reset. */
+    public static int bandWatches() {
+        return dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.bandWatches();
+    }
+
     /** Samples one chosen member now, as the sampler's round-robin would (lq-439 test seam). */
     public static void sampleHerdMember(ServerLevel level, int id) {
         dev.movingcastle.castlelib.world.brain.event.HerdSampler.sampleOne(level, id);

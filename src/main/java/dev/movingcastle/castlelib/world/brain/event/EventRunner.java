@@ -457,7 +457,7 @@ public final class EventRunner {
         REGION_UNTIL.clear();
         STARTED.clear();
         lastRefusal = null;
-        HerdFlightKind.resetCooldowns();
+        HerdFlightKind.resetMeters();
         BrainTells.resetForTest();
         Carcasses.reset();
         Carcasses.setSignalOverride(-1);

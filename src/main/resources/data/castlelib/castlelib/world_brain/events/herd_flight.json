@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "_comment": "PROVISIONAL(wb-5, wb-7, wb-8, wb-9, wb-10, wb-11, wb-12): every number in this file is provisional. cooldown_ticks is the per-256-block-region cooldown (wb-8). cast_radius 16 is SOURCED wb-10 (Ginelli et al. 2015 PNAS 112:12729, sheep flock area 75-2,329 m2, radius about 5-27 m, body scale 1:1). walk_range 6 is the instance default for types with no alarm_walk_range in their mode entry: PROVISIONAL wb-9, unsourced default; wild types (none in vanilla) take the wild figure 42-65 m, SOURCED to de Boer et al. 2004, Wildlife Biology 10 (roe and fallow deer), once they get mode entries. Sprint range = walk range x sprint_factor, sneak range = walk range x sneak_factor. sprint_factor 2.0 PROVISIONAL wb-9 (direction sourced, Stankowich and Coss 2006, no metres); sneak_factor 0 PROVISIONAL wb-9. flee_min/flee_max PROVISIONAL wb-11 (land distance, divides by L = 20; prey run distance not yet sourced)",
+  "_comment": "PROVISIONAL(wb-5, wb-7, wb-8, wb-9, wb-10, wb-11, wb-12): every number in this file is provisional. cooldown_ticks is the per-256-block-region cooldown (wb-8). cast_radius 16 is SOURCED wb-10 (Ginelli et al. 2015 PNAS 112:12729, sheep flock area 75-2,329 m2, radius about 5-27 m, body scale 1:1). walk_range 6 is the instance default for types with no alarm_walk_range in their mode entry: PROVISIONAL wb-9, unsourced default; wild types (none in vanilla) take the wild figure 42-65 m, SOURCED to de Boer et al. 2004, Wildlife Biology 10 (roe and fallow deer), once they get mode entries. Sprint range = walk range x sprint_factor, sneak range = walk range x sneak_factor. sprint_factor 2.0 PROVISIONAL wb-9 (direction sourced, Stankowich and Coss 2006, no metres); sneak_factor 0 PROVISIONAL wb-9. flee_min/flee_max PROVISIONAL wb-11 (land distance, divides by L = 20; prey run distance not yet sourced). herd_cooldown_ticks PROVISIONAL wb-12: the ticks a member stays above the flee line after a flight (see _comment_meter)",
   "kind": "castlelib:herd_flight",
   "enabled": true,
   "roles": {
@@ -19,6 +19,13 @@
     "delay_per_block": 1.0,
     "delay_spread": 10.0,
     "herd_cooldown_ticks": 600.0,
+    "meter_watch": 1.0,
+    "meter_flee": 1.5,
+    "meter_calm_ticks": 200.0,
+    "alert_factor": 1.5,
+    "watch_ticks": 40.0,
+    "watch_recheck_ticks": 30.0,
+    "watch_recheck_per_gather": 4.0,
     "window_ticks": 2.0,
     "order_ticks": 200.0,
     "run_spread_deg": 15.0,
@@ -29,6 +36,7 @@
     "alarm_range": 36.0,
     "dust_count": 8.0
   },
+  "_comment_meter": "The alarm meter (lq-439 part 3, replaces the flight cooldown; volatile, forgotten at unload). herd_cooldown_ticks 600 now means: the ticks a member stays above the flee line after a flight (its meter is set to meter_flee + herd_cooldown_ticks / meter_calm_ticks, then decays 1 per meter_calm_ticks). Inside the alarm range (the flight distance) an animal flees at once as before; in the watch band, from the range out to range x alert_factor, each sighting adds 1 to the meter: at meter_watch it stares for watch_ticks and is looked at again after watch_recheck_ticks (at most watch_recheck_per_gather per gather), at meter_flee it flees. meter_watch 1.0, meter_flee 1.5, meter_calm_ticks 200, alert_factor 1.5, watch_ticks 40, watch_recheck_ticks 30, watch_recheck_per_gather 4: PLACEHOLDER(lq-439, decisions.md:815, :834): no source gives these; the flight distance inside the band stays the sourced or provisional range (wb-9)",
   "_comment_tells": "Tell numbers (lq-333 p2c, docs/agents/notes/world-brain-p2-tells-design.md). freeze_ticks 10 = 0.5 s: PROVISIONAL(wb-t1), no source gives seconds (alert is 'paused all other activities', Huang et al. 2025). alarm_range 36 blocks (play volume 36/16): PROVISIONAL(wb-t2), no carry distance found. dust_count 8 and the bolt's look: PROVISIONAL(wb-t4). calls (wb-t3), one row per species, absent = silent startle: chicken x3, 3 ticks apart (ground predator alarm, Evans, Evans and Marler 1993); pig bark (Chan 2011); horse, donkey, mule the blow (Stomp et al. 2018); cow high call (Lenner et al. 2025); rabbit thump PROVISIONAL (no peer-reviewed source); llama PROVISIONAL (snippet only). NO sheep row: user ruling Q-T1 (silent startle, Ginelli et al. 2015). The sound events are Castle Lib's own (assets/castlelib/sounds.json), each a vanilla sound by reference with its own pitch.",
   "calls": {
     "minecraft:chicken": {"sound": "castlelib:world_brain.alarm.chicken", "repeat": 3, "gap_ticks": 3},

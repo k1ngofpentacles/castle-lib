@@ -1039,6 +1039,29 @@ public final class WorldBrainTestAccess {
         }
     }
 
+    // ---- PROVISIONAL(ga): group awareness (part 1) ----
+
+    /** Overrides one group awareness TOML value (keys of the {@code groupAwareness} section). */
+    public static void groupSet(String key, Object value) {
+        WorldBrainConfig.gaSet(key, value);
+    }
+
+    /** Drops every group awareness override and forgets the last cast. */
+    public static void groupReset() {
+        WorldBrainConfig.gaReset();
+        dev.movingcastle.castlelib.world.brain.event.GroupAwarenessKind.forget();
+    }
+
+    /** The last accepted blast cast, one row per member: id, cellX, cellY, cellZ, leader (1/0), startDelay, seen (1/0), threat in thousandths. */
+    public static long[][] groupLastCast() {
+        return dev.movingcastle.castlelib.world.brain.event.GroupAwarenessKind.lastCast();
+    }
+
+    /** Sight checks the last accepted blast cast spent. */
+    public static int groupRays() {
+        return dev.movingcastle.castlelib.world.brain.event.GroupAwarenessKind.lastRays();
+    }
+
     /** Current order kind of the mob ("GO_TO", "STAY_NEAR"...), or "none". */
     public static String orderKind(Mob mob) {
         Order o = BrainOrders.current(mob);

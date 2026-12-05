@@ -135,6 +135,41 @@ public final class BrainOrders {
         if (!accepts(mob)) {
             return false;
         }
+        return place(mob, order, s0);
+    }
+
+    /** PROVISIONAL(ga): whether a mob of the group awareness tag may be given a group order now (not a directed mob's rules). */
+    public static boolean acceptsGroup(Mob mob) {
+        if (!(mob.level() instanceof ServerLevel level) || mob.isRemoved() || !WorldBrain.active(level)) {
+            return false;
+        }
+        net.minecraft.world.entity.EntityType<?> type = mob.getType();
+        if (!type.is(GA_TAG) || type.is(BOSS_TAG) || WorldBrainConfig.gaExcluded().contains(
+                net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type))) {
+            return false;
+        }
+        return !KeptAnimals.isKept(mob) && !mob.isPassenger() && !mob.isNoAi() && mob.getTarget() == null
+                && !mob.goalSelector.getAvailableGoals().isEmpty();
+    }
+
+    /** PROVISIONAL(ga): the group awareness tag, the mobs that take part in a blast's reaction. */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> GA_TAG = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.ENTITY_TYPE,
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("castlelib", "world_brain/group_awareness"));
+    /** NeoForge's boss tag ({@code c:bosses}, Tags.java:289). */
+    static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> BOSS_TAG = net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES;
+
+    /** PROVISIONAL(ga): gives a group order to a mob that passes {@link #acceptsGroup} (it need not be directed). */
+    public static boolean giveGroup(Mob mob, Order order) {
+        long s0 = BrainClock.stageClock();
+        if (!acceptsGroup(mob)) {
+            return false;
+        }
+        return place(mob, order, s0);
+    }
+
+    /** The rest of {@link #give}, shared with {@link #giveGroup}: the mob is accepted already. */
+    private static boolean place(Mob mob, Order order, long s0) {
         BrainClock.recordSub(BrainClock.Stage.GIVE_ACCEPTS, s0);
         long now = mob.level().getGameTime();
         Held h = HELD.get(mob);

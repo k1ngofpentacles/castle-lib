@@ -41,6 +41,8 @@ public final class EventRunner {
     public static void init() {
         EventKinds.register(new HerdFlightKind());
         EventKinds.register(new ScavengerGatheringKind());
+        EventKinds.register(new GroupAwarenessKind());
+        GroupAwarenessKind.init();
         HerdSampler.init();
         Carcasses.init();
     }

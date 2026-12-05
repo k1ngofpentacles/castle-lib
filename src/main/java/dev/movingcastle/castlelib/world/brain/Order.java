@@ -12,7 +12,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public record Order(Kind kind, Vec3 pos, double amount, Vec3 heading, double speed, int startDelay, int expiry, Order next) {
     public enum Kind {
-        FLEE_FROM, GO_TO, STAY_NEAR
+        FLEE_FROM, GO_TO, STAY_NEAR,
+        /** lq-333 p2c: stand still and look at {@code pos} for {@code amount} ticks, then take over {@code next} (if any). */
+        WATCH
     }
 
     public Order(Kind kind, Vec3 pos, double amount, Vec3 heading, double speed, int startDelay, int expiry) {
@@ -31,7 +33,15 @@ public record Order(Kind kind, Vec3 pos, double amount, Vec3 heading, double spe
         return new Order(Kind.STAY_NEAR, pos, radius, null, speed, startDelay, expiry);
     }
 
-    /** A GO_TO that becomes {@code then} on arrival. */
+    /** WATCH: hold still and look at {@code pos} for {@code ticks}; the order outlives the watch by a few ticks so the hand-over is seen. */
+    public static Order watch(Vec3 pos, int ticks) {
+        return new Order(Kind.WATCH, pos, ticks, null, 0.0, 0, ticks + WATCH_GRACE);
+    }
+
+    /** Ticks a WATCH order lives past its watch (a goal blocked at the hand-over tick still hands over). */
+    public static final int WATCH_GRACE = 20;
+
+    /** A GO_TO that becomes {@code then} on arrival, or a WATCH that becomes {@code then} when its ticks are done. */
     public Order andThen(Order then) {
         return new Order(kind, pos, amount, heading, speed, startDelay, expiry, then);
     }

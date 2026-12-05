@@ -37,7 +37,29 @@ public final class WorldBrainSaved extends SavedData {
 
     /** The level's data, made on first use (not saved until the counter moves). */
     public static WorldBrainSaved of(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(WorldBrainSaved::new, WorldBrainSaved::load, DataFixTypes.LEVEL), NAME);
+        return level.getDataStorage().computeIfAbsent(FACTORY, NAME);
+    }
+
+    /** lq-333 p2a7: named classes, not method references, so the first use of {@link #of} links no call site inside a work item. */
+    static final class Make implements java.util.function.Supplier<WorldBrainSaved> {
+        @Override
+        public WorldBrainSaved get() {
+            return new WorldBrainSaved();
+        }
+    }
+
+    static final class Load implements java.util.function.BiFunction<CompoundTag, HolderLookup.Provider, WorldBrainSaved> {
+        @Override
+        public WorldBrainSaved apply(CompoundTag tag, HolderLookup.Provider registries) {
+            return load(tag, registries);
+        }
+    }
+
+    private static final SavedData.Factory<WorldBrainSaved> FACTORY = new SavedData.Factory<>(new Make(), new Load(), DataFixTypes.LEVEL);
+
+    /** Server start: makes the level's data once (reads the file if there is one), so the first event does not. Marks nothing dirty. */
+    public static void warm(ServerLevel level) {
+        of(level);
     }
 
     /** A new group id, never given before on this level. */

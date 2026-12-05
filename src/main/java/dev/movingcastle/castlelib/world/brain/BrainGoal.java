@@ -34,6 +34,8 @@ public final class BrainGoal extends Goal {
     private long firstRequestTick = -1;
     private boolean flightDone;
     private int airborne;
+    /** Ticks past a startle's expiry in which a flee given late still gets the startle's bolt. */
+    private static final int BOLT_WINDOW = 40;
 
     BrainGoal(Mob mob) {
         this.mob = mob;
@@ -143,7 +145,49 @@ public final class BrainGoal extends Goal {
             case GO_TO -> tickGoTo(level, o);
             case FLEE_FROM -> tickFlee(level, o);
             case STAY_NEAR -> tickStay(level, o);
+            case WATCH -> tickWatch(o);
         }
+    }
+
+    /** The tick a WATCH order's hold ends (its start plus its ticks). */
+    private long watchUntil() {
+        return startAt + (long) order.amount();
+    }
+
+    /**
+     * lq-333 p2c: stand still, face {@code pos}; when the ticks are done the chained order (if any) takes over at once (its start
+     * delay is ignored, its expiry counts from now), and the startle's bolt plays. A WATCH with nothing chained just ends.
+     */
+    private void tickWatch(Order o) {
+        mob.getNavigation().stop();
+        // lq-333 p2c2: the startle owes its bolt to the flee that follows it (played at that flee's first path request)
+        BrainOrders.oweBolt(mob, expireAt + BOLT_WINDOW); // p2c3: kept on the per-mob record, so it outlives this goal
+        Order next = o.next();
+        if (now() < watchUntil() || next == null) {
+            // keeps watching until a flee is chained or the order's expiry passes; a lone startle plays no bolt unless a flee
+            // reaches this mob within BOLT_WINDOW ticks of the expiry (a late act; the flee is then the startle's own run)
+            mob.getLookControl().setLookAt(o.pos().x, o.pos().y, o.pos().z);
+            return;
+        }
+        if (entry != null) {
+            entry.outcome = "watched, then " + next.kind();
+        }
+        this.order = next;
+        this.startAt = now();
+        this.expireAt = now() + Math.max(1, next.expiry() - Math.max(0, next.startDelay()));
+        this.requests = 0;
+        this.firstRequestTick = -1;
+        this.flightDone = false;
+        this.airborne = 0;
+    }
+
+    /** Chains {@code next} after a running WATCH. False when the current order is not a WATCH (or its hold is over). */
+    boolean chainAfterWatch(Order next) {
+        if (order == null || order.kind() != Order.Kind.WATCH || now() >= expireAt) {
+            return false;
+        }
+        order = order.andThen(next);
+        return true;
     }
 
     private void tickGoTo(ServerLevel level, Order o) {
@@ -198,7 +242,11 @@ public final class BrainGoal extends Goal {
             }
             Vec3 target = new Vec3(o.pos().x + dir.x * dist, mob.getY(), o.pos().z + dir.z * dist);
             // with no ration token the request is not made and requests stays 0: asked again next tick
+            int before = requests;
             request(level, ground(level, target), o.speed());
+            if (before == 0 && requests > 0 && BrainOrders.takeOwedBolt(mob, now())) {
+                dev.movingcastle.castlelib.world.brain.event.BrainTells.bolt(level, mob);
+            }
             return;
         }
         if (mob.getNavigation().isDone()) {

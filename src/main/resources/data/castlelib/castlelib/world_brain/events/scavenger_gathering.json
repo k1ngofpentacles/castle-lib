@@ -20,6 +20,20 @@
     "delay_max": 60.0,
     "stay_radius": 3.0,
     "speed": 1.0,
-    "window_ticks": 2.0
+    "window_ticks": 2.0,
+    "set_out_call_chance": 0.33,
+    "set_out_range": 48.0,
+    "growl_every_min": 100.0,
+    "growl_every_max": 240.0,
+    "at_kill_range": 16.0,
+    "eye_shine_range": 128.0,
+    "eye_shine_max_light": 7.0
+  },
+  "_comment_tells": "Tell numbers (lq-333 p2c, docs/agents/notes/world-brain-p2-tells-design.md). set_out_call_chance 0.33: the direction is sourced (NPS essay: moves are 'most often' started in silence, howls before a move 'used inconsistently'), the rate stays PROVISIONAL(wb-t5) (user ruling Q-T1). set_out_range 48 blocks (play volume 3): PROVISIONAL(wb-t6). growl_every_min/max 100..240 ticks and at_kill_range 16 (vanilla volume 1): PROVISIONAL(wb-t7), no source found. eye_shine_range 128 blocks: look value, wb-t8. eye_shine_max_light 7: the client has no server data, so it travels in the payload; PROVISIONAL(wb-t9). calls: one row per species, key set_out/<type> (the first member of that type calls when the chance rolls) and at_kill/<type> (one member near the carcass, now and then). Each sound is a Castle Lib sound event, a vanilla sound by reference (assets/castlelib/sounds.json).",
+  "calls": {
+    "set_out/minecraft:wolf": {"sound": "castlelib:world_brain.set_out.wolf"},
+    "set_out/minecraft:fox": {"sound": "castlelib:world_brain.set_out.fox"},
+    "at_kill/minecraft:wolf": {"sound": "castlelib:world_brain.at_kill.wolf"},
+    "at_kill/minecraft:fox": {"sound": "castlelib:world_brain.at_kill.fox"}
   }
 }

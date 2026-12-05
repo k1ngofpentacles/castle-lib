@@ -85,6 +85,10 @@ config = "castlelib.background.mixins.json"
 [[mixins]]
 config = "castlelib.portal.mixins.json"
 
+# Sable chunk guard (common side, required config, applied only with Sable 2.0.6): a block change never makes Sable load a chunk on the spot.
+[[mixins]]
+config = "castlelib.sable.mixins.json"
+
 # Homeostatic's own water bar is left out while the HUD water instrument is on (client only, optional config, applied only with Homeostatic).
 [[mixins]]
 config = "castlelib.homeostatic.mixins.json"

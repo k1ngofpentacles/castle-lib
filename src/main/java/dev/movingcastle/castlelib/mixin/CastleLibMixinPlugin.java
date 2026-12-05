@@ -45,6 +45,10 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
     /** Handler name in {@code LevelChunkPortalIndexMixin}; keep in step. */
     private static final String PORTAL_HANDLER = "castlelib$portalIndex";
     private static Boolean fixesActive;
+    /** The only Sable version the chunk guard in {@code mixin.sable} is written for. */
+    public static final String SABLE_GUARD_FOR = "2.0.6";
+    private static final String SABLE_PACKAGE = "dev.movingcastle.castlelib.mixin.sable.";
+    private static Boolean sableGuardActive;
 
     /** True once the draw hook's call is present in the transformed {@code RecipeDisplayWidget}. */
     public static boolean drawHookApplied() {
@@ -73,11 +77,38 @@ public final class CastleLibMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith(FIXES_PACKAGE)) {
             return fixesActive();
         }
+        if (mixinClassName.startsWith(SABLE_PACKAGE)) {
+            return sableGuardActive();
+        }
         if (mixinClassName.startsWith(PORTAL_PACKAGE)) {
             // the portal index only exists with Sable; without it the hook would cost every chunk write for nothing
             return LoadingModList.get().getModFileById("sable") != null;
         }
         return true;
+    }
+
+    /** True only when Sable is exactly {@link #SABLE_GUARD_FOR} (the version the chunk guard was written against); read once, logged once. */
+    private static synchronized boolean sableGuardActive() {
+        if (sableGuardActive == null) {
+            String found = null;
+            try {
+                ModFileInfo file = LoadingModList.get().getModFileById("sable");
+                if (file != null) {
+                    for (IModInfo mod : file.getMods()) {
+                        if (mod.getModId().equals("sable")) {
+                            found = mod.getVersion().toString();
+                            break;
+                        }
+                    }
+                }
+            } catch (RuntimeException e) {
+                found = null;
+            }
+            sableGuardActive = SABLE_GUARD_FOR.equals(found);
+            if (sableGuardActive) LOGGER.info("[castlelib] Sable {} chunk guard: applied", SABLE_GUARD_FOR);
+            else LOGGER.info("[castlelib] Sable chunk guard off: found {}, written for {}", found, SABLE_GUARD_FOR);
+        }
+        return sableGuardActive;
     }
 
     /** True only when Thaumaturge is exactly {@link #FIXES_FOR}; read once, logged once. */

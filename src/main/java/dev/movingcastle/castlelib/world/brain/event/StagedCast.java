@@ -15,8 +15,10 @@ import net.minecraft.world.level.ChunkPos;
 abstract class StagedCast implements EventKind.CastJob {
     /** PROVISIONAL(wb-18): ids looked at per check run. */
     static final int CHECK_PER_RUN = 16;
-    /** PROVISIONAL(wb-18): chunk lists read per collect run (a read also drops stale ids of that chunk). */
+    /** PROVISIONAL(wb-18): chunk lists looked at per collect run (an empty one costs one hash lookup). */
     static final int LISTS_PER_RUN = 8;
+    /** PROVISIONAL(wb-18b): ids copied per collect run (lq-311 p2a3); a chunk list longer than this is read over several runs. */
+    static final int COLLECT_IDS_PER_RUN = 128;
 
     protected final ServerLevel level;
     private final int cx;
@@ -24,6 +26,9 @@ abstract class StagedCast implements EventKind.CastJob {
     private final int radius;
     private final IntArrayList ids = new IntArrayList();
     private int listCursor;
+    /** The copy of the chunk list being read and how far it is read (null between lists). */
+    private int[] chunkIds;
+    private int chunkPos;
     private int idCursor;
     private final int lists;
     private EventCast result;
@@ -56,19 +61,37 @@ abstract class StagedCast implements EventKind.CastJob {
         }
         boolean timed = BrainClock.stageTiming();
         long t0 = timed ? System.nanoTime() : 0L;
+        long k0 = timed ? BrainClock.stageClock() : 0L;
         if (!checking) {
+            // lq-311 p2a3: bounded by ids copied (and by lists looked at), resumable inside a chunk's list; no purge here, the check
+            // drops the stale ids it finds
             int side = 2 * radius + 1;
-            int end = Math.min(lists, listCursor + LISTS_PER_RUN);
-            for (; listCursor < end; listCursor++) {
-                int dx = listCursor / side - radius;
-                int dz = listCursor % side - radius;
-                BrainIndex.forEachIn(level, ChunkPos.asLong(cx + dx, cz + dz), ids::add);
+            int budget = COLLECT_IDS_PER_RUN;
+            int looked = 0;
+            while (budget > 0 && looked < LISTS_PER_RUN && listCursor < lists) {
+                if (chunkIds == null) {
+                    int dx = listCursor / side - radius;
+                    int dz = listCursor % side - radius;
+                    chunkIds = BrainIndex.snapshotIn(level, ChunkPos.asLong(cx + dx, cz + dz));
+                    chunkPos = 0;
+                    looked++;
+                }
+                int n = Math.min(budget, chunkIds.length - chunkPos);
+                if (n > 0) {
+                    ids.addElements(ids.size(), chunkIds, chunkPos, n);
+                    chunkPos += n;
+                    budget -= n;
+                }
+                if (chunkPos >= chunkIds.length) {
+                    chunkIds = null;
+                    listCursor++;
+                }
             }
             if (listCursor >= lists) {
                 checking = true;
             }
             if (timed) {
-                BrainClock.recordStage(BrainClock.Stage.CAST_COLLECT, System.nanoTime() - t0);
+                BrainClock.recordStage(BrainClock.Stage.CAST_COLLECT, System.nanoTime() - t0, k0);
             }
             return false;
         }
@@ -78,13 +101,13 @@ abstract class StagedCast implements EventKind.CastJob {
                 check(ids.getInt(idCursor));
             }
             if (timed) {
-                BrainClock.recordStage(BrainClock.Stage.CAST_CHECK, System.nanoTime() - t0);
+                BrainClock.recordStage(BrainClock.Stage.CAST_CHECK, System.nanoTime() - t0, k0);
             }
             return false;
         }
         result = finishStep();
         if (timed) {
-            BrainClock.recordStage(BrainClock.Stage.CAST_FINISH, System.nanoTime() - t0);
+            BrainClock.recordStage(BrainClock.Stage.CAST_FINISH, System.nanoTime() - t0, k0);
         }
         return result != null;
     }

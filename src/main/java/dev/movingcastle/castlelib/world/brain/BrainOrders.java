@@ -28,11 +28,14 @@ public final class BrainOrders {
     static final class TraceEntry {
         final long tick;
         final Order.Kind kind;
+        /** The tick the order starts (the give tick plus its start delay; lq-333 p2a7 tests read it). */
+        final long startTick;
         String outcome = "active";
 
-        TraceEntry(long tick, Order.Kind kind) {
+        TraceEntry(long tick, Order.Kind kind, long startTick) {
             this.tick = tick;
             this.kind = kind;
+            this.startTick = startTick;
         }
     }
 
@@ -41,6 +44,8 @@ public final class BrainOrders {
         BrainGoal goal;
         /** The first path request tick of the last goal's last order, kept when the goal is removed. */
         long lastFirstRequest = -1;
+        /** p2c3: the startle's bolt is owed to the flee that follows, until this tick (-1: none); survives goal removal. */
+        long boltOwedUntil = -1;
         final List<TraceEntry> trace = new ArrayList<>();
 
         Held(BrainGoal goal) {
@@ -79,7 +84,21 @@ public final class BrainOrders {
             return;
         }
         goal.removalQueued = true;
-        BrainClock.submit(WorkClass.NEAR_PULSE, () -> {
+        BrainClock.submit(WorkClass.NEAR_PULSE, new Removal(goal, mob));
+    }
+
+    /** The queued goal removal (lq-333 p2a7: a named class, not a lambda, so its first run links no call site). */
+    static final class Removal implements BrainClock.WorkItem {
+        private final BrainGoal goal;
+        private final Mob mob;
+
+        Removal(BrainGoal goal, Mob mob) {
+            this.goal = goal;
+            this.mob = mob;
+        }
+
+        @Override
+        public boolean run() {
             goal.removalQueued = false;
             if (goal.active() || mob.isRemoved()) {
                 return true;
@@ -92,7 +111,7 @@ public final class BrainOrders {
             mob.goalSelector.removeGoal(goal);
             goalsRemoved++;
             return true;
-        });
+        }
     }
 
     private static long goalsRemoved;
@@ -112,17 +131,79 @@ public final class BrainOrders {
 
     /** Gives the order (replacing a current one). False when the mob is refused. */
     public static boolean give(Mob mob, Order order) {
+        long s0 = BrainClock.stageClock(); // lq-311 p2a8: sub-stage CPU (test only; 0 and no work when the CPU clock is off)
         if (!accepts(mob)) {
             return false;
         }
+        return place(mob, order, s0);
+    }
+
+    /** PROVISIONAL(ga): whether a mob of the group awareness tag may be given a group order now (not a directed mob's rules). */
+    public static boolean acceptsGroup(Mob mob) {
+        if (!(mob.level() instanceof ServerLevel level) || mob.isRemoved() || !WorldBrain.active(level)) {
+            return false;
+        }
+        net.minecraft.world.entity.EntityType<?> type = mob.getType();
+        if (!inGroup(type) || type.is(BOSS_TAG) || WorldBrainConfig.gaExcluded().contains(
+                net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type))) {
+            return false;
+        }
+        return !KeptAnimals.isKept(mob) && !mob.isPassenger() && !mob.isNoAi() && mob.getTarget() == null
+                && !mob.goalSelector.getAvailableGoals().isEmpty() && mob.getBrain().getActiveActivities().isEmpty(); // a Brain-driven mob (goat) is left alone
+    }
+
+    /** Test seam: entity types put into the group beside the tag (empty outside tests; see {@code WorldBrainTestAccess.groupAddType}). */
+    private static final java.util.Set<net.minecraft.world.entity.EntityType<?>> TEST_TYPES = new java.util.HashSet<>();
+
+    /** Whether the type takes part in a blast's reaction: the group awareness tag (or a test type). */
+    public static boolean inGroup(net.minecraft.world.entity.EntityType<?> type) {
+        return type.is(GA_TAG) || (!TEST_TYPES.isEmpty() && TEST_TYPES.contains(type));
+    }
+
+    static void testTypes(net.minecraft.world.entity.EntityType<?> add) {
+        if (add == null) {
+            TEST_TYPES.clear();
+        } else {
+            TEST_TYPES.add(add);
+        }
+    }
+
+    /** PROVISIONAL(ga): the group awareness tag, the mobs that take part in a blast's reaction. */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> GA_TAG = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.ENTITY_TYPE,
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("castlelib", "world_brain/group_awareness"));
+    /** NeoForge's boss tag ({@code c:bosses}, Tags.java:289). */
+    static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> BOSS_TAG = net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES;
+
+    /** PROVISIONAL(ga): gives a group order to a mob that passes {@link #acceptsGroup} (it need not be directed). */
+    public static boolean giveGroup(Mob mob, Order order) {
+        long s0 = BrainClock.stageClock();
+        if (!acceptsGroup(mob)) {
+            return false;
+        }
+        return place(mob, order, s0);
+    }
+
+    /** The rest of {@link #give}, shared with {@link #giveGroup}: the mob is accepted already. */
+    private static boolean place(Mob mob, Order order, long s0) {
+        BrainClock.recordSub(BrainClock.Stage.GIVE_ACCEPTS, s0);
         long now = mob.level().getGameTime();
         Held h = HELD.get(mob);
         if (h == null || h.goal == null) {
+            s0 = BrainClock.stageClock();
             BrainGoal goal = findGoal(mob);
+            BrainClock.recordSub(BrainClock.Stage.GIVE_FIND, s0);
             if (goal == null) {
+                s0 = BrainClock.stageClock();
                 goal = new BrainGoal(mob);
-                int priority = WorldBrainTables.entryFor(mob.getType()).flatMap(ModeEntry::brainGoalPriority).orElse(DEFAULT_GOAL_PRIORITY);
+                // lq-333 p2a7: no method reference here (the first order of a server links it inside a work item)
+                java.util.Optional<ModeEntry> modeEntry = WorldBrainTables.entryFor(mob.getType());
+                int priority = modeEntry.isPresent() && modeEntry.get().brainGoalPriority().isPresent()
+                        ? modeEntry.get().brainGoalPriority().get() : DEFAULT_GOAL_PRIORITY;
+                BrainClock.recordSub(BrainClock.Stage.GIVE_NEWGOAL, s0);
+                s0 = BrainClock.stageClock();
                 mob.goalSelector.addGoal(priority, goal);
+                BrainClock.recordSub(BrainClock.Stage.GIVE_ADDGOAL, s0);
             }
             if (h == null) {
                 h = new Held(goal);
@@ -132,15 +213,23 @@ public final class BrainOrders {
             }
         }
         if (h.goal.active()) {
+            s0 = BrainClock.stageClock();
             h.goal.finish("replaced");
+            BrainClock.recordSub(BrainClock.Stage.GIVE_FINISH, s0);
         }
-        TraceEntry entry = new TraceEntry(now, order.kind());
+        s0 = BrainClock.stageClock();
+        TraceEntry entry = new TraceEntry(now, order.kind(), now + Math.max(0, order.startDelay()));
         h.trace.add(entry);
         if (h.trace.size() > TRACE_LENGTH) {
             h.trace.remove(0);
         }
+        BrainClock.recordSub(BrainClock.Stage.GIVE_TRACE, s0);
+        s0 = BrainClock.stageClock();
         h.goal.assign(order, now, entry);
+        BrainClock.recordSub(BrainClock.Stage.GIVE_ASSIGN, s0);
+        s0 = BrainClock.stageClock();
         scheduleExpiry(h.goal, mob);
+        BrainClock.recordSub(BrainClock.Stage.GIVE_EXPIRY, s0);
         return true;
     }
 
@@ -155,7 +244,23 @@ public final class BrainOrders {
             return;
         }
         long wait = Math.max(1L, goal.expireAt() - level.getGameTime());
-        BrainClock.WorkItem item = () -> {
+        BrainClock.WorkItem item = new Expiry(goal, mob);
+        goal.expiryItem = item;
+        BrainClock.submitAt(WorkClass.NEAR_PULSE, level.getServer().getTickCount() + wait, item);
+    }
+
+    /** The due-time expiry check of an ordered goal (lq-333 p2a7: a named class, not a lambda). */
+    static final class Expiry implements BrainClock.WorkItem {
+        private final BrainGoal goal;
+        private final Mob mob;
+
+        Expiry(BrainGoal goal, Mob mob) {
+            this.goal = goal;
+            this.mob = mob;
+        }
+
+        @Override
+        public boolean run() {
             goal.expiryItem = null;
             if (mob.isRemoved() || !goal.active() || !(mob.level() instanceof ServerLevel l)) {
                 return true;
@@ -166,9 +271,22 @@ public final class BrainOrders {
                 scheduleExpiry(goal, mob);
             }
             return true;
-        };
-        goal.expiryItem = item;
-        BrainClock.submitAt(WorkClass.NEAR_PULSE, level.getServer().getTickCount() + wait, item);
+        }
+    }
+
+    /**
+     * lq-333 p2c: gives the order, or, when the mob is holding a WATCH (the alarmed animal's startle), sets it as the WATCH's next
+     * order so the flight begins when the startle ends. A WATCH already over is just replaced, as {@link #give} does.
+     */
+    public static boolean giveAfterWatch(Mob mob, Order order) {
+        if (!accepts(mob)) {
+            return false; // checked before chaining, as give() does: a refused mob keeps no chained order
+        }
+        Held h = HELD.get(mob);
+        if (h != null && h.goal != null && h.goal.chainAfterWatch(order)) {
+            return true;
+        }
+        return give(mob, order);
     }
 
     /** Ends the mob's current order, if any. */
@@ -224,6 +342,35 @@ public final class BrainOrders {
             }
         }
         return lines;
+    }
+
+    /** The give tick and the start tick of the mob's newest order, or null (tests). */
+    static long[] lastOrderTicks(Mob mob) {
+        Held h = HELD.get(mob);
+        if (h == null || h.trace.isEmpty()) {
+            return null;
+        }
+        TraceEntry e = h.trace.get(h.trace.size() - 1);
+        return new long[] {e.tick, e.startTick};
+    }
+
+    /** p2c3: a startle owes its bolt to the flee that follows, until {@code until}. */
+    static void oweBolt(Mob mob, long until) {
+        Held h = HELD.get(mob);
+        if (h != null) {
+            h.boltOwedUntil = until;
+        }
+    }
+
+    /** p2c3: true once when a bolt is owed and {@code now} is within its window; clears it either way. */
+    static boolean takeOwedBolt(Mob mob, long now) {
+        Held h = HELD.get(mob);
+        if (h == null || h.boltOwedUntil < 0) {
+            return false;
+        }
+        long until = h.boltOwedUntil;
+        h.boltOwedUntil = -1;
+        return now <= until;
     }
 
     static int heldCount() {

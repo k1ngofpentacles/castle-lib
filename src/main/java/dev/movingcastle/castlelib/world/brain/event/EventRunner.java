@@ -27,13 +27,14 @@ public final class EventRunner {
     /** PROVISIONAL(wb-8): the cooldown region is 256 blocks square (a shift of 8 bits); the length is the entry's cooldown_ticks. */
     public static final int REGION_SHIFT = 8;
 
-    private record RegionKey(ServerLevel level, ResourceLocation kind, long region) {
+    /** The cooldown's key: level, kind, the kind's guard key (the herd; null for a kind that has none) and the region. */
+    private record RegionKey(ServerLevel level, ResourceLocation kind, @Nullable ResourceLocation key, long region) {
     }
 
     private static final List<RunningEvent> RUNNING = new ArrayList<>();
     private static final Map<RegionKey, Long> REGION_UNTIL = new HashMap<>();
     private static final Map<ResourceLocation, Integer> STARTED = new HashMap<>();
-    private static String lastRefusal = "";
+    private static Refusal lastRefusal;
 
     private EventRunner() {
     }
@@ -41,44 +42,96 @@ public final class EventRunner {
     public static void init() {
         EventKinds.register(new HerdFlightKind());
         EventKinds.register(new ScavengerGatheringKind());
+        EventKinds.register(new GroupAwarenessKind());
+        GroupAwarenessKind.init();
         HerdSampler.init();
         Carcasses.init();
     }
 
-    /** Why an event could not start now, or null. Changes nothing. */
+    /** Why a start was refused: a code and its numbers; the text is built only when read (lq-311 p2a5), never in a work item. */
+    public static final class Refusal {
+        enum Code { UNKNOWN_KIND, SWITCHED_OFF, INACTIVE, RUNNING, CASTING, COOLING, NOBODY }
+
+        private final Code code;
+        private final Object a;
+        private final long n;
+
+        private Refusal(Code code, Object a, long n) {
+            this.code = code;
+            this.a = a;
+            this.n = n;
+        }
+
+        /** The words of the refusal. */
+        public String text() {
+            switch (code) {
+                case UNKNOWN_KIND:
+                    return "unknown event kind " + a;
+                case SWITCHED_OFF:
+                    return "the instance " + a + " is switched off";
+                case INACTIVE:
+                    return "the brain is not active on " + a;
+                case RUNNING:
+                    return "an event of kind " + a + " is already running within " + (int) EARSHOT + " blocks";
+                case CASTING:
+                    return "an event of kind " + a + " is already being cast within " + (int) EARSHOT + " blocks";
+                case COOLING:
+                    return "the region is cooling down for " + n + " more ticks";
+                default: {
+                    List<String> notes = ((EventCast) a).notes();
+                    return "nobody to cast" + (notes.isEmpty() ? "" : ": " + notes.get(0));
+                }
+            }
+        }
+
+        @Override
+        public String toString() {
+            return text();
+        }
+    }
+
+    /** Why an event could not start now, as text, or null. Changes nothing. */
     @Nullable
     public static String guard(ServerLevel level, EventTables.Named named, EventKind kind, Vec3 pos) {
-        return guard(level, named, kind, pos, null);
+        Refusal r = guard(level, named, kind, pos, null, null);
+        return r == null ? null : r.text();
+    }
+
+    /** Whether an event with key {@code a} and one with key {@code b} are one party to the guard: a null key meets every key (the old guard by kind). */
+    private static boolean sameParty(@Nullable ResourceLocation a, @Nullable ResourceLocation b) {
+        return a == null || b == null || a.equals(b);
     }
 
     @Nullable
-    private static String guard(ServerLevel level, EventTables.Named named, EventKind kind, Vec3 pos, @Nullable Pending except) {
+    private static Refusal guard(ServerLevel level, EventTables.Named named, EventKind kind, Vec3 pos, @Nullable ResourceLocation key,
+            @Nullable Pending except) {
         if (!named.entry().enabled()) {
-            return "the instance " + named.id() + " is switched off";
+            return new Refusal(Refusal.Code.SWITCHED_OFF, named.id(), 0);
         }
         if (!WorldBrain.active(level)) {
-            return "the brain is not active on " + level.dimension().location();
+            return new Refusal(Refusal.Code.INACTIVE, level.dimension().location(), 0);
         }
         for (RunningEvent r : RUNNING) {
-            if (r.level == level && r.kind == kind && r.cause.pos().distanceToSqr(pos) <= EARSHOT * EARSHOT) {
-                return "an event of kind " + kind.id() + " is already running within " + (int) EARSHOT + " blocks";
+            if (r.level == level && r.kind == kind && sameParty(r.guardKey, key) && r.cause.pos().distanceToSqr(pos) <= EARSHOT * EARSHOT) {
+                return new Refusal(Refusal.Code.RUNNING, kind.id(), 0);
             }
         }
         for (Pending q : PENDING) {
-            if (q != except && q.level == level && q.kind == kind && q.cause.pos().distanceToSqr(pos) <= EARSHOT * EARSHOT) {
-                return "an event of kind " + kind.id() + " is already being cast within " + (int) EARSHOT + " blocks";
+            if (q != except && q.level == level && q.kind == kind && sameParty(q.guardKey, key)
+                    && q.cause.pos().distanceToSqr(pos) <= EARSHOT * EARSHOT) {
+                return new Refusal(Refusal.Code.CASTING, kind.id(), 0);
             }
         }
-        Long until = REGION_UNTIL.get(regionKey(level, kind, pos));
+        Long until = REGION_UNTIL.get(regionKey(level, kind, key, pos));
         if (until != null && until > level.getGameTime()) {
-            return "the region is cooling down for " + (until - level.getGameTime()) + " more ticks";
+            return new Refusal(Refusal.Code.COOLING, null, until - level.getGameTime());
         }
         return null;
     }
 
-    private static RegionKey regionKey(ServerLevel level, EventKind kind, Vec3 pos) {
+    private static RegionKey regionKey(ServerLevel level, EventKind kind, @Nullable ResourceLocation key, Vec3 pos) {
         BlockPos b = BlockPos.containing(pos);
-        return new RegionKey(level, kind.id(), net.minecraft.world.level.ChunkPos.asLong(b.getX() >> REGION_SHIFT, b.getZ() >> REGION_SHIFT));
+        return new RegionKey(level, kind.id(), key, net.minecraft.world.level.ChunkPos.asLong(b.getX() >> REGION_SHIFT, b.getZ() >> REGION_SHIFT));
     }
 
     /**
@@ -86,10 +139,10 @@ public final class EventRunner {
      * Returns null when the cause was accepted (its cast is queued on the events allowance), else the reason it was not.
      */
     @Nullable
-    public static String trigger(ServerLevel level, ResourceLocation kindId, EventCause cause) {
+    public static Refusal trigger(ServerLevel level, ResourceLocation kindId, EventCause cause) {
         EventTables.Named named = EventTables.firstEnabled(kindId);
         if (named == null) {
-            return "no enabled instance of " + kindId;
+            return refuse(new Refusal(Refusal.Code.UNKNOWN_KIND, kindId, 0));
         }
         return start(level, named, cause);
     }
@@ -101,12 +154,19 @@ public final class EventRunner {
         final ServerLevel level;
         final EventCause cause;
         EventKind.CastJob job;
+        /** The game tick the cause was accepted (lq-333 p2a7: start delays count from here). */
+        final long queuedTick;
+        /** World brain h1: the guard key of the cause (the herd), null when the kind has none or the animal was gone. */
+        @Nullable
+        final ResourceLocation guardKey;
 
-        Pending(EventKind kind, EventTables.Named named, ServerLevel level, EventCause cause) {
+        Pending(EventKind kind, EventTables.Named named, ServerLevel level, EventCause cause, @Nullable ResourceLocation guardKey) {
+            this.guardKey = guardKey;
             this.kind = kind;
             this.named = named;
             this.level = level;
             this.cause = cause;
+            this.queuedTick = level.getGameTime();
         }
     }
 
@@ -123,19 +183,23 @@ public final class EventRunner {
      * check, the last starts the event). Returns null when queued, else the reason (kept for the trace).
      */
     @Nullable
-    public static String start(ServerLevel level, EventTables.Named named, EventCause cause) {
+    public static Refusal start(ServerLevel level, EventTables.Named named, EventCause cause) {
         EventKind kind = EventKinds.get(named.entry().kind());
         if (kind == null) {
-            return refuse("unknown event kind " + named.entry().kind());
+            return refuse(new Refusal(Refusal.Code.UNKNOWN_KIND, named.entry().kind(), 0));
         }
-        String blocked = guard(level, named, kind, cause.pos(), null);
+        ResourceLocation key = kind.guardKey(level, cause);
+        Refusal blocked = guard(level, named, kind, cause.pos(), key, null);
         if (blocked != null) {
             return refuse(blocked);
         }
-        Pending p = new Pending(kind, named, level, cause);
+        cause = kind.refine(level, named.entry(), cause);
+        Pending p = new Pending(kind, named, level, cause, key);
         PENDING.add(p);
         castsQueued++;
+        BrainClock.traceMark("queued");
         BrainClock.submit(WorkClass.EVENT_CAST, new CastStage(p));
+        kind.onAccept(level, named.entry(), cause);
         return null;
     }
 
@@ -156,13 +220,42 @@ public final class EventRunner {
                 PENDING.remove(p);
                 return true;
             }
+            BrainClock.traceMark(p.job == null ? "cast run (first, begins job)" : "cast run");
             if (p.job == null) {
+                boolean timed = BrainClock.stageTiming();
+                long t0 = timed ? System.nanoTime() : 0L;
+                long k0 = timed ? BrainClock.stageClock() : 0L;
                 p.job = p.kind.beginCast(p.level, p.named.entry(), p.cause);
+                if (timed) {
+                    BrainClock.recordStage(BrainClock.Stage.CAST_BEGIN, System.nanoTime() - t0, k0);
+                }
             }
             if (!p.job.step()) {
                 return false;
             }
+            // lq-311 p2a8: the event start is its own item (the cast stays in PENDING, so the guard still counts it)
+            BrainClock.submit(WorkClass.EVENT_CAST, new BeginStage(p));
+            return true;
+        }
+    }
+
+    /** The event start, one item after the cast's last step (lq-311 p2a8). */
+    private static final class BeginStage implements BrainClock.WorkItem {
+        private final Pending p;
+
+        BeginStage(Pending p) {
+            this.p = p;
+        }
+
+        @Override
+        public boolean run() {
+            if (!PENDING.contains(p)) {
+                return true;
+            }
             PENDING.remove(p);
+            if (!WorldBrain.active(p.level)) {
+                return true;
+            }
             begin(p.level, p.named, p.kind, p.cause, p.job.result(), p);
             return true;
         }
@@ -170,28 +263,63 @@ public final class EventRunner {
 
     /** The cast is done: re-check the guards (another cause may have started meanwhile) and start the event. */
     private static void begin(ServerLevel level, EventTables.Named named, EventKind kind, EventCause cause, EventCast cast, Pending self) {
-        String blocked = guard(level, named, kind, cause.pos(), self);
+        // lq-311 p2a3: while the stage clock is on, the start is four timed stages (START_GUARD, START_EVENT, START_ONSTART, START_SUBMIT)
+        BrainClock.traceMark("begin");
+        boolean timed = BrainClock.stageTiming();
+        long t0 = timed ? System.nanoTime() : 0L;
+        long k0 = timed ? BrainClock.stageClock() : 0L;
+        ResourceLocation key = self != null ? self.guardKey : kind.guardKey(level, cause);
+        Refusal blocked = guard(level, named, kind, cause.pos(), key, self);
+        if (blocked == null && cast.isEmpty()) {
+            blocked = new Refusal(Refusal.Code.NOBODY, cast, 0);
+        }
         if (blocked != null) {
             refuse(blocked);
+            if (timed) {
+                BrainClock.recordStage(BrainClock.Stage.START_GUARD, System.nanoTime() - t0, k0);
+            }
             return;
         }
-        if (cast.isEmpty()) {
-            refuse("nobody to cast" + (cast.notes().isEmpty() ? "" : ": " + cast.notes().get(0)));
-            return;
+        if (timed) {
+            BrainClock.recordStage(BrainClock.Stage.START_GUARD, System.nanoTime() - t0, k0);
+            t0 = System.nanoTime();
+            k0 = BrainClock.stageClock();
         }
-        RunningEvent ev = new RunningEvent(kind, named, level, cause, cast);
+        RunningEvent ev = new RunningEvent(kind, named, level, cause, cast, self == null ? level.getGameTime() : self.queuedTick);
+        ev.guardKey = key;
         if (ev.group != null) {
             // the group's id comes from the level's saved counter, after the event is accepted (a dry run issues none)
             ev.group = ev.group.withId(WorldBrainSaved.of(level).nextGroupId());
             noteGroup(ev.group);
         }
+        if (timed) {
+            BrainClock.recordStage(BrainClock.Stage.START_EVENT, System.nanoTime() - t0, k0);
+            t0 = System.nanoTime();
+            k0 = BrainClock.stageClock();
+        }
         RUNNING.add(ev);
-        STARTED.merge(kind.id(), 1, Integer::sum);
+        // lq-333 p2a7: no method reference in a work item (it links a call site, about 1 ms the first time)
+        Integer startedBefore = STARTED.get(kind.id());
+        STARTED.put(kind.id(), startedBefore == null ? 1 : startedBefore + 1);
         long now = level.getGameTime();
         pruneRegions(now);
-        REGION_UNTIL.put(regionKey(level, kind, cause.pos()), now + Math.max(0, named.entry().cooldownTicks()));
+        REGION_UNTIL.put(regionKey(level, kind, key, cause.pos()), now +Math.max(0, named.entry().cooldownTicks()));
+        if (timed) {
+            // START_SUBMIT is the rest of the start in two runs: the registrations above and the submit below (onStart between)
+            BrainClock.recordStage(BrainClock.Stage.START_SUBMIT, System.nanoTime() - t0, k0);
+            t0 = System.nanoTime();
+            k0 = BrainClock.stageClock();
+        }
         kind.onStart(level, named.entry(), ev);
+        if (timed) {
+            BrainClock.recordStage(BrainClock.Stage.START_ONSTART, System.nanoTime() - t0, k0);
+            t0 = System.nanoTime();
+            k0 = BrainClock.stageClock();
+        }
         BrainClock.submit(WorkClass.EVENT_UPKEEP, new Stage(ev, RunningEvent.Stage.TELL));
+        if (timed) {
+            BrainClock.recordStage(BrainClock.Stage.START_SUBMIT, System.nanoTime() - t0, k0);
+        }
     }
 
     private static GroupRecord lastGroup;
@@ -206,7 +334,7 @@ public final class EventRunner {
         return lastGroup;
     }
 
-    private static String refuse(String why) {
+    private static Refusal refuse(Refusal why) {
         lastRefusal = why;
         return why;
     }
@@ -272,6 +400,9 @@ public final class EventRunner {
                 return true;
             }
             ev.stage = which;
+            if (BrainClock.eventTrace()) {
+                BrainClock.traceMark(which == RunningEvent.Stage.WINDOW ? (waited ? "window due" : "window start") : which.name().toLowerCase());
+            }
             switch (which) {
                 case TELL -> {
                     ev.kind.tell(level, ev.entry(), ev);
@@ -307,6 +438,9 @@ public final class EventRunner {
     }
 
     private static void finish(RunningEvent ev) {
+        if (RUNNING.contains(ev)) {
+            ev.kind.onEnd(ev.level, ev.entry(), ev);
+        }
         RUNNING.remove(ev);
     }
 
@@ -317,6 +451,7 @@ public final class EventRunner {
         PENDING.removeIf(r -> r.level == level);
         REGION_UNTIL.keySet().removeIf(k -> k.level() == level);
         Carcasses.dropLevel(level);
+        BrainTells.dropLevel(level);
     }
 
     public static int runningCount() {
@@ -328,7 +463,7 @@ public final class EventRunner {
     }
 
     public static String lastRefusal() {
-        return lastRefusal;
+        return lastRefusal == null ? "" : lastRefusal.text();
     }
 
     /** Clears running events, cooldowns and counters (tests; queued stage items find their event gone and end). */
@@ -338,8 +473,9 @@ public final class EventRunner {
         castsQueued = 0;
         REGION_UNTIL.clear();
         STARTED.clear();
-        lastRefusal = "";
-        HerdFlightKind.resetCooldowns();
+        lastRefusal = null;
+        HerdFlightKind.resetMeters();
+        BrainTells.resetForTest();
         Carcasses.reset();
         Carcasses.setSignalOverride(-1);
     }

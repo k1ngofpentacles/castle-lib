@@ -139,7 +139,7 @@ public final class Carcasses {
             // the cast scans the index's chunk lists: do that as event work, not inside the death event
             BrainClock.submit(WorkClass.EVENT_UPKEEP, () -> {
                 if (alive(level, c.id)) {
-                    EventRunner.trigger(level, ScavengerGatheringKind.ID, new EventCause(c.pos, -1, "carcass " + c.key()));
+                    EventRunner.trigger(level, ScavengerGatheringKind.ID, new EventCause(c.pos, -1, "carcass " + c.key(), EventCause.Kind.CARCASS));
                 }
                 return true;
             });

@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "_comment": "PROVISIONAL(ga): group awareness prototype (user's investigation brief 2026-12-04), default off, not for the demo pack. The kind runs only when the server TOML section groupAwareness has enabled = true; every knob (cell size, hearing factor, stagger, group cap, awareness ticks, flee distance, excluded types) lives in the TOML, not here. cooldown_ticks is the per-256-block-region cooldown.",
+  "kind": "castlelib:group_awareness",
+  "enabled": true,
+  "cooldown_ticks": 20
+}

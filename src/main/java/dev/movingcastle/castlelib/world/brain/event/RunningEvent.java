@@ -17,6 +17,9 @@ public final class RunningEvent {
     public final EventCause cause;
     public final EventCast cast;
     public final long startTick;
+    /** World brain h1: the guard key of the cause (see {@link EventKind#guardKey}); null keys by kind alone. Set by the runner when the event starts. */
+    @javax.annotation.Nullable
+    public net.minecraft.resources.ResourceLocation guardKey;
     public Stage stage = Stage.TELL;
     public int cursor;
     public boolean baseSet;
@@ -25,7 +28,20 @@ public final class RunningEvent {
     @javax.annotation.Nullable
     public dev.movingcastle.castlelib.world.brain.GroupRecord group;
 
-    RunningEvent(EventKind kind, EventTables.Named named, ServerLevel level, EventCause cause, EventCast cast) {
+    /** The game tick the cause was accepted (its cast queued): start delays of orders count from it (lq-333 p2a7, PROVISIONAL(wb-5)). */
+    public final long causeTick;
+    /** A kind's own act state: member ids in the order they are given orders, and each one's designed delay (null until prepared). */
+    public int[] actIds;
+    public int[] actDelays;
+
+    /** The delay still to wait for an order whose designed delay is {@code designed}: counted from the cause, never negative. */
+    public int delayFromCause(int designed, long now) {
+        long left = designed - (now - causeTick);
+        return left <= 0L ? 0 : (int) left;
+    }
+
+    RunningEvent(EventKind kind, EventTables.Named named, ServerLevel level, EventCause cause, EventCast cast, long causeTick) {
+        this.causeTick = causeTick;
         this.kind = kind;
         this.named = named;
         this.level = level;

@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.9.2.2 (2026-12-05, world brain: herds per chunk, zombie groups off by default; demo pack not yet, tested headless)
+
+- Herds notice you sooner and evenly. The brain now checks herds chunk by chunk, nearest chunks to a player first, and in
+  each chunk the animal nearest that player. Headless, a still player in range of a herd set off its flight in a median
+  of 10 to 13 ticks (was 29 to 94) with 100 to 1,600 animals around, and never went unnoticed (was 8 misses in 20 at
+  1,600).
+- One flight at a time per herd, not per kind: two different herds near each other (cows beside chickens) can both run.
+- PROVISIONAL, off by default (`castlelib-server.toml`, `[groupAwareness] enabled = false`): zombie groups. A blast makes
+  the zombies within hearing react in small groups: in each group the one nearest the blast reacts at once and the rest
+  follow a moment later, each stepping away from the blast. If the leader can see who lit it, the group turns on that
+  player; an invisible player is shared only as far as the leader could notice them, the vanilla rule. Server side only;
+  the zombies' own AI takes over again after a few seconds.
+- Measured headless without Sable, but both herd bench runs shared the machine with another lane's test server (marked
+  CONTENDED), so neither is a clean reading. First run: every brain time limit held, level tick on/off 1.006. Second
+  run: on/off 1.056 (limit 1.05) and one 400-animal window at 229 µs CPU p99 against a 200 µs limit; the other windows
+  and sizes held.
+
+## 0.9.2.1 (2026-12-05, Sable chunk guard; demo pack not yet, tested headless)
+
+- With Sable 2.0.6 installed, a block change at the edge of the loaded area no longer makes Sable load the chunk next to
+  it on the spot, a load that could freeze the server. A neighbour in a chunk that is not loaded yet counts as air when
+  Sable works out a ship's or the ground's collision faces (air only adds faces, so nothing can slip through). That
+  neighbour's own collision is filled in whole when its chunk loads. Sable's own jar is untouched. With any other Sable
+  version, or without Sable, nothing changes (the log says which).
+
+## 0.9.2 (2026-12-05, world brain step G: group disturbance; demo pack not yet, tested headless)
+
+- Animals react only to what they can see. A herd animal notices a player or a predator only with a clear line of
+  sight, using the same sight test as every vanilla mob: walls, glass and leaves hide you.
+- A wary stare before the flight. Just outside an animal's alarm range, the first sighting makes it lift its head and
+  stare in silence. If the threat stays there or comes closer, it calls and bolts and the herd runs. If the threat
+  leaves, it goes back to grazing. Inside the range, it bolts at once, as before. After a flight the herd rests about
+  30 seconds as before, then is jumpy for a few seconds: one more sighting sends it straight off. How far out the stare
+  starts and how long it lasts are marked placeholders.
+- The animal that calls is the one the threat is nearest to, measured against each animal's own alarm range, across
+  herds. It is no longer whichever one the sampler happened to look at first.
+- Cheaper: predators are found from the brain's own index instead of an entity search around each sampled animal. The
+  sampler's list of animals is built in small slices and reused for two seconds.
+- An animal that walks out of view (its chunk hidden but still loaded) stays known to the brain, so a herd keeps its
+  members when one of them strays to the edge of the loaded area. Animals whose chunk has unloaded are cleared out in
+  small slices, so the brain's lists do not grow as players travel.
+- Fixes from the step's code review: a wary stare in one dimension can no longer be ended by the clock of another, the
+  sampler keeps no list from a level that has closed, and a pending slice is dropped when its level leaves.
+- Measured headless with 100, 400 and 1,600 animals (this run without Sable): every brain work item stays under its
+  time limit, and the level tick with the brain on was no slower than with it off.
+
+## 0.9.1 (2026-12-04, world brain step 2: the tells; demo pack not yet, tested headless)
+
+The world brain runs while its server switch is on (`castlelib-server.toml`, `worldBrain.enabled`, on by default).
+- A herd's alarm can be seen and heard. The first animal to notice a threat freezes for half a second, stares at it,
+  gives its own alarm call and bolts with a puff of dust from the ground it kicks off; the rest of the herd follow it
+  by sight. The calls are vanilla sounds played by reference: a chicken's triple cluck, a pig's bark, a horse's blow,
+  a cow's high low and a rabbit's thump. Sheep startle silently, as the cited studies describe. A hurt animal runs at
+  once, with its call and its dust.
+- Scavengers at a kill: a wolf may howl and a fox may screech as they set out (one time in three). They growl now and
+  then while they stay at the carcass, and their eyes catch the light in the dark (wolves and foxes).
+- Numbers no source gives (the freeze length, how far a call carries, the eye-shine colour) are marked provisional.
+- Faster on a cold server: the brain's code is warmed at server start, so the first event no longer costs about a
+  millisecond per new class. Nothing runs per tick while no event runs.
+
 ## 0.8.9.1 (2026-12-03, rig review fixes; demo pack only)
 
 - Feet on the ground: when a Castle Lib pose bends the legs, the figure comes down (or up) until the lowest grounded

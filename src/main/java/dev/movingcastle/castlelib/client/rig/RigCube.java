@@ -52,6 +52,11 @@ public final class RigCube extends ModelPart.Cube {
     private final int texU, texV, mask;
     private final float growX, growY, growZ, texWidth, texHeight;
     private final boolean mirror;
+    /** lq-440 D1c: what the own-body twin is built from, and the twin (null until the own-body draw first needs it; a twin has none). */
+    private final float originX, originY, originZ, dimX, dimY, dimZ;
+    private final Set<Direction> faces;
+    private RigCube ownViewTwin;
+    private boolean isOwnViewTwin;
     /** The part whose zones the table gives this cube (null = no table wiring: today's mesh, or the explicit zones). */
     private final String zonePart;
     private RigMeshLevels levels;
@@ -112,6 +117,13 @@ public final class RigCube extends ModelPart.Cube {
                 visibleFaces);
         this.owner = owner;
         this.chain = chain;
+        this.originX = originX;
+        this.originY = originY;
+        this.originZ = originZ;
+        this.dimX = dimX;
+        this.dimY = dimY;
+        this.dimZ = dimZ;
+        this.faces = visibleFaces;
         int m = 0;
         for (Direction d : visibleFaces) m |= 1 << d.ordinal(); // RigMesh face bits are in Direction ordinal order
         this.mask = m;
@@ -204,6 +216,18 @@ public final class RigCube extends ModelPart.Cube {
 
     @Override
     public void compile(PoseStack.Pose pose, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
+        // lq-440 D1c: one static boolean read when idle; the own-body draw draws the torso's face-filtered twin instead
+        if (OwnBodyDraw.drawing() && !isOwnViewTwin && OwnBodyMath.isTorsoPart(zonePart)) {
+            RigCube t = ownViewTwin;
+            if (t == null) {
+                t = new RigCube(owner, chain, texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror,
+                        texWidth, texHeight, OwnBodyMath.facesFor(faces, true, zonePart), cacheCapacity, zonePart);
+                t.isOwnViewTwin = true;
+                ownViewTwin = t;
+            }
+            t.compile(pose, buffer, packedLight, packedOverlay, color);
+            return;
+        }
         float[] params = owner.castlelib$hinges();
         if (params != null && params.length < hingeFloats) { // a longer chain than the part's array so far: rest are 0
             System.arraycopy(params, 0, padded, 0, params.length);

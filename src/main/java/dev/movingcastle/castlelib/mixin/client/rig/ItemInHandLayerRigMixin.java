@@ -42,6 +42,8 @@ public abstract class ItemInHandLayerRigMixin {
             at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private ItemStack castlelib$hideItem(ItemStack stack, LivingEntity entity, ItemStack stackAgain, ItemDisplayContext context, HumanoidArm arm) {
         if (stack.isEmpty()) return stack;
+        // lq-440 part D: the own body in first person draws only a posed hand's item; vanilla's first-person hand draws the others
+        if (dev.movingcastle.castlelib.client.rig.OwnBodyDraw.drawing() && dev.movingcastle.castlelib.client.rig.OwnBodyDraw.armHidden(arm)) return ItemStack.EMPTY;
         net.minecraft.world.InteractionHand hand = arm == entity.getMainArm() ? net.minecraft.world.InteractionHand.MAIN_HAND : net.minecraft.world.InteractionHand.OFF_HAND;
         if (dev.movingcastle.castlelib.client.anim.AnimPlayer.itemHidden(entity, hand, stack,
                 net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))) return ItemStack.EMPTY;

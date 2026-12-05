@@ -22,6 +22,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(value = LivingEntityRenderer.class, remap = false)
 public abstract class LivingEntityRendererRigMixin {
+    /**
+     * lq-440 part D, PROVISIONAL(own-body-look-down): while the own body is drawn in first person, only the item-in-hand layer draws (the held item of a
+     * posed carry arm); armour, head items, cape, elytra and the rest stay out (a helmet would hang around the camera). Idle: one static boolean read per layer.
+     */
+    @WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/layers/RenderLayer;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V"))
+    private void castlelib$ownBodyLayers(net.minecraft.client.renderer.entity.layers.RenderLayer<?, ?> layer, PoseStack pose, MultiBufferSource buffers, int light,
+                                         net.minecraft.world.entity.Entity entity, float a, float b, float c, float d, float e, float f, Operation<Void> original) {
+        if (dev.movingcastle.castlelib.client.rig.OwnBodyDraw.drawing() && !(layer instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer)) return;
+        original.call(layer, pose, buffers, light, entity, a, b, c, d, e, f);
+    }
+
     @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Lnet/minecraft/world/entity/Entity;FFFFF)V",

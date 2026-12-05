@@ -131,6 +131,18 @@ public abstract class ItemInHandRendererHandMixin {
         dev.movingcastle.castlelib.client.rig.RigHoldModel.end();
     }
 
+    /**
+     * lq-440 part D (lq-442), PROVISIONAL(own-body-look-down): the own body, drawn at the head of the hand pass. {@code renderHandsWithItems} (vanilla
+     * ItemInHandRenderer.java:320, public, called from GameRenderer.java:951) starts by reading the attack and the pitch and then rotates the stack by
+     * 0.1 of the view lag (:330-333); this runs before those rotations, so the sway does not move the body, and after the hurt and view bobs the
+     * caller put on the stack, so the body moves with the world. The stack the caller passes is the hand pass's eye space.
+     */
+    @Inject(method = "renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V",
+            at = @At("HEAD"))
+    private void castlelib$ownBody(float partialTick, PoseStack pose, MultiBufferSource.BufferSource buffers, LocalPlayer player, int light, CallbackInfo ci) {
+        dev.movingcastle.castlelib.client.rig.OwnBodyDraw.draw(player, partialTick, pose, buffers, light);
+    }
+
     @Inject(method = RENDER_ARM, at = @At("HEAD"), cancellable = true)
     private void castlelib$hideHand(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
                                     ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
@@ -164,6 +176,8 @@ public abstract class ItemInHandRendererHandMixin {
         // PROVISIONAL(c80-hand-frame) (lq-406 G1a, USER decisions.md:809): under c80 the own arm is drawn first and the item is drawn from
         // the arm's hand frame with the third person's display context, as the wand is; vanilla's item draw (this call, first-person context)
         // is skipped for that hand. today and squeeze: begin() is one enum read and returns false, vanilla's draw runs untouched.
+        // lq-440 part D: a posed hand's arm and item are the own body's (drawn at the head of the hand pass); nothing is drawn here for it
+        if (entity instanceof AbstractClientPlayer own0 && dev.movingcastle.castlelib.client.rig.OwnBodyDraw.replaces(own0, hand, stack)) return;
         if (entity instanceof AbstractClientPlayer player && dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.begin(player, hand, stack, pose, buffers, light, partialTick)) {
             if (player instanceof net.minecraft.client.player.LocalPlayer own) {
                 dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick, true); // the tip, from the frame it is drawn in

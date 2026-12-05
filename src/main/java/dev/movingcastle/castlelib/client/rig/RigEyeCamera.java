@@ -36,10 +36,17 @@ public final class RigEyeCamera {
     /** The world-space eye offset of {@code entity}'s look into {@code d} (3: x, y, z, blocks). Call only when {@link #applies}. */
     public static void worldOffset(Entity entity, float partial, double[] d) {
         LivingEntity living = (LivingEntity) entity;
-        RigEye.offset(entity.getViewXRot(partial), yawRel(living, partial), OFF);
-        float bodyYaw = Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot);
-        d[0] = RigEye.worldX(OFF, bodyYaw);
+        worldOffset(entity.getViewXRot(partial), yawRel(living, partial), Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot), d);
+    }
+
+    /**
+     * lq-440 part D: {@link #worldOffset(Entity, float, double[])} on plain numbers (head pitch, head-minus-body yaw, body yaw, degrees), so the
+     * own-body draw's test reaches the one function the camera mixin uses.
+     */
+    public static void worldOffset(float pitchDeg, float yawRelDeg, float bodyYawDeg, double[] d) {
+        RigEye.offset(pitchDeg, yawRelDeg, OFF);
+        d[0] = RigEye.worldX(OFF, bodyYawDeg);
         d[1] = OFF[1];
-        d[2] = RigEye.worldZ(OFF, bodyYaw);
+        d[2] = RigEye.worldZ(OFF, bodyYawDeg);
     }
 }

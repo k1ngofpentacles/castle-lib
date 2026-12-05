@@ -51,6 +51,16 @@ public abstract class PlayerRendererRigMixin {
         if (RigPose.firstPersonShoulder() != 0) RigPose.reapplyFirstPersonShoulder(((PlayerRenderer) (Object) this).getModel(), sleeve);
     }
 
+    /**
+     * lq-440 part D, PROVISIONAL(own-body-look-down): the own-body draw hides the head, hat and the arms that are not posed carry arms, after vanilla's
+     * {@code setModelProperties} has set every part visible (it runs at the head of {@code render} and of {@code renderHand}; only the first is ours).
+     * Idle: one static boolean read.
+     */
+    @Inject(method = "setModelProperties(Lnet/minecraft/client/player/AbstractClientPlayer;)V", at = @At("RETURN"))
+    private void castlelib$ownBodyParts(AbstractClientPlayer player, CallbackInfo ci) {
+        if (dev.movingcastle.castlelib.client.rig.OwnBodyDraw.drawing()) dev.movingcastle.castlelib.client.rig.OwnBodyDraw.hideParts(((PlayerRenderer) (Object) this).getModel());
+    }
+
     @Inject(method = "renderHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V",
             at = @At("RETURN"))
     private void castlelib$rigEndHand(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,

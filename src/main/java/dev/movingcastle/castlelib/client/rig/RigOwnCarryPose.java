@@ -64,6 +64,14 @@ public final class RigOwnCarryPose {
         return n.equals("EMPTY") || n.equals("ITEM");
     }
 
+    /** lq-440 part D: true when {@link #begin} would write a carry pose for this hand's stack (no side effect). */
+    public static boolean posed(AbstractClientPlayer player, InteractionHand hand, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        RigOwnCarryTable.Carry carry = RigOwnCarryTable.carryFor(stack);
+        return carry != null && RigLayers.active()
+                && carrying(hand == InteractionHand.MAIN_HAND && player.swinging, player.isUsingItem() && player.getUsedItemHand() == hand);
+    }
+
     /** Before the own arm is drawn for {@code hand}: sets the pose for this arm, or clears it. Returns the pose that will be written, or null. */
     public static RigOwnCarryTable.Solved begin(AbstractClientPlayer player, InteractionHand hand, ItemStack stack, boolean rightArm) {
         RigOwnCarryTable.Carry carry = RigOwnCarryTable.carryFor(stack);

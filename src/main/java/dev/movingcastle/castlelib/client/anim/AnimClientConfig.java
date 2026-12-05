@@ -28,6 +28,9 @@ public final class AnimClientConfig {
     /** lq-440 part A: the eye on the neck (cached in {@link #eyeOnNeck}). */
     public static final ModConfigSpec.BooleanValue EYE_ON_NECK;
     private static volatile boolean eyeOnNeck = true;
+    /** lq-440 part D: the own body drawn in the first-person hand pass (cached in {@link #ownBody}). */
+    public static final ModConfigSpec.BooleanValue OWN_BODY;
+    private static volatile boolean ownBody = true;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -43,6 +46,8 @@ public final class AnimClientConfig {
                 .defineEnum(OWN_BODY_VIEW_KEY, AnimBodyView.OwnView.TODAY);
         EYE_ON_NECK = b.comment("lq-440, PROVISIONAL(eye-on-the-neck): the first-person eye moves on arcs about the neck when you look up, down or turn the head, and the third-person head bows on the same curve. Off: vanilla's camera and head.")
                 .define("eye_on_neck", true);
+        OWN_BODY = b.comment("lq-440 part D, PROVISIONAL(own-body-look-down): with own_body_view = c80, your own body (chest, legs, feet, and a posed carry arm with its item) is drawn where the body really is, so a look down shows it and the carry arm stays with the body. Off: the posed arm is drawn in the view as before and no body is shown.")
+                .define("own_body", true);
         b.pop();
         SPEC = b.build();
     }
@@ -73,12 +78,18 @@ public final class AnimClientConfig {
         dev.movingcastle.castlelib.client.rig.RigPose.setOwnBodyView(OWN_BODY_VIEW.get());
         boolean was = eyeOnNeck;
         eyeOnNeck = EYE_ON_NECK.get();
+        ownBody = OWN_BODY.get();
         if (was != eyeOnNeck) dev.movingcastle.castlelib.client.rig.RigEyeSwitchSync.push();
     }
 
     /** True while the eye on the neck is on (one volatile read; lq-440 part A). */
     public static boolean eyeOnNeck() {
         return eyeOnNeck;
+    }
+
+    /** True while the own-body draw is on (one volatile read; lq-440 part D). */
+    public static boolean ownBody() {
+        return ownBody;
     }
 
     /** The gate {@link AnimStack#setGate} gets: reads the cached bits only. */

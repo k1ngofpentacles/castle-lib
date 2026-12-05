@@ -99,8 +99,13 @@ public final class RigHandFov {
      * <p>PROVISIONAL(c80-hand-frame) (lq-406 G1a, USER decisions.md:809): the grip is the ARM's pose; the held item is composed off the
      * arm's hand frame ({@link RigHold}), so an entry no longer moves the item (lq-406d's {@code item_*} fields are retired).
      */
-    public record Grip(double right, double down, double depth, double roll) {
+    public record Grip(double right, double down, double depth, double roll, double yaw, double pitch) {
         public static final Grip ZERO = new Grip(0, 0, 0, 0);
+
+        /** PROVISIONAL(shield-block-pose) (lq-406 G3b): {@code yaw} and {@code pitch} default 0 (view up and right axes, before the roll). */
+        public Grip(double right, double down, double depth, double roll) {
+            this(right, down, depth, roll, 0, 0);
+        }
     }
 
     /** lq-406d's {@code c_grip} keys that moved the item, retired by USER decisions.md:809; a file that still has one is warned about and the key ignored. */
@@ -224,7 +229,8 @@ public final class RigHandFov {
                 }
                 JsonObject v = e.getValue().getAsJsonObject();
                 grips.put(key, new Grip(v.get("right").getAsDouble(), v.get("down").getAsDouble(), v.get("depth").getAsDouble(),
-                        v.has("roll") ? v.get("roll").getAsDouble() : 0.0));
+                        v.has("roll") ? v.get("roll").getAsDouble() : 0.0,
+                        v.has("yaw") ? v.get("yaw").getAsDouble() : 0.0, v.has("pitch") ? v.get("pitch").getAsDouble() : 0.0));
                 for (String retired : GRIP_RETIRED_KEYS) {
                     if (v.has(retired)) skipped.add("c_grip[" + key + "] " + retired + " ignored: the item no longer has a move of its own, it is held by the hand (USER decisions.md:809)");
                 }
@@ -240,9 +246,9 @@ public final class RigHandFov {
         if (!known) return "the key must be default, kind:wand, use:block, item:<id> or tag:<id>";
         if (!value.isJsonObject()) return "not an object {right, down, depth, roll}";
         JsonObject v = value.getAsJsonObject();
-        for (String k : new String[] {"right", "down", "depth", "roll"}) {
+        for (String k : new String[] {"right", "down", "depth", "roll", "yaw", "pitch"}) {
             JsonElement n = v.get(k);
-            if (n == null && k.equals("roll")) continue;
+            if (n == null && (k.equals("roll") || k.equals("yaw") || k.equals("pitch"))) continue;
             if (n == null || !n.isJsonPrimitive() || !n.getAsJsonPrimitive().isNumber()) return k + " is missing or not a number";
             double d = n.getAsDouble();
             if (Double.isNaN(d) || Double.isInfinite(d)) return k + " is not finite";
@@ -251,6 +257,9 @@ public final class RigHandFov {
             if (Math.abs(v.get(k).getAsDouble()) > 16.0) return k + " is model pixels from the item anchor, within -16 to 16";
         }
         if (v.has("roll") && Math.abs(v.get("roll").getAsDouble()) > 90.0) return "roll is degrees, within -90 to 90";
+        // PROVISIONAL(shield-block-pose) (lq-406 G3b): yaw about the view's up axis and pitch about its right axis, degrees, before the roll
+        if (v.has("yaw") && Math.abs(v.get("yaw").getAsDouble()) > 180.0) return "yaw is degrees, within -180 to 180";
+        if (v.has("pitch") && Math.abs(v.get("pitch").getAsDouble()) > 180.0) return "pitch is degrees, within -180 to 180";
         return null;
     }
 

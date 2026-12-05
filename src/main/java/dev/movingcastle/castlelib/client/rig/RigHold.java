@@ -18,6 +18,16 @@ public final class RigHold {
     /** The per-item hold, applied after the grip translate. PROVISIONAL(c80-hand-frame): identity until the holds are authored. */
     public static final Matrix4f IDENTITY = new Matrix4f();
 
+    /**
+     * PROVISIONAL(shield-block-pose) (lq-406 G3b, brief castle-lib-g3b-shield-block-face; USER decisions.md:808, :818): the third-person blocking arm
+     * of a forearm-held item (the strapped shield), in degrees for the LEFT arm as fitted ({@code xRot, yRot, zRot} of the arm part and the elbow
+     * hinge's flexion, bend_x): shoulder flexed forward 32 and turned inward 75 (internal rotation, table -80..90), abducted 37, elbow flexed 85
+     * (table -5..145). Result in the body's frame (fit on the shipped hold and the carry display): the forearm runs across the chest, 8 degrees off
+     * level, pointing to the body's middle line (x -0.96), the plate's outer face 15 degrees off the body's facing, the forearm 1 px into the torso
+     * front at most. The right arm mirrors yRot and zRot. One pose, no tween.
+     */
+    public static final float[] BLOCK_ARM_DEG = {-32F, 75F, -37F, -85F};
+
     private static final float RIGHT_ANGLE = (float) Math.toRadians(90.0);
     private static final float HALF_TURN = (float) Math.toRadians(180.0);
 

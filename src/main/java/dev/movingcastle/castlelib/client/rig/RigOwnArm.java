@@ -45,6 +45,9 @@ public final class RigOwnArm {
         return out.identity()
                 .translate(f * REST_RIGHT, -REST_DOWN, 0F)
                 .translate((float) (f * g.right()) * PX, (float) -g.down() * PX, (float) -g.depth() * PX)
+                // PROVISIONAL(shield-block-pose) (lq-406 G3b): yaw (view up axis, mirrored like the roll) and pitch (view right axis, not mirrored: a mirror in x leaves it), before the roll
+                .rotateY((float) Math.toRadians(f * g.yaw()))
+                .rotateX((float) Math.toRadians(g.pitch()))
                 .rotateZ((float) Math.toRadians(f * g.roll()))
                 .rotateY((float) Math.toRadians(f * 45.0))
                 .translate(f * -1F, 3.6F, 3.5F)

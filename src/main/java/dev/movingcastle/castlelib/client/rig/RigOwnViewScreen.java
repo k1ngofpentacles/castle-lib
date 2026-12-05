@@ -183,6 +183,85 @@ public final class RigOwnViewScreen {
         return shieldModelFrame(new Matrix4f(), grip, hold, d, left, segment).transformPosition(new Vector3f(x * PX, y * PX, z * PX));
     }
 
+    // ---- lq-406 G3b, PROVISIONAL(shield-block-pose): the blocking arm in the own view and in the third person ----
+
+    /** The hand region of arm {@code f} (arm box y 6..10, the four corners at both ends): {minX, maxX, minY (top), maxY} in shares of the picture; NaN when a corner is behind the eye. */
+    public static double[] handBox(RigHandFov.Grip grip, int f) {
+        double x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+        for (float by : new float[] {6F, BOX_HAND_Y}) {
+            for (float bx : new float[] {BOX_MIN_X, BOX_MAX_X}) {
+                for (float bz : new float[] {-BOX_HALF_Z, BOX_HALF_Z}) {
+                    double[] s = screen(armPoint(grip, f, bx, by, bz));
+                    if (Double.isNaN(s[0])) return new double[] {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
+                    x0 = Math.min(x0, s[0]);
+                    x1 = Math.max(x1, s[0]);
+                    y0 = Math.min(y0, s[1]);
+                    y1 = Math.max(y1, s[1]);
+                }
+            }
+        }
+        return new double[] {x0, x1, y0, y1};
+    }
+
+    /** True when the screen point {@code s} is inside the picture. */
+    public static boolean inPicture(double[] s) {
+        return !Double.isNaN(s[0]) && s[0] >= 0 && s[0] <= 1 && s[1] >= 0 && s[1] <= 1;
+    }
+
+    /** How many sampled corners of the arm above the elbow (box y -2 to 3.8) are inside the picture; 0 = nothing above the elbow in view. */
+    public static int upperArmShown(RigHandFov.Grip grip, int f) {
+        int shown = 0;
+        for (float by : new float[] {BOX_TOP_Y, 0F, 2F, 3.8F}) {
+            for (float bx : new float[] {BOX_MIN_X, BOX_MAX_X}) {
+                for (float bz : new float[] {-BOX_HALF_Z, BOX_HALF_Z}) {
+                    if (inPicture(screen(armPoint(grip, f, bx, by, bz)))) shown++;
+                }
+            }
+        }
+        return shown;
+    }
+
+    /**
+     * The forearm's direction on the picture from the wrist (hand end) to the elbow along the arm's centre line, in picture units with the
+     * aspect applied (x to the right, y down): {dx, dy}; NaN when unseen. The arm's centre line is box x -1 for either arm ({@link #armPoint} mirrors it).
+     */
+    public static double[] forearmScreenDir(RigHandFov.Grip grip, int f) {
+        double[] w = screen(armPoint(grip, f, -1F, BOX_HAND_Y, 0F)), e = screen(armPoint(grip, f, -1F, ELBOW_Y, 0F));
+        return new double[] {(e[0] - w[0]) * ASPECT, e[1] - w[1]};
+    }
+
+    /** The cosine between the shield's inner-face normal (model +z) and the direction to the eye from the plate's middle; above 0 the eye sees the inner face. */
+    public static double innerFaceCos(RigHandFov.Grip grip, RigHolds.Hold hold, Display d, boolean left) {
+        Matrix4f fr = shieldModelFrame(new Matrix4f(), grip, hold, d, left, null);
+        Vector3f plate = fr.transformPosition(new Vector3f(0F, 0F, -1.5F * PX));
+        Vector3f n = fr.transformDirection(new Vector3f(0F, 0F, 1F)).normalize();
+        return n.dot(plate.negate().normalize());
+    }
+
+    /**
+     * The third-person blocking pose of the left (or right) arm for a forearm hold, in the body's model space (x to the wearer's left, y down,
+     * front -z): the arm part's rotation {@code ZYX(zRot, yRot, xRot)} of {@code deg} ({@link RigHold#BLOCK_ARM_DEG}, mirrored for the right arm), the elbow
+     * flexion of {@code deg[3]} on the chain {@code chain}, the strapped shield under {@code d}. Writes the plate's outer-face normal to
+     * {@code outerNormal}, the forearm's axis (elbow toward wrist) to {@code axis}, the wrist's centre (px, shoulder pivot at (+-5, 2, 0)) to {@code wrist} and the elbow's to {@code elbow}.
+     */
+    public static void blockThird(dev.movingcastle.castlelib.rig.math.RigChain chain, RigHolds.Hold hold, Display d, float[] deg, boolean left,
+                                  Vector3f outerNormal, Vector3f axis, Vector3f wrist, Vector3f elbow) {
+        float s = left ? 1F : -1F;
+        float xr = (float) Math.toRadians(deg[0]), yr = (float) Math.toRadians(deg[1]) * s, zr = (float) Math.toRadians(deg[2]) * s;
+        float[] h = {(float) Math.toRadians(deg[3]), 0F, 0F, 0F, 0F, 0F};
+        Matrix4f frame = new Matrix4f();
+        boolean bent = new RigHandFrame().composeSegment(chain, h, 1, 0F, xr, yr, zr, frame);
+        if (!bent) frame.identity();
+        Matrix4f rp = new Matrix4f().rotation(new Quaternionf().rotationZYX(zr, yr, xr));
+        Matrix4f m = shieldInPart(new Matrix4f(), bent ? frame : null, hold, d, left);
+        rp.transformDirection(m.transformDirection(outerNormal.set(0F, 0F, -1F))).normalize();
+        rp.transformDirection(frame.transformDirection(axis.set(0F, 1F, 0F))).normalize();
+        Vector3f pivot = new Vector3f(left ? 5F : -5F, 2F, 0F);
+        float cx = left ? 1F : -1F; // the arm box's centre x
+        rp.transformPosition(frame.transformPosition(wrist.set(cx * PX, BOX_HAND_Y * PX, 0F)).mul(16F)).add(pivot);
+        rp.transformPosition(frame.transformPosition(elbow.set(cx * PX, ELBOW_Y * PX, 0F)).mul(16F)).add(pivot);
+    }
+
     /** A trident model point (x px, y px down, z 0) in view space. */
     public static Vector3f tridentPoint(RigHandFov.Grip grip, RigHolds.Hold hold, Display d, float xPx, float yPx) {
         return tridentModelFrame(new Matrix4f(), grip, hold, d).transformPosition(new Vector3f(xPx * PX, yPx * PX, 0F));

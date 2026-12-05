@@ -19,6 +19,7 @@
     "ItemInHandLayerRigMixin",
     "GameRendererViewCueMixin",
     "ItemInHandRendererHandMixin",
+    "ItemRendererBaseModelMixin",
     "BeamAnchorCastTipMixin"
   ],
   "injectors": {

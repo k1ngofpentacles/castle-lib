@@ -112,6 +112,25 @@ public abstract class ItemInHandRendererHandMixin {
         return dev.movingcastle.castlelib.client.rig.OwnBodySqueeze.wrap(buffers);
     }
 
+    /**
+     * PROVISIONAL(c80-hand-frame) (lq-406 G3b, display only): a forearm-held item (the strapped shield) is drawn from its base model in a
+     * third-person-hand context, so {@code shield_blocking.json}'s own display does not move the plate off the forearm. Both views draw through
+     * {@code renderItem}; {@link dev.movingcastle.castlelib.client.rig.RigHoldModel} carries the flag to {@code ItemRendererBaseModelMixin}.
+     */
+    @Inject(method = "renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At("HEAD"))
+    private void castlelib$baseModelBegin(LivingEntity entity, ItemStack stack, ItemDisplayContext context, boolean left, PoseStack pose,
+                                          MultiBufferSource buffers, int light, CallbackInfo ci) {
+        dev.movingcastle.castlelib.client.rig.RigHoldModel.begin(context, stack);
+    }
+
+    @Inject(method = "renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At("RETURN"))
+    private void castlelib$baseModelEnd(LivingEntity entity, ItemStack stack, ItemDisplayContext context, boolean left, PoseStack pose,
+                                        MultiBufferSource buffers, int light, CallbackInfo ci) {
+        dev.movingcastle.castlelib.client.rig.RigHoldModel.end();
+    }
+
     @Inject(method = RENDER_ARM, at = @At("HEAD"), cancellable = true)
     private void castlelib$hideHand(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
                                     ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {

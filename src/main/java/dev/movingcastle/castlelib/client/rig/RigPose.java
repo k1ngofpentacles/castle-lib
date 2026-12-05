@@ -94,7 +94,33 @@ public final class RigPose {
         dev.movingcastle.castlelib.client.anim.AnimBench.rig(System.nanoTime() - t0, model instanceof HumanoidModel<?>);
     }
 
+    /**
+     * Vanilla's {@code poseBlockingArm} raises the straight arm forward (the plate edge-on); while a living entity blocks with a forearm-held item
+     * (mobs included, USER decisions.md:818) the blocking arm takes {@link RigHold#BLOCK_ARM_DEG} after vanilla's pose. Idle: one flag read
+     * ({@code isUsingItem}); nothing with no hinged arm (Castle Lib layers off) so vanilla's pose stays.
+     */
+    private static void poseBlockingForearm(HumanoidModel<?> hm, LivingEntity entity) {
+        if (!entity.isUsingItem() || !RigLayers.active()) return;
+        ItemStack used = entity.getUseItem();
+        if (!used.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK) || !RigHoldTable.holdFor(used).forearm()) return;
+        boolean right = (entity.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? entity.getMainArm() : entity.getMainArm().getOpposite()) == HumanoidArm.RIGHT;
+        ModelPart arm = right ? hm.rightArm : hm.leftArm;
+        RigPart rp = (RigPart) (Object) arm;
+        if (chainOf(arm) == null) return; // not a hinged cube: vanilla's pose stays
+        float s = right ? -1F : 1F;
+        arm.xRot = (float) Math.toRadians(RigHold.BLOCK_ARM_DEG[0]);
+        arm.yRot = (float) Math.toRadians(RigHold.BLOCK_ARM_DEG[1]) * s;
+        arm.zRot = (float) Math.toRadians(RigHold.BLOCK_ARM_DEG[2]) * s;
+        rp.castlelib$setHinge(0, (float) Math.toRadians(RigHold.BLOCK_ARM_DEG[3]), 0F, 0F);
+        if (hm instanceof PlayerModel<?> p) {
+            ModelPart sleeve = right ? p.rightSleeve : p.leftSleeve;
+            sleeve.copyFrom(arm);
+            ((RigPart) (Object) sleeve).castlelib$copyHinges(rp);
+        }
+    }
+
     private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
+        if (model instanceof HumanoidModel<?> blocker) poseBlockingForearm(blocker, entity);
         RigMeshCache.drawing(entity.getId());
         if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(entity, false, partialTick); // lq-214: state rows start their clips here, before `firing` is read
         boolean fire = firing, dbg = RigDebug.isActive();

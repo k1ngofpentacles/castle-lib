@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.9.3.2 (2026-12-05, demo only)
 
+- The look-down lean now comes from data (canon T4 part A, PROVISIONAL(anatomical-lean), USER decisions.md:1011-1013): the neck stops at 60 down, and from 60 to 90 down the body leans 0 to 30 degrees
+  with the legs, hips, spine split, knee (1 degree), thigh tilt and root shift of the canon clip lean_standing.json (derived from CMU subject 115). The head is not forced over the feet.
+  The camera, reach and projectiles read the same rows (RigLean). The lean uses its own spine split (0.516 / 0.336 / 0.148, from the clip); the table stays 5:4:3 for every other pose.
+  While sneaking the camera, aim and projectiles sit at the eye the posed sneak body draws (eased by the sneak blend), not at vanilla's crouch eye. Crouched lean amount: constant 0, PROVISIONAL(crouched-lean-amount).
 - Sneaking now uses the anatomical crouch (canon T4 part B, PROVISIONAL(sneak-walk)): standing still, the body holds the
   measured crouch (hip 33.9, knee 82.3, ankle 30, trunk about 45) instead of vanilla's straight-legged sneak; sneaking
   and moving plays the Blender sneak walk (14 tick loop, measured bob, 0.4 px contact slide), phased by the walk

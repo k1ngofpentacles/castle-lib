@@ -36,16 +36,21 @@ public final class RigEyeCamera {
     /** The world-space eye offset of {@code entity}'s look into {@code d} (3: x, y, z, blocks). Call only when {@link #applies}. */
     public static void worldOffset(Entity entity, float partial, double[] d) {
         LivingEntity living = (LivingEntity) entity;
-        // lq-440 E, PROVISIONAL(look-down-lean): past 60 down the eye goes with the leaning trunk
-        boolean player = entity instanceof net.minecraft.world.entity.player.Player;
-        float lean = player ? RigEye.leanDeg((net.minecraft.world.entity.player.Player) entity, partial) : 0F;
-        float neck = player ? RigEye.neckDeg((net.minecraft.world.entity.player.Player) entity, partial) : entity.getViewXRot(partial);
-        worldOffset(neck, yawRel(living, partial), Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot), lean, d);
+        float bodyYaw = Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot);
+        if (entity instanceof net.minecraft.world.entity.player.Player player) {
+            // lq-440 E, canon T4 part A: the eye goes where the posed rig puts it (the canon lean past 60 down; the sneak body's eye while sneaking)
+            RigEye.offsetFor(player, partial, OFF);
+        } else {
+            RigEye.offset(entity.getViewXRot(partial), yawRel(living, partial), OFF);
+        }
+        d[0] = RigEye.worldX(OFF, bodyYaw);
+        d[1] = OFF[1];
+        d[2] = RigEye.worldZ(OFF, bodyYaw);
     }
 
-    /** lq-440 E: {@link #worldOffset(float, float, float, double[])} for a neck pitch on a body leaned {@code leanDeg} ({@link RigEye#offset(float, float, float, float[])}). */
-    public static void worldOffset(float neckPitchDeg, float yawRelDeg, float bodyYawDeg, float leanDeg, double[] d) {
-        RigEye.offset(neckPitchDeg, yawRelDeg, leanDeg, OFF);
+    /** lq-440 E: {@link #worldOffset(float, float, float, double[])} for a neck pitch on a body that leans as the canon clip says at look {@code leanLookDeg} ({@link RigEye#offset(float, float, float, float, float[])}). */
+    public static void worldOffset(float neckPitchDeg, float yawRelDeg, float bodyYawDeg, float leanLookDeg, double[] d) {
+        RigEye.offset(neckPitchDeg, yawRelDeg, leanLookDeg, 1F, OFF);
         d[0] = RigEye.worldX(OFF, bodyYawDeg);
         d[1] = OFF[1];
         d[2] = RigEye.worldZ(OFF, bodyYawDeg);

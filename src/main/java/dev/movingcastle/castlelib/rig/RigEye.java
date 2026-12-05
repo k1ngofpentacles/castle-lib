@@ -72,14 +72,14 @@ public final class RigEye {
         yaw(p, 0F, LOWER_YAW * yawDeg);
     }
 
-    private static void pitch(float[] p, float cz, float cy, float deg) {
+    public static void pitch(float[] p, float cz, float cy, float deg) {
         double r = Math.toRadians(deg), s = Math.sin(r), c = Math.cos(r);
         double z = p[2] - cz, y = p[1] - cy;
         p[2] = (float) (cz + z * c + y * s);
         p[1] = (float) (cy - z * s + y * c);
     }
 
-    private static void yaw(float[] p, float cz, float deg) {
+    static void yaw(float[] p, float cz, float deg) {
         double r = Math.toRadians(deg), s = Math.sin(r), c = Math.cos(r);
         double x = p[0], z = p[2] - cz;
         p[0] = (float) (x * c + z * s);
@@ -100,43 +100,34 @@ public final class RigEye {
         out[2] *= BLOCKS_PER_PX;
     }
 
-    // ---- lq-440 E, PROVISIONAL(look-down-lean) (USER docs/showcase/decisions.md:919-920): past 60 down the body leans over ----
+    // ---- lq-440 E, canon T4 part A, PROVISIONAL(anatomical-lean) (USER decisions.md:919-920, :1011-1013): past 60 down the body leans over ----
 
     /** USER :920: the neck stops here, degrees down; steeper looks are a lean of the body. joints.json neck.flexion max 60 (Luttgens) agrees. */
     public static final float NECK_STOP_DEG = 60F;
     /**
-     * USER :932: the lean stays small and comes late. The eyes turn down in the head for the first degrees past the neck's stop, and the body leans
-     * only after that. ESTIMATE (look judge): 5 degrees, the most that keeps the chest's top edge under the picture at an 80 degree view (the
-     * user's setting), reckoned from the D1c stills; past it the floating band (:919) comes back. Eyes leading the head: Wikipedia "Saccade".
+     * PROVISIONAL(crouched-lean-amount): how much of the standing lean a crouching player takes, 0 to 1. 0 until the user rules: the sneak layer
+     * ({@code SneakWalk}) owns the crouched pose, and the eye and the pose then differ from a standing player's only by that layer. One line to change.
      */
-    public static final float EYE_SHARE_DEG = 5F;
-    /** Where the lean starts: the neck's stop plus the eyes' share. */
-    public static final float LEAN_START_DEG = NECK_STOP_DEG + EYE_SHARE_DEG;
-    /** The lean at a look straight down: 90 minus {@link #LEAN_START_DEG}. The trunk is one box, so all of it is hip flexion (no spine share). */
-    public static final float LEAN_MAX_DEG = 90F - LEAN_START_DEG;
-    /** The hip line and the ankle line below the neck pivot, model px (the body cube is 12 px, the legs 12 px). */
-    public static final float HIP_BELOW_NECK_PX = 12F, ANKLE_BELOW_NECK_PX = 24F;
-    /**
-     * ESTIMATE (look judge, no source opened): the legs tilt back about the ankles by this share of the lean, 8 degrees at the full 30, so the hips
-     * go back as the trunk goes forward and the figure does not read as tipping over. Reckoned from the trunk, head and arms being about two thirds
-     * of body mass (segment mass tables, from memory): a 30 degree lean with planted vertical legs moves the mass centre about 0.15 block forward,
-     * to the toes; 8 degrees brings it back to about 0.06.
-     */
-    public static final float LEG_BACK_SHARE = 8F / 30F;
-    /** The lean a look {@code pitchDeg} down asks for: 0 up to {@link #LEAN_START_DEG}, then one for one to {@link #LEAN_MAX_DEG}. */
-    public static float leanFor(float pitchDeg) {
-        float l = pitchDeg - LEAN_START_DEG;
-        return l <= 0F ? 0F : Math.min(l, LEAN_MAX_DEG);
-    }
+    public static final float CROUCHED_LEAN_AMOUNT = 0F;
 
     /** The neck's part of a look {@code pitchDeg} down on a body that can lean: the look itself up to {@link #NECK_STOP_DEG}, never more (USER :920). */
     public static float neckFor(float pitchDeg) {
         return Math.min(pitchDeg, NECK_STOP_DEG);
     }
 
-    /** True when this player's steep looks are a lean: the eye is on the neck and the player stands on their own feet (not crouching, not riding). */
+    /**
+     * How much of the lean this player takes (0 to 1): 1 standing on their own feet, {@link #CROUCHED_LEAN_AMOUNT} crouching, 0 riding or when the eye
+     * is not on the neck. A pure function of the pose, the same on both sides.
+     */
+    public static float leanScale(net.minecraft.world.entity.player.Player player) {
+        if (!active(player) || player.isPassenger()) return 0F;
+        net.minecraft.world.entity.Pose pose = player.getPose();
+        return pose == net.minecraft.world.entity.Pose.STANDING ? 1F : CROUCHED_LEAN_AMOUNT;
+    }
+
+    /** True when this player's steep looks are a lean: the eye is on the neck and the player takes some of it ({@link #leanScale}). */
     public static boolean leans(net.minecraft.world.entity.player.Player player) {
-        return active(player) && player.getPose() == net.minecraft.world.entity.Pose.STANDING && !player.isPassenger();
+        return leanScale(player) > 0F;
     }
 
     /** The neck's pitch of this player now: {@link #neckFor} of the look when the player {@link #leans}, the whole look otherwise (as before :920). */
@@ -146,73 +137,92 @@ public final class RigEye {
     }
 
     /**
-     * USER 2026-12-05 (look judge session): motions flow into one another, and crouching is a lean too. So the standing lean is built like the
-     * game's own crouch: the head stays over the feet and the hips go back. This is how far the figure is set back for a lean, model px: the
-     * forward travel the neck's base would have on planted feet (hip turn by lean plus back tilt, ankle turn back by the tilt).
+     * The look pitch (degrees down) the lean is read at for this player now: the view pitch while the player {@link #leans} and looks past
+     * {@link RigLean#START_DEG}, else 0 (no lean). A pure function of the look, the same on both sides: the camera, the reach, the pose and the own
+     * body all read it.
      */
-    public static float leanShiftPx(float leanDeg) {
-        if (leanDeg == 0F) return 0F;
-        float[] n = {0F, 0F, 0F};
-        float back = leanDeg * LEG_BACK_SHARE;
-        pitch(n, 0F, -HIP_BELOW_NECK_PX, leanDeg + back);
-        pitch(n, 0F, -ANKLE_BELOW_NECK_PX, -back);
-        return n[2];
+    public static float leanLookDeg(net.minecraft.world.entity.player.Player player, float partial) {
+        float look = player.getViewXRot(partial);
+        return look > RigLean.START_DEG && leans(player) ? look : 0F;
     }
 
     /**
-     * Carries a point of the upright figure through the lean, in place: model px, x to the side, y down from the neck's base, z back (the
-     * renderer's model space). For a point fixed to the trunk. An arm keeps its own angles to the world under a lean ({@code RigLookLean.arms}),
-     * so a point on an arm or on a carried item moves by its shoulder's travel only: {@link #leanArmPointPx}.
+     * {@link #offset(float, float, float[])} for a neck bent {@code neckPitchDeg} on a body that leans as the canon clip says at look
+     * {@code leanLookDeg} (0 = no lean), each lean row scaled by {@code leanScale}: the eye rides the neck's arcs, then the posed back and root carry it
+     * ({@link RigLean#carryLean}: the waist hinges, the root's pitch about the hips, the root's shifts), so the eye goes where the posed rig puts the
+     * head. The view direction is not this function's.
      */
-    public static void leanPointPx(float[] p, float leanDeg) {
-        if (leanDeg == 0F) return;
-        double l = Math.toRadians(leanDeg), back = l * LEG_BACK_SHARE;
-        double a = l + back, y = p[1] - HIP_BELOW_NECK_PX, z = p[2];
-        double y1 = y * Math.cos(a) - z * Math.sin(a) + HIP_BELOW_NECK_PX - ANKLE_BELOW_NECK_PX, z1 = y * Math.sin(a) + z * Math.cos(a);
-        p[1] = (float) (y1 * Math.cos(back) + z1 * Math.sin(back) + ANKLE_BELOW_NECK_PX);
-        p[2] = (float) (-y1 * Math.sin(back) + z1 * Math.cos(back) + leanShiftPx(leanDeg));
-    }
-
-    /** A point on an arm or on what it carries, under a lean: moved by the travel of that arm's shoulder pivot ({@code shoulder}, model px), not turned. */
-    public static void leanArmPointPx(float[] p, float[] shoulder, float leanDeg) {
-        if (leanDeg == 0F) return;
-        float[] s = {shoulder[0], shoulder[1], shoulder[2]};
-        leanPointPx(s, leanDeg);
-        p[1] += s[1] - shoulder[1];
-        p[2] += s[2] - shoulder[2];
-    }
-
-    /**
-     * {@link #offset(float, float, float[])} for a neck bent {@code neckPitchDeg} on a body leaned {@code leanDeg} forward: the eye rides the
-     * neck's arcs, then turns with the trunk about the hip line by the lean plus the legs' back tilt, and the whole figure back about the ankle
-     * line by that tilt, and the whole figure is set back by {@link #leanShiftPx}, so the eye drops but hardly travels forward. The view direction is not this function's: the look can be steeper than neck plus lean (the eyes' share).
-     */
-    public static void offset(float neckPitchDeg, float yawDeg, float leanDeg, float[] out) {
+    public static void offset(float neckPitchDeg, float yawDeg, float leanLookDeg, float leanScale, float[] out) {
         out[0] = 0F;
         out[1] = EYE_UP_PX;
         out[2] = 0F;
         chainPx(neckPitchDeg, yawDeg, out);
-        if (leanDeg != 0F) {
-            float back = leanDeg * LEG_BACK_SHARE;
-            pitch(out, 0F, -HIP_BELOW_NECK_PX, leanDeg + back);
-            pitch(out, 0F, -ANKLE_BELOW_NECK_PX, -back);
-            out[2] -= leanShiftPx(leanDeg); // the figure is set back by the neck base's travel: the head stays over the feet
-        }
+        if (leanLookDeg > 0F && leanScale > 0F) RigLean.carryLean(out, leanLookDeg, leanScale);
         out[1] -= EYE_UP_PX;
         out[0] *= BLOCKS_PER_PX;
         out[1] *= BLOCKS_PER_PX;
         out[2] *= BLOCKS_PER_PX;
     }
 
+    // ---- canon T4 part A, the sneaking camera at the drawn eye (USER, castle-lib session "Camera at drawn eye"), PROVISIONAL(sneak-walk) ----
+
+    /** The sneak layer's blend weight of a player, 0..1. The client replaces it with its ramp; this default is the same on both sides: 1 while crouching. */
+    public static volatile java.util.function.ToDoubleFunction<net.minecraft.world.entity.player.Player> sneakWeight = p -> p.isCrouching() ? 1.0 : 0.0;
+    /** Lower and upper limits of the neck's flexion, degrees (joints.json neck.flexion): the head part's pitch to the trunk is held inside them. */
+    private static final float NECK_MIN_DEG = -75F, NECK_MAX_DEG = 60F;
+
     /**
-     * The lean of this player now, degrees: {@link #leanFor} of the view pitch while the player {@link #leans}, else 0. A pure function of the
-     * look, the same on both sides: the camera, the reach, the pose and the own body all read it. No block check is needed: the eye does not
-     * travel forward under a lean ({@link #leanShiftPx}).
+     * The eye of the posed sneak body, in the neck frame of {@link RigLean#carry} (model px, x right, y up, z forward, origin the upright figure's neck
+     * pivot), into {@code out}: what the layer draws at clip time {@code ticks} and {@code amount}. The head part sits where {@link #chainPx} puts the
+     * head for {@code pitchArg} (what {@code RigEyeHead.bow} draws), turned by {@code look} plus the clip's neck row (the pose's head rotation to the
+     * trunk, held inside the neck's limits), then carried by the clip's waist, root pitch and shifts. {@code out[3]} is 0.
      */
-    public static float leanDeg(net.minecraft.world.entity.player.Player player, float partial) {
-        float full = leanFor(player.getViewXRot(partial));
-        return full > 0F && leans(player) ? full : 0F;
+    public static void sneakEyePx(float pitchArg, float yawDeg, float look, SneakGait gait, double ticks, double amount, float[] out) {
+        float theta = Math.max(NECK_MIN_DEG, Math.min(NECK_MAX_DEG, look + gait.value(gait.neckFlexionChannel(), ticks, amount)));
+        out[0] = 0F;
+        out[1] = EYE_UP_PX;
+        out[2] = 0F;
+        pitch(out, 0F, 0F, theta); // the head part's own turn about its pivot
+        yaw(out, 0F, yawDeg);
+        float[] d = {0F, 0F, 0F}; // the head pivot's travel under the chain (RigEyeHead.bow's origin)
+        chainPx(pitchArg, yawDeg, d);
+        out[0] += d[0];
+        out[1] += d[1];
+        out[2] += d[2];
+        RigLean.carry(out, (float) gait.value(gait.waistFlexionChannel(), ticks, amount), (float) gait.value(gait.waistLateralChannel(), ticks, amount),
+                (float) gait.value(gait.waistRotationChannel(), ticks, amount), (float) gait.value(gait.rootPitchChannel(), ticks, amount),
+                (float) gait.value(gait.rootYawChannel(), ticks, amount), (float) gait.value(gait.rootRollChannel(), ticks, amount),
+                (float) gait.value(gait.rootShiftXChannel(), ticks, amount), (float) gait.value(gait.rootShiftYChannel(), ticks, amount),
+                (float) gait.value(gait.rootShiftZChannel(), ticks, amount));
     }
+
+    /**
+     * The eye's offset from vanilla's eye point of this player now, body-relative, blocks (right, up, forward) into {@code out}: the neck's arcs, the
+     * lean ({@link #offset(float, float, float, float, float[])}), and while sneaking the posed sneak body's eye, mixed in by the layer's weight
+     * ({@link #sneakWeight}); at weight 0 it is the standing figure's, exactly as 0.9.3.1 plus the canon lean. The sneak part is a pure function of
+     * the walk animation (position, speed) and the look, so the server computes the same.
+     */
+    public static void offsetFor(net.minecraft.world.entity.player.Player player, float partial, float[] out) {
+        float bodyYaw = net.minecraft.util.Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+        float yawRel = net.minecraft.util.Mth.wrapDegrees(net.minecraft.util.Mth.rotLerp(partial, player.yHeadRotO, player.yHeadRot) - bodyYaw);
+        offset(neckDeg(player, partial), yawRel, leanLookDeg(player, partial), leanScale(player), out);
+        double w = player.isPassenger() ? 0.0 : sneakWeight.applyAsDouble(player);
+        if (w <= 0.0) return;
+        SneakGait gait = SneakGait.get();
+        double ticks = gait.phaseTicks(player.walkAnimation.position(partial));
+        double amount = SneakGait.amount(player.walkAnimation.speed(partial));
+        float look = player.getViewXRot(partial);
+        float[] e = {0F, 0F, 0F};
+        sneakEyePx(neckDeg(player, partial), yawRel, look, gait, ticks, amount, e);
+        // model px above the soles (24 below the neck pivot), then the block height against the vanilla eye of the pose
+        double up = (GROUND_BELOW_NECK_PX + e[1]) * BLOCKS_PER_PX - player.getEyeHeight();
+        out[0] += (float) (w * (e[0] * BLOCKS_PER_PX - out[0]));
+        out[1] += (float) (w * (up - out[1]));
+        out[2] += (float) (w * (e[2] * BLOCKS_PER_PX - out[2]));
+    }
+
+    /** The soles below the neck pivot, model px (the legs and the body cube are 12 px each). */
+    public static final float GROUND_BELOW_NECK_PX = 24F;
 
     /** True when this player's eye is on the neck: the player's switch is on ({@link RigEyeSwitch}) and the body is upright under the head. */
     public static boolean active(net.minecraft.world.entity.player.Player player) {
@@ -232,8 +242,7 @@ public final class RigEye {
         if (!active(player)) return v;
         float[] o = new float[3];
         float bodyYaw = net.minecraft.util.Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
-        float yawRel = net.minecraft.util.Mth.wrapDegrees(net.minecraft.util.Mth.rotLerp(partial, player.yHeadRotO, player.yHeadRot) - bodyYaw);
-        offset(neckDeg(player, partial), yawRel, leanDeg(player, partial), o); // lq-440 E: the neck stops at 60, the eye goes with the leaning trunk
+        offsetFor(player, partial, o); // lq-440 E, canon T4 part A: the neck stops at 60, the eye goes with the posed rig (lean, sneak)
         return v.add(worldX(o, bodyYaw), o[1], worldZ(o, bodyYaw));
     }
 

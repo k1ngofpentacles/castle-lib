@@ -1,0 +1,1078 @@
+{
+ "format": 1,
+ "layer": "action",
+ "mode": "set",
+ "length": 90.0,
+ "loop": "none",
+ "view": "both",
+ "keys": [
+  {
+   "t": 0.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": -0.0
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": 0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "rotation_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "left",
+     "deg": 0.0
+    }
+   ]
+  },
+  {
+   "t": 30.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": -0.0
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": 30.000007
+    },
+    {
+     "joint": "neck",
+     "axis": "rotation_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "left",
+     "deg": 0.0
+    }
+   ]
+  },
+  {
+   "t": 45.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": -0.0
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": 45.00001
+    },
+    {
+     "joint": "neck",
+     "axis": "rotation_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "left",
+     "deg": 0.0
+    }
+   ]
+  },
+  {
+   "t": 60.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": -0.0
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": 59.999998
+    },
+    {
+     "joint": "neck",
+     "axis": "rotation_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "left",
+     "deg": 0.0
+    }
+   ]
+  },
+  {
+   "t": 75.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -0.009518
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -0.436194
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 4.852942
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 10.14706
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": 59.999998
+    },
+    {
+     "joint": "neck",
+     "axis": "rotation_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 15.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 15.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 7.352942
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -2.5
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 7.352942
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -2.5
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "left",
+     "deg": 0.0
+    }
+   ]
+  },
+  {
+   "t": 90.0,
+   "rows": [
+    {
+     "joint": "root",
+     "axis": "shift_x",
+     "px": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "shift_y",
+     "px": -0.064644
+    },
+    {
+     "joint": "root",
+     "axis": "shift_z",
+     "px": -1.131991
+    },
+    {
+     "joint": "root",
+     "axis": "yaw",
+     "deg": 0.0
+    },
+    {
+     "joint": "root",
+     "axis": "pitch",
+     "deg": 9.705882
+    },
+    {
+     "joint": "root",
+     "axis": "roll",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "flexion",
+     "deg": 20.294115
+    },
+    {
+     "joint": "waist",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "waist",
+     "axis": "rotation_right",
+     "deg": 0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "flexion",
+     "deg": 59.999998
+    },
+    {
+     "joint": "neck",
+     "axis": "rotation_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "neck",
+     "axis": "lateral_flexion_right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 30.000007
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 30.000007
+    },
+    {
+     "joint": "shoulder",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "shoulder",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 16.605884
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "right",
+     "deg": 0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "right",
+     "deg": 1.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "right",
+     "deg": -5.900001
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "right",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 16.605884
+    },
+    {
+     "joint": "hip",
+     "axis": "abduction",
+     "side": "left",
+     "deg": -0.0
+    },
+    {
+     "joint": "hip",
+     "axis": "internal_rotation",
+     "side": "left",
+     "deg": 0.0
+    },
+    {
+     "joint": "knee",
+     "axis": "flexion",
+     "side": "left",
+     "deg": 1.0
+    },
+    {
+     "joint": "ankle",
+     "axis": "dorsiflexion",
+     "side": "left",
+     "deg": -5.900001
+    },
+    {
+     "joint": "ankle",
+     "axis": "inversion",
+     "side": "left",
+     "deg": 0.0
+    }
+   ]
+  }
+ ],
+ "canon": {
+  "source": "canon: the look-down lean checked against real bends, round 3 (CMU Graphics Lab Motion Capture Database, subject 115, trials 01-05 and 10; shares pelvis/lumbar/thoracic and the leg tilt and knee read at the rig lean 0 to 30 degrees, bins of the trunk turn at 15 and 30 degrees), PROVISIONAL(anatomical-lean); the neck stops at 60 down and the lean runs 0 to 30 over 60 to 90 down (user rows :920 :932 :951), thigh tilted back with the data knee, planted foot flat; rig channels keyed at look pitch 0 30 45 60 75 90 down at ticks 0 30 45 60 75 90 (tick = pitch), linear between; root shift_z unclamped (tool-side limit -4.5, PROVISIONAL(lean-root-shift))",
+  "look_target": [],
+  "parameters": {
+   "pitch_down_deg_at_key": [
+    0,
+    30,
+    45,
+    60,
+    75,
+    90
+   ],
+   "tick_of_pitch": "tick = pitch_down_deg",
+   "mark": "PROVISIONAL(anatomical-lean)",
+   "leg_rule": "cmu115 (thigh tilt and knee from the data at the lean)",
+   "shares_of_lean": {
+    "pelvis": 0.3235294117647059,
+    "lumbar": 0.5392156862745099,
+    "thoracic": 0.13725490196078433
+   },
+   "waist_spread_bend_x": [
+    0.515772,
+    0.335859,
+    0.14837
+   ],
+   "source": "CMU Graphics Lab Motion Capture Database, subject 115",
+   "joints_copy": "logs/rig-blender/t6/joints_t6r3_copy.json (root shift_z min -4.5, waist.spread.bend_x as above): the module needs both to play this clip unclamped"
+  }
+ },
+ "root_pivot": "hip"
+}

@@ -177,8 +177,19 @@ public final class RigPose {
         return entity instanceof net.minecraft.world.entity.monster.Monster m && zm.isAggressive(m);
     }
 
+    /** True while {@code RigChain}'s bend_x override is set for the entity being drawn (the lean's own spine split). */
+    private static boolean spineOverridden;
+
     private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
         if (model instanceof PlayerModel<?> leaner) RigLookLean.apply(leaner, entity, partialTick, stack); // lq-440 E, PROVISIONAL(look-down-lean): before the poses, so they work in the trunk's frame
+        // canon T4 part A: the lean's Blender source was solved with its own spine split; it holds for this entity's whole draw (to endDraw), the table's 5:4:3 for every other
+        if (RigLookLean.leaning(entity.getId())) {
+            dev.movingcastle.castlelib.rig.math.RigChain.setBendXOverride(dev.movingcastle.castlelib.rig.RigLean.bendShares());
+            spineOverridden = true;
+        } else if (spineOverridden) {
+            dev.movingcastle.castlelib.rig.math.RigChain.setBendXOverride(null);
+            spineOverridden = false;
+        }
         if (model instanceof HumanoidModel<?> blocker) {
             poseBlockingForearm(blocker, entity);
             poseCarriedItem(blocker, entity, partialTick); // PROVISIONAL(trident-carry-pose)
@@ -237,6 +248,8 @@ public final class RigPose {
             if (!Float.isNaN(ground) && ground != 0F && dev.movingcastle.castlelib.client.anim.SneakWalk.recordCount() != 0) {
                 ground *= 1F - (float) dev.movingcastle.castlelib.client.anim.SneakWalk.weight(entity.getId());
             }
+            // canon T4 part A: the same for the canon lean, whose root shift and ankle rows keep the feet planted (the knee's 1 degree and the thigh tilt are in the solve)
+            if (!Float.isNaN(ground) && ground != 0F && RigLookLean.leaning(entity.getId())) ground = 0F;
             if (!Float.isNaN(ground) && ground != 0F) stack.translate(0.0, ground / 16.0, 0.0);
         }
         lastGroundId = entity.getId();
@@ -248,7 +261,38 @@ public final class RigPose {
             finish(hm, player);
         }
         if (RigLayers.active()) RigSeats.apply(hm, entity, posed, saved > 0 && SAVED_MODEL[saved - 1] == hm);
-        if (posed && dev.movingcastle.castlelib.client.anim.SneakWalk.recordCount() != 0) captureDrawn(hm, entity);
+        if (posed && (dev.movingcastle.castlelib.client.anim.SneakWalk.recordCount() != 0 || RigLookLean.leaningCount() != 0)) captureDrawn(hm, entity);
+    }
+
+    /**
+     * Canon T4 part A (debug read): the eye the DRAWN head puts, from {@link #lastDrawn} and {@link #lastRoot}, in the neck frame of
+     * {@code RigLean.carry} (px, x right, y up, z forward, origin the upright figure's neck pivot) into {@code out}; false when {@code entity} was not
+     * captured. The head part's pivot and pitch after every hook, its level eye {@code EYE_UP_PX} above the pivot, then the root (pitch about the hip,
+     * shifts). Head yaw is ignored (the harness looks straight ahead).
+     */
+    public static boolean drawnEyePx(net.minecraft.world.entity.Entity entity, float[] out) {
+        float[] d = lastDrawn(entity);
+        if (d == null) return false;
+        double a = d[3], c = Math.cos(a), s = Math.sin(a), e = dev.movingcastle.castlelib.rig.RigEye.EYE_UP_PX;
+        double x = d[0], y = d[1] - e * c, z = d[2] - e * s; // model space: y down, z back; the eye is e above the pivot
+        float[] r = lastRoot(entity);
+        double sx = 0, sy = 0, sz = 0;
+        if (r != null) {
+            double hy = dev.movingcastle.castlelib.rig.math.RigRootMath.HIP_Y_PX, yy = y - hy;
+            double rr = Math.toRadians(-r[5]), x1 = Math.cos(rr) * x - Math.sin(rr) * yy, y1 = Math.sin(rr) * x + Math.cos(rr) * yy; // roll about z, pitch about x, yaw about y
+            double pr = Math.toRadians(r[4]), y2 = Math.cos(pr) * y1 - Math.sin(pr) * z, z2 = Math.sin(pr) * y1 + Math.cos(pr) * z;
+            double yr = Math.toRadians(r[3]);
+            x = Math.cos(yr) * x1 + Math.sin(yr) * z2;
+            z = -Math.sin(yr) * x1 + Math.cos(yr) * z2;
+            y = y2 + hy;
+            sx = r[0];
+            sy = r[1];
+            sz = r[2];
+        }
+        out[0] = (float) -(x - sx);
+        out[1] = (float) -(y - sy);
+        out[2] = (float) -(z - sz);
+        return true;
     }
 
     // ---- canon T4 part B fix round 2: the pose as drawn, after every hook (debug read, only while a sneak record exists) ----
@@ -843,6 +887,10 @@ public final class RigPose {
 
     /** End of an entity render or hand pass. */
     public static void endDraw() {
+        if (spineOverridden) {
+            dev.movingcastle.castlelib.rig.math.RigChain.setBendXOverride(null);
+            spineOverridden = false;
+        }
         RigMeshCache.drawing(RigMeshCache.NO_ENTITY);
     }
 

@@ -240,6 +240,8 @@ public final class AnimPlayer {
         java.util.List<String> out = new java.util.ArrayList<>();
         String sneak = SneakWalk.describe(entity, partialTick); // canon T4 part B: the sneak layer is not a clip, but it is a layer
         if (sneak != null) out.add(sneak);
+        String lean = dev.movingcastle.castlelib.client.rig.RigLookLean.describe(entity); // canon T4 part A: the look-down lean is a layer too
+        if (lean != null) out.add(lean);
         Held h = PLAYING.get(entity.getId());
         if (h == null) return out;
         double now = entity.tickCount + partialTick;

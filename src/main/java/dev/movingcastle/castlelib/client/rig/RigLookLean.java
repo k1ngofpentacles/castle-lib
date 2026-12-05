@@ -1,78 +1,127 @@
 package dev.movingcastle.castlelib.client.rig;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import dev.movingcastle.castlelib.client.anim.AnimClips;
+import dev.movingcastle.castlelib.client.anim.LeanPoseWriter;
+import dev.movingcastle.castlelib.client.anim.ResolvedClip;
 import dev.movingcastle.castlelib.rig.RigEye;
+import dev.movingcastle.castlelib.rig.RigLean;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 
 /**
- * lq-440 E, PROVISIONAL(look-down-lean) (USER docs/showcase/decisions.md:919-920, :932): on a steep look down a player's body leans over, and
- * everyone nearby sees it. The neck stops at 60; the eyes take the next {@link RigEye#EYE_SHARE_DEG} degrees; the rest of the look is the trunk
- * flexing forward at the hips, up to {@link RigEye#LEAN_MAX_DEG} ({@link RigEye#leanDeg}, the same number the eye uses, so the own view and the
- * pose agree).
+ * lq-440 E, canon T4 part A, PROVISIONAL(anatomical-lean) (USER docs/showcase/decisions.md:919-920, :1011-1013): on a steep look down a player's
+ * body leans over, and everyone nearby sees it. The neck stops at 60 ({@link RigEye#NECK_STOP_DEG}); past it the legs, hips, spine, knee and root take
+ * the rows of {@code canon/lean_standing.json} ({@link RigLean}; derived from CMU Graphics Lab Motion Capture Database subject 115) sampled at the
+ * look pitch: the trunk turns 30 degrees at a straight-down look, of which the root takes 9.7 and the waist 20.3 through its three hinges, the knee
+ * bends 1, the thigh tilts back, and the root shifts back 1.13 px with the feet planted.
  *
- * <p>The figure is also set back by {@link RigEye#leanShiftPx}, so the head stays over the feet and the hips go back, as in the game's own
- * crouch (USER 2026-12-05: crouching is a lean too, and the two must flow into one another).
+ * <p>How: a pose source of the rig ({@link RigPose#activate}), active only while a leaning player exists, writes the rows like a clip does
+ * ({@link LeanPoseWriter}) at priority HIGH, so every clip and cast pose that comes after still wins its own channels. Third person and the own
+ * body draw the same pose. The camera and the reach read the same rows through {@link RigLean#carryLean}, so they cannot drift from the drawn head.
+ * The arms keep their world angle: {@link #arms} turns each back by the chest's turn ({@link RigLean#chestTurn}, the shoulder row's own value) after
+ * the carry poses are written, so a free arm keeps hanging and a carried item keeps its place in the world.
  *
- * <p>How it is posed: the lean is a rotation of the whole figure on the render stack, about the hip line (model space: y 12 px, z 0), so the body
- * cube, the head, the arms, every layer, the held item and every Castle Lib hinge mesh lean together with no part left behind. The parts that do
- * not lean are then turned back in the part's own angles:
- * <ul>
- * <li>the legs, by the whole hip angle, so they stay planted (their pivots lie on the hip line); they tilt back about the ankle line by
- * {@link RigEye#LEG_BACK_SHARE} of the lean (hips back as the trunk goes forward);</li>
- * <li>the head is not turned back: it holds 60 to the trunk and goes down with it (60 plus the lean to the world);</li>
- * <li>each arm, by the lean, in {@link #arms} after the carry poses are written: a free arm keeps hanging and a carried item keeps its place
- * in the world.</li>
- * </ul>
- * {@link #apply} is called at the head of {@code RigPose.afterSetupAnimBody}, {@link #arms} right after its carry poses; the look solve and
- * the seats then work in the trunk's frame as they do upright. Idle cost: one compare ({@link RigEye#leanFor}) per drawn player. Client thread only.
+ * <p>{@link #apply} is called at the head of {@code RigPose.afterSetupAnimBody}, {@link #arms} right after the carry poses. Idle cost: one compare per
+ * drawn player. Client thread only.
  */
 public final class RigLookLean {
+    private static final Object SOURCE = new Object();
+    /** The ids of the players whose lean is posed now; the source is active while it is not empty. */
+    private static final IntOpenHashSet LEANING = new IntOpenHashSet();
+    private static boolean initialised;
     private static final double[] R = new double[9], RX = new double[9], OUT = new double[9];
     private static final float[] E = new float[3];
-    /** The lean {@link #apply} set for the model now being posed, radians; {@link #arms} takes it. */
+    /** The chest turn {@link #apply} found for the model now being posed, radians; {@link #arms} takes it. */
     private static double pending;
 
     private RigLookLean() {
     }
 
-    /** Leans {@code model} for {@code entity} on {@code stack} (model space, after the renderer's flip and drop). */
-    public static void apply(HumanoidModel<?> model, LivingEntity entity, float partial, PoseStack stack) {
+    /** Adds the pose listener and the leave/logout listeners. Idempotent. */
+    public static synchronized void init() {
+        if (initialised) return;
+        initialised = true;
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, RigPoseEvent.class, RigLookLean::onPose);
+        NeoForge.EVENT_BUS.addListener(EntityLeaveLevelEvent.class, e -> {
+            if (!LEANING.isEmpty() && e.getLevel().isClientSide()) drop(e.getEntity().getId());
+        });
+        NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> {
+            LEANING.clear();
+            RigPose.deactivate(SOURCE);
+        });
+    }
+
+    private static void drop(int id) {
+        if (LEANING.remove(id) && LEANING.isEmpty()) RigPose.deactivate(SOURCE);
+    }
+
+    /** The number of players posed as leaning now (tests). */
+    public static int leaningCount() {
+        return LEANING.size();
+    }
+
+    /** Marks {@code entity} as leaning (or not) for this frame and keeps the pose source active while any player leans. {@code stack} is unused (the lean is rows now). */
+    public static void apply(HumanoidModel<?> model, LivingEntity entity, float partial, com.mojang.blaze3d.vertex.PoseStack stack) {
         pending = 0.0;
-        if (!(entity instanceof Player player) || !(model instanceof PlayerModel<?>) || !RigEye.leans(player)) return;
-        // USER :920: the neck stops at 60 to the trunk, lean or no lean (the eyes and then the body take the rest)
-        float stop = (float) Math.toRadians(RigEye.NECK_STOP_DEG);
-        if (model.head.xRot > stop) {
-            model.head.xRot = stop;
-            model.hat.copyFrom(model.head);
+        if (!(entity instanceof Player player) || !(model instanceof PlayerModel<?>)) {
+            return;
         }
-        float lean = stack != null ? RigEye.leanDeg(player, partial) : 0F;
-        if (lean <= 0F) return;
-        double l = Math.toRadians(lean), back = l * RigEye.LEG_BACK_SHARE;
-        float hip = RigEye.HIP_BELOW_NECK_PX / 16F, ankle = RigEye.ANKLE_BELOW_NECK_PX / 16F;
-        // model space is y down, z back: +x rotation carries what is above a pivot forward
-        stack.translate(0F, 0F, RigEye.leanShiftPx(lean) / 16F); // set back: the head stays over the feet, as in the game's crouch
-        stack.translate(0F, ankle, 0F);
-        stack.mulPose(Axis.XP.rotation((float) -back));
-        stack.translate(0F, hip - ankle, 0F);
-        stack.mulPose(Axis.XP.rotation((float) (l + back)));
-        stack.translate(0F, -hip, 0F);
-        turn(model.rightLeg, -(l + back));
-        turn(model.leftLeg, -(l + back));
-        pending = l;
-        PlayerModel<?> pm = (PlayerModel<?>) model;
-        pm.rightPants.copyFrom(model.rightLeg);
-        pm.leftPants.copyFrom(model.leftLeg);
+        float look = RigEye.leanLookDeg(player, partial);
+        if (look <= 0F) {
+            if (!LEANING.isEmpty()) drop(player.getId());
+            return;
+        }
+        if (LEANING.add(player.getId()) && LEANING.size() == 1) RigPose.activate(SOURCE);
+        pending = Math.toRadians(RigLean.chestTurn(look) * RigEye.leanScale(player));
+    }
+
+    private static void onPose(RigPoseEvent e) {
+        if (LEANING.isEmpty() || e.firstPerson()) return;
+        LivingEntity entity = e.entity();
+        if (!(entity instanceof Player player) || !LEANING.contains(player.getId())) return;
+        float look = RigEye.leanLookDeg(player, e.partialTick());
+        if (look <= 0F) return;
+        ResolvedClip.Entries en = AnimClips.resolved(RigLean.clip().def()).forHand(false);
+        LeanPoseWriter.write(e, en, look, RigEye.leanScale(player));
+        e.rootPivotHip(true);
+        lastLook = look;
+        lastId = entity.getId();
+    }
+
+    private static float lastLook;
+    private static int lastId = -1;
+
+    /**
+     * The {@code /castlelib anim layers} line of the lean for {@code entity} (look, chest turn, the eye the function gives and the eye the drawn head
+     * gives, neck frame px y up and z forward; the harness check compares them), or null when it is not posed.
+     */
+    public static String describe(LivingEntity entity) {
+        if (!(entity instanceof Player) || !leaning(entity.getId()) || lastId != entity.getId()) return null;
+        float[] o = new float[3], drawn = new float[3];
+        RigEye.offset(RigEye.neckFor(lastLook), 0F, lastLook, 1F, o);
+        float fy = o[1] / RigEye.BLOCKS_PER_PX + RigEye.EYE_UP_PX, fz = o[2] / RigEye.BLOCKS_PER_PX;
+        String eye = RigPose.drawnEyePx(entity, drawn) ? String.format(java.util.Locale.ROOT, " eye_fn=[%.3f %.3f] eye_drawn=[%.3f %.3f]", fy, fz, drawn[1], drawn[2]) : "";
+        return String.format(java.util.Locale.ROOT, "look_lean (canon, not a clip)  look=%.2f chest=%.3f root=%.3f waist=%.3f%s", lastLook, RigLean.chestTurn(lastLook),
+                RigLean.rootPitch(lastLook), RigLean.waistFlexion(lastLook), eye);
+    }
+
+    /** True while {@code id} is posed as leaning (the ground contact does not apply to the canon lean: its root shift keeps the feet planted). */
+    public static boolean leaning(int id) {
+        return !LEANING.isEmpty() && LEANING.contains(id);
     }
 
     /**
-     * The arms under a lean: each is turned back by the lean about its shoulder, so a free arm keeps hanging and a carried item keeps its
-     * place in the world (a pole stays upright with its butt on the ground), as in the game's crouch, where the trunk tilts and the arms do
-     * not follow it. Called after the carry and blocking poses are written. The shoulders themselves go with the trunk.
+     * The arms under a lean: each is turned back by the chest's turn about its shoulder, so a free arm keeps hanging and a carried item keeps its
+     * place in the world (a pole stays upright with its butt on the ground), as in the game's crouch, where the trunk tilts and the arms do not
+     * follow it. Called after the carry and blocking poses are written. The shoulders themselves go with the trunk.
      */
     public static void arms(HumanoidModel<?> model) {
         double l = pending;

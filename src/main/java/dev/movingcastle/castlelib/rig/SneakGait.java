@@ -28,7 +28,7 @@ public final class SneakGait {
     private final CanonClip walk, base;
     private final int[] baseOf;
     /** Channel of the root pitch and of the waist flexion in the walk clip (the trunk's forward tilt: the arms are turned back by their sum). */
-    private final int rootPitch, waistFlexion;
+    private final int rootPitch, waistFlexion, rootShiftY, rootShiftZ, rootShiftX, rootYaw, rootRoll, waistLateral, waistRotation, neckFlexion;
 
     private SneakGait() {
         walk = CanonClip.bundled(WALK_CLIP);
@@ -42,6 +42,47 @@ public final class SneakGait {
         }
         rootPitch = walk.channel("root", "pitch", "center");
         waistFlexion = walk.channel("waist", "flexion", "center");
+        rootShiftY = walk.channel("root", "shift_y", "center");
+        rootShiftZ = walk.channel("root", "shift_z", "center");
+        neckFlexion = walk.channel("neck", "flexion", "center");
+        rootShiftX = walk.channel("root", "shift_x", "center");
+        rootYaw = walk.channel("root", "yaw", "center");
+        rootRoll = walk.channel("root", "roll", "center");
+        waistLateral = walk.channel("waist", "lateral_flexion_right", "center");
+        waistRotation = walk.channel("waist", "rotation_right", "center");
+    }
+
+    /** Channels the sneaking eye reads (canon T4 part A, the camera at the drawn eye): the root's shifts and the neck row. */
+    public int rootShiftYChannel() {
+        return rootShiftY;
+    }
+
+    public int rootShiftZChannel() {
+        return rootShiftZ;
+    }
+
+    public int rootShiftXChannel() {
+        return rootShiftX;
+    }
+
+    public int waistLateralChannel() {
+        return waistLateral;
+    }
+
+    public int waistRotationChannel() {
+        return waistRotation;
+    }
+
+    public int rootYawChannel() {
+        return rootYaw;
+    }
+
+    public int rootRollChannel() {
+        return rootRoll;
+    }
+
+    public int neckFlexionChannel() {
+        return neckFlexion;
     }
 
     /** The loaded gait (parsed on first use, from the jar). */

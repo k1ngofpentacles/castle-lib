@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.movingcastle.castlelib.client.rig.RigLookLean;
 import dev.movingcastle.castlelib.client.rig.RigPose;
 import dev.movingcastle.castlelib.client.rig.RigPoseEvent;
+import dev.movingcastle.castlelib.rig.RigEye;
 import dev.movingcastle.castlelib.rig.SneakGait;
 import dev.movingcastle.castlelib.rig.anim.AnimStack;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -55,6 +56,8 @@ public final class SneakWalk {
         double last = Double.NaN;
         /** The clip tick and amount the last drawn frame used (debug read: the numbers in the drawn line belong to these). */
         double ticks, amount;
+        /** The look, the neck pitch the head origin used and the head-to-body yaw of that frame (the eye function's inputs). */
+        float look, pitchArg, yawRel;
     }
 
     private SneakWalk() {
@@ -64,6 +67,8 @@ public final class SneakWalk {
     public static synchronized void init() {
         if (initialised) return;
         initialised = true;
+        // canon T4 part A: the camera, the aim and the reach follow the eye this layer draws, eased by the layer's own weight (client state)
+        dev.movingcastle.castlelib.rig.RigEye.sneakWeight = p -> weight(p.getId()); // 0 without a record; keeps easing out after the sneak ends
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, RigPoseEvent.class, SneakWalk::onPose);
         NeoForge.EVENT_BUS.addListener(EntityLeaveLevelEvent.class, e -> {
             if (!RECS.isEmpty() && e.getLevel().isClientSide()) drop(e.getEntity().getId());
@@ -111,8 +116,12 @@ public final class SneakWalk {
             for (int i = 23; i < 29; i++) sb.append(String.format(java.util.Locale.ROOT, "%.2f ", Math.toDegrees(d[i])));
             sb.append(']');
         }
-        return String.format(java.util.Locale.ROOT, "locomotion: sneak_walk (canon, not a clip)  t=%.2f weight=%.3f amount=%.3f %s%s",
-                r.ticks, smooth(r.p), r.amount, drawn, sb); // the clip tick and amount of the last DRAWN frame, with the drawn parts that frame
+        // canon T4 part A: the eye the sneak layer's function gives (the one the camera is put at) beside the eye the drawn head gives, neck frame px (y up, z forward)
+        float[] fe = new float[3], de = new float[3];
+        RigEye.sneakEyePx(r.pitchArg, r.yawRel, r.look, g, r.ticks, r.amount, fe);
+        String eye = RigPose.drawnEyePx(entity, de) ? String.format(java.util.Locale.ROOT, " eye_fn=[%.3f %.3f] eye_drawn=[%.3f %.3f] look=%.2f", fe[1], fe[2], de[1], de[2], r.look) : "";
+        return String.format(java.util.Locale.ROOT, "locomotion: sneak_walk (canon, not a clip)  t=%.2f weight=%.3f amount=%.3f %s%s%s",
+                r.ticks, smooth(r.p), r.amount, drawn, sb, eye); // the clip tick and amount of the last DRAWN frame, with the drawn parts that frame
     }
 
     public static int recordCount() {
@@ -172,6 +181,11 @@ public final class SneakWalk {
         double amount = SneakGait.amount(entity.walkAnimation.speed(partial));
         r.ticks = ticks;
         r.amount = amount;
+        if (entity instanceof Player pl) {
+            r.look = pl.getViewXRot(partial);
+            r.pitchArg = RigEye.neckDeg(pl, partial);
+            r.yawRel = net.minecraft.util.Mth.wrapDegrees(net.minecraft.util.Mth.rotLerp(partial, pl.yHeadRotO, pl.yHeadRot) - net.minecraft.util.Mth.rotLerp(partial, pl.yBodyRotO, pl.yBodyRot));
+        }
         // Set semantics for the body rows (see SneakPoseWriter: an add was eased by SoftLimit and bent the clip); the neck row is an offset on the look.
         double tilt = SneakPoseWriter.write(e, en, gait, ticks, amount, w);
         e.rootPivotHip(true);

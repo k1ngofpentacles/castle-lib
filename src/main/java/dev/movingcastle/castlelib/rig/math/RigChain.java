@@ -141,6 +141,18 @@ public final class RigChain {
         return shareZ[i];
     }
 
+    private static final ThreadLocal<float[]> BEND_X_OVERRIDE = new ThreadLocal<>();
+
+    /**
+     * Canon T4 part A: the bend_x shares {@link #expand} uses on this thread for a chain of the same hinge count, or null for the table's own. A clip whose
+     * Blender source used another spine split (the look-down lean) sets it for the draw of the one entity it poses and clears it at the end of that draw;
+     * the table's 5:4:3 stays the default for every other pose. Render thread only.
+     */
+    public static void setBendXOverride(float[] shares) {
+        if (shares == null && BEND_X_OVERRIDE.get() == null) return;
+        BEND_X_OVERRIDE.set(shares);
+    }
+
     /**
      * Spreads one whole value {@code whole = {bendX, bendZ, twist}} (the first three floats) over the hinges into
      * {@code out} (three per hinge, root out). A chain with no shares copies {@code hingeCount() * 3} floats.
@@ -152,8 +164,10 @@ public final class RigChain {
             return;
         }
         float bx = whole[0], bz = whole[1], tw = whole[2];
+        float[] sx = shareX, ov = BEND_X_OVERRIDE.get();
+        if (ov != null && ov.length == n) sx = ov; // canon T4 part A: the look-down lean's own spine split (a per-clip parameter)
         for (int i = 0; i < n; i++) {
-            out[3 * i] = bx * shareX[i];
+            out[3 * i] = bx * sx[i];
             out[3 * i + 1] = bz * shareZ[i];
             out[3 * i + 2] = tw * shareTwist[i];
         }

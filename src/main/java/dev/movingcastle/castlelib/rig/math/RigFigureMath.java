@@ -62,17 +62,23 @@ public final class RigFigureMath {
                 }
             }
         };
-        figure(joints, ch, sink);
+        figure(joints, ch, sink, null);
         return best[0];
     }
 
     /**
      * Canon T4 part B fix round: the figure's joint points for a set of joint values and a root, model space, px, y down, z back (front is -z), after
      * the root and its lift. Keys: {@code neck} (the head pivot, top of the trunk), {@code head} (the head cube's centre), {@code hip}, {@code knee},
-     * {@code ankle}, {@code sole} (the right leg's, bottom of the foot box below the ankle). A test compares these for the clip's rows and for the values
+     * {@code ankle}, {@code sole} (the right leg's, bottom of the foot box below the ankle), and the frame of the trunk's top as four points
+     * {@code chest_o}, {@code chest_x}, {@code chest_y}, {@code chest_z} (the origin and one px along each axis). A test compares these for the clip's rows and for the values
      * a layer wrote into the pose channels (read back as rows).
      */
     public static Map<String, double[]> points(RigJoints joints, Map<String, Double> rows, boolean hip) {
+        return points(joints, rows, hip, null);
+    }
+
+    /** {@link #points(RigJoints, Map, boolean)} with the back's bend_x shares {@code bendX} instead of the table's (null: the table's). */
+    public static Map<String, double[]> points(RigJoints joints, Map<String, Double> rows, boolean hip, float[] bendX) {
         Chan ch = new Chan(joints, rows);
         double py = hip ? RigRootMath.HIP_Y_PX : RigRootMath.FEET_Y_PX;
         // the root as RigRootMath.matrix builds it: shifts outermost (x and z toward the body's right / forward, y up), then the turn about the pivot
@@ -84,7 +90,12 @@ public final class RigFigureMath {
         double knee = joints.joint("knee").hingePx(), ankle = joints.joint("ankle").hingePx();
         Sink sink = (m, lo, hi) -> {
             double[] t = mul(rootM, m);
-            if (lo[0] == -4 && lo[1] == -8 && lo[2] == -4) { // the head cube
+            if (lo[0] == -4 && lo[1] == 0 && lo[2] == -2) { // the top of the trunk: its frame (origin and the three axes, as points one px along each)
+                out.put("chest_o", pt(t, 0, 0, 0));
+                out.put("chest_x", pt(t, 1, 0, 0));
+                out.put("chest_y", pt(t, 0, 1, 0));
+                out.put("chest_z", pt(t, 0, 0, 1));
+            } else if (lo[0] == -4 && lo[1] == -8 && lo[2] == -4) { // the head cube
                 out.put("neck", pt(t, 0, 0, 0));
                 out.put("head", pt(t, 0, -4, 0));
             } else if (lo[0] == -2 && lo[1] == 0 && lo[2] == -2 && !out.containsKey("hip")) { // the right thigh: the leg frame
@@ -96,7 +107,7 @@ public final class RigFigureMath {
                 out.put("sole", pt(t, 0, 12, 0));
             }
         };
-        figure(joints, ch, sink);
+        figure(joints, ch, sink, bendX);
         return out;
     }
 
@@ -156,7 +167,7 @@ public final class RigFigureMath {
 
     // ---- the figure (pose_sketch boxes_of, flat cubes, the pose's own ankle) ----
 
-    private static void figure(RigJoints joints, Chan c, Sink out) {
+    private static void figure(RigJoints joints, Chan c, Sink out, float[] bendXOverride) {
         double elbow = joints.joint("elbow").hingePx(), wrist = joints.joint("wrist").hingePx();
         double knee = joints.joint("knee").hingePx(), ankle = joints.joint("ankle").hingePx(), waist = joints.joint("waist").hingePx();
         boolean seamElbow = joints.joint("elbow").seam(), seamWrist = joints.joint("wrist").seam();
@@ -166,7 +177,7 @@ public final class RigFigureMath {
         RigJoints.Spread sp = joints.joint("waist").spread();
         if (sp != null) {
             back = new double[sp.hinges().size()][];
-            for (int i = 0; i < back.length; i++) back[i] = new double[] {sp.hinges().get(i), sp.bendX().get(i), sp.bendZ().get(i), sp.twist().get(i)};
+            for (int i = 0; i < back.length; i++) back[i] = new double[] {sp.hinges().get(i), bendXOverride != null && bendXOverride.length == back.length ? bendXOverride[i] : sp.bendX().get(i), sp.bendZ().get(i), sp.twist().get(i)};
         } else {
             back = new double[][] {{waist, 1, 1, 1}};
         }

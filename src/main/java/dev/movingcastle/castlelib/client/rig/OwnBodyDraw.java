@@ -98,7 +98,8 @@ public final class OwnBodyDraw {
         // lq-440 D1c: the body sits EYE_BACK_PX behind where it is (first-person draw only), along its body yaw (the one the renderer uses)
         OwnBodyMath.frameBack(FRAME, cam.rotation(), Mth.lerp(partial, player.xo, player.getX()) - cp.x, Mth.lerp(partial, player.yo, player.getY()) - cp.y,
                 Mth.lerp(partial, player.zo, player.getZ()) - cp.z, Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot),
-                dev.movingcastle.castlelib.rig.RigEye.leanDeg(player, partial)); // lq-440 E: the offset turns with the leaning trunk
+                dev.movingcastle.castlelib.rig.RigLean.chestTurn(dev.movingcastle.castlelib.rig.RigEye.leanLookDeg(player, partial))
+                        * dev.movingcastle.castlelib.rig.RigEye.leanScale(player)); // lq-440 E, canon T4 part A: the offset turns with the leaning chest (its total turn, 30 at 90 down)
         pose.pushPose();
         pose.mulPose(FRAME);
         drawing = true;

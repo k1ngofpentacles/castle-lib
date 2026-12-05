@@ -120,7 +120,7 @@ public final class RigEye {
      * is not on the neck. A pure function of the pose, the same on both sides.
      */
     public static float leanScale(net.minecraft.world.entity.player.Player player) {
-        if (!active(player) || player.isPassenger()) return 0F;
+        if (!active(player) || player.isPassenger() || !RigLean.available()) return 0F; // no canon lean clip: no lean, and the neck is not stopped
         net.minecraft.world.entity.Pose pose = player.getPose();
         return pose == net.minecraft.world.entity.Pose.STANDING ? 1F : CROUCHED_LEAN_AMOUNT;
     }
@@ -166,7 +166,10 @@ public final class RigEye {
 
     // ---- canon T4 part A, the sneaking camera at the drawn eye (USER, castle-lib session "Camera at drawn eye"), PROVISIONAL(sneak-walk) ----
 
-    /** The sneak layer's blend weight of a player, 0..1. The client replaces it with its ramp; this default is the same on both sides: 1 while crouching. */
+    /**
+     * The sneak layer's blend weight of a CLIENT-side player, 0..1: the client installs its ramp here, and {@link #sneakWeightOf} reads it only for a
+     * player of a client level. A server-side player never touches it (it is client state): the server uses {@link #serverSneakWeight}.
+     */
     public static volatile java.util.function.ToDoubleFunction<net.minecraft.world.entity.player.Player> sneakWeight = p -> p.isCrouching() ? 1.0 : 0.0;
     /** Lower and upper limits of the neck's flexion, degrees (joints.json neck.flexion): the head part's pitch to the trunk is held inside them. */
     private static final float NECK_MIN_DEG = -75F, NECK_MAX_DEG = 60F;
@@ -203,12 +206,36 @@ public final class RigEye {
      * the walk animation (position, speed) and the look, so the server computes the same.
      */
     public static void offsetFor(net.minecraft.world.entity.player.Player player, float partial, float[] out) {
+        offsetAt(player, partial, sneakWeightOf(player), out);
+    }
+
+    /**
+     * The weight the eye mixes the sneak body in by, for this player on this side. A client-level player uses the client's ramp ({@link #sneakWeight});
+     * any other (the server's) uses {@link #serverSneakWeight}, a pure function of the entity: the server holds no ramp. Never reads client state off
+     * the client's thread, so the integrated server and a dedicated one agree.
+     */
+    public static double sneakWeightOf(net.minecraft.world.entity.player.Player player) {
+        if (player.isPassenger()) return 0.0;
+        return player.level().isClientSide() ? sneakWeight.applyAsDouble(player) : serverSneakWeight(player);
+    }
+
+    /**
+     * The sneak eye's weight without the client's ramp: 1 while the player crouches on foot, else 0. It is the client's weight in a steady crouch and
+     * a steady stand; the client eases between over {@code SneakWalk.RAMP_TICKS} (4) ticks, which the server cannot know (no per-player state). The
+     * eye differs from the client's by {@code (1 - w) x (the full eye step)} during that ramp.
+     */
+    public static double serverSneakWeight(net.minecraft.world.entity.player.Player player) {
+        return !player.isPassenger() && player.isCrouching() ? 1.0 : 0.0;
+    }
+
+    /** {@link #offsetFor} at an explicit sneak weight {@code w} (0..1); the side-free part, and what tests drive. */
+    public static void offsetAt(net.minecraft.world.entity.player.Player player, float partial, double w, float[] out) {
         float bodyYaw = net.minecraft.util.Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
         float yawRel = net.minecraft.util.Mth.wrapDegrees(net.minecraft.util.Mth.rotLerp(partial, player.yHeadRotO, player.yHeadRot) - bodyYaw);
         offset(neckDeg(player, partial), yawRel, leanLookDeg(player, partial), leanScale(player), out);
-        double w = player.isPassenger() ? 0.0 : sneakWeight.applyAsDouble(player);
         if (w <= 0.0) return;
         SneakGait gait = SneakGait.get();
+        if (gait == null) return; // the canon sneak clips are missing: vanilla's sneak, the standing eye
         double ticks = gait.phaseTicks(player.walkAnimation.position(partial));
         double amount = SneakGait.amount(player.walkAnimation.speed(partial));
         float look = player.getViewXRot(partial);

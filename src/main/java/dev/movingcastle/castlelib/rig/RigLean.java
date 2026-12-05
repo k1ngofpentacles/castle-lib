@@ -25,12 +25,15 @@ public final class RigLean {
     public static final float HIP_BELOW_NECK_PX = 12F;
 
     private static final class Table {
-        final CanonClip clip = CanonClip.bundled(CLIP);
+        final CanonClip clip;
+        final String name;
         final int rootY, rootZ, rootPitch, waist, neck, shoulderR, hipR, hipL, kneeR, kneeL, ankleR, ankleL;
         final float[] hinge, share, shareZ, shareTwist, leanShare;
         final double signFlex, signLateral, signRotation;
 
-        Table() {
+        Table(String name) {
+            this.name = name;
+            clip = CanonClip.bundled(name);
             rootY = need("root", "shift_y", "center");
             rootZ = need("root", "shift_z", "center");
             rootPitch = need("root", "pitch", "center");
@@ -59,60 +62,131 @@ public final class RigLean {
             signFlex = w.axis("flexion").sign();
             signLateral = w.axis("lateral_flexion_right").sign();
             signRotation = w.axis("rotation_right").sign();
-            leanShare = readLeanShare(hinge.length);
+            leanShare = readLeanShare(name, hinge.length);
         }
 
         /** The clip's own spine split: canon.parameters.waist_spread_bend_x of the shipped file (the Blender export of the lean was solved with it). */
-        private static float[] readLeanShare(int n) {
-            try (java.io.InputStream in = RigLean.class.getResourceAsStream(CanonClip.DIR + CLIP + ".json")) {
+        private static float[] readLeanShare(String name, int n) {
+            try (java.io.InputStream in = RigLean.class.getResourceAsStream(CanonClip.DIR + name + ".json")) {
+                if (in == null) throw new IllegalStateException(name + " is missing from the jar");
                 var o = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
                 var a = o.getAsJsonObject("canon").getAsJsonObject("parameters").getAsJsonArray("waist_spread_bend_x");
-                if (a.size() != n) throw new IllegalStateException(CLIP + " waist_spread_bend_x has " + a.size() + " shares, the back has " + n + " hinges");
+                if (a.size() != n) throw new IllegalStateException(name + " waist_spread_bend_x has " + a.size() + " shares, the back has " + n + " hinges");
                 float[] s = new float[n];
                 for (int i = 0; i < n; i++) s[i] = a.get(i).getAsFloat();
                 return s;
             } catch (java.io.IOException e) {
-                throw new IllegalStateException("cannot read " + CLIP, e);
+                throw new IllegalStateException("cannot read " + name, e);
             }
         }
 
         private int need(String joint, String axis, String side) {
             int c = clip.channel(joint, axis, side);
-            if (c < 0) throw new IllegalStateException(CLIP + " has no row " + joint + "." + axis + "." + side);
+            if (c < 0) throw new IllegalStateException(name + " has no row " + joint + "." + axis + "." + side);
             return c;
         }
     }
 
+    /** The posed back of joints.json (waist hinges and shares, axis signs): all {@link #carry} needs. Independent of the lean clip. */
+    private static final class Back {
+        final float[] hinge, share, shareZ, shareTwist;
+        final double signFlex, signLateral, signRotation;
+
+        Back() {
+            RigJoints.Joint w = RigJoints.loadBundled().joint("waist");
+            RigJoints.Spread sp = w.spread();
+            List<Float> at = sp.hinges(), bx = sp.bendX();
+            hinge = new float[at.size()];
+            share = new float[at.size()];
+            shareZ = new float[at.size()];
+            shareTwist = new float[at.size()];
+            for (int i = 0; i < hinge.length; i++) {
+                hinge[i] = at.get(i);
+                share[i] = bx.get(i);
+                shareZ[i] = sp.bendZ().get(i);
+                shareTwist[i] = sp.twist().get(i);
+            }
+            signFlex = w.axis("flexion").sign();
+            signLateral = w.axis("lateral_flexion_right").sign();
+            signRotation = w.axis("rotation_right").sign();
+        }
+    }
+
+    private static volatile Back back;
+
+    private static Back back() {
+        Back b = back;
+        if (b == null) {
+            b = new Back();
+            back = b;
+        }
+        return b;
+    }
+
     private static volatile Table table;
+    private static volatile boolean failed;
 
     private RigLean() {
     }
 
+    /**
+     * The lean's table, or null when the canon clip is missing or broken (one WARN, remembered, never retried). Every public sampler returns the
+     * neutral then (0 rows, no lean), and {@link RigEye#leanScale} is 0, so nothing leans and the neck is not stopped.
+     */
     private static Table t() {
         Table x = table;
-        if (x == null) {
-            x = new Table();
-            table = x;
+        if (x == null && !failed) {
+            synchronized (RigLean.class) {
+                x = table;
+                if (x == null && !failed) {
+                    x = tryTable(CLIP);
+                    if (x == null) failed = true;
+                    else table = x;
+                }
+            }
         }
         return x;
     }
 
-    /** The clip (for the pose writer and tests). */
+    private static Table tryTable(String name) {
+        try {
+            return new Table(name);
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger("castlelib").warn("[castlelib] lean clip '{}' is unusable ({}); the look-down lean stays off", name, e.getMessage());
+            return null;
+        }
+    }
+
+    /** True when the lean clip loaded: when false there is no lean (and the neck is not stopped at 60). */
+    public static boolean available() {
+        return t() != null;
+    }
+
+    /** Test seam: true when a lean table can be built from the canon clip {@code name} (one WARN when not); does not touch the cached table. */
+    public static boolean canLoad(String name) {
+        return tryTable(name) != null;
+    }
+
+    /** The clip (for the pose writer and tests), or null when it is not available. */
     public static CanonClip clip() {
-        return t().clip;
+        Table x = t();
+        return x == null ? null : x.clip;
     }
 
     /** True when clip channel {@code c} is the root's pitch / the waist's flexion / the neck's flexion row. */
     public static boolean isRootPitch(int c) {
-        return c == t().rootPitch;
+        Table x = t();
+        return x != null && c == x.rootPitch;
     }
 
     public static boolean isWaistFlexion(int c) {
-        return c == t().waist;
+        Table x = t();
+        return x != null && c == x.waist;
     }
 
     public static boolean isNeckFlexion(int c) {
-        return c == t().neck;
+        Table x = t();
+        return x != null && c == x.neck;
     }
 
     /** The tick of a look: the clip's tick is the look pitch down in degrees, held at its ends. */
@@ -122,47 +196,56 @@ public final class RigLean {
 
     public static float rootPitch(float lookDeg) {
         Table x = t();
+        if (x == null) return 0F;
         return x.clip.value(x.rootPitch, tick(lookDeg));
     }
 
     public static float waistFlexion(float lookDeg) {
         Table x = t();
+        if (x == null) return 0F;
         return x.clip.value(x.waist, tick(lookDeg));
     }
 
     /** The neck's flexion row: the look itself up to 60, 60 past it. */
     public static float neck(float lookDeg) {
         Table x = t();
+        if (x == null) return 0F;
         return x.clip.value(x.neck, tick(lookDeg));
     }
 
     public static float rootShiftY(float lookDeg) {
         Table x = t();
+        if (x == null) return 0F;
         return x.clip.value(x.rootY, tick(lookDeg));
     }
 
     public static float rootShiftZ(float lookDeg) {
         Table x = t();
+        if (x == null) return 0F;
         return x.clip.value(x.rootZ, tick(lookDeg));
     }
 
     public static float hip(float lookDeg) {
         Table x = t();
+        if (x == null) return 0F;
         return x.clip.value(x.hipR, tick(lookDeg));
     }
 
     public static float knee(float lookDeg) {
         Table x = t();
+        if (x == null) return 0F;
         return x.clip.value(x.kneeR, tick(lookDeg));
     }
 
     public static float ankle(float lookDeg) {
         Table x = t();
+        if (x == null) return 0F;
         return x.clip.value(x.ankleR, tick(lookDeg));
     }
 
     public static float shoulder(float lookDeg) {
         Table x = t();
+        if (x == null) return 0F;
         return x.clip.value(x.shoulderR, tick(lookDeg));
     }
 
@@ -197,12 +280,13 @@ public final class RigLean {
 
     /** The lean clip's own spine split (waist.spread.bend_x of its Blender source): the table's 5:4:3 stays the default of every other pose. */
     public static float[] bendShares() {
-        return t().leanShare;
+        Table x = t();
+        return x == null ? null : x.leanShare;
     }
 
     /** {@link #carry} with the back's bend_x shares {@code shareX} (null: the table's, 5:4:3). */
     public static void carry(float[] p, float flexDeg, float lateralRightDeg, float rotationRightDeg, float pitchDeg, float yawDeg, float rollDeg, float sx, float sy, float sz, float[] shareX) {
-        Table x = t();
+        Back x = back(); // the back's hinges come from joints.json, not from the lean clip: the sneak eye carries through them with no lean clip too
         float[] share = shareX != null && shareX.length == x.share.length ? shareX : x.share;
         double X = -p[0], Y = -p[1], Z = -p[2]; // the figure's frame: x to the left, y down, z back
         for (int i = x.hinge.length - 1; i >= 0; i--) {
@@ -235,6 +319,8 @@ public final class RigLean {
 
     /** {@link #carry} with the lean's rows at a look, each scaled by {@code scale} (1 standing; the crouched amount, a constant, while crouching). */
     public static void carryLean(float[] p, float lookDeg, float scale) {
-        carry(p, waistFlexion(lookDeg) * scale, 0F, 0F, rootPitch(lookDeg) * scale, 0F, 0F, 0F, rootShiftY(lookDeg) * scale, rootShiftZ(lookDeg) * scale, t().leanShare);
+        Table x = t();
+        if (x == null) return;
+        carry(p, waistFlexion(lookDeg) * scale, 0F, 0F, rootPitch(lookDeg) * scale, 0F, 0F, 0F, rootShiftY(lookDeg) * scale, rootShiftZ(lookDeg) * scale, x.leanShare);
     }
 }

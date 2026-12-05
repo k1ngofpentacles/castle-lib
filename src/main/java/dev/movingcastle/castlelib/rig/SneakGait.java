@@ -30,9 +30,9 @@ public final class SneakGait {
     /** Channel of the root pitch and of the waist flexion in the walk clip (the trunk's forward tilt: the arms are turned back by their sum). */
     private final int rootPitch, waistFlexion, rootShiftY, rootShiftZ, rootShiftX, rootYaw, rootRoll, waistLateral, waistRotation, neckFlexion;
 
-    private SneakGait() {
-        walk = CanonClip.bundled(WALK_CLIP);
-        base = CanonClip.bundled(BASE_CLIP);
+    private SneakGait(CanonClip walk, CanonClip base) {
+        this.walk = walk;
+        this.base = base;
         int n = walk.def().channelCount();
         baseOf = new int[n];
         for (int c = 0; c < n; c++) {
@@ -50,6 +50,10 @@ public final class SneakGait {
         rootRoll = walk.channel("root", "roll", "center");
         waistLateral = walk.channel("waist", "lateral_flexion_right", "center");
         waistRotation = walk.channel("waist", "rotation_right", "center");
+        if (rootPitch < 0 || waistFlexion < 0 || rootShiftY < 0 || rootShiftZ < 0 || neckFlexion < 0 || rootShiftX < 0 || rootYaw < 0 || rootRoll < 0
+                || waistLateral < 0 || waistRotation < 0) {
+            throw new IllegalStateException(WALK_CLIP + " lacks a root, waist or neck row the eye reads");
+        }
     }
 
     /** Channels the sneaking eye reads (canon T4 part A, the camera at the drawn eye): the root's shifts and the neck row. */
@@ -85,14 +89,37 @@ public final class SneakGait {
         return neckFlexion;
     }
 
-    /** The loaded gait (parsed on first use, from the jar). */
+    /**
+     * The loaded gait (parsed on first use, from the jar), or null when the canon files are missing or broken: one WARN, remembered, never retried.
+     * Callers fall back to vanilla's sneak (no layer, the standing eye).
+     */
     public static SneakGait get() {
         SneakGait g = instance;
-        if (g == null) {
-            g = new SneakGait();
-            instance = g;
+        if (g == null && !failed) {
+            synchronized (SneakGait.class) {
+                g = instance;
+                if (g == null && !failed) {
+                    g = tryLoad(WALK_CLIP, BASE_CLIP);
+                    if (g == null) failed = true;
+                    else instance = g;
+                }
+            }
         }
         return g;
+    }
+
+    private static volatile boolean failed;
+
+    /** A gait from the named canon clips, or null (one WARN) when either is missing or lacks a row. Does not touch the cached instance (tests). */
+    public static SneakGait tryLoad(String walkName, String baseName) {
+        CanonClip w = CanonClip.tryBundled(walkName), b = CanonClip.tryBundled(baseName);
+        if (w == null || b == null) return null;
+        try {
+            return new SneakGait(w, b);
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger("castlelib").warn("[castlelib] sneak gait '{}'/'{}' is unusable ({}); vanilla sneak stays", walkName, baseName, e.getMessage());
+            return null;
+        }
     }
 
     public CanonClip walk() {

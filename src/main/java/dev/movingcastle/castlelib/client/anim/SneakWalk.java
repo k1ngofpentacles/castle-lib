@@ -68,10 +68,10 @@ public final class SneakWalk {
         if (initialised) return;
         initialised = true;
         // canon T4 part A: the camera, the aim and the reach follow the eye this layer draws, eased by the layer's own weight (client state)
-        dev.movingcastle.castlelib.rig.RigEye.sneakWeight = p -> weight(p.getId()); // 0 without a record; keeps easing out after the sneak ends
+        dev.movingcastle.castlelib.rig.RigEye.sneakWeight = SneakWalk::weightFor; // 0 without a record; keeps easing out after the sneak ends
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, RigPoseEvent.class, SneakWalk::onPose);
         NeoForge.EVENT_BUS.addListener(EntityLeaveLevelEvent.class, e -> {
-            if (!RECS.isEmpty() && e.getLevel().isClientSide()) drop(e.getEntity().getId());
+            if (e.getLevel().isClientSide() && !RECS.isEmpty()) drop(e.getEntity().getId()); // side first: the server thread never reads the client's records
         });
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> {
             RECS.clear();
@@ -83,9 +83,24 @@ public final class SneakWalk {
         if (RECS.remove(id) != null && RECS.isEmpty()) RigPose.deactivate(SOURCE);
     }
 
-    /** True for a player the layer poses: sneaking on foot (the game's crouching pose), not riding. */
+    /**
+     * The weight the eye reads for a client-level player ({@code RigEye.sneakWeight}): {@link #weight}, but 0 (and the record dropped) when the record
+     * is stale, i.e. the layer has not been reached for a player for more than {@link #STALE} ticks, as while EMF animates the model and
+     * {@code RigPose.afterSetupAnim} steps aside before {@link #watch}; the camera must not keep a sneak eye for a player who no longer crouches.
+     */
+    private static double weightFor(Player p) {
+        Rec r = RECS.get(p.getId());
+        if (r == null) return 0.0;
+        if (p.tickCount - r.last > STALE) {
+            drop(p.getId());
+            return 0.0;
+        }
+        return smooth(r.p);
+    }
+
+    /** True for a player the layer poses: sneaking on foot (the game's crouching pose), not riding, with the canon sneak clips loaded. */
     static boolean eligible(Player p) {
-        return p.isCrouching() && !p.isPassenger() && AnimClientConfig.allows(ResourceLocation.fromNamespaceAndPath(AnimStack.GROUP_NAMESPACE, "locomotion"));
+        return p.isCrouching() && !p.isPassenger() && SneakGait.get() != null && AnimClientConfig.allows(ResourceLocation.fromNamespaceAndPath(AnimStack.GROUP_NAMESPACE, "locomotion"));
     }
 
     /** The blend weight (0..1) of {@code id} now: 0 when it has no record. Debug and tests. */
@@ -99,6 +114,7 @@ public final class SneakWalk {
         Rec r = RECS.get(entity.getId());
         if (r == null) return null;
         SneakGait g = SneakGait.get();
+        if (g == null) return null;
         float[] root = RigPose.lastRoot(entity); // shift x y z px, yaw pitch roll deg, as drawn in the last frame
         String drawn = root == null ? "root=none" : String.format(java.util.Locale.ROOT, "root=[%.2f %.2f %.2f | %.2f %.2f %.2f] ground=%.2f",
                 root[0], root[1], root[2], root[3], root[4], root[5], RigPose.lastGroundOffset(entity));
@@ -175,6 +191,7 @@ public final class SneakWalk {
         HumanoidModel<?> hm = e.model();
         if (hm.crouching) undoVanilla(hm, (float) w);
         SneakGait gait = SneakGait.get();
+        if (gait == null) return; // canon sneak clips unusable: vanilla's sneak
         ResolvedClip.Entries en = AnimClips.resolved(gait.walk().def()).forHand(false);
         float partial = e.partialTick();
         double ticks = gait.phaseTicks(entity.walkAnimation.position(partial));

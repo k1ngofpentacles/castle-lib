@@ -38,6 +38,27 @@ public final class CanonClip {
         return CACHE.computeIfAbsent(name, CanonClip::load);
     }
 
+    /** Names that failed to load: one WARN each, never retried (a broken jar is not mended at run time). */
+    private static final java.util.Set<String> FAILED = ConcurrentHashMap.newKeySet();
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("castlelib");
+    /** How many loads were attempted (tests: a failure is tried once, not per call). */
+    public static final java.util.concurrent.atomic.AtomicInteger LOAD_ATTEMPTS = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * {@link #bundled} that never throws: a missing or refused file logs one WARN and gives null, and the failure is remembered so later calls return
+     * null at once. Callers fall back to the neutral (no lean, vanilla sneak).
+     */
+    public static CanonClip tryBundled(String name) {
+        if (FAILED.contains(name)) return null;
+        try {
+            LOAD_ATTEMPTS.incrementAndGet();
+            return bundled(name);
+        } catch (RuntimeException e) {
+            if (FAILED.add(name)) LOGGER.warn("[castlelib] canon clip '{}' is unusable ({}); its feature stays off (no lean / vanilla sneak)", name, e.getMessage());
+            return null;
+        }
+    }
+
     private static CanonClip load(String name) {
         String path = DIR + name + ".json";
         RigJoints joints = RigJoints.loadBundled();

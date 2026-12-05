@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.3.1 (2026-12-05, motion smoothing on; DEMO pack only, tested headless)
+
+- Motion smoothing (inertia) is now on by default (USER :959; the look judge passed it). When an animation is stopped
+  part-way, the arm carries on a little and settles, never further than it had already moved; no second swing after
+  it comes to rest. `/castlelib anim inertia off` turns it off for the session.
+- Joints now ease into their limits over the last 12 degrees instead of stopping dead (PROVISIONAL(clamp-knee)). A
+  layered animation aimed exactly at a limit now stops up to about 3 degrees short of it.
+- Fix: an error while drawing your own arm in first person no longer leaves the carry pose stuck on later frames.
+
 ## 0.9.3 (2026-12-05, player body and look; DEMO pack only, tested headless)
 
 - Includes 0.9.2.1 (Sable chunk guard) and 0.9.2.2 (herds per chunk, zombie groups off by default) from master.

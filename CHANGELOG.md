@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2.1 (2026-12-05, Sable chunk guard; demo pack not yet, tested headless)
+
+- With Sable 2.0.6 installed, a block change at the edge of the loaded area no longer makes Sable load the chunk next to
+  it on the spot, a load that could freeze the server. A neighbour in a chunk that is not loaded yet counts as air when
+  Sable works out a ship's or the ground's collision faces (air only adds faces, so nothing can slip through). That
+  neighbour's own collision is filled in whole when its chunk loads. Sable's own jar is untouched. With any other Sable
+  version, or without Sable, nothing changes (the log says which).
+
 ## 0.9.2 (2026-12-05, world brain step G: group disturbance; demo pack not yet, tested headless)
 
 - Animals react only to what they can see. A herd animal notices a player or a predator only with a clear line of

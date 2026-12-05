@@ -36,7 +36,8 @@ public final class RigEyeHead {
             lastZ = 0F;
             return;
         }
-        RigEye.headOriginPx(headPitch, netHeadYaw, T);
+        // lq-440 E, PROVISIONAL(look-down-lean): the neck stops at 60 on a body that leans (RigLookLean then turns the head and leans the upper body)
+        RigEye.headOriginPx(RigEye.leans((Player) entity) ? RigEye.neckFor(headPitch) : headPitch, netHeadYaw, T);
         model.head.x = T[0];
         model.head.z = T[2];
         model.head.y += T[1]; // vanilla sets head.y every call (0, or 4.2 crouching)

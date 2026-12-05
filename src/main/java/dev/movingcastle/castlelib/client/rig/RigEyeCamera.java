@@ -36,7 +36,19 @@ public final class RigEyeCamera {
     /** The world-space eye offset of {@code entity}'s look into {@code d} (3: x, y, z, blocks). Call only when {@link #applies}. */
     public static void worldOffset(Entity entity, float partial, double[] d) {
         LivingEntity living = (LivingEntity) entity;
-        worldOffset(entity.getViewXRot(partial), yawRel(living, partial), Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot), d);
+        // lq-440 E, PROVISIONAL(look-down-lean): past 60 down the eye goes with the leaning trunk
+        boolean player = entity instanceof net.minecraft.world.entity.player.Player;
+        float lean = player ? RigEye.leanDeg((net.minecraft.world.entity.player.Player) entity, partial) : 0F;
+        float neck = player ? RigEye.neckDeg((net.minecraft.world.entity.player.Player) entity, partial) : entity.getViewXRot(partial);
+        worldOffset(neck, yawRel(living, partial), Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot), lean, d);
+    }
+
+    /** lq-440 E: {@link #worldOffset(float, float, float, double[])} for a neck pitch on a body leaned {@code leanDeg} ({@link RigEye#offset(float, float, float, float[])}). */
+    public static void worldOffset(float neckPitchDeg, float yawRelDeg, float bodyYawDeg, float leanDeg, double[] d) {
+        RigEye.offset(neckPitchDeg, yawRelDeg, leanDeg, OFF);
+        d[0] = RigEye.worldX(OFF, bodyYawDeg);
+        d[1] = OFF[1];
+        d[2] = RigEye.worldZ(OFF, bodyYawDeg);
     }
 
     /**

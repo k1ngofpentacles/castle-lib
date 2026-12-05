@@ -55,8 +55,19 @@ public final class OwnBodyMath {
      * the arms and the held item move with it: they are drawn in the body's frame.
      */
     public static Matrix4f frameBack(Matrix4f out, Quaternionf cameraRotation, double dx, double dy, double dz, double bodyYawDeg) {
-        double yaw = Math.toRadians(bodyYawDeg);
-        return frame(out, cameraRotation, dx + Math.sin(yaw) * EYE_BACK_BLOCKS, dy, dz - Math.cos(yaw) * EYE_BACK_BLOCKS);
+        return frameBack(out, cameraRotation, dx, dy, dz, bodyYawDeg, 0.0);
+    }
+
+    /**
+     * lq-440 E, PROVISIONAL(look-down-lean): {@link #frameBack(Matrix4f, Quaternionf, double, double, double, double)} for a trunk leaned
+     * {@code leanDeg} forward. The offset is the trunk's own "back": on a leaned trunk that points back and up, so the body moves back by
+     * {@code cos(lean)} and up by {@code sin(lean)} of {@link #EYE_BACK_BLOCKS}. The eye then stays over the chest front as it is at 60 down
+     * (USER :919: the own view up to 60 is the reference), whatever the lean.
+     */
+    public static Matrix4f frameBack(Matrix4f out, Quaternionf cameraRotation, double dx, double dy, double dz, double bodyYawDeg, double leanDeg) {
+        double yaw = Math.toRadians(bodyYawDeg), lean = Math.toRadians(leanDeg);
+        double back = Math.cos(lean) * EYE_BACK_BLOCKS, up = Math.sin(lean) * EYE_BACK_BLOCKS;
+        return frame(out, cameraRotation, dx + Math.sin(yaw) * back, dy + up, dz - Math.cos(yaw) * back);
     }
 
     /**

@@ -177,9 +177,11 @@ public final class RigPose {
     }
 
     private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
+        if (model instanceof PlayerModel<?> leaner) RigLookLean.apply(leaner, entity, partialTick, stack); // lq-440 E, PROVISIONAL(look-down-lean): before the poses, so they work in the trunk's frame
         if (model instanceof HumanoidModel<?> blocker) {
             poseBlockingForearm(blocker, entity);
             poseCarriedItem(blocker, entity, partialTick); // PROVISIONAL(trident-carry-pose)
+            RigLookLean.arms(blocker); // lq-440 E: under a lean the arms keep their place in the world
         }
         RigMeshCache.drawing(entity.getId());
         if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(entity, false, partialTick); // lq-214: state rows start their clips here, before `firing` is read

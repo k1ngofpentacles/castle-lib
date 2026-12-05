@@ -94,6 +94,120 @@ public final class RigEye {
         out[2] *= BLOCKS_PER_PX;
     }
 
+    // ---- lq-440 E, PROVISIONAL(look-down-lean) (USER docs/showcase/decisions.md:919-920): past 60 down the body leans over ----
+
+    /** USER :920: the neck stops here, degrees down; steeper looks are a lean of the body. joints.json neck.flexion max 60 (Luttgens) agrees. */
+    public static final float NECK_STOP_DEG = 60F;
+    /**
+     * USER :932: the lean stays small and comes late. The eyes turn down in the head for the first degrees past the neck's stop, and the body leans
+     * only after that. ESTIMATE (look judge): 5 degrees, the most that keeps the chest's top edge under the picture at an 80 degree view (the
+     * user's setting), reckoned from the D1c stills; past it the floating band (:919) comes back. Eyes leading the head: Wikipedia "Saccade".
+     */
+    public static final float EYE_SHARE_DEG = 5F;
+    /** Where the lean starts: the neck's stop plus the eyes' share. */
+    public static final float LEAN_START_DEG = NECK_STOP_DEG + EYE_SHARE_DEG;
+    /** The lean at a look straight down: 90 minus {@link #LEAN_START_DEG}. The trunk is one box, so all of it is hip flexion (no spine share). */
+    public static final float LEAN_MAX_DEG = 90F - LEAN_START_DEG;
+    /** The hip line and the ankle line below the neck pivot, model px (the body cube is 12 px, the legs 12 px). */
+    public static final float HIP_BELOW_NECK_PX = 12F, ANKLE_BELOW_NECK_PX = 24F;
+    /**
+     * ESTIMATE (look judge, no source opened): the legs tilt back about the ankles by this share of the lean, 8 degrees at the full 30, so the hips
+     * go back as the trunk goes forward and the figure does not read as tipping over. Reckoned from the trunk, head and arms being about two thirds
+     * of body mass (segment mass tables, from memory): a 30 degree lean with planted vertical legs moves the mass centre about 0.15 block forward,
+     * to the toes; 8 degrees brings it back to about 0.06.
+     */
+    public static final float LEG_BACK_SHARE = 8F / 30F;
+    /** The lean a look {@code pitchDeg} down asks for: 0 up to {@link #LEAN_START_DEG}, then one for one to {@link #LEAN_MAX_DEG}. */
+    public static float leanFor(float pitchDeg) {
+        float l = pitchDeg - LEAN_START_DEG;
+        return l <= 0F ? 0F : Math.min(l, LEAN_MAX_DEG);
+    }
+
+    /** The neck's part of a look {@code pitchDeg} down on a body that can lean: the look itself up to {@link #NECK_STOP_DEG}, never more (USER :920). */
+    public static float neckFor(float pitchDeg) {
+        return Math.min(pitchDeg, NECK_STOP_DEG);
+    }
+
+    /** True when this player's steep looks are a lean: the eye is on the neck and the player stands on their own feet (not crouching, not riding). */
+    public static boolean leans(net.minecraft.world.entity.player.Player player) {
+        return active(player) && player.getPose() == net.minecraft.world.entity.Pose.STANDING && !player.isPassenger();
+    }
+
+    /** The neck's pitch of this player now: {@link #neckFor} of the look when the player {@link #leans}, the whole look otherwise (as before :920). */
+    public static float neckDeg(net.minecraft.world.entity.player.Player player, float partial) {
+        float pitchDeg = player.getViewXRot(partial);
+        return leans(player) ? neckFor(pitchDeg) : pitchDeg;
+    }
+
+    /**
+     * USER 2026-12-05 (look judge session): motions flow into one another, and crouching is a lean too. So the standing lean is built like the
+     * game's own crouch: the head stays over the feet and the hips go back. This is how far the figure is set back for a lean, model px: the
+     * forward travel the neck's base would have on planted feet (hip turn by lean plus back tilt, ankle turn back by the tilt).
+     */
+    public static float leanShiftPx(float leanDeg) {
+        if (leanDeg == 0F) return 0F;
+        float[] n = {0F, 0F, 0F};
+        float back = leanDeg * LEG_BACK_SHARE;
+        pitch(n, 0F, -HIP_BELOW_NECK_PX, leanDeg + back);
+        pitch(n, 0F, -ANKLE_BELOW_NECK_PX, -back);
+        return n[2];
+    }
+
+    /**
+     * Carries a point of the upright figure through the lean, in place: model px, x to the side, y down from the neck's base, z back (the
+     * renderer's model space). For a point fixed to the trunk. An arm keeps its own angles to the world under a lean ({@code RigLookLean.arms}),
+     * so a point on an arm or on a carried item moves by its shoulder's travel only: {@link #leanArmPointPx}.
+     */
+    public static void leanPointPx(float[] p, float leanDeg) {
+        if (leanDeg == 0F) return;
+        double l = Math.toRadians(leanDeg), back = l * LEG_BACK_SHARE;
+        double a = l + back, y = p[1] - HIP_BELOW_NECK_PX, z = p[2];
+        double y1 = y * Math.cos(a) - z * Math.sin(a) + HIP_BELOW_NECK_PX - ANKLE_BELOW_NECK_PX, z1 = y * Math.sin(a) + z * Math.cos(a);
+        p[1] = (float) (y1 * Math.cos(back) + z1 * Math.sin(back) + ANKLE_BELOW_NECK_PX);
+        p[2] = (float) (-y1 * Math.sin(back) + z1 * Math.cos(back) + leanShiftPx(leanDeg));
+    }
+
+    /** A point on an arm or on what it carries, under a lean: moved by the travel of that arm's shoulder pivot ({@code shoulder}, model px), not turned. */
+    public static void leanArmPointPx(float[] p, float[] shoulder, float leanDeg) {
+        if (leanDeg == 0F) return;
+        float[] s = {shoulder[0], shoulder[1], shoulder[2]};
+        leanPointPx(s, leanDeg);
+        p[1] += s[1] - shoulder[1];
+        p[2] += s[2] - shoulder[2];
+    }
+
+    /**
+     * {@link #offset(float, float, float[])} for a neck bent {@code neckPitchDeg} on a body leaned {@code leanDeg} forward: the eye rides the
+     * neck's arcs, then turns with the trunk about the hip line by the lean plus the legs' back tilt, and the whole figure back about the ankle
+     * line by that tilt, and the whole figure is set back by {@link #leanShiftPx}, so the eye drops but hardly travels forward. The view direction is not this function's: the look can be steeper than neck plus lean (the eyes' share).
+     */
+    public static void offset(float neckPitchDeg, float yawDeg, float leanDeg, float[] out) {
+        out[0] = 0F;
+        out[1] = EYE_UP_PX;
+        out[2] = 0F;
+        chainPx(neckPitchDeg, yawDeg, out);
+        if (leanDeg != 0F) {
+            float back = leanDeg * LEG_BACK_SHARE;
+            pitch(out, 0F, -HIP_BELOW_NECK_PX, leanDeg + back);
+            pitch(out, 0F, -ANKLE_BELOW_NECK_PX, -back);
+            out[2] -= leanShiftPx(leanDeg); // the figure is set back by the neck base's travel: the head stays over the feet
+        }
+        out[1] -= EYE_UP_PX;
+        out[0] *= BLOCKS_PER_PX;
+        out[1] *= BLOCKS_PER_PX;
+        out[2] *= BLOCKS_PER_PX;
+    }
+
+    /**
+     * The lean of this player now, degrees: {@link #leanFor} of the view pitch while the player {@link #leans}, else 0. A pure function of the
+     * look, the same on both sides: the camera, the reach, the pose and the own body all read it. No block check is needed: the eye does not
+     * travel forward under a lean ({@link #leanShiftPx}).
+     */
+    public static float leanDeg(net.minecraft.world.entity.player.Player player, float partial) {
+        float full = leanFor(player.getViewXRot(partial));
+        return full > 0F && leans(player) ? full : 0F;
+    }
+
     /** True when this player's eye is on the neck: the player's switch is on ({@link RigEyeSwitch}) and the body is upright under the head. */
     public static boolean active(net.minecraft.world.entity.player.Player player) {
         if (!RigEyeSwitch.isOn(player.getUUID())) return false;
@@ -113,7 +227,7 @@ public final class RigEye {
         float[] o = new float[3];
         float bodyYaw = net.minecraft.util.Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
         float yawRel = net.minecraft.util.Mth.wrapDegrees(net.minecraft.util.Mth.rotLerp(partial, player.yHeadRotO, player.yHeadRot) - bodyYaw);
-        offset(player.getViewXRot(partial), yawRel, o);
+        offset(neckDeg(player, partial), yawRel, leanDeg(player, partial), o); // lq-440 E: the neck stops at 60, the eye goes with the leaning trunk
         return v.add(worldX(o, bodyYaw), o[1], worldZ(o, bodyYaw));
     }
 

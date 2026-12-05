@@ -649,6 +649,16 @@ public final class WorldBrainTestAccess {
         return dev.movingcastle.castlelib.world.brain.event.HerdSampler.gathers();
     }
 
+    /** lq-439 part 4a: sight rays spent by the sampler (running total). */
+    public static long samplerRays() {
+        return dev.movingcastle.castlelib.world.brain.event.HerdSampler.raysSpent();
+    }
+
+    /** lq-439 part 4a: causes found but not in sight (running total). */
+    public static long samplerHidden() {
+        return dev.movingcastle.castlelib.world.brain.event.HerdSampler.causesHidden();
+    }
+
     /** lq-439 part 2: samples that found a cause (running total). */
     public static long samplerCauses() {
         return dev.movingcastle.castlelib.world.brain.event.HerdSampler.causesFound();

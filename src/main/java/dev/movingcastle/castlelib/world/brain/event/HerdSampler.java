@@ -183,6 +183,7 @@ public final class HerdSampler {
                         BrainClock.recordStage(BrainClock.Stage.SAMPLE_COLLECT, System.nanoTime() - w0, k0);
                     }
                     gathers++;
+                    raysLeft = RAYS_PER_GATHER;
                     start = candidates.isEmpty() ? 0 : Math.floorMod(cursor, candidates.size());
                     if (candidates.isEmpty()) {
                         gatherPending = false;
@@ -242,6 +243,7 @@ public final class HerdSampler {
     /** One member: skipped unless it is an unkept directed animal in an entity-ticking chunk that is not cooling down. */
     /** Test seam (lq-439): samples one chosen member now, so a test can force the round-robin order. */
     public static void sampleOne(ServerLevel level, int id) {
+        raysLeft = RAYS_PER_GATHER;
         sample(level, id);
     }
 
@@ -267,8 +269,10 @@ public final class HerdSampler {
         double sneak = walk * entry.num("sneak_factor", SNEAK_FACTOR);
         double alert = Math.max(1.0, entry.num("alert_factor", HerdFlightKind.DEFAULT_ALERT_FACTOR));
         Vec3 cause = null;
+        Entity causeEnt = null;
         double best = Double.MAX_VALUE;
         Vec3 bandCause = null;
+        Entity bandEnt = null;
         double bandBest = Double.MAX_VALUE;
         // players come from the level's player list (a short list), not from the box query
         for (ServerPlayer p : level.players()) {
@@ -281,10 +285,12 @@ public final class HerdSampler {
                 if (d2 < best) {
                     best = d2;
                     cause = p.position();
+                    causeEnt = p;
                 }
             } else if (r > 0.0 && d2 <= r * alert * r * alert && d2 < bandBest) {
                 bandBest = d2;
                 bandCause = p.position();
+                bandEnt = p;
             }
         }
         // the one entity box query for this member: a mob of the predators tag, out to the band's outer edge
@@ -299,10 +305,12 @@ public final class HerdSampler {
                     if (d2 < best) {
                         best = d2;
                         cause = e.position();
+                        causeEnt = e;
                     }
                 } else if (d2 <= outer * outer && d2 < bandBest) {
                     bandBest = d2;
                     bandCause = e.position();
+                    bandEnt = e;
                 }
             }
             if (b0 != 0L) {
@@ -311,6 +319,11 @@ public final class HerdSampler {
         }
         double calm = entry.num("meter_calm_ticks", HerdFlightKind.DEFAULT_METER_CALM_TICKS);
         double fleeLine = entry.num("meter_flee", HerdFlightKind.DEFAULT_METER_FLEE);
+        // lq-439 part 4a: the cause the sample would act on (inside range first, else the band's) must be in sight; one ray, nearest only
+        Entity actOn = cause != null ? causeEnt : bandCause != null ? bandEnt : null;
+        if (actOn != null && !inSight(m, actOn)) {
+            return;
+        }
         if (cause != null) {
             // inside the flight distance: flee at once, as before. The flight's start (onStart) puts the meter above the flee line;
             // it is not raised here, because the cast leaves out an animal that is already fleeing, the alarmed one included
@@ -331,6 +344,38 @@ public final class HerdSampler {
                 }
             }
         }
+    }
+
+    /** lq-439 part 4a: rays a gather may spend (the ruling: at most 2 per gather). */
+    static final int RAYS_PER_GATHER = 2;
+    private static int raysLeft = RAYS_PER_GATHER;
+    private static long raysSpent;
+    private static long causesHidden;
+
+    /** Vanilla's own test (Sensing.hasLineOfSight -> LivingEntity.hasLineOfSight: eye to eye, ClipContext.Block.COLLIDER). Out of budget: false, nothing acts this wake. */
+    private static boolean inSight(Mob m, Entity target) {
+        if (raysLeft <= 0) {
+            return false;
+        }
+        raysLeft--;
+        raysSpent++;
+        long r0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
+        boolean seen = m.getSensing().hasLineOfSight(target);
+        if (r0 != 0L) {
+            BrainClock.recordSub(BrainClock.Stage.SAMPLE_RAY, r0);
+        }
+        if (!seen) {
+            causesHidden++;
+        }
+        return seen;
+    }
+
+    public static long raysSpent() {
+        return raysSpent;
+    }
+
+    public static long causesHidden() {
+        return causesHidden;
     }
 
     private static void trigger(ServerLevel level, int id, Vec3 cause) {

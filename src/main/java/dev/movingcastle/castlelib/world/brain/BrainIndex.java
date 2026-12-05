@@ -12,8 +12,13 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
@@ -33,6 +38,41 @@ public final class BrainIndex {
         final Int2LongOpenHashMap where = new Int2LongOpenHashMap();
         final Int2ByteOpenHashMap modeOf = new Int2ByteOpenHashMap();
         final int[] byMode = new int[BrainMode.values().length];
+        /** lq-439 part 4b: the indexed ids whose type is a predator, by chunk, and as one set. Always a subset of {@link #chunks}. */
+        final Long2ObjectOpenHashMap<IntOpenHashSet> predChunks = new Long2ObjectOpenHashMap<>();
+        final IntOpenHashSet predIds = new IntOpenHashSet();
+        /** The roster epoch this predator index was built for; behind {@link #rosterEpoch} means it is rebuilt before it is read. */
+        int predEpoch = -1;
+
+        void predAdd(int id, long chunk) {
+            predIds.add(id);
+            predChunks.computeIfAbsent(chunk, c -> new IntOpenHashSet()).add(id);
+        }
+
+        void predRemoveFrom(long chunk, int id) {
+            IntOpenHashSet set = predChunks.get(chunk);
+            if (set != null) {
+                set.remove(id);
+                if (set.isEmpty()) {
+                    predChunks.remove(chunk);
+                }
+            }
+        }
+
+        /** Rebuilds the predator index from the main one (a datapack or tag reload changed the predator types): one pass, rare. */
+        void rebuildPred(ServerLevel level) {
+            predChunks.clear();
+            predIds.clear();
+            Set<EntityType<?>> types = predatorTypes();
+            for (it.unimi.dsi.fastutil.ints.Int2LongMap.Entry en : where.int2LongEntrySet()) {
+                Entity e = level.getEntity(en.getIntKey());
+                if (e != null && types.contains(e.getType())) {
+                    predAdd(en.getIntKey(), en.getLongValue());
+                }
+            }
+            predEpoch = rosterEpoch;
+        }
+
         /**
          * The parallel herd-only entries (far-fauna council, point 3): chunk -> group ids, and the entries by group id. Empty in
          * phase 1: nothing adds a herd yet. Kept apart so the entity-id sets above are never widened.
@@ -96,10 +136,16 @@ public final class BrainIndex {
                 set.remove(id);
                 dropIfEmpty(chunk, set);
             }
+            if (predIds.contains(id)) {
+                predRemoveFrom(chunk, id);
+                if (!where.containsKey(id)) {
+                    predIds.remove(id);
+                }
+            }
             remove(id);
         }
 
-        void add(int id, long chunk, BrainMode mode) {
+        void add(int id, long chunk, BrainMode mode, boolean predator) {
             if (where.containsKey(id)) {
                 // lq-311 p2a5: an id already indexed is moved (same mode) or removed and added again (other mode): no copy stays behind
                 doubleAdds++;
@@ -118,6 +164,9 @@ public final class BrainIndex {
             modeOf.put(id, (byte) mode.ordinal());
             byMode[mode.ordinal()]++;
             setFor(chunk).add(id);
+            if (predator) {
+                predAdd(id, chunk);
+            }
         }
 
         /** The chunk's set, taking an emptied one from the free list when the chunk has none (part 1f). */
@@ -159,6 +208,9 @@ public final class BrainIndex {
             }
             long chunk = where.remove(id);
             byMode[modeOf.remove(id)]--;
+            if (predIds.remove(id)) {
+                predRemoveFrom(chunk, id);
+            }
             IntOpenHashSet set = chunks.get(chunk);
             if (set != null) {
                 set.remove(id);
@@ -178,6 +230,10 @@ public final class BrainIndex {
             }
             where.put(id, to);
             setFor(to).add(id);
+            if (!predIds.isEmpty() && predIds.contains(id)) {
+                predRemoveFrom(from, id);
+                predAdd(id, to);
+            }
         }
 
         int size() {
@@ -223,6 +279,95 @@ public final class BrainIndex {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, BrainIndex::onJoin);
         NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, BrainIndex::onLeave);
         NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, BrainIndex::onEnteringSection);
+        // tags (and so the predator types) change only here; the roster is worked out lazily after it
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.TagsUpdatedEvent e) -> rosterEpoch++);
+    }
+
+    // ---- lq-439 part 4b: the predator roster ----
+
+    private static final org.slf4j.Logger ROSTER_LOG = org.slf4j.LoggerFactory.getLogger("castlelib/worldbrain");
+    /** Bumped when the tags reload, the herd event instance is replaced, or the test gap seam changes. */
+    static int rosterEpoch;
+    private static int rosterBuilt = -1;
+    private static Object rosterNamed;
+    private static Set<EntityType<?>> predTypes = Set.of();
+    private static Set<EntityType<?>> gapTypes = Set.of();
+    private static Set<EntityType<?>> forcedGap = Set.of();
+    private static long gapBoxQueries;
+
+    /** Works the predator types out once per tag or data reload (never per sample) and logs the gap list when it is not empty. */
+    private static void refreshRoster() {
+        dev.movingcastle.castlelib.world.brain.event.EventTables.Named named =
+                dev.movingcastle.castlelib.world.brain.event.EventTables.firstEnabled(dev.movingcastle.castlelib.world.brain.event.HerdFlightKind.ID);
+        if (named != rosterNamed) {
+            rosterNamed = named;
+            rosterEpoch++;
+        }
+        if (rosterBuilt == rosterEpoch) {
+            return;
+        }
+        rosterBuilt = rosterEpoch;
+        Set<EntityType<?>> preds = new HashSet<>();
+        TagKey<EntityType<?>> tag = named == null ? null : named.entry().roleTag("threat");
+        if (tag != null) {
+            BuiltInRegistries.ENTITY_TYPE.getTag(tag).ifPresent(set -> set.forEach(h -> preds.add(h.value())));
+        }
+        Set<EntityType<?>> gap = new HashSet<>(forcedGap);
+        for (EntityType<?> t : preds) {
+            if (WorldBrainTables.modeOf(t) == BrainMode.NONE) {
+                gap.add(t);
+            }
+        }
+        predTypes = preds;
+        gapTypes = gap;
+        if (!gap.isEmpty()) {
+            List<String> names = new ArrayList<>();
+            for (EntityType<?> t : gap) {
+                names.add(String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(t)));
+            }
+            java.util.Collections.sort(names);
+            ROSTER_LOG.info("world brain: predators not indexed: {}, the box query stays for them", names);
+        }
+    }
+
+    /** Brings the roster and this level's predator index up to date; the sampler calls it once per sample, a join once per join. */
+    public static void syncRoster(ServerLevel level) {
+        refreshRoster();
+        LevelIndex index = INDEXES.get(level);
+        if (index != null && index.predEpoch != rosterEpoch) {
+            index.rebuildPred(level);
+        }
+    }
+
+    static Set<EntityType<?>> predatorTypes() {
+        refreshRoster();
+        return predTypes;
+    }
+
+    /** Predator types the index never tracks (no mode), plus any the test seam forces; empty with the shipped data. */
+    public static Set<EntityType<?>> gapTypes() {
+        refreshRoster();
+        return gapTypes;
+    }
+
+    /** The indexed predator ids in a chunk, or null; read only, and not to be changed while iterated by a caller that drops stale ids. */
+    public static IntOpenHashSet predatorsIn(ServerLevel level, long chunk) {
+        LevelIndex index = INDEXES.get(level);
+        return index == null ? null : index.predChunks.get(chunk);
+    }
+
+    public static void noteGapBoxQuery() {
+        gapBoxQueries++;
+    }
+
+    public static long gapBoxQueries() {
+        return gapBoxQueries;
+    }
+
+    /** Test seam: forces these types into the gap list ({@code null} or empty clears it). */
+    static void forceGapForTest(Set<EntityType<?>> types) {
+        forcedGap = types == null ? Set.of() : Set.copyOf(types);
+        rosterEpoch++;
     }
 
     /** Marks an animal the brain is about to add itself (call before {@code addFreshEntity}); consumed by the join listener. */
@@ -259,7 +404,9 @@ public final class BrainIndex {
         if (mode == BrainMode.NONE) {
             return;
         }
-        INDEXES.computeIfAbsent(level, l -> new LevelIndex()).add(entity.getId(), entity.chunkPosition().toLong(), mode);
+        LevelIndex joined = INDEXES.computeIfAbsent(level, l -> new LevelIndex());
+        syncRoster(level);
+        joined.add(entity.getId(), entity.chunkPosition().toLong(), mode, predTypes.contains(entity.getType()));
         if (mode == BrainMode.DIRECTED) {
             dev.movingcastle.castlelib.world.brain.event.HerdSampler.ensure();
         }
@@ -439,7 +586,7 @@ public final class BrainIndex {
 
     /** Test seam: indexes an id with no entity behind it, as a cancelled join would leave it. */
     static void injectForTest(ServerLevel level, int id, long chunk, BrainMode mode) {
-        INDEXES.computeIfAbsent(level, l -> new LevelIndex()).add(id, chunk, mode);
+        INDEXES.computeIfAbsent(level, l -> new LevelIndex()).add(id, chunk, mode, false);
     }
 
     static void removeForTest(ServerLevel level, int id) {

@@ -16,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -247,6 +248,9 @@ public final class HerdSampler {
         sample(level, id);
     }
 
+    /** The predators one sample found (server thread only; cleared before the sample ends). */
+    private static final List<Entity> FOUND = new java.util.ArrayList<>();
+
     private static void sample(ServerLevel level, int id) {
         if (!WorldBrain.active(level) || !(level.getEntity(id) instanceof Mob m) || !m.isAlive() || !BrainOrders.accepts(m)) {
             return;
@@ -293,12 +297,51 @@ public final class HerdSampler {
                 bandEnt = p;
             }
         }
-        // the one entity box query for this member: a mob of the predators tag, out to the band's outer edge
+        // lq-439 part 4b: predators come from the brain's predator index, over the chunks within the band's outer edge; a box query
+        // stays only for predator types the index never tracks (none with the shipped data)
         if (threat != null && sprint > 0.0) {
             long b0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
             double outer = sprint * alert;
-            AABB box = m.getBoundingBox().inflate(outer);
-            List<Entity> found = level.getEntities(m, box, e -> e.isAlive() && e.getType().is(threat));
+            BrainIndex.syncRoster(level);
+            List<Entity> found = FOUND;
+            found.clear();
+            int cx0 = Mth.floor((m.getX() - outer)) >> 4;
+            int cx1 = Mth.floor((m.getX() + outer)) >> 4;
+            int cz0 = Mth.floor((m.getZ() - outer)) >> 4;
+            int cz1 = Mth.floor((m.getZ() + outer)) >> 4;
+            IntArrayList stale = null;
+            for (int cx = cx0; cx <= cx1; cx++) {
+                for (int cz = cz0; cz <= cz1; cz++) {
+                    IntOpenHashSet ids = BrainIndex.predatorsIn(level, ChunkPos.asLong(cx, cz));
+                    if (ids == null) {
+                        continue;
+                    }
+                    for (it.unimi.dsi.fastutil.ints.IntIterator it = ids.iterator(); it.hasNext();) {
+                        int pid = it.nextInt();
+                        Entity e = level.getEntity(pid);
+                        if (e == null || e.isRemoved()) {
+                            if (stale == null) {
+                                stale = new IntArrayList();
+                            }
+                            stale.add(pid);
+                            continue;
+                        }
+                        if (e != m && e.isAlive()) {
+                            found.add(e);
+                        }
+                    }
+                }
+            }
+            if (stale != null) {
+                for (int i = 0; i < stale.size(); i++) {
+                    BrainIndex.dropStale(level, stale.getInt(i));
+                }
+            }
+            java.util.Set<EntityType<?>> gap = BrainIndex.gapTypes();
+            if (!gap.isEmpty()) {
+                BrainIndex.noteGapBoxQuery();
+                found.addAll(level.getEntities(m, m.getBoundingBox().inflate(outer), e -> e.isAlive() && gap.contains(e.getType())));
+            }
             for (Entity e : found) {
                 double d2 = e.distanceToSqr(m);
                 if (d2 <= sprint * sprint) {
@@ -313,6 +356,7 @@ public final class HerdSampler {
                     bandEnt = e;
                 }
             }
+            found.clear();
             if (b0 != 0L) {
                 BrainClock.recordSub(BrainClock.Stage.SAMPLE_BOX, b0);
             }

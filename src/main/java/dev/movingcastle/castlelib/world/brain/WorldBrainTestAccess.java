@@ -659,6 +659,39 @@ public final class WorldBrainTestAccess {
         return dev.movingcastle.castlelib.world.brain.event.HerdSampler.causesHidden();
     }
 
+    /** lq-439 part 4b: gap box queries the sampler ran (running total). */
+    public static long rosterGapBoxQueries() {
+        return BrainIndex.gapBoxQueries();
+    }
+
+    /** lq-439 part 4b: the predator types the index never tracks (plus any forced), as sorted type ids. */
+    public static String[] rosterGapTypes() {
+        List<String> out = new ArrayList<>();
+        for (var t : BrainIndex.gapTypes()) {
+            out.add(String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(t)));
+        }
+        java.util.Collections.sort(out);
+        return out.toArray(new String[0]);
+    }
+
+    /** lq-439 part 4b: forces one type id into the gap list; an empty string clears it. */
+    public static void rosterForceGap(String entityTypeId) {
+        BrainIndex.forceGapForTest(entityTypeId.isEmpty() ? null
+                : java.util.Set.of(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(entityTypeId))));
+    }
+
+    /** lq-439 part 4b: sorted ids in the chunk's predator index. */
+    public static int[] rosterPredatorsIn(ServerLevel level, long chunk) {
+        BrainIndex.syncRoster(level);
+        var set = BrainIndex.predatorsIn(level, chunk);
+        if (set == null) {
+            return new int[0];
+        }
+        int[] out = set.toIntArray();
+        java.util.Arrays.sort(out);
+        return out;
+    }
+
     /** lq-439 part 2: samples that found a cause (running total). */
     public static long samplerCauses() {
         return dev.movingcastle.castlelib.world.brain.event.HerdSampler.causesFound();

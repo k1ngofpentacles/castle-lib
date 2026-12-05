@@ -12,6 +12,7 @@ import dev.movingcastle.castlelib.rig.RigPoseTimeline;
 import dev.movingcastle.castlelib.rig.anim.AnimClipDef;
 import dev.movingcastle.castlelib.rig.anim.AnimMask;
 import dev.movingcastle.castlelib.rig.anim.AnimStack;
+import dev.movingcastle.castlelib.rig.anim.AnimSwitches;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -49,6 +50,8 @@ public final class AnimPlayer {
     private static final class Held {
         final LivingEntity entity;
         final AnimStack stack = new AnimStack();
+        /** Canon M1: the inertia state per view (0 drawn, 1 first person), made at the first frame it is on. */
+        AnimInertiaHook.State inertiaDrawn, inertiaFirst;
 
         Held(LivingEntity entity) {
             this.entity = entity;
@@ -343,6 +346,16 @@ public final class AnimPlayer {
             return;
         }
         boolean fp = e.firstPerson();
+        AnimInertiaHook.State ist = null;
+        if (AnimSwitches.inertia()) { // canon M1: off leaves the weight-ramp output untouched
+            if (fp) ist = h.inertiaFirst != null ? h.inertiaFirst : (h.inertiaFirst = new AnimInertiaHook.State());
+            else ist = h.inertiaDrawn != null ? h.inertiaDrawn : (h.inertiaDrawn = new AnimInertiaHook.State());
+            ist.begin(h.stack, now);
+        } else {
+            h.inertiaDrawn = null;
+            h.inertiaFirst = null;
+        }
+        inertia = ist;
         int tell = -1;
         double rootBest = 0;
         boolean rootHip = false;
@@ -364,8 +377,13 @@ public final class AnimPlayer {
                 }
             }
         }
+        inertia = null;
+        if (ist != null) ist.finish(e, now);
         if (rootBest > 0) e.rootPivotHip(rootHip);
     }
+
+    /** The inertia state of the frame being posed (client thread, set around the playback loop only). */
+    private static AnimInertiaHook.State inertia;
 
     /** Applies one playback. Returns its strongest weight on the root group (0 when none). */
     private static double play(RigPoseEvent e, LivingEntity entity, AnimStack.Playback p, double now, boolean fp, int tell) {
@@ -403,7 +421,8 @@ public final class AnimPlayer {
         for (int i = 0; i < en.n; i++) {
             int group = en.group[i];
             if (fp && (group & ARMS) == 0) continue;
-            double w = WEIGHT[Integer.numberOfTrailingZeros(group)];
+            if (inertia != null && p.layer != AnimClipDef.Layer.TELL) inertia.touch(en, i, group);
+            double w =WEIGHT[Integer.numberOfTrailingZeros(group)];
             if (w <= 0) continue;
             if (group == AnimMask.G_ROOT && w > rootW) rootW = w;
             double v = SCRATCH[en.chan[i]];

@@ -395,6 +395,45 @@ public final class AnimStack {
         return k;
     }
 
+    /**
+     * M1: a number that changes when the group {@code groupBit} changes hands outside the tell layer: a playback starts claiming it
+     * or leaves it, is stopped, cut out of it, or passes its end. A tell start or stop does not change it (an impact keeps its snap,
+     * no inertialization). Allocation free; 0 when nothing holds the group.
+     */
+    public int signature(int groupBit, double now) {
+        int s = slot(groupBit);
+        int sig = 0;
+        for (int li = 0; li < layers.length; li++) {
+            if (li == AnimClipDef.Layer.TELL.ordinal()) continue;
+            ArrayList<Playback> l = layers[li];
+            for (int i = 0; i < l.size(); i++) {
+                Playback p = l.get(i);
+                if ((p.live(now) & groupBit) == 0) continue;
+                int h = System.identityHashCode(p) | 8;
+                if (p.stopped()) h ^= 0x1000193;
+                if (!Double.isNaN(p.cutAt[s])) h ^= 0x2000127;
+                double end = p.endAt(now);
+                if (!Double.isNaN(end) && now > end) h ^= 0x4000051;
+                sig += h * 0x9E3779B1;
+            }
+        }
+        return sig;
+    }
+
+    /** M1: the decay length of a handover on a group: its blend floor or the longest blend of a clip holding it, whichever is longer. */
+    public double handoverLength(int groupBit, double now) {
+        double len = floor(groupBit);
+        for (int li = 0; li < layers.length; li++) {
+            if (li == AnimClipDef.Layer.TELL.ordinal()) continue;
+            ArrayList<Playback> l = layers[li];
+            for (int i = 0; i < l.size(); i++) {
+                Playback p = l.get(i);
+                if ((p.live(now) & groupBit) != 0) len = Math.max(len, Math.max(p.blendInLen(groupBit), p.blendOutLen(groupBit)));
+            }
+        }
+        return len;
+    }
+
     /** The groups the tell layer holds with weight above 0 at {@code now}. */
     public int tellHeld(double now) {
         ArrayList<Playback> l = layers[AnimClipDef.Layer.TELL.ordinal()];

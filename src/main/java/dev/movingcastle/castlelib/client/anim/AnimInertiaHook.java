@@ -1,0 +1,61 @@
+package dev.movingcastle.castlelib.client.anim;
+
+import dev.movingcastle.castlelib.client.rig.RigPoseEvent;
+import dev.movingcastle.castlelib.client.rig.RigPoseMath;
+import dev.movingcastle.castlelib.rig.RigJoints;
+import dev.movingcastle.castlelib.rig.anim.AnimInertia;
+import dev.movingcastle.castlelib.rig.anim.AnimStack;
+
+/**
+ * Canon motions M1: where {@link AnimPlayer}'s per-frame mix meets {@link AnimInertia}. One {@link State} per entity and view (the
+ * first-person and the drawn pass animate different channels). After the playbacks have written their values, {@link State#finish}
+ * reads each tracked channel (the mix), asks the holder for the decaying offset and adds it. Nothing is created per frame.
+ */
+final class AnimInertiaHook {
+    private AnimInertiaHook() {
+    }
+
+    static final class State {
+        private final AnimInertia.Holder holder = new AnimInertia.Holder();
+        private final RigJoints.Axis[] axis = new RigJoints.Axis[AnimInertia.CAPACITY];
+        private final String[] side = new String[AnimInertia.CAPACITY];
+        private final RigJoints.Channel[] channel = new RigJoints.Channel[AnimInertia.CAPACITY];
+        private final int[] part = new int[AnimInertia.CAPACITY], hinge = new int[AnimInertia.CAPACITY], group = new int[AnimInertia.CAPACITY];
+        private final boolean[] touched = new boolean[AnimInertia.CAPACITY];
+        private final double[] len = new double[6];
+
+        /** Start of a frame: finds which groups changed hands since the last frame. */
+        void begin(AnimStack stack, double now) {
+            for (int g = 0; g < 6; g++) len[g] = holder.observe(stack, 1 << g, now);
+        }
+
+        /** A playback is about to write entry {@code i}: that channel is tracked this frame. */
+        void touch(ResolvedClip.Entries en, int i, int groupBit) {
+            int k = ((en.part[i] + 1) << 12) | (en.channel[i].ordinal() << 4) | (en.hinge[i] + 1);
+            int s = holder.slot(k);
+            if (s < 0) return;
+            axis[s] = en.axis[i];
+            side[s] = en.side[i];
+            channel[s] = en.channel[i];
+            part[s] = en.part[i];
+            hinge[s] = en.hinge[i];
+            group[s] = Integer.numberOfTrailingZeros(groupBit);
+            touched[s] = true;
+        }
+
+        /** End of the frame: adds each tracked channel's offset to what the playbacks wrote. */
+        void finish(RigPoseEvent e, double now) {
+            for (int s = 0; s < AnimInertia.CAPACITY; s++) {
+                if (!holder.isUsed(s)) continue;
+                if (!touched[s] && !holder.isActive(s)) {
+                    holder.release(s);
+                    continue;
+                }
+                touched[s] = false;
+                double mix = RigPoseMath.readResolved(e, axis[s], side[s], part[s], channel[s], hinge[s]);
+                double off = holder.step(s, mix, now, len[group[s]]);
+                if (off != 0) RigPoseMath.applyResolved(e, axis[s], side[s], part[s], channel[s], hinge[s], off, true);
+            }
+        }
+    }
+}

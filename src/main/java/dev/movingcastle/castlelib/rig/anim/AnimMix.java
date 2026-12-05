@@ -1,0 +1,67 @@
+package dev.movingcastle.castlelib.rig.anim;
+
+import dev.movingcastle.castlelib.rig.RigPoseDef;
+import dev.movingcastle.castlelib.rig.RigPoseTimeline;
+
+/**
+ * Canon motions M1: the headless twin of {@code AnimPlayer}'s mixing step for one channel (pure, so tests and benches build
+ * channel traces without a client), plus the snap measure. It follows {@code AnimPlayer.play}: playbacks bottom to top
+ * (locomotion, gesture, action, tell, offset), a {@code set} clip blends toward its sample from what is below
+ * ({@link RigPoseTimeline#setDelta}), an {@code add} clip or the offset layer adds weight x value; the offset-layer cap on tell-held
+ * groups is left out (it only clamps a delta). The real player stays the source of truth; this mirror serves the measurements.
+ */
+public final class AnimMix {
+    private static final AnimClipDef.Layer[] ORDER = {AnimClipDef.Layer.LOCOMOTION, AnimClipDef.Layer.GESTURE, AnimClipDef.Layer.ACTION,
+            AnimClipDef.Layer.TELL, AnimClipDef.Layer.OFFSET};
+
+    private AnimMix() {
+    }
+
+    /**
+     * The value of one channel (clip channel named by joint, axis and {@link AnimSide} code, in group {@code groupBit}) at
+     * {@code now}, starting from {@code base} (what vanilla would show). The caller has called {@code stack.update(now)}.
+     */
+    public static double value(AnimStack stack, double now, String joint, String axis, int side, int groupBit, double base) {
+        double cur = base;
+        for (AnimClipDef.Layer layer : ORDER) {
+            int count = stack.count(layer);
+            for (int i = 0; i < count; i++) {
+                AnimStack.Playback p = stack.get(layer, i);
+                double w = p.weight(groupBit, now);
+                if (w <= 0) continue;
+                AnimClipDef def = p.def;
+                int c = -1;
+                for (int k = 0; k < def.channelCount(); k++) {
+                    if (def.side(k) == side && def.joint(k).equals(joint) && def.axis(k).equals(axis)) {
+                        c = k;
+                        break;
+                    }
+                }
+                if (c < 0) continue;
+                double v = def.sampleChannel(c, p.clipTime(now));
+                boolean add = layer == AnimClipDef.Layer.OFFSET || def.mode() == RigPoseDef.Mode.ADD;
+                cur += add ? RigPoseTimeline.blendAdd(w, v) : RigPoseTimeline.setDelta(cur, w, v);
+            }
+        }
+        return cur;
+    }
+
+    /**
+     * The snap measure: the largest per-sample change in angular velocity of a channel trace sampled at {@code hz}, in deg/s^2.
+     * Velocity {@code v[i] = (x[i+1] - x[i]) * hz} (deg/s); the measure is {@code max |v[i+1] - v[i]| * hz}. A velocity jump
+     * (a kink) shows as a spike.
+     */
+    public static double snap(double[] trace, int n, double hz) {
+        return snap(trace, 0, n, hz);
+    }
+
+    /** {@link #snap(double[], int, double)} over the samples {@code from} (inclusive) to {@code to} (exclusive) only: a window around a handover. */
+    public static double snap(double[] trace, int from, int to, double hz) {
+        double worst = 0;
+        for (int i = Math.max(0, from); i + 2 < to; i++) {
+            double v0 = (trace[i + 1] - trace[i]) * hz, v1 = (trace[i + 2] - trace[i + 1]) * hz;
+            worst = Math.max(worst, Math.abs(v1 - v0) * hz);
+        }
+        return worst;
+    }
+}

@@ -64,6 +64,22 @@ public final class AnimCommand {
     @SubscribeEvent
     public static void onRegister(RegisterClientCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("castlelib").then(AnimCommandTree.build(new Run(), CLIPS, JOINTS, AXES)));
+        // canon M1: /castlelib anim inertia [on|off], a session switch of the handover inertialization
+        event.getDispatcher().register(Commands.literal("castlelib").then(Commands.literal("anim").then(Commands.literal("inertia")
+                .executes(c -> {
+                    say(c, "anim inertia is " + (dev.movingcastle.castlelib.rig.anim.AnimSwitches.inertia() ? "on" : "off") + " (on | off)");
+                    return 1;
+                })
+                .then(Commands.literal("on").executes(c -> {
+                    dev.movingcastle.castlelib.rig.anim.AnimSwitches.setInertia(true);
+                    say(c, "anim inertia is on for this session");
+                    return 1;
+                }))
+                .then(Commands.literal("off").executes(c -> {
+                    dev.movingcastle.castlelib.rig.anim.AnimSwitches.setInertia(false);
+                    say(c, "anim inertia is off for this session");
+                    return 1;
+                })))));
         // lq-379: /castlelib anim bodyview [today|c80|squeeze], merged into the anim literal above; a session switch of own_body_view
         event.getDispatcher().register(Commands.literal("castlelib").then(Commands.literal("anim").then(Commands.literal("bodyview")
                 .executes(c -> {

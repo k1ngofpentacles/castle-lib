@@ -43,6 +43,20 @@ public final class AnimSwitches {
             + "and squeezed in past it (shown = 20 + (angle - 20) / 2); only your arms and what they hold are squeezed, the world and the aim are not. "
             + "Until the user picks one (decisions.md:742), PROVISIONAL(fp-body-fov). /castlelib anim bodyview <value> switches it for the session.";
 
+    /**
+     * Canon motions M1: inertialization at clip handovers ({@link AnimInertia}). Outside the bit set and the config file (a session
+     * switch, default on; {@code /castlelib anim inertia on|off}). Off restores the weight-ramp output exactly.
+     */
+    private static volatile boolean inertia = true;
+
+    public static boolean inertia() {
+        return inertia;
+    }
+
+    public static void setInertia(boolean on) {
+        inertia = on;
+    }
+
     /** The lang key ConfigurationScreen reads for a config key's name; add {@code .tooltip} for its tooltip. */
     public static String langKey(String key) {
         return "castlelib.configuration." + key;

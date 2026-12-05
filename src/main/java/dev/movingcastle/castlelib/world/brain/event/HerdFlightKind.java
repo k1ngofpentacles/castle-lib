@@ -72,11 +72,20 @@ public final class HerdFlightKind implements EventKind {
 
     /**
      * lq-439 part 1: for a sighted threat the caller is the animal that would notice it first: the lowest horizontal distance to the
-     * threat divided by the animal's own walk alarm range (the gait factor is the same for every type). Ties keep the sampled animal,
-     * then the smaller id. No lambda or method reference: it runs inside a work item.
+     * threat divided by the animal's own walk alarm range (the gait factor is the same for every type). A tie goes to the smaller id,
+     * whoever was sampled. No lambda or method reference: it runs inside a work item.
      */
     @Override
     public EventCause refine(ServerLevel level, EventEntry entry, EventCause cause) {
+        long s0 = cause.kind() == EventCause.Kind.SIGHT && BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
+        EventCause out = refineInner(level, entry, cause);
+        if (s0 != 0L) {
+            BrainClock.recordSub(BrainClock.Stage.SAMPLE_REPICK, s0);
+        }
+        return out;
+    }
+
+    private EventCause refineInner(ServerLevel level, EventEntry entry, EventCause cause) {
         if (cause.kind() != EventCause.Kind.SIGHT || !(level.getEntity(cause.alarmedId()) instanceof Mob sampled)) {
             return cause;
         }

@@ -628,6 +628,16 @@ public final class WorldBrainTestAccess {
         return dev.movingcastle.castlelib.world.brain.event.HerdSampler.gathers();
     }
 
+    /** lq-439 part 2: samples that found a cause (running total). */
+    public static long samplerCauses() {
+        return dev.movingcastle.castlelib.world.brain.event.HerdSampler.causesFound();
+    }
+
+    /** lq-439 part 2: of those, triggers the runner accepted (running total). */
+    public static long samplerAccepted() {
+        return dev.movingcastle.castlelib.world.brain.event.HerdSampler.triggersAccepted();
+    }
+
     public static long samplerSampled() {
         return dev.movingcastle.castlelib.world.brain.event.HerdSampler.sampled();
     }

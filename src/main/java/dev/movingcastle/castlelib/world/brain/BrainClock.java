@@ -592,7 +592,10 @@ public final class BrainClock {
         GIVE_ACCEPTS, GIVE_FIND, GIVE_NEWGOAL, GIVE_ADDGOAL, GIVE_FINISH, GIVE_TRACE, GIVE_ASSIGN, GIVE_EXPIRY,
         MEM_LOOKUP, MEM_ENTRY, MEM_HEAD, FIN_SORT, FIN_LOOKUP, FIN_GROUP, FIN_CAST,
         /** lq-311 p2a9: the scavenger cast's finish (sort, the member/note loop, the cast record). */
-        SFIN_SELECT, SFIN_MEMBERS, SFIN_CAST
+        SFIN_SELECT, SFIN_MEMBERS, SFIN_CAST,
+        /** lq-439 part 2: the everyday sampler. SAMPLE_COLLECT = a gather's first run; SAMPLE = one member's sample (with its trigger);
+         *  SAMPLE_BOX and SAMPLE_REPICK are sub-stages inside SAMPLE (recorded with recordSub, CPU only). */
+        SAMPLE_COLLECT, SAMPLE, SAMPLE_BOX, SAMPLE_REPICK
     }
 
     // ---- p2a9: CPU samples kept for the bench's verdict (test only: filled only while the CPU clock is on) ----

@@ -159,7 +159,13 @@ public final class HerdSampler {
         public boolean run() {
             try {
                 if (candidates == null) {
+                    boolean timed = BrainClock.stageTiming();
+                    long w0 = timed ? System.nanoTime() : 0L;
+                    long k0 = timed ? BrainClock.stageClock() : 0L;
                     candidates = collect(level);
+                    if (timed) {
+                        BrainClock.recordStage(BrainClock.Stage.SAMPLE_COLLECT, System.nanoTime() - w0, k0);
+                    }
                     gathers++;
                     start = candidates.isEmpty() ? 0 : Math.floorMod(cursor, candidates.size());
                     if (candidates.isEmpty()) {
@@ -172,7 +178,13 @@ public final class HerdSampler {
                 next++;
                 cursor++;
                 sampled++;
+                boolean timed = BrainClock.stageTiming();
+                long w1 = timed ? System.nanoTime() : 0L;
+                long k1 = timed ? BrainClock.stageClock() : 0L;
                 sample(level, id);
+                if (timed) {
+                    BrainClock.recordStage(BrainClock.Stage.SAMPLE, System.nanoTime() - w1, k1);
+                }
                 if (next >= candidates.size() || next >= SAMPLES_PER_WAKE) {
                     gatherPending = false;
                     return true;
@@ -250,6 +262,7 @@ public final class HerdSampler {
         }
         // the one entity box query for this member: a mob of the predators tag
         if (threat != null && sprint > 0.0) {
+            long b0 = BrainClock.stageTiming() ? BrainClock.stageClock() : 0L;
             AABB box = m.getBoundingBox().inflate(sprint);
             List<Entity> found = level.getEntities(m, box, e -> e.isAlive() && e.getType().is(threat));
             for (Entity e : found) {
@@ -259,10 +272,28 @@ public final class HerdSampler {
                     cause = e.position();
                 }
             }
+            if (b0 != 0L) {
+                BrainClock.recordSub(BrainClock.Stage.SAMPLE_BOX, b0);
+            }
         }
         if (cause != null) {
-            EventRunner.trigger(level, HerdFlightKind.ID, new EventCause(cause, id, "a herd animal was alarmed", EventCause.Kind.SIGHT));
+            causesFound++;
+            if (EventRunner.trigger(level, HerdFlightKind.ID, new EventCause(cause, id, "a herd animal was alarmed", EventCause.Kind.SIGHT)) == null) {
+                triggersAccepted++;
+            }
         }
+    }
+
+    /** lq-439 part 2 (bench reads): samples that found a cause, and of those the triggers the runner accepted. */
+    private static long causesFound;
+    private static long triggersAccepted;
+
+    public static long causesFound() {
+        return causesFound;
+    }
+
+    public static long triggersAccepted() {
+        return triggersAccepted;
     }
 
     /** PROVISIONAL(wb-9): the instance default walking range, used when the type's mode entry names none. */

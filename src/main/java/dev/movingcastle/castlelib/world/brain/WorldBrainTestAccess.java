@@ -494,6 +494,27 @@ public final class WorldBrainTestAccess {
     /** Clears running events, region and herd cooldowns, and the started counters. */
     public static void resetEvents() {
         dev.movingcastle.castlelib.world.brain.event.EventRunner.reset();
+        dev.movingcastle.castlelib.world.brain.event.HerdSampler.dropKept();
+    }
+
+    /** lq-439 part 4c: fresh collects the sampler has started (running total). */
+    public static long samplerCollects() {
+        return dev.movingcastle.castlelib.world.brain.event.HerdSampler.collects();
+    }
+
+    /** lq-439 part 4c: drops the sampler's kept candidate lists, so the next gather collects afresh. */
+    public static void samplerDropKept() {
+        dev.movingcastle.castlelib.world.brain.event.HerdSampler.dropKept();
+    }
+
+    /** lq-439 part 4c: starts or stops counting samples per id (cleared by resetEvents). */
+    public static void samplerTrack(boolean on) {
+        dev.movingcastle.castlelib.world.brain.event.HerdSampler.trackSamples(on);
+    }
+
+    /** lq-439 part 4c: times the sampler took this id since tracking began. */
+    public static int samplerSampledOf(int id) {
+        return dev.movingcastle.castlelib.world.brain.event.HerdSampler.sampledCount(id);
     }
 
     // ---- tell hooks: the last call of each, noted by BrainTells (cleared by resetEvents) ----

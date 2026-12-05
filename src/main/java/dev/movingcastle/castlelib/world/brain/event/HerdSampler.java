@@ -76,6 +76,7 @@ public final class HerdSampler {
             NeoForge.EVENT_BUS.unregister(instance);
             instance = null;
         }
+        KEPT.clear();
     }
 
     // ---- cause A ----
@@ -106,6 +107,7 @@ public final class HerdSampler {
     @SubscribeEvent
     public void onStopped(ServerStoppedEvent event) {
         gatherPending = false;
+        dropKept();
         leave();
     }
 
@@ -161,6 +163,72 @@ public final class HerdSampler {
             this.level = level;
         }
 
+        // lq-439 part 4c: the collect state (phase 0 not begun, 1 reading slices, 2 sort and finish)
+        private int phase;
+        private IntOpenHashSet seen;
+        private IntArrayList building;
+        private int[] pcx;
+        private int[] pcz;
+        private int slot;
+        private int slots;
+
+        /** One collect run: true when {@link #candidates} is set (kept list reused, or the sort run done). */
+        private boolean collectRun() {
+            if (phase == 0) {
+                Kept kept = KEPT.get(level);
+                if (kept != null && wakes - kept.wake() < KEEP_WAKES) {
+                    candidates = kept.list();
+                    phase = 3;
+                    return true;
+                }
+                collects++;
+                int n = 0;
+                int[] xs = new int[level.players().size()];
+                int[] zs = new int[xs.length];
+                for (int i = 0; i < xs.length; i++) {
+                    ServerPlayer p = level.players().get(i);
+                    if (p.isSpectator()) {
+                        continue;
+                    }
+                    xs[n] = p.chunkPosition().x;
+                    zs[n] = p.chunkPosition().z;
+                    n++;
+                }
+                pcx = xs;
+                pcz = zs;
+                slots = n * 81;
+                seen = new IntOpenHashSet();
+                building = new IntArrayList();
+                phase = 1;
+            }
+            if (phase == 1) {
+                int side = NEAR_CHUNKS * 2 + 1;
+                int perPlayer = side * side;
+                for (int n = 0; n < COLLECT_CHUNKS_PER_RUN && slot < slots; n++, slot++) {
+                    int pi = slot / perPlayer;
+                    int c = slot % perPlayer;
+                    int[] ids = BrainIndex.snapshotIn(level, ChunkPos.asLong(pcx[pi] + c / side - NEAR_CHUNKS, pcz[pi] + c % side - NEAR_CHUNKS));
+                    for (int i = 0; i < ids.length; i++) {
+                        int id = ids[i];
+                        if (building.size() < MAX_CANDIDATES && BrainIndex.modeOf(level, id) == BrainMode.DIRECTED && seen.add(id)) {
+                            building.add(id);
+                        }
+                    }
+                }
+                if (slot >= slots) {
+                    phase = 2;
+                }
+                return false;
+            }
+            building.sort(null);
+            candidates = building;
+            if (!building.isEmpty()) {
+                KEPT.put(level, new Kept(building, wakes));
+            }
+            phase = 3;
+            return true;
+        }
+
         /** One sample with the SAMPLE stage record (part 2). */
         private void sampleTimed(int id) {
             boolean timed = BrainClock.stageTiming();
@@ -179,9 +247,12 @@ public final class HerdSampler {
                     boolean timed = BrainClock.stageTiming();
                     long w0 = timed ? System.nanoTime() : 0L;
                     long k0 = timed ? BrainClock.stageClock() : 0L;
-                    candidates = collect(level);
+                    boolean done = collectRun();
                     if (timed) {
                         BrainClock.recordStage(BrainClock.Stage.SAMPLE_COLLECT, System.nanoTime() - w0, k0);
+                    }
+                    if (!done) {
+                        return false;
                     }
                     gathers++;
                     raysLeft = RAYS_PER_GATHER;
@@ -205,6 +276,9 @@ public final class HerdSampler {
                 next++;
                 cursor++;
                 sampled++;
+                if (trackSamples) {
+                    SAMPLE_COUNTS.addTo(id, 1);
+                }
                 sampleTimed(id);
                 if (next >= candidates.size() || next >= SAMPLES_PER_WAKE) {
                     gatherPending = false;
@@ -218,27 +292,48 @@ public final class HerdSampler {
         }
     }
 
-    private static IntArrayList collect(ServerLevel level) {
-        IntOpenHashSet seen = new IntOpenHashSet();
-        IntArrayList out = new IntArrayList();
-        for (ServerPlayer p : level.players()) {
-            if (p.isSpectator()) {
-                continue;
-            }
-            int px = p.chunkPosition().x;
-            int pz = p.chunkPosition().z;
-            for (int dx = -NEAR_CHUNKS; dx <= NEAR_CHUNKS; dx++) {
-                for (int dz = -NEAR_CHUNKS; dz <= NEAR_CHUNKS; dz++) {
-                    BrainIndex.forEachIn(level, ChunkPos.asLong(px + dx, pz + dz), id -> {
-                        if (out.size() < MAX_CANDIDATES && BrainIndex.modeOf(level, id) == BrainMode.DIRECTED && seen.add(id)) {
-                            out.add(id);
-                        }
-                    });
-                }
-            }
+    /** lq-439 part 4c: chunks one collect slice reads (a player's 9 x 9 square is 3 slices). */
+    static final int COLLECT_CHUNKS_PER_RUN = 27;
+    /** PROVISIONAL(wb-9c): wakes (40 ticks) a finished candidate list is kept per level before a fresh collect; a cost figure, no behaviour source. */
+    static final int KEEP_WAKES = 4;
+
+    private record Kept(IntArrayList list, long wake) {
+    }
+
+    private static final java.util.Map<ServerLevel, Kept> KEPT = new java.util.HashMap<>();
+    private static long collects;
+    private static boolean trackSamples;
+    private static final it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap SAMPLE_COUNTS = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
+
+    /** Drops every kept list (level unload, server stop, the tests' resetEvents). */
+    public static void dropKept() {
+        KEPT.clear();
+        SAMPLE_COUNTS.clear();
+        trackSamples = false;
+    }
+
+    private static void dropKept(ServerLevel level) {
+        KEPT.remove(level);
+    }
+
+    public static long collects() {
+        return collects;
+    }
+
+    public static void trackSamples(boolean on) {
+        trackSamples = on;
+        SAMPLE_COUNTS.clear();
+    }
+
+    public static int sampledCount(int id) {
+        return SAMPLE_COUNTS.get(id);
+    }
+
+    @SubscribeEvent
+    public void onLevelUnload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            dropKept(level);
         }
-        out.sort(null);
-        return out;
     }
 
     /** One member: skipped unless it is an unkept directed animal in an entity-ticking chunk that is not cooling down. */

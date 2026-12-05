@@ -232,12 +232,17 @@ public final class HerdFlightKind implements EventKind {
         long now = level.getGameTime();
         double calm = entry.num("meter_calm_ticks", DEFAULT_METER_CALM_TICKS);
         double fleeLine = entry.num("meter_flee", DEFAULT_METER_FLEE);
-        long chunk = ChunkPos.asLong(sampled.blockPosition());
+        // lq-439 part 4c: the window grows outward from the cause's chunk (itself, ring 1, ring 2: 5 x 5 at most), nearest chunks first
+        long chunk = ChunkPos.asLong(BlockPos.containing(cause.pos()));
         int cx = ChunkPos.getX(chunk);
         int cz = ChunkPos.getZ(chunk);
         int looked = 0;
-        for (int dx = -1; dx <= 1 && looked < REFINE_ID_LIMIT; dx++) {
-            for (int dz = -1; dz <= 1 && looked < REFINE_ID_LIMIT; dz++) {
+        for (int ring = 0; ring <= 2 && looked < REFINE_ID_LIMIT; ring++) {
+          for (int dx = -ring; dx <= ring && looked < REFINE_ID_LIMIT; dx++) {
+            for (int dz = -ring; dz <= ring && looked < REFINE_ID_LIMIT; dz++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) {
+                    continue;
+                }
                 int[] ids = BrainIndex.snapshotIn(level, ChunkPos.asLong(cx + dx, cz + dz));
                 for (int i = 0; i < ids.length && looked < REFINE_ID_LIMIT; i++) {
                     looked++;
@@ -264,6 +269,7 @@ public final class HerdFlightKind implements EventKind {
                     }
                 }
             }
+          }
         }
         if (bestId == cause.alarmedId()) {
             return cause;

@@ -132,9 +132,30 @@ public final class PendingStrike {
         return postureEnd;
     }
 
-    void posture(dev.movingcastle.castlelib.combat.posture.Posture from, dev.movingcastle.castlelib.combat.posture.Posture end) {
+    private String postureBlow;
+    private boolean chainMarker;
+
+    /** Combat slice: the name of the table blow ({@code descending}, {@code rising}, ...); null for every other strike. */
+    public String postureBlow() {
+        return postureBlow;
+    }
+
+    void posture(dev.movingcastle.castlelib.combat.posture.Posture from, dev.movingcastle.castlelib.combat.posture.Posture end, String blow) {
         this.postureFrom = from;
         this.postureEnd = end;
+        this.postureBlow = blow;
+    }
+
+    /**
+     * Combat slice 1b: true for the marker that stands for a buffered blow in {@link CombatClock}: it is due at the tick the buffered
+     * blow is thrown, is never an attack, and is dropped when the buffer it was made for is gone or replaced.
+     */
+    public boolean chainMarker() {
+        return chainMarker;
+    }
+
+    void chainMarker(boolean marker) {
+        this.chainMarker = marker;
     }
 
     void cancel(StrikeEvent.Reason reason) {

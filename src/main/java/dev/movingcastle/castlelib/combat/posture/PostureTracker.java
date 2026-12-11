@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.anim.AnimSignalNet;
+import dev.movingcastle.castlelib.anim.AnimSignalPayloads;
 import dev.movingcastle.castlelib.anim.AnimSignalWiring;
 import dev.movingcastle.castlelib.api.anim.AnimSignals;
 import dev.movingcastle.castlelib.combat.moveset.Moveset;
@@ -17,7 +19,9 @@ import dev.movingcastle.castlelib.combat.strike.Strikes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
@@ -56,6 +60,18 @@ public final class PostureTracker {
     public record Plan(String blowName, Moveset.Blow blow, Posture from, int ticks) {
     }
 
+    /** What {@link #onClick} decided: not a posture click (the caller keeps its own path), start now, or buffer for {@code startAt}. */
+    public enum Kind { NONE, START, BUFFER }
+
+    /** The decision of {@link #onClick}: for START the plan to throw now; for BUFFER the tick the stored blow is thrown and its table blow. */
+    public record Decision(Kind kind, Plan plan, long startAt, String blowName) {
+        public static final Decision NONE =new Decision(Kind.NONE, null, 0L, null);
+    }
+
+    /** The one buffered blow (combat slice 1b): the click's target, the tick of the click, the tick it is thrown, and its marker in the clock. */
+    public record Buffer(LivingEntity target, long click, long startAt, String blowName, PendingStrike marker) {
+    }
+
     private static final class State {
         ServerPlayer player;
         Moveset.Postures data;
@@ -68,6 +84,9 @@ public final class PostureTracker {
         long chainFrom = Long.MIN_VALUE;
         Posture lastStart = Posture.CARRY;
         Posture lastEnd = Posture.CARRY;
+        String lastBlow;
+        long lastContact = Long.MIN_VALUE;
+        Buffer buffer;
     }
 
     private static final Map<UUID, State> STATES = new HashMap<>();
@@ -88,27 +107,6 @@ public final class PostureTracker {
         return m.isPresent() ? m.get().postures().orElse(null) : null;
     }
 
-    /**
-     * Ticks a buffered blow waits after contact (sub-part 1b reads it): the moveset's {@code chain_after} when it has one, else the
-     * arc rule of the mace by the last blow's start and end and the next blow's end (a listed triple reverses, every other
-     * continues), else the recovery.
-     */
-    public static int chainTicks(Moveset.Postures data, Posture lastStart, Posture lastEnd, Posture nextEnd) {
-        if (data.chainAfter() >= 0) {
-            return data.chainAfter();
-        }
-        if (data.arc().isPresent()) {
-            Moveset.Arc arc = data.arc().get();
-            for (List<Posture> triple : arc.reverses()) {
-                if (triple.size() == 3 && triple.get(0) == lastStart && triple.get(1) == lastEnd && triple.get(2) == nextEnd) {
-                    return arc.reverseTicks();
-                }
-            }
-            return arc.continueTicks();
-        }
-        return data.recoverAfter();
-    }
-
     // ------------------------------------------------------------------ the click
 
     /**
@@ -123,13 +121,102 @@ public final class PostureTracker {
         }
         State st = track(player, data);
         refresh(st, now, true);
-        String name = data.noMovement().get(st.posture);
+        String name = PostureChain.noMovementBlow(data, st.posture);
         Moveset.Blow blow = name == null ? null : data.blows().get(name);
         if (blow == null) {
             return null;
         }
-        int ticks = st.posture == Posture.CARRY && blow.carry() > 0 ? blow.carry() : blow.raised();
-        return new Plan(name, blow, st.posture, ticks);
+        return new Plan(name, blow, st.posture, PostureChain.ticks(blow, st.posture));
+    }
+
+    /**
+     * What a click on a living target does for a posture weapon (combat slice 1b; design 3.4). {@code pending} is the player's
+     * loading posture blow (not cancelled), or null. A click while a blow is pending, or while the last one still recovers, is stored
+     * to be thrown at {@link PostureChain#startAt}; a click once the recovery is over (or when nothing preceded) starts at once.
+     * NONE: not a posture weapon, or the table names no next blow (the caller refuses a click that has a pending blow, else keeps its
+     * own path).
+     */
+    public static Decision onClick(ServerPlayer player, ItemStack stack, long now, PendingStrike pending) {
+        Moveset.Postures data = dataOf(stack);
+        if (data == null) {
+            return Decision.NONE;
+        }
+        State st = track(player, data);
+        Posture from;
+        long contact;
+        String lastBlow;
+        if (pending != null) {
+            if (pending.postureBlow() == null) {
+                return Decision.NONE;
+            }
+            from = pending.postureEnd();
+            contact = pending.due();
+            lastBlow = pending.postureBlow();
+        } else if (now < st.recoverUntil && st.lastBlow != null) {
+            from = st.lastEnd;
+            contact = st.lastContact;
+            lastBlow = st.lastBlow;
+        } else {
+            Plan plan = plan(player, stack, now);
+            return plan == null ? Decision.NONE : new Decision(Kind.START, plan, now, plan.blowName());
+        }
+        String next = PostureChain.noMovementBlow(data, from);
+        if (next == null || !data.blows().containsKey(next)) {
+            return Decision.NONE;
+        }
+        long startAt = PostureChain.startAt(data, now, contact, lastBlow, next);
+        if (startAt <= now) {
+            Plan plan = plan(player, stack, now);
+            return plan == null ? Decision.NONE : new Decision(Kind.START, plan, now, plan.blowName());
+        }
+        return new Decision(Kind.BUFFER, null, startAt, next);
+    }
+
+    /** Stores the one buffered blow for {@code player} (a later click replaces it: the earlier marker is simply no longer the buffer's). */
+    public static void buffer(ServerPlayer player, LivingEntity target, long now, Decision d, PendingStrike marker) {
+        State st = STATES.get(player.getUUID());
+        if (st != null) {
+            st.buffer = new Buffer(target, now, d.startAt(), d.blowName(), marker);
+        }
+    }
+
+    /** The buffered blow, or null. */
+    public static Buffer bufferOf(ServerPlayer player) {
+        State st = STATES.get(player.getUUID());
+        return st == null ? null : st.buffer;
+    }
+
+    /** Takes the buffer when {@code marker} is still its marker (a replaced or cleared buffer has none): null otherwise. */
+    public static Buffer take(ServerPlayer player, PendingStrike marker) {
+        State st = STATES.get(player.getUUID());
+        if (st == null || st.buffer == null || st.buffer.marker() != marker) {
+            return null;
+        }
+        Buffer b = st.buffer;
+        st.buffer = null;
+        return b;
+    }
+
+    /**
+     * Drops the buffered blow of {@code entity} (a player; anyone else has none) and tells its client. True when there was one. Called
+     * when the owner is stunned, staggered, knocked back or dodges, when its first blow is cancelled, and when its item changes.
+     */
+    public static boolean clearBuffer(LivingEntity entity) {
+        if (STATES.isEmpty() || !(entity instanceof ServerPlayer player)) {
+            return false;
+        }
+        State st = STATES.get(player.getUUID());
+        if (st == null || st.buffer == null) {
+            return false;
+        }
+        st.buffer = null;
+        notifyCleared(player);
+        return true;
+    }
+
+    /** Tells the player's client its buffered blow is gone (so it does not predict the chained blow). */
+    public static void notifyCleared(ServerPlayer player) {
+        AnimSignalNet.sendToPlayer(player, new AnimSignalPayloads.StrikeBufferClearedPayload());
     }
 
     /** A blow of {@code p} (a posture blow, not cancelled) reached its contact tick: the weapon is where the blow ends. */
@@ -145,10 +232,29 @@ public final class PostureTracker {
         long now = p.due();
         st.lastStart = p.postureFrom();
         st.lastEnd = p.postureEnd();
+        st.lastBlow = p.postureBlow();
+        st.lastContact = now;
         st.posture = p.postureEnd();
         st.guardUntil = now + data.guard().hold();
         st.recoverUntil = now + data.recoverAfter();
-        st.chainFrom = now + chainTicks(data, st.lastStart, st.lastEnd, st.lastEnd);
+        // the chain tick: of the blow stored for it, else of the blow a click with no movement would throw next
+        String next = st.buffer != null ? st.buffer.blowName() : PostureChain.noMovementBlow(data, st.lastEnd);
+        st.chainFrom = now + PostureChain.chainTicks(data, st.lastBlow, next);
+        announce(st);
+    }
+
+    /**
+     * The falling blow and the mace smash (an instant blow, landed at the click) count as a blow (decisions.md:1061, slice page row 9):
+     * the guard is held to {@code now} plus the moveset's hold and the weapon ends low. They set no recovery and no chain tick.
+     */
+    public static void onInstant(ServerPlayer player, ItemStack stack, long now) {
+        Moveset.Postures data = dataOf(stack);
+        if (data == null) {
+            return;
+        }
+        State st = track(player, data);
+        st.posture = Posture.LOW;
+        st.guardUntil = now + data.guard().hold();
         announce(st);
     }
 
@@ -244,17 +350,23 @@ public final class PostureTracker {
     }
 
     /**
-     * A hostile mob ({@code Enemy}, alive) within {@code range} blocks (centre to centre) and within {@code cone} degrees either
-     * side of the player's facing (the landing's own yaw test, {@code Strikes.yawDelta}).
+     * A hostile mob within {@code range} blocks (centre to centre) and within {@code cone} degrees either side of the player's facing
+     * (the landing's own yaw test, {@code Strikes.yawDelta}): an alive {@code Enemy}, or a {@code NeutralMob} that is angry at this
+     * player now (its target is the player, or its persistent anger is) (decisions.md:1062, slice page row 10).
      */
     public static boolean hostileInCone(ServerPlayer player, Moveset.Guard g) {
         AABB box = player.getBoundingBox().inflate(g.range());
-        for (Mob m : player.level().getEntitiesOfClass(Mob.class, box, e -> e instanceof Enemy && e.isAlive())) {
+        for (Mob m : player.level().getEntitiesOfClass(Mob.class, box, e -> e.isAlive() && (e instanceof Enemy || angryAt(e, player)))) {
             if (player.distanceTo(m) <= g.range() && Strikes.yawDelta(player, m, player.getYRot()) <= g.coneDeg()) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** A neutral mob (a wolf, an enderman, an iron golem) that is angry at {@code player} now: its target, or its remembered anger. */
+    private static boolean angryAt(Mob mob, ServerPlayer player) {
+        return mob instanceof NeutralMob neutral && (mob.getTarget() == player || neutral.isAngryAt(player));
     }
 
     // ------------------------------------------------------------------ the clock
@@ -326,6 +438,7 @@ public final class PostureTracker {
             st.recoverUntil = Long.MIN_VALUE;
             st.chainFrom = Long.MIN_VALUE;
             st.player = player;
+            clearBuffer(player);
             announce(st);
         }
         Moveset.Postures data = dataOf(event.getTo());

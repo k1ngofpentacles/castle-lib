@@ -5,6 +5,9 @@ import dev.movingcastle.castlelib.client.anim.AnimPlayer;
 import dev.movingcastle.castlelib.client.anim.AnimSignalClient;
 import dev.movingcastle.castlelib.client.anim.ClientStrikes;
 import dev.movingcastle.castlelib.client.anim.StrikeRefusedEvent;
+import dev.movingcastle.castlelib.combat.moveset.Moveset;
+import dev.movingcastle.castlelib.combat.posture.Posture;
+import dev.movingcastle.castlelib.combat.posture.PostureLocal;
 import dev.movingcastle.castlelib.combat.strike.StrikeClicks;
 import dev.movingcastle.castlelib.combat.strike.StrikeLocal;
 import dev.movingcastle.castlelib.combat.strike.StrikeSpec;
@@ -15,11 +18,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -50,6 +55,11 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  */
 public final class StrikeClient {
     private static final StrikeLocal LOCAL = new StrikeLocal();
+    /** Combat slice 1b: the own posture blow, predicted from the server's table and the posture signal (a posture weapon only). */
+    private static final PostureLocal POSTURE = new PostureLocal();
+    /** The stored click's target (entity id) and the tick listener that throws it locally at its chain tick; null while nothing is stored. */
+    private static int chainTarget = -1;
+    private static ChainTicker chainTicker;
     /** The clip the latest own strike started (the refusal cuts it); null when none. */
     private static ResourceLocation lastClip;
     /** A local miss landing waiting: due game time and argument. */
@@ -85,6 +95,8 @@ public final class StrikeClient {
 
     static void clear() {
         LOCAL.reset();
+        POSTURE.reset();
+        stopChain();
         lastClip = null;
         landAt = -1;
         stopLander();
@@ -141,7 +153,29 @@ public final class StrikeClient {
         int base = StrikeClicks.baseWindup(smash, crit, spec.windup(), spec.smashWindup(), spec.critWindup());
         if (!smash && stack.getItem() instanceof MaceItem && MaceItem.canSmashAttack(player)) return; // a smash no moveset names: vanilla at once
         long now = player.level().getGameTime();
-        if (LOCAL.pending(now)) return; // the server ignores a second click; the input hook normally drops it before this
+        // combat slice 1b: a posture weapon reads the server's table (the posture the signal carries) for its ticks and stores a click made
+        // during its own blow, as the server does; every other weapon drops a second click as before
+        Moveset.Postures postures = smash || crit ? null : ClientStrikes.posturesOf(stack);
+        PostureLocal.Step step = null;
+        if (postures != null) {
+            step = POSTURE.click(postures, now);
+            switch (step.kind()) {
+                case DROP -> {
+                    return;
+                }
+                case BUFFER -> {
+                    POSTURE.store(step.startAt());
+                    chainTarget = target.getId();
+                    startChain();
+                    return;
+                }
+                case START -> base = step.ticks();
+                default -> step = null; // the table names no blow here: the length rule, as the server
+            }
+            if (step == null && LOCAL.pending(now)) return;
+        } else if (LOCAL.pending(now)) {
+            return; // the server ignores a second click; the input hook normally drops it before this
+        }
         if (StrikeClicks.instantSmash(smash, base)) {
             int side = LOCAL.instant();
             lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, AnimSignalWiring.ONE_SHOT_TICKS, StrikeVariant.arg(StrikeVariant.SMASH, side));
@@ -156,6 +190,66 @@ public final class StrikeClient {
         int variant = variantOf(player, target, smash);
         int side = LOCAL.queue(now, windup);
         lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, StrikeVariant.arg(variant, side));
+        if (step != null) POSTURE.begin(postures, step, now);
+    }
+
+    // ---- the chained blow (combat slice 1b) ----
+
+    private static void startChain() {
+        if (chainTicker == null) {
+            chainTicker = new ChainTicker();
+            NeoForge.EVENT_BUS.register(chainTicker);
+        }
+    }
+
+    private static void stopChain() {
+        if (chainTicker != null) {
+            NeoForge.EVENT_BUS.unregister(chainTicker);
+            chainTicker = null;
+        }
+        chainTarget = -1;
+    }
+
+    /** The server dropped the stored click (stunned, staggered, knocked back, dodged, cancelled, switched): nothing is predicted. */
+    public static void bufferCleared() {
+        POSTURE.clearStored();
+        stopChain();
+    }
+
+    /** The server's posture signal for the own player: the posture the next fresh blow starts from. */
+    public static void notePosture(int arg, int duration) {
+        Posture[] all = Posture.values();
+        POSTURE.signal(duration == 0 || arg < 0 || arg >= all.length ? Posture.CARRY : all[arg]);
+    }
+
+    /** The tick listener of the stored click: throws the chained blow locally at its chain tick, as the server throws it. */
+    public static final class ChainTicker {
+        @SubscribeEvent
+        public void onTick(ClientTickEvent.Post event) {
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer player = mc.player;
+            if (mc.level == null || player == null || !POSTURE.stored()) {
+                stopChain();
+                return;
+            }
+            long now = mc.level.getGameTime();
+            if (now < POSTURE.storedAt()) return;
+            long at = POSTURE.storedAt();
+            Entity e = mc.level.getEntity(chainTarget);
+            LivingEntity target = e instanceof LivingEntity le ? le : null;
+            Moveset.Postures postures = ClientStrikes.posturesOf(player.getMainHandItem());
+            stopChain();
+            if (postures == null) {
+                POSTURE.clearStored();
+                return;
+            }
+            PostureLocal.Step step = POSTURE.fire(postures, at);
+            if (step.kind() != PostureLocal.Kind.START) return;
+            int windup = StrikeClicks.scaled(step.ticks(), 1.0);
+            int side = LOCAL.queue(at, windup);
+            lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, StrikeVariant.arg(variantOf(player, target, false), side));
+            POSTURE.begin(postures, step, at);
+        }
     }
 
     // ---- the click on nothing ----
@@ -201,6 +295,14 @@ public final class StrikeClient {
             }
             return;
         }
+        // combat slice 1b: a swing at nothing of a posture weapon takes the same table ticks (the server never sees it, so the posture
+        // is not moved) and waits out its own blow
+        Moveset.Postures postures = smash || crit ? null : ClientStrikes.posturesOf(stack);
+        if (postures != null) {
+            PostureLocal.Step s = POSTURE.click(postures, now);
+            if (s.kind() == PostureLocal.Kind.START) base = s.ticks();
+            else if (s.kind() != PostureLocal.Kind.NONE) return;
+        }
         if (base <= 0) return;
         if (LOCAL.pending(now)) return;
         int windup = StrikeClicks.scaled(base, 1.0);
@@ -231,8 +333,28 @@ public final class StrikeClient {
 
     private static void onInput(InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isAttack() || !ClientStrikes.on()) return;
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level != null && LOCAL.pending(level.getGameTime())) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) return;
+        long now = level.getGameTime();
+        Moveset.Postures postures = mc.player == null ? null : ClientStrikes.posturesOf(mc.player.getMainHandItem());
+        if (postures != null) {
+            // combat slice 1b: a posture weapon's click on a living target during its own blow is sent (the server stores it) and not
+            // swung; a click at nothing, or one the server will refuse, waits the blow out as before
+            PostureLocal.Step s = POSTURE.click(postures, now);
+            boolean onTarget = mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity;
+            if (s.kind() == PostureLocal.Kind.BUFFER && onTarget) {
+                event.setSwingHand(false);
+                return;
+            }
+            if (s.kind() == PostureLocal.Kind.DROP || s.kind() == PostureLocal.Kind.BUFFER
+                    || (s.kind() == PostureLocal.Kind.NONE && LOCAL.pending(now))) {
+                event.setSwingHand(false);
+                event.setCanceled(true);
+            }
+            return;
+        }
+        if (LOCAL.pending(now)) {
             event.setSwingHand(false);
             event.setCanceled(true);
         }
@@ -242,6 +364,8 @@ public final class StrikeClient {
 
     private static void onRefused(StrikeRefusedEvent event) {
         LOCAL.refused(event.getNextSide());
+        POSTURE.forget(); // combat slice 1b: the server took no blow from that click
+        stopChain();
         landAt = -1;
         stopLander();
         cutOwn();
@@ -254,6 +378,7 @@ public final class StrikeClient {
      */
     public static ResourceLocation cutOwn() {
         Minecraft mc = Minecraft.getInstance();
+        POSTURE.cancelled(); // combat slice 1b: the cancelled blow holds its time and leaves no recovery; the server dropped the stored click
         ResourceLocation cut = lastClip;
         if (cut != null && mc.player != null) AnimPlayer.stop(mc.player, cut);
         lastClip = null;

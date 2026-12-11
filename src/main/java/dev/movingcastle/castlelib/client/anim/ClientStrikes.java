@@ -1,6 +1,7 @@
 package dev.movingcastle.castlelib.client.anim;
 
 import dev.movingcastle.castlelib.anim.AnimSignalPayloads;
+import dev.movingcastle.castlelib.combat.moveset.Moveset;
 import dev.movingcastle.castlelib.combat.strike.StrikeSpec;
 import dev.movingcastle.castlelib.combat.strike.StrikeTable;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,10 +26,36 @@ public final class ClientStrikes {
         return id >= 0 && id < t.length ? t[id] : null;
     }
 
+    private static volatile Moveset.Postures[] posturesByRawId = new Moveset.Postures[0];
+
+    /**
+     * The posture block of the stack's item (combat slice 1b: the table the server sent), or null for a weapon with none and for an
+     * empty stack. Does not allocate.
+     */
+    public static Moveset.Postures posturesOf(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return null;
+        Moveset.Postures[] t = posturesByRawId;
+        int id = BuiltInRegistries.ITEM.getId(stack.getItem());
+        return id >= 0 && id < t.length ? t[id] : null;
+    }
+
     /** Replaces the table (the payload handler). */
     static void set(AnimSignalPayloads.StrikePayload p) {
         byRawId = build(p);
+        posturesByRawId = buildPostures(p);
         on = p.on();
+    }
+
+    /** The posture lookup array for a payload: index = item raw id, null where the weapon has none (pure, tests). */
+    public static Moveset.Postures[] buildPostures(AnimSignalPayloads.StrikePayload p) {
+        StrikeTable.Rows t = p.table();
+        int max = -1;
+        for (int id : t.items()) max = Math.max(max, id);
+        Moveset.Postures[] out = new Moveset.Postures[max + 1];
+        for (int i = 0; i < t.items().length; i++) {
+            out[t.items()[i]] = t.rows().get(t.rowIndex()[i]).postures();
+        }
+        return out;
     }
 
     private static volatile boolean on;
@@ -42,6 +69,7 @@ public final class ClientStrikes {
     static void clear() {
         on = false;
         byRawId = new StrikeSpec[0];
+        posturesByRawId = new Moveset.Postures[0];
     }
 
     /** The lookup array for a payload: index = item raw id, null where the item has no moveset (pure, tests). */

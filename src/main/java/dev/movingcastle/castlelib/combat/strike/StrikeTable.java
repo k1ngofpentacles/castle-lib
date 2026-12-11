@@ -41,7 +41,15 @@ public final class StrikeTable {
 
     /** The synced rows: distinct (W, D, tracking, smash) rows, and every item with a moveset to its row, in item id order. */
     public record Rows(List<Row> rows, int[] items, int[] rowIndex) {
-        public record Row(int windup, int delivery, float trackDeg, int smashWindup, boolean smashTier, int critWindup) {
+        /**
+         * @param postures the weapon's posture block (combat slice 1b: the attacker's client predicts the blow's ticks from it), or
+         *                 null for a weapon with none
+         */
+        public record Row(int windup, int delivery, float trackDeg, int smashWindup, boolean smashTier, int critWindup,
+                          Moveset.Postures postures) {
+            public Row(int windup, int delivery, float trackDeg, int smashWindup, boolean smashTier, int critWindup) {
+                this(windup, delivery, trackDeg, smashWindup, smashTier, critWindup, null);
+            }
         }
     }
 
@@ -143,7 +151,8 @@ public final class StrikeTable {
                 }
                 byItem.put(item, c);
                 StrikeSpec s = c.spec();
-                Rows.Row row = new Rows.Row(s.windup(), s.delivery(), (float) s.trackDeg(), s.smashWindup(), s.smashTier(), s.critWindup());
+                Rows.Row row = new Rows.Row(s.windup(), s.delivery(), (float) s.trackDeg(), s.smashWindup(), s.smashTier(), s.critWindup(),
+                        m.postures().orElse(null));
                 Integer idx = rowIndex.get(row);
                 if (idx == null) {
                     idx = rowList.size();

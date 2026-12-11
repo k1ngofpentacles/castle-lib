@@ -103,6 +103,11 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
     }
 
     @Override
+    public void strikeBufferCleared(AnimSignalPayloads.StrikeBufferClearedPayload payload) {
+        dev.movingcastle.castlelib.client.combat.StrikeClient.bufferCleared();
+    }
+
+    @Override
     public void kinds(AnimSignalPayloads.KindsPayload payload) {
         MovesetKinds.set(payload);
     }
@@ -151,6 +156,10 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
                 ResourceLocation started = deliver(level, entity, table.get(en.index()), en.index(), en.arg(), en.start(), en.duration(), partial, firstPerson, false);
                 dev.movingcastle.castlelib.client.combat.StrikeClient.noteClip(entity, started);
                 continue;
+            }
+            if (entity == mc.player && table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.POSTURE)) {
+                // combat slice 1b: the own client predicts the server's ticks from the posture it announced (the entry is delivered as any hold)
+                dev.movingcastle.castlelib.client.combat.StrikeClient.notePosture(en.arg(), en.duration());
             }
             if (entity == mc.player && table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE)) {
                 // lq-344 S4: the server accepted the predicted dodge: it stands, and the entry is not delivered again (no restart)

@@ -51,6 +51,25 @@ public final class AnimSignalPayloads {
         /** The server held off this player's item use (lq-344 S3c). */
         default void strikeUseHeld(StrikeUseHeldPayload payload) {
         }
+
+        /** The server dropped this player's buffered blow (combat slice 1b). */
+        default void strikeBufferCleared(StrikeBufferClearedPayload payload) {
+        }
+    }
+
+    /**
+     * {@code castlelib:strike_buffer_cleared} (combat slice 1b): the server dropped this player's buffered blow (stunned, staggered,
+     * knocked back, dodged, a cancelled first blow, a changed item, or a throw it could not make). Empty. The client forgets the chained
+     * blow it was going to predict; a blow already playing is left alone.
+     */
+    public record StrikeBufferClearedPayload() implements CustomPacketPayload {
+        public static final Type<StrikeBufferClearedPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "strike_buffer_cleared"));
+        public static final StreamCodec<ByteBuf, StrikeBufferClearedPayload> CODEC = StreamCodec.unit(new StrikeBufferClearedPayload());
+
+        @Override
+        public Type<StrikeBufferClearedPayload> type() {
+            return TYPE;
+        }
     }
 
     private static volatile ClientSink clientSink;
@@ -215,6 +234,9 @@ public final class AnimSignalPayloads {
         public static final StreamCodec<ByteBuf, StrikePayload> CODEC = StreamCodec.of(StrikePayload::write, StrikePayload::read);
         /** Most rows (a decode guard). */
         public static final int MAX_ROWS = 255;
+        /** The posture block of a row (combat slice 1b), through its data codec as NBT. */
+        private static final StreamCodec<ByteBuf, dev.movingcastle.castlelib.combat.moveset.Moveset.Postures> POSTURES =
+                net.minecraft.network.codec.ByteBufCodecs.fromCodec(dev.movingcastle.castlelib.combat.moveset.Moveset.Postures.CODEC);
 
         /** lq-344 S3b: the table with {@code on} false. */
         public StrikePayload(StrikeTable.Rows table) {
@@ -232,6 +254,8 @@ public final class AnimSignalPayloads {
                 VarInt.write(buf, r.smashWindup() + 1);
                 buf.writeBoolean(r.smashTier()); // S3b review: the client reads a smash as the server does
                 VarInt.write(buf, r.critWindup()); // lq-398: the client reads a crit click's wind-up as the server does (0..31)
+                buf.writeBoolean(r.postures() != null); // combat slice 1b: the posture table, so the client predicts the server's ticks
+                if (r.postures() != null) POSTURES.encode(buf, r.postures());
             }
             VarInt.write(buf, t.items().length);
             int prev = 0;
@@ -255,7 +279,8 @@ public final class AnimSignalPayloads {
                 boolean smashTier = buf.readBoolean();
                 int crit = VarInt.read(buf);
                 if (crit < 0 || crit > 31) throw new IllegalArgumentException("strike_table: crit wind-up " + crit);
-                rows.add(new StrikeTable.Rows.Row(w, d, track, smash, smashTier, crit));
+                dev.movingcastle.castlelib.combat.moveset.Moveset.Postures postures = buf.readBoolean() ? POSTURES.decode(buf) : null;
+                rows.add(new StrikeTable.Rows.Row(w, d, track, smash, smashTier, crit, postures));
             }
             int n = VarInt.read(buf);
             if (n < 0 || n > MAX_KIND_ITEMS) throw new IllegalArgumentException("strike_table: " + n + " items");
@@ -303,6 +328,10 @@ public final class AnimSignalPayloads {
         registrar.playToClient(StrikeUseHeldPayload.TYPE, StrikeUseHeldPayload.CODEC, (payload, context) -> {
             ClientSink s = clientSink;
             if (s != null) s.strikeUseHeld(payload);
+        });
+        registrar.playToClient(StrikeBufferClearedPayload.TYPE, StrikeBufferClearedPayload.CODEC, (payload, context) -> {
+            ClientSink s = clientSink;
+            if (s != null) s.strikeBufferCleared(payload);
         });
     }
 }

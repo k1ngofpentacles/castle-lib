@@ -6,6 +6,7 @@ import dev.movingcastle.castlelib.anim.AnimSignalPayloads;
 import dev.movingcastle.castlelib.combat.dodge.DodgeEvent;
 import dev.movingcastle.castlelib.combat.hitstun.HitstunEvent;
 import dev.movingcastle.castlelib.combat.poise.StaggerEvent;
+import dev.movingcastle.castlelib.combat.posture.PostureTracker;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -15,6 +16,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
+import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 
 /**
  * lq-344 S3c: what ends a strike during its wind-up (design castle-lib-strike-windup sections 6, 7, 15.4). Every hook is an
@@ -72,22 +74,32 @@ public final class StrikeCancels {
     @SubscribeEvent
     public static void onDodge(DodgeEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            PostureTracker.clearBuffer(player); // combat slice 1b (design 3.4): a dodge drops the buffered blow, in recovery too
             Strikes.cancel(player, StrikeEvent.Reason.DODGE);
         }
     }
 
     @SubscribeEvent
     public static void onHitstun(HitstunEvent event) {
+        PostureTracker.clearBuffer(event.getTarget()); // combat slice 1b: stunned
         Strikes.cancel(event.getTarget(), StrikeEvent.Reason.HIT); // a player or a mob (lq-344 S4)
     }
 
     @SubscribeEvent
     public static void onStagger(StaggerEvent event) {
+        PostureTracker.clearBuffer(event.getTarget()); // combat slice 1b: staggered
         Strikes.cancel(event.getTarget(), StrikeEvent.Reason.STAGGER);
+    }
+
+    /** Combat slice 1b: a player knocked back loses the blow it had stored (the event fires inside {@code LivingEntity.knockback}). */
+    @SubscribeEvent
+    public static void onKnockback(LivingKnockBackEvent event) {
+        PostureTracker.clearBuffer(event.getEntity());
     }
 
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
+        PostureTracker.clearBuffer(event.getEntity());
         Strikes.cancel(event.getEntity(), StrikeEvent.Reason.DIED_OR_LEFT);
     }
 }

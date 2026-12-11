@@ -146,16 +146,29 @@ public final class Strikes {
             return false; // a smash the moveset names no tier for: vanilla at once
         }
         State st = state(player);
-        if (st.pending != null) {
-            refuse(player, st);
+        long clickTick = player.level().getGameTime();
+        // the existing states: Poise.isStunned (hitstun), Poise.isStaggered
+        boolean stunned = Poise.isStunned(player) || Poise.isStaggered(player);
+        // combat slice 1b: a posture weapon's click while its blow is pending, or while the last one still recovers, is stored and
+        // thrown at the chain tick instead of refused; everything else keeps today's rule (a second click is refused)
+        PendingStrike held = st.pending;
+        boolean chainable = held != null && held.cancelled() == null && held.postureEnd() != null && !held.chainMarker();
+        PostureTracker.Decision chain = stunned || smash || crit || (held != null && !chainable) ? PostureTracker.Decision.NONE
+                : PostureTracker.onClick(player, stack, clickTick, chainable ? held : null);
+        if (chain.kind() == PostureTracker.Kind.BUFFER) {
+            PendingStrike marker = new PendingStrike(player, living, player.serverLevel(), stack.copy(), 0, 0, chain.startAt(), StrikeVariant.PLAIN,
+                    player.getYRot(), 0.0, 0, 0);
+            marker.chainMarker(true);
+            PostureTracker.buffer(player, living, clickTick, chain, marker);
+            CombatClock.schedule(marker);
             return true;
         }
-        // the existing states: Poise.isStunned (hitstun), Poise.isStaggered
-        if (Poise.isStunned(player) || Poise.isStaggered(player)) {
+        if (st.pending != null || stunned) {
             refuse(player, st);
             return true;
         }
         if (StrikeClicks.instantSmash(smash, baseWindup)) {
+            PostureTracker.onInstant(player, stack, clickTick); // combat slice 1b: the smash counts as a blow, the weapon ends low
             // an instant smash: vanilla attacks at once; the watchers still get strike now and strike_land after the attack
             // (the wrap calls afterInstant), and the side counter advances
             int side = st.counter & 1;
@@ -166,6 +179,7 @@ public final class Strikes {
             return false;
         }
         if (StrikeClicks.instantBlow(smash, crit, baseWindup)) {
+            PostureTracker.onInstant(player, stack, clickTick); // combat slice 1b: the falling blow counts as a blow, the weapon ends low
             // an instant crit (lq-398): as the instant smash, with the click's variant for the watchers; the landing's variant is
             // what vanilla's attack did, read in afterInstant (what vanilla keeps in locals is read here, before the attack)
             int side = st.counter & 1;
@@ -183,10 +197,22 @@ public final class Strikes {
         }
         // combat slice 1a: a weapon whose moveset carries a postures block takes its click-to-hit time from the table by where the
         // weapon is now (raised or carried), not from the length rule; a smash or a crit click keeps its own wind-up
-        PostureTracker.Plan posture = smash || crit ? null : PostureTracker.plan(player, stack, player.level().getGameTime());
+        // (1b: the decision above already read the table: START carries the plan; NONE for a smash or crit click and a weapon without one)
+        PostureTracker.Plan posture = chain.kind() == PostureTracker.Kind.START ? chain.plan() : null;
         if (posture != null) {
             baseWindup = posture.ticks();
         }
+        return launch(player, living, stack, st, spec.get(), baseWindup, posture, clickTick);
+    }
+
+    /**
+     * Queues one blow of a player: {@link StrikeEvent.Start}, the pending strike due at {@code now} + the wind-up, the recharge reset,
+     * the {@code strike} signal to the watchers. True: the library took the click (queued, or refused by a cancelled Start); false: the
+     * wind-up came to 0, so the caller attacks at once. {@code now} is the tick the blow starts: the click, or for a chained blow the
+     * tick it was thrown.
+     */
+    private static boolean launch(ServerPlayer player, LivingEntity living, ItemStack stack, State st, StrikeSpec sp, int baseWindup,
+                                  PostureTracker.Plan posture, long now) {
         int windup = StrikeClicks.scaled(baseWindup, CombatHooks.windupScale(player));
         StrikeEvent.Start start = new StrikeEvent.Start(player, living, stack, windup);
         NeoForge.EVENT_BUS.post(start);
@@ -202,13 +228,12 @@ public final class Strikes {
         int variant = StrikeVariant.of(player, living);
         int side = st.counter & 1;
         st.counter++;
-        StrikeSpec sp = spec.get();
         // S3c: the facing at the click (the steer limit), the weapon's limit, the delivery and the hold (a delivery longer than the
         // wind-up is cut to it: the whole wind-up is then the delivery)
         PendingStrike p = new PendingStrike(player, living, level, stack.copy(), player.attackStrengthTicker, side,
-                level.getGameTime() + windup, variant, player.getYRot(), sp.trackDeg(), Math.min(sp.delivery(), windup), sp.hold());
+                now + windup, variant, player.getYRot(), sp.trackDeg(), Math.min(sp.delivery(), windup), sp.hold());
         if (posture != null) {
-            p.posture(posture.from(), posture.blow().ends());
+            p.posture(posture.from(), posture.blow().ends(), posture.blowName());
         }
         st.pending = p;
         // the recharge counts from the click: vanilla resets the ticker inside attack(), which now runs at the landing, and
@@ -218,6 +243,29 @@ public final class Strikes {
         CombatClock.schedule(p);
         AnimSignals.sendToTrackers(player, STRIKE, windup, StrikeVariant.arg(variant, side));
         return true;
+    }
+
+    /**
+     * A chain marker is due (combat slice 1b): throws the blow its buffer stored, as a click made now would have, with the recharge
+     * of this tick. Nothing is thrown when the buffer was replaced or cleared since, or the player can no longer strike.
+     */
+    private static void throwBuffered(PendingStrike marker) {
+        if (!(marker.attacker() instanceof ServerPlayer player)) {
+            return;
+        }
+        PostureTracker.Buffer b = PostureTracker.take(player, marker);
+        if (b == null) {
+            return;
+        }
+        State st = state(player);
+        ItemStack stack = player.getMainHandItem();
+        Optional<StrikeSpec> spec = StrikeConfig.playersOn() ? Movesets.strike(stack) : Optional.empty();
+        boolean ok = player.isAlive() && !player.isRemoved() && player.level() == marker.level() && spec.isPresent()
+                && ItemStack.isSameItem(stack, marker.stack()) && !Poise.isStunned(player) && !Poise.isStaggered(player) && st.pending == null;
+        PostureTracker.Plan plan = ok ? PostureTracker.plan(player, stack, marker.due()) : null;
+        if (plan == null || !launch(player, b.target(), stack, st, spec.get(), plan.ticks(), plan, marker.due())) {
+            PostureTracker.notifyCleared(player);
+        }
     }
 
     /** The instant strike (an instant smash or a bare-hand punch) whose vanilla attack the wrap is about to run (null otherwise), and its argument. */
@@ -358,6 +406,7 @@ public final class Strikes {
             return false;
         }
         p.cancel(reason);
+        PostureTracker.clearBuffer(player); // combat slice 1b: a blow that never lands has no posture to chain from
         NeoForge.EVENT_BUS.post(new StrikeEvent.Cancelled(p.attacker(), p.target(), reason));
         if (reason != StrikeEvent.Reason.DIED_OR_LEFT) {
             AnimSignalNet.cancel(player, STRIKE, StrikeVariant.arg(p.variant(), p.side()));
@@ -377,6 +426,10 @@ public final class Strikes {
     static void landAll(List<PendingStrike> due) {
         List<PendingStrike> go = new ArrayList<>(due.size());
         for (PendingStrike p : due) {
+            if (p.chainMarker()) {
+                throwBuffered(p); // combat slice 1b: a stored blow is thrown now; the marker itself is never an attack
+                continue;
+            }
             State st = STATES.get(p.attacker().getUUID());
             if (st != null && st.pending == p) {
                 st.pending = null;

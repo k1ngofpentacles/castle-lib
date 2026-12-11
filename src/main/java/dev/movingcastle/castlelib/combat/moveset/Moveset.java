@@ -89,15 +89,14 @@ public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, do
 
     /**
      * The mace's arc rule (decisions row 6): a chained blow waits {@code continueTicks} after contact when it continues the arc and
-     * {@code reverseTicks} when it returns the way it came. {@code reverses} lists the {@code [last blow's start, last blow's end,
-     * next blow's end]} triples that reverse; every other combination continues.
+     * {@code reverseTicks} when it returns the way it came. {@code reverses} lists the {@code [last blow, next blow]} pairs, by blow
+     * name (decisions.md:1064, the user's correction of row 6), that reverse; every other pair continues the arc.
      */
-    public record Arc(int continueTicks, int reverseTicks,
-                      List<List<dev.movingcastle.castlelib.combat.posture.Posture>> reverses) {
+    public record Arc(int continueTicks, int reverseTicks, List<List<String>> reverses) {
         public static final Codec<Arc> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.intRange(0, 100).fieldOf("continue").forGetter(Arc::continueTicks),
                 Codec.intRange(0, 100).fieldOf("reverse").forGetter(Arc::reverseTicks),
-                dev.movingcastle.castlelib.combat.posture.Posture.CODEC.listOf().listOf().fieldOf("reverses").forGetter(Arc::reverses)
+                Codec.STRING.listOf().listOf().fieldOf("reverses").forGetter(Arc::reverses)
         ).apply(i, Arc::new));
     }
 

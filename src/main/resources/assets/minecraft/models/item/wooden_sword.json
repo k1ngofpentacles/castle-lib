@@ -1,0 +1,20 @@
+{
+  "_about": "Combat meshes stage B1, PROVISIONAL(combat-slice): the game's wooden_sword draws our passed mesh (docs/concepts/combat-meshes/set/wooden_sword.obj, copied unchanged; the .mtl rewritten the pack's way), written by tools/gen_combat_meshes_b1.py. Slot: the sword family's display.gui of set.md. The hand has no display of its own: the hold table (rig/joints.json item:minecraft:wooden_sword) hangs it by its grip marker, in both views. Ground, frame and the first-person fallback are PROVISIONAL(combat-meshes-placements), as stage A's.",
+  "loader": "neoforge:obj",
+  "model": "castlelib:models/item/combat/wooden_sword.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "textures": {
+    "wooden_sword": "castlelib:item/combat/wooden_sword",
+    "particle": "castlelib:item/combat/wooden_sword"
+  },
+  "display": {
+    "gui": { "rotation": [-14.43, -14, -46.78], "translation": [0.15, 0.15, 0], "scale": [1.01, 1.01, 1.01] },
+    "ground": { "rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5] },
+    "fixed": { "rotation": [0, 180, 45], "translation": [0, 0, 0], "scale": [0.8, 0.8, 0.8] },
+    "firstperson_righthand": { "rotation": [0, -90, -20], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68] },
+    "firstperson_lefthand": { "rotation": [0, 90, 20], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68] },
+    "thirdperson_righthand": { "rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1] },
+    "thirdperson_lefthand": { "rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1] }
+  }
+}

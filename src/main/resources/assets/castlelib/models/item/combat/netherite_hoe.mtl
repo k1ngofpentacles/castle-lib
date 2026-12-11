@@ -1,0 +1,8 @@
+# netherite_hoe: one material, the baked texture (rewritten the pack's way: the texture is the model json's "netherite_hoe" entry)
+newmtl netherite_hoe
+Ka 1.000 1.000 1.000
+Kd 1.000 1.000 1.000
+Ks 0.000 0.000 0.000
+d 1.0
+illum 1
+map_Kd #netherite_hoe

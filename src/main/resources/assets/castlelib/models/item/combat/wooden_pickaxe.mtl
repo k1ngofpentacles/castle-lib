@@ -1,0 +1,8 @@
+# wooden_pickaxe: one material, the baked texture (rewritten the pack's way: the texture is the model json's "wooden_pickaxe" entry)
+newmtl wooden_pickaxe
+Ka 1.000 1.000 1.000
+Kd 1.000 1.000 1.000
+Ks 0.000 0.000 0.000
+d 1.0
+illum 1
+map_Kd #wooden_pickaxe

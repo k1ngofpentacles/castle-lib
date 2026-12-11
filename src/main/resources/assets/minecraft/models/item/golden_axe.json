@@ -1,0 +1,20 @@
+{
+  "_about": "Combat meshes stage B1, PROVISIONAL(combat-slice): the game's golden_axe draws our passed mesh (docs/concepts/combat-meshes/set/golden_axe.obj, copied unchanged; the .mtl rewritten the pack's way), written by tools/gen_combat_meshes_b1.py. Slot: the axe family's display.gui of set.md. The hand has no display of its own: the hold table (rig/joints.json item:minecraft:golden_axe) hangs it by its grip marker, in both views. Ground, frame and the first-person fallback are PROVISIONAL(combat-meshes-placements), as stage A's.",
+  "loader": "neoforge:obj",
+  "model": "castlelib:models/item/combat/golden_axe.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "textures": {
+    "golden_axe": "castlelib:item/combat/golden_axe",
+    "particle": "castlelib:item/combat/golden_axe"
+  },
+  "display": {
+    "gui": { "rotation": [157.79, 20.7, -130.89], "translation": [-0.192, -0.962, 0], "scale": [0.9065, 0.9065, 0.9065] },
+    "ground": { "rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5] },
+    "fixed": { "rotation": [0, 180, 45], "translation": [0, 0, 0], "scale": [0.8, 0.8, 0.8] },
+    "firstperson_righthand": { "rotation": [0, -90, -20], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68] },
+    "firstperson_lefthand": { "rotation": [0, 90, 20], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68] },
+    "thirdperson_righthand": { "rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1] },
+    "thirdperson_lefthand": { "rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1] }
+  }
+}

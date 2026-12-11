@@ -20,9 +20,9 @@
       {"t": 40, "ease": "linear", "side": "main", "pos_px": [0.0518, 13.4168, -9.0798], "rot_deg": [-52, -7, 18]}
     ]
   },
-  "held": [
-    {"t": 0, "ease": "smooth", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
-    {"t": 20, "ease": "smooth", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
-    {"t": 40, "ease": "linear", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]}
+  "grip": [
+    {"t": 0, "ease": "smooth", "side": "main", "rot_deg": [0, 0, 0]},
+    {"t": 20, "ease": "smooth", "side": "main", "rot_deg": [0, 0, 0]},
+    {"t": 40, "ease": "linear", "side": "main", "rot_deg": [0, 0, 0]}
   ]
 }

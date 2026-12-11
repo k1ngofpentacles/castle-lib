@@ -31,12 +31,12 @@
       {"t": 18, "ease": "linear", "side": "main", "pos_px": [2.5779, 2.4257, -0.2944], "rot_deg": [-9, 8, -6]}
     ]
   },
-  "held": [
-    {"t": 0, "ease": "out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]},
-    {"t": 6, "ease": "in", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [-14, 0, 0]},
-    {"t": 7, "ease": "linear", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [-44, 0, 0]},
-    {"t": 8, "ease": "out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [-32, 0, 0]},
-    {"t": 11, "ease": "in_out", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [-22, 0, 0]},
-    {"t": 18, "ease": "linear", "side": "main", "pos_px": [0, 0, 0], "rot_deg": [0, 0, 0]}
+  "grip": [
+    {"t": 0, "ease": "out", "side": "main", "rot_deg": [0, 0, 0]},
+    {"t": 6, "ease": "in", "side": "main", "rot_deg": [-14, 0, 0]},
+    {"t": 7, "ease": "linear", "side": "main", "rot_deg": [-44, 0, 0]},
+    {"t": 8, "ease": "out", "side": "main", "rot_deg": [-32, 0, 0]},
+    {"t": 11, "ease": "in_out", "side": "main", "rot_deg": [-22, 0, 0]},
+    {"t": 18, "ease": "linear", "side": "main", "rot_deg": [0, 0, 0]}
   ]
 }

@@ -110,10 +110,9 @@ public final class RigItemExtent {
     private static float[] measure(BakedModel model, ItemStack stack, boolean left) {
         ItemDisplayContext ctx = left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
         PoseStack pose = new PoseStack();
-        // ItemInHandLayer.renderArmWithItem :67-70
-        pose.mulPose(Axis.XP.rotationDegrees(-90.0F));
-        pose.mulPose(Axis.YP.rotationDegrees(180.0F));
-        pose.translate((float) (left ? -1 : 1) / 16.0F, 0.125F, -0.625F);
+        // ItemInHandLayer.renderArmWithItem :67-70, then the hold (rig/joints.json) the way ItemInHandLayerRigMixin multiplies it, before the display
+        // transform; without the hold the guard tested the item as vanilla holds it (pointing forward) while the mesh was drawn standing up along the forearm
+        pose.mulPose(RigHolds.itemFrame(left, RigHoldTable.holdFor(stack)));
         // ItemRenderer.render :123-124
         BakedModel drawn = ClientHooks.handleCameraTransforms(pose, model, ctx, left);
         pose.translate(-0.5F, -0.5F, -0.5F);

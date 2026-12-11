@@ -62,6 +62,18 @@ public final class RigHolds {
         }
     }
 
+    /**
+     * The frame a held item is drawn in, before its display transform: ItemInHandLayer.renderArmWithItem's XP -90, YP 180 and translate
+     * (+-1/16, 0.125, -0.625) (ItemInHandLayer.java:67-70), then the hold's matrix (ItemInHandLayerRigMixin, not for the identity hold).
+     * Pure; the guard's item boxes ({@code RigItemExtent}) are measured in it.
+     */
+    public static Matrix4f itemFrame(boolean left, Hold hold) {
+        Matrix4f m = new Matrix4f().rotateX((float) Math.toRadians(-90.0)).rotateY((float) Math.toRadians(180.0))
+                .translate((left ? -1F : 1F) / 16.0F, 0.125F, -0.625F);
+        if (!hold.isIdentity()) m.mul(hold.matrix());
+        return m;
+    }
+
     /** The identity hold on the hand: the shipped default. */
     public static final Hold IDENTITY = build(false, new float[3], new float[3], DEFAULT_HANDLE);
 

@@ -3,11 +3,9 @@ package dev.movingcastle.castlelib.keys.client.wheel;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.keys.client.CastleKeys;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.MouseHandler;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -18,16 +16,13 @@ import org.lwjgl.glfw.GLFW;
  * <ul>
  * <li>edges: {@code InputEvent.Key} and {@code InputEvent.MouseButton.Pre} (key edges with the event's own timing, so a
  * tap is not rounded to a 50 ms tick);</li>
- * <li>camera: {@code CalculatePlayerTurnEvent} fires inside {@code MouseHandler.turnPlayer} once per frame; the mouse
- * movement of the frame is read from {@code MouseHandler.getXVelocity/getYVelocity} (the accumulators) and the
- * sensitivity is set so {@code s * 0.6 + 0.2} is zero, which turns the camera by nothing;</li>
+ * <li>camera: free while the iris is open (USER 2026-12-11); the scroll wheel turns it ({@code InputEvent.MouseScrollingEvent});</li>
  * <li>mouse buttons while open: {@code MouseButton.Pre} is cancelled for left and right (press, and the matching release).</li>
  * </ul>
  * Every handler returns at once while the wheel is idle.
  */
 public final class MenuWheelEvents {
     /** Sensitivity that makes vanilla's {@code s * 0.6F + 0.2F} come out as zero (so the turn is 0). */
-    private static final double NO_TURN_SENSITIVITY = -(double) 0.2F / (double) 0.6F;
     private static boolean consumedLeft;
     private static boolean consumedRight;
 
@@ -109,15 +104,18 @@ public final class MenuWheelEvents {
             }
         }
 
+        // The camera stays free while the iris is open (USER 2026-12-11): the scroll wheel turns it, the mouse picks nothing.
+
+        /** While the wheel is visible the scroll wheel turns the iris and never reaches the hotbar (InputEvent.java:136-166, NeoForge 21.1.265). */
         @SubscribeEvent
-        public static void onTurn(CalculatePlayerTurnEvent event) {
-            if (!MenuWheel.capturesMouse()) {
+        public static void onScroll(InputEvent.MouseScrollingEvent event) {
+            if (MenuWheel.isIdle() || Minecraft.getInstance().screen != null || !MenuWheel.capturesMouse()) {
                 return;
             }
-            MouseHandler mh = Minecraft.getInstance().mouseHandler;
-            MenuWheel.move(mh.getXVelocity(), mh.getYVelocity());
-            event.setMouseSensitivity(NO_TURN_SENSITIVITY);
-            event.setCinematicCameraEnabled(false);
+            event.setCanceled(true);
+            if (MenuWheel.visibleForInput()) {
+                MenuWheel.scroll(event.getScrollDeltaY());
+            }
         }
 
         @SubscribeEvent

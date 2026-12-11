@@ -95,19 +95,14 @@ public final class MenuWheel {
             return open.size();
         }
 
-        /** Picked slot, or -1 for nothing picked. */
+        /** The slot in the socket (the one the key release opens), or -1 when closed. */
         public int picked() {
             return LOGIC.slot();
         }
 
-        /** Rule direction in degrees, [-90, 90] (0 straight up, clockwise positive). */
-        public double dir() {
-            return LOGIC.dir();
-        }
-
-        /** Rule length in GUI px for the current state (round 3 table; half of it while nothing is picked). */
-        public int ruleLen() {
-            return LOGIC.ruleLen();
+        /** The iris's eased turn in slots (unwrapped); item {@code i} stands {@code i - turn} slots from the socket. */
+        public double turn() {
+            return LOGIC.turn(now());
         }
 
         /** Index of the last menu among {@link #menus()}, or -1: where the pearl goes. */
@@ -219,8 +214,9 @@ public final class MenuWheel {
         handle(LOGIC.cancel(now()));
     }
 
-    static void move(double dx, double dy) {
-        LOGIC.move(dx, dy);
+    /** One scroll notch (the event's vertical delta): turns the iris while the wheel is held or latched. */
+    static void scroll(double delta) {
+        LOGIC.scroll(now(), delta);
     }
 
     /** Called from the client tick while not idle. */
@@ -276,7 +272,7 @@ public final class MenuWheel {
 
     /** Debug (cycle): new direction on the open debug wheel, no fade restart. */
     static void debugDir(double dirDeg) {
-        LOGIC.debugDir(dirDeg);
+        LOGIC.debugDir(now(), dirDeg);
     }
 
     static void debugClose() {

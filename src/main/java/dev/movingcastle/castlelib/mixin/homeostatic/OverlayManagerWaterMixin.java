@@ -1,6 +1,6 @@
 package dev.movingcastle.castlelib.mixin.homeostatic;
 
-import dev.movingcastle.castlelib.compat.homeostatic.HomeostaticOrbClient;
+import dev.movingcastle.castlelib.hud.orb.client.OrbHud;
 import dev.movingcastle.castlelib.compat.homeostatic.HomeostaticWaterClient;
 import dev.movingcastle.castlelib.hud.HudConfig;
 import homeostatic.overlay.OverlayManager;
@@ -28,7 +28,8 @@ public abstract class OverlayManagerWaterMixin {
 
     @Inject(method = "renderTemperatureOverlay", at = @At("HEAD"), cancellable = true, remap = false)
     private void castlelib$temperatureBlobLeftOut(GuiGraphics guiGraphics, CallbackInfo ci) {
-        if (HudConfig.temperatureOrb() && HomeostaticOrbClient.available()) {
+        // one predicate with the orb's draw (triage row 14): the blob is left out exactly when the orb is drawn (OrbHud.active)
+        if (OrbHud.active()) {
             ci.cancel();
         }
     }

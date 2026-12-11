@@ -19,8 +19,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS = ROOT / "tools" / "orb" / "orb_layers.js"
 OUT = ROOT / "src/main/resources/assets/castlelib/textures/gui/temperature_orb"
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-NAMES = ["well", "halo", "halo_well", "shadow", "collar", "glass_mul", "glass_add", "murk", "inner", "shine", "claws",
-         "open_shadow", "rime", "collar_rime", "disc", "dot", "stone_dark"]
+NAMES = ["well", "halo", "halo_well", "shadow", "collar", "glass_mul", "glass_add", "inner", "shine", "bounce", "claw_shadow", "claws",
+         "open_shadow", "rime", "collar_rime", "disc", "dot", "stone_dark",
+         "moat", "light", "ember", "iris_glass", "iris_fibres", "blade", "rim_pits", "rim_open", "braid_strip", "iris_shadow", "tick"]
 
 
 def read_png(data):

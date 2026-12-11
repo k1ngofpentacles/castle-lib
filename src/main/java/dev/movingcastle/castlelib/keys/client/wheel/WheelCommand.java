@@ -16,7 +16,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 
 /**
- * Harness debug, client side only: {@code /castlelib wheel open <dirDeg|none>} holds the wheel open at a direction until
+ * Harness debug, client side only: {@code /castlelib wheel scroll <notches>} turns the open iris; {@code /castlelib wheel open <dirDeg|none>} holds the wheel open until
  * {@code /castlelib wheel close}; {@code /castlelib controls} opens the Controls screen; {@code /castlelib orb <n>} shows the
  * temperature orb's debug state n of {@code -Dcastlelib.debug.orb} (-1: back to the time steps).
  */
@@ -32,6 +32,13 @@ public final class WheelCommand {
                         .then(Commands.literal("none").executes(c -> open(c.getSource(), Double.NaN)))
                         .then(Commands.argument("dirDeg", DoubleArgumentType.doubleArg(-90, 90))
                                 .executes(c -> open(c.getSource(), DoubleArgumentType.getDouble(c, "dirDeg")))))
+                .then(Commands.literal("scroll").then(Commands.argument("notches", IntegerArgumentType.integer(-8, 8)).executes(c -> {
+                    int k = IntegerArgumentType.getInteger(c, "notches");
+                    for (int i = 0; i < Math.abs(k); i++) {
+                        MenuWheel.scroll(k > 0 ? 1.0 : -1.0);
+                    }
+                    return 1;
+                })))
                 .then(Commands.literal("close").executes(c -> {
                     MenuWheel.debugClose();
                     return 1;

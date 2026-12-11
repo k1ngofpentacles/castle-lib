@@ -12,8 +12,8 @@ import org.joml.Quaternionf;
 
 /**
  * Draws the temperature orb from the layer textures ({@code textures/gui/temperature_orb/}, tools/gen_temperature_orb.py), in
- * the order and with the alphas of the sketch's {@code orb4()} (make 'claw'): well, halo, shadow, collar, glass, murk, inner
- * light, mote, shine, frost, claws, collar rime, open shadow, flames. The pose must already stand at the orb centre, scaled 0.5
+ * the order and with the alphas of the sketch's {@code orb4()} (make 'claw'): well, halo, shadow, collar, glass, inner
+ * light, mote, bounce, shine, frost, claw shadows (orbA, iris5.js; no murk), claws, collar rime, open shadow, flames. The pose must already stand at the orb centre, scaled 0.5
  * (one unit is one texel; the layers are 88 x 88 texels, two texels per GUI px). Quiet when the body is comfortable: only the
  * plain orb blits; nothing is kept per tick. One client clock; the breath phase and flame angle are integrated once per frame
  * so the rhythm changes smoothly as the warning changes.
@@ -28,7 +28,7 @@ public final class OrbRenderer {
     private static final int HALF = S / 2;
 
     private static final ResourceLocation WELL_T = tex("well"), HALO = tex("halo"), HALO_WELL = tex("halo_well"), SHADOW = tex("shadow"),
-        COLLAR_T = tex("collar"), GLASS_MUL = tex("glass_mul"), GLASS_ADD = tex("glass_add"), MURK = tex("murk"), INNER = tex("inner"),
+        COLLAR_T = tex("collar"), GLASS_MUL = tex("glass_mul"), GLASS_ADD = tex("glass_add"), BOUNCE = tex("bounce"), CLAW_SHADOW = tex("claw_shadow"), INNER = tex("inner"),
         SHINE = tex("shine"), CLAWS = tex("claws"), OPEN_SHADOW = tex("open_shadow"), RIME = tex("rime"), COLLAR_RIME = tex("collar_rime"),
         DISC = tex("disc"), DOT = tex("dot");
 
@@ -103,7 +103,6 @@ public final class OrbRenderer {
         tint(1, 1, 1, 1);
         layer(gg, GLASS_ADD);
         RenderSystem.defaultBlendFunc();
-        layer(gg, MURK);
         if (glow > .02) {
             tint(1, 1, 1, .5 * glow);
             layer(gg, INNER);
@@ -111,12 +110,16 @@ public final class OrbRenderer {
         if (IN.violet) {
             mote(gg, t);
         }
+        // orbA's glass in every colour state (USER 2026-12-11): bounce crescent, one hard highlight, frost, then the talons' shadows
+        // on the glass and the talons
         tint(1, 1, 1, 1);
+        layer(gg, BOUNCE);
         layer(gg, SHINE);
         if (cold > 0) {
             frost(gg, cold, b, t);
         }
         tint(1, 1, 1, 1);
+        layer(gg, CLAW_SHADOW);
         layer(gg, CLAWS);
         if (cold > .45) {
             tint(1, 1, 1, .75 * cold);

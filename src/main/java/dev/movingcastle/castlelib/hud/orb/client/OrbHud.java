@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.compat.homeostatic.HomeostaticOrbClient;
 import dev.movingcastle.castlelib.hud.HudConfig;
-import dev.movingcastle.castlelib.keys.client.wheel.MenuWheel;
+import dev.movingcastle.castlelib.keys.client.wheel.IrisRenderer;
 import dev.movingcastle.castlelib.keys.client.wheel.WheelHud;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -40,8 +40,8 @@ public final class OrbHud {
         if (!HudConfig.temperatureOrb() || !HomeostaticOrbClient.available()) {
             return;
         }
-        if (WheelHud.open() && WheelHud.hubMode(MenuWheel.state().placement())) {
-            return;
+        if (WheelHud.irisDrawsOrb()) {
+            return; // the iris layer draws the device and the orb itself while it is open here
         }
         if (!active()) {
             return;
@@ -49,8 +49,7 @@ public final class OrbHud {
         PoseStack ps = gg.pose();
         ps.pushPose();
         ps.translate(gg.guiWidth() / 2, gg.guiHeight() - CLOSED_UP, 0.0F);
-        ps.scale(0.5F, 0.5F, 1.0F);
-        OrbRenderer.draw(gg, 0.0F);
+        IrisRenderer.drawDevice(gg, true); // the moat round the orb stays when the menu is closed
         ps.popPose();
     }
 }

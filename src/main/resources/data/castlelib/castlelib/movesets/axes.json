@@ -1,8 +1,8 @@
 {
+  "_provisional": "PROVISIONAL(combat-axe-vanilla): the axe deals plain vanilla damage with no poise damage until it has its own blows (user, via the combat chief 2026-12-11, 'Drop it for now (Recommended)').",
+  "_unbound": "To restore, put back in this file: \"damage\": 1.1 and \"poise_damage\": 15.0",
   "items": ["#minecraft:axes"],
   "priority": 0,
-  "damage": 1.1,
-  "poise_damage": 15.0,
   "windows": {"perfect_block_ticks": 4},
   "kind": "axe",
   "tier": "heavy",

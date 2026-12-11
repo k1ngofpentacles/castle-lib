@@ -659,6 +659,10 @@ public final class Strikes {
                 || target.level() != level || busy(mob) || Poise.isStunned(mob) || Poise.isStaggered(mob)) {
             return false;
         }
+        // PROVISIONAL(combat-axe-vanilla): a mob holding an instant_strike item (the axes) hits at once, as in vanilla.
+        if (mob.getMainHandItem().is(INSTANT_ITEMS)) {
+            return false;
+        }
         int windup = Math.min(spec.windup(), MAX_WINDUP);
         if (windup <= 0) {
             return false;

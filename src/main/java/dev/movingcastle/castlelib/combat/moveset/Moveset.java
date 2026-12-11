@@ -34,7 +34,86 @@ import net.minecraft.world.item.Item;
 public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, double damage, Optional<Double> poiseDamage,
                       Optional<Sweep> sweep, Optional<Windows> windows, String kind, Optional<HitTier> tier,
                       Optional<Tiers> tiers, Optional<Double> reserveCost, double strainShare, Strike strike,
-                      Optional<Double> balance, Optional<Double> stunScale) {
+                      Optional<Double> balance, Optional<Double> stunScale, Optional<Postures> postures) {
+
+    /** Constructor without the postures block (absent: the weapon keeps the length rule and today's behaviour). */
+    public Moveset(ResourceLocation id, List<ItemRef> items, int priority, double damage, Optional<Double> poiseDamage,
+                   Optional<Sweep> sweep, Optional<Windows> windows, String kind, Optional<HitTier> tier,
+                   Optional<Tiers> tiers, Optional<Double> reserveCost, double strainShare, Strike strike,
+                   Optional<Double> balance, Optional<Double> stunScale) {
+        this(id, items, priority, damage, poiseDamage, sweep, windows, kind, tier, tiers, reserveCost, strainShare, strike,
+                balance, stunScale, Optional.empty());
+    }
+
+    /**
+     * The posture block of a slice weapon (combat slice 1a; design docs/design/combat-slice-sword-mace.md 3.1 to 3.4, values
+     * from docs/design/combat-slice-decisions.md; every number is {@code PROVISIONAL(combat-slice)} and lives only here).
+     * Only a moveset that carries this block changes behaviour: its click-to-hit time comes from {@code blows} by the posture
+     * the weapon is in, not from the length rule.
+     *
+     * @param blows       by name: the posture the blow ends in, its ticks to hit from a raised posture and from the carry
+     * @param noMovement  the blow a click with no movement throws, by the posture the weapon is in (a missing posture: none,
+     *                    the weapon falls back to the length rule)
+     * @param chainAfter  ticks after contact when a buffered blow may be thrown (sword); absent (-1): the {@code arc} gives it
+     * @param recoverAfter ticks after contact before a fresh blow may start
+     * @param arc         the mace's chain rule by end posture (decisions row 6), or empty
+     * @param guard       when the guard rises and how long it stays after a blow
+     * @param lungeReach  the extra reach of a lunge on the landing's reach check (0 when the weapon has no lunge)
+     */
+    public record Postures(java.util.Map<String, Blow> blows, java.util.Map<dev.movingcastle.castlelib.combat.posture.Posture, String> noMovement,
+                           int chainAfter, int recoverAfter, Optional<Arc> arc, Guard guard, double lungeReach) {
+        public static final Codec<Postures> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.unboundedMap(Codec.STRING, Blow.CODEC).fieldOf("blows").forGetter(Postures::blows),
+                Codec.unboundedMap(dev.movingcastle.castlelib.combat.posture.Posture.CODEC, Codec.STRING).fieldOf("no_movement").forGetter(Postures::noMovement),
+                Codec.intRange(0, 100).optionalFieldOf("chain_after", -1).forGetter(Postures::chainAfter),
+                Codec.intRange(0, 200).fieldOf("recover_after").forGetter(Postures::recoverAfter),
+                Arc.CODEC.optionalFieldOf("arc").forGetter(Postures::arc),
+                Guard.CODEC.fieldOf("guard").forGetter(Postures::guard),
+                Codec.doubleRange(0.0, 8.0).optionalFieldOf("lunge_reach", 0.0).forGetter(Postures::lungeReach)
+        ).apply(i, Postures::new));
+
+        public Postures {
+            blows = java.util.Map.copyOf(blows);
+            noMovement = java.util.Map.copyOf(noMovement);
+        }
+    }
+
+    /** One blow of the table: where it ends, ticks to hit from a raised posture, and from the carry ({@code -1}: not thrown from the carry). */
+    public record Blow(dev.movingcastle.castlelib.combat.posture.Posture ends, int raised, int carry) {
+        public static final Codec<Blow> CODEC = RecordCodecBuilder.create(i -> i.group(
+                dev.movingcastle.castlelib.combat.posture.Posture.CODEC.fieldOf("ends").forGetter(Blow::ends),
+                Codec.intRange(1, 31).fieldOf("raised").forGetter(Blow::raised),
+                Codec.intRange(1, 31).optionalFieldOf("carry", -1).forGetter(Blow::carry)
+        ).apply(i, Blow::new));
+    }
+
+    /**
+     * The mace's arc rule (decisions row 6): a chained blow waits {@code continueTicks} after contact when it continues the arc and
+     * {@code reverseTicks} when it returns the way it came. {@code reverses} lists the {@code [last blow's start, last blow's end,
+     * next blow's end]} triples that reverse; every other combination continues.
+     */
+    public record Arc(int continueTicks, int reverseTicks,
+                      List<List<dev.movingcastle.castlelib.combat.posture.Posture>> reverses) {
+        public static final Codec<Arc> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(0, 100).fieldOf("continue").forGetter(Arc::continueTicks),
+                Codec.intRange(0, 100).fieldOf("reverse").forGetter(Arc::reverseTicks),
+                dev.movingcastle.castlelib.combat.posture.Posture.CODEC.listOf().listOf().fieldOf("reverses").forGetter(Arc::reverses)
+        ).apply(i, Arc::new));
+    }
+
+    /**
+     * The guard (decisions row 2): it rises when a hostile mob is within {@code range} blocks and within {@code coneDeg} degrees
+     * either side of the player's facing, and stays up {@code hold} ticks after any blow. {@code scanTicks}: how often the server
+     * looks for a hostile for a player holding the weapon (the same 2 Hz as the physiology threat read).
+     */
+    public record Guard(double range, double coneDeg, int hold, int scanTicks) {
+        public static final Codec<Guard> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.doubleRange(0.0, 32.0).fieldOf("range").forGetter(Guard::range),
+                Codec.doubleRange(1.0, 180.0).fieldOf("cone_deg").forGetter(Guard::coneDeg),
+                Codec.intRange(0, 1200).fieldOf("hold").forGetter(Guard::hold),
+                Codec.intRange(1, 100).optionalFieldOf("scan_ticks", 10).forGetter(Guard::scanTicks)
+        ).apply(i, Guard::new));
+    }
 
     /**
      * Constructor without the stun fields (both absent: the rules' default balance, scale 1). {@code balance} (0..1, design
@@ -101,15 +180,16 @@ public record Moveset(ResourceLocation id, List<ItemRef> items, int priority, do
             Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("strain_share", 1.0).forGetter(Moveset::strainShare),
             Strike.CODEC.forGetter(Moveset::strike),
             Codec.doubleRange(0.0, 1.0).lenientOptionalFieldOf("balance").forGetter(Moveset::balance),
-            Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("stun_scale").forGetter(Moveset::stunScale)
+            Codec.doubleRange(0.0, 10.0).lenientOptionalFieldOf("stun_scale").forGetter(Moveset::stunScale),
+            Postures.CODEC.optionalFieldOf("postures").forGetter(Moveset::postures)
     ).apply(i, (items, priority, damage, poise, sweep, windows, kind, tier, tiers, reserveCost, strainShare, strike, balance,
-                stunScale)
+                stunScale, postures)
             -> new Moveset(UNNAMED, List.copyOf(items), priority, damage, poise, sweep, windows, kind, tier, tiers,
-                    reserveCost, strainShare, strike, balance, stunScale)));
+                    reserveCost, strainShare, strike, balance, stunScale, postures)));
 
     public Moveset withId(ResourceLocation newId) {
         return new Moveset(newId, items, priority, damage, poiseDamage, sweep, windows, kind, tier, tiers, reserveCost,
-                strainShare, strike, balance, stunScale);
+                strainShare, strike, balance, stunScale, postures);
     }
 
     /**

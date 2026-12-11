@@ -97,6 +97,11 @@ public final class AnimSignalWiring {
     public static final ResourceLocation STRIKE = id("strike");
     public static final ResourceLocation STRIKE_LAND = id("strike_land");
     /**
+     * Combat slice 1a: where a posture weapon is held ({@code arg} = {@code Posture.ordinal()}: 0 carry, 1 high, 2 low, 3 point), a
+     * hold sent to the player and its trackers by {@code combat.posture.PostureTracker} whenever the posture changes.
+     */
+    public static final ResourceLocation POSTURE = id("posture");
+    /**
      * lq-344 S3r (DECIDED(release-signal), lane call): an item use that ended by release, sent by
      * {@code combat.use.UseReleaseSignals} to the player's trackers and delivered locally by the player's own client. Duration
      * {@link #ONE_SHOT_TICKS}; arg 0 nothing happened, 1 the item fired, 2 riptide (see {@code UseRelease}).

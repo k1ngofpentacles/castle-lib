@@ -9,5 +9,22 @@
   "tier": "medium",
   "reference": "minecraft:iron_sword",
   "track_deg": 90,
-  "balance": 0.30
+  "balance": 0.30,
+  "postures": {
+    "_provisional": "PROVISIONAL(combat-slice): every number here is the design's starting value (docs/design/combat-slice-sword-mace.md 2, 3.2; decisions.md:1052-1058), to be tuned by the user after play. The thrust, lunge, side and withdrawing blows are read from sub-part 1c (movement at the click); 1a throws the no-movement blow only.",
+    "blows": {
+      "descending": {"ends": "low", "raised": 5, "carry": 8},
+      "rising": {"ends": "high", "raised": 5},
+      "from_point": {"ends": "high", "raised": 5},
+      "thrust": {"ends": "point", "raised": 5, "carry": 8},
+      "lunge": {"ends": "point", "raised": 8, "carry": 8},
+      "side": {"ends": "low", "raised": 5, "carry": 8},
+      "withdrawing": {"ends": "high", "raised": 5, "carry": 8}
+    },
+    "no_movement": {"carry": "descending", "high": "descending", "low": "rising", "point": "from_point"},
+    "chain_after": 2,
+    "recover_after": 5,
+    "lunge_reach": 0.5,
+    "guard": {"range": 4.0, "cone_deg": 75.0, "hold": 60, "scan_ticks": 10}
+  }
 }

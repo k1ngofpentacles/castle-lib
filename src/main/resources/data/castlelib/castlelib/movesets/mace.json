@@ -10,5 +10,22 @@
   "reference": "minecraft:mace",
   "track_deg": 45,
   "smash_windup": 0,
-  "balance": 0.82
+  "balance": 0.82,
+  "postures": {
+    "_provisional": "PROVISIONAL(combat-slice): every number here is the design's starting value (docs/design/combat-slice-sword-mace.md 2, 3.2; decisions.md:1052-1058), to be tuned by the user after play. The mace has no thrust and no lunge: forward gives its natural next cut (from 1c). The arc table: a blow that returns the way the last one came (next end = last start) reverses (9 ticks); every other pair continues the arc (3 ticks).",
+    "blows": {
+      "descending": {"ends": "low", "raised": 7, "carry": 11},
+      "rising": {"ends": "high", "raised": 7},
+      "side": {"ends": "low", "raised": 7, "carry": 11},
+      "withdrawing": {"ends": "high", "raised": 7, "carry": 11}
+    },
+    "no_movement": {"carry": "descending", "high": "descending", "low": "rising"},
+    "recover_after": 9,
+    "arc": {
+      "continue": 3,
+      "reverse": 9,
+      "reverses": [["high", "low", "high"], ["low", "high", "low"]]
+    },
+    "guard": {"range": 4.0, "cone_deg": 75.0, "hold": 60, "scan_ticks": 10}
+  }
 }

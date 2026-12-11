@@ -16,6 +16,7 @@ import dev.movingcastle.castlelib.combat.CombatHooks;
 import dev.movingcastle.castlelib.combat.hitstun.HitTier;
 import dev.movingcastle.castlelib.combat.hitstun.HitTiers;
 import dev.movingcastle.castlelib.combat.moveset.Movesets;
+import dev.movingcastle.castlelib.combat.posture.PostureTracker;
 import dev.movingcastle.castlelib.combat.poise.Poise;
 import dev.movingcastle.castlelib.combat.poise.PoiseData;
 import net.minecraft.core.registries.Registries;
@@ -180,6 +181,12 @@ public final class Strikes {
             landingSweep = false;
             return false;
         }
+        // combat slice 1a: a weapon whose moveset carries a postures block takes its click-to-hit time from the table by where the
+        // weapon is now (raised or carried), not from the length rule; a smash or a crit click keeps its own wind-up
+        PostureTracker.Plan posture = smash || crit ? null : PostureTracker.plan(player, stack, player.level().getGameTime());
+        if (posture != null) {
+            baseWindup = posture.ticks();
+        }
         int windup = StrikeClicks.scaled(baseWindup, CombatHooks.windupScale(player));
         StrikeEvent.Start start = new StrikeEvent.Start(player, living, stack, windup);
         NeoForge.EVENT_BUS.post(start);
@@ -200,6 +207,9 @@ public final class Strikes {
         // wind-up is cut to it: the whole wind-up is then the delivery)
         PendingStrike p = new PendingStrike(player, living, level, stack.copy(), player.attackStrengthTicker, side,
                 level.getGameTime() + windup, variant, player.getYRot(), sp.trackDeg(), Math.min(sp.delivery(), windup), sp.hold());
+        if (posture != null) {
+            p.posture(posture.from(), posture.blow().ends());
+        }
         st.pending = p;
         // the recharge counts from the click: vanilla resets the ticker inside attack(), which now runs at the landing, and
         // nothing else does on the server (ServerGamePacketListenerImpl.handleAnimate only calls resetLastActionTime and swing,
@@ -373,6 +383,9 @@ public final class Strikes {
                 if (!(p.attacker() instanceof ServerPlayer)) {
                     STATES.remove(p.attacker().getUUID()); // a mob keeps no state between strikes
                 }
+            }
+            if (p.cancelled() == null) {
+                PostureTracker.onLanded(p); // combat slice: the blow reached its contact tick, hit or miss: the weapon is where it ends
             }
             if (check(p)) {
                 go.add(p);
@@ -630,6 +643,7 @@ public final class Strikes {
     /** Forgets every pending strike and counter, and stops the clock (server stop, tests). */
     public static void reset() {
         STATES.clear();
+        PostureTracker.reset();
         MOB_SIDES.clear();
         CombatClock.clear();
         landing = null;

@@ -119,6 +119,24 @@ public final class PendingStrike {
         this.landing = landing;
     }
 
+    private dev.movingcastle.castlelib.combat.posture.Posture postureFrom;
+    private dev.movingcastle.castlelib.combat.posture.Posture postureEnd;
+
+    /** Combat slice: the posture a posture weapon's blow was thrown from; null for every other strike. */
+    public dev.movingcastle.castlelib.combat.posture.Posture postureFrom() {
+        return postureFrom;
+    }
+
+    /** Combat slice: the posture the blow ends in at contact; null for every other strike (they leave the posture alone). */
+    public dev.movingcastle.castlelib.combat.posture.Posture postureEnd() {
+        return postureEnd;
+    }
+
+    void posture(dev.movingcastle.castlelib.combat.posture.Posture from, dev.movingcastle.castlelib.combat.posture.Posture end) {
+        this.postureFrom = from;
+        this.postureEnd = end;
+    }
+
     void cancel(StrikeEvent.Reason reason) {
         this.cancelled = reason;
     }

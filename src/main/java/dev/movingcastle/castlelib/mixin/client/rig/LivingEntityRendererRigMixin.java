@@ -30,8 +30,21 @@ public abstract class LivingEntityRendererRigMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/layers/RenderLayer;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V"))
     private void castlelib$ownBodyLayers(net.minecraft.client.renderer.entity.layers.RenderLayer<?, ?> layer, PoseStack pose, MultiBufferSource buffers, int light,
                                          net.minecraft.world.entity.Entity entity, float a, float b, float c, float d, float e, float f, Operation<Void> original) {
-        if (dev.movingcastle.castlelib.client.rig.OwnBodyDraw.drawing() && !(layer instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer)) return;
+        if (dev.movingcastle.castlelib.client.rig.OwnBodyDraw.drawing() && (dev.movingcastle.castlelib.client.rig.OwnBodyDraw.poseOnly()
+                || !(layer instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer))) return;
         original.call(layer, pose, buffers, light, entity, a, b, c, d, e, f);
+    }
+
+    /**
+     * One-pass own body (part 1 item 5): the own draw uses the live view yaw for the head ({@code LocalPlayer.getViewYRot}), not the lerp of the
+     * per-tick {@code yHeadRot} (vanilla LivingEntityRenderer.java:60, the second {@code Mth.rotLerp} of {@code render}; the first is the body's), so the
+     * arms and the face eye do not lag a fast turn. Every other entity and draw: vanilla's value. Idle: one static boolean read.
+     */
+    @WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;rotLerp(FFF)F", ordinal = 1))
+    private float castlelib$liveHeadYaw(float partial, float from, float to, Operation<Float> original, LivingEntity entity) {
+        float vanilla = original.call(partial, from, to);
+        return dev.movingcastle.castlelib.client.rig.OwnBodyDraw.drawing() ? dev.movingcastle.castlelib.client.rig.OwnBodyDraw.headYaw(entity, partial, vanilla) : vanilla;
     }
 
     @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",

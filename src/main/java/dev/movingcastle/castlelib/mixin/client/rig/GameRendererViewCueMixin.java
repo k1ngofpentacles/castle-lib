@@ -17,6 +17,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(value = GameRenderer.class, remap = false)
 public abstract class GameRendererViewCueMixin {
+    /**
+     * One-pass own body (part 1 item 6, USER card 2026-12-11 "On: full motion; off: steadied head (Recommended)"): while the posed head drives the camera
+     * (c80), vanilla's walk bob ({@code bobView}, GameRenderer.java:908, called from :941 and :1248 only with the view-bobbing option on) is not applied:
+     * the posed head's own movement replaces it. The hurt tilt ({@code bobHurt}) stays. Idle: one static boolean read.
+     */
+    @Inject(method = "bobView(Lcom/mojang/blaze3d/vertex/PoseStack;F)V", at = @At("HEAD"), cancellable = true)
+    private void castlelib$noWalkBob(PoseStack pose, float partialTick, CallbackInfo ci) {
+        if (dev.movingcastle.castlelib.client.rig.RigHeadEyeRecord.drivesView()) ci.cancel();
+    }
+
     @Inject(method = "bobHurt(Lcom/mojang/blaze3d/vertex/PoseStack;F)V", at = @At("RETURN"))
     private void castlelib$viewCue(PoseStack pose, float partialTick, CallbackInfo ci) {
         AnimViewCue.apply(pose, partialTick);

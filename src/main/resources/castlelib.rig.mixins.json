@@ -22,6 +22,7 @@
     "ItemRendererBaseModelMixin",
     "BeamAnchorCastTipMixin",
     "CameraEyeMixin",
+    "LevelRendererOwnBodyMixin",
     "GameRendererPickEyeMixin"
   ],
   "injectors": {

@@ -1,133 +1,185 @@
 package dev.movingcastle.castlelib.client.rig;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.movingcastle.castlelib.client.anim.AnimClientConfig;
 import dev.movingcastle.castlelib.rig.anim.AnimBodyView;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 
 /**
- * lq-440 part D (lq-442), PROVISIONAL(own-body-look-down): in first person with {@code own_body_view = c80}, your own body is drawn in the hand
- * pass from where the body is, not from the view. It is the player renderer's own draw (the model third person shows others, with its
- * {@code setupAnim}, walk, sneak and the carry joints, and the held item through the item-in-hand layer), placed by {@link OwnBodyMath#frame}:
- * the feet's offset from the camera the world pass used, rotated by the camera. The head, hat and every layer but the item in hand are hidden
- * ({@code OwnBodyDrawHooks} in {@code PlayerRendererRigMixin} / {@code LivingEntityRendererRigMixin} / {@code ItemInHandLayerRigMixin}).
+ * One-pass own body (brief castle-lib-one-pass part 1, PROVISIONAL(one-pass-own-body); user card 2026-12-11 "The world pass (Recommended)"): with
+ * {@code own_body_view = c80}, first person and {@code own_body} on, the local player's posed model is drawn ONCE, in the WORLD pass, through the entity
+ * dispatcher like any other entity ({@code LevelRendererOwnBodyMixin} lifts vanilla's camera-entity skip), at the world's own projection, fog, light,
+ * depth and Iris passes. The hand pass draws no own arm and no held item then ({@code ItemInHandRendererHandMixin}).
  *
- * <p>Arms: a hand that holds a posed carry class ({@link RigOwnCarryPose#posed}) takes the body's arm and item; every other arm is hidden on the body
- * (vanilla's first-person hand, still screen-fixed, draws it, and the body must not draw a second arm or a second item).
+ * <p>While it draws, {@link #drawing()} is true: the head and hat parts and every layer but the item in hand are hidden (a helmet would hang around the
+ * camera; PlayerRendererRigMixin / LivingEntityRendererRigMixin read it), the torso keeps its front faces only ({@link OwnBodyMath#facesFor}), and the
+ * head yaw is the live view yaw ({@link #headYaw}), not the per-tick lerp, so the arms and the face eye do not lag a fast turn.
  *
- * <p>Sway: the hook runs at the head of {@code renderHandsWithItems}, before vanilla's 0.1 pitch and yaw lag rotations (ItemInHandRenderer :330-333),
- * so the sway never moves the body. The hurt and view bob are already on the stack, as for the world pass, so the body moves with the world.
- * Client thread only.
+ * <p>Before the camera: {@link #prePose} poses the same model once at the start of the frame ({@code Camera.setup} head) into a no-op buffer, with every
+ * part hidden, so the camera takes THIS frame's head ({@link RigHeadEyeRecord}); the world draw poses it again (the pose reads are idempotent for one
+ * frame and one partial tick: see the notes of the brief). Client thread only.
  */
 public final class OwnBodyDraw {
-    /** True only while {@link #draw} runs the renderer; the mixins read it. */
+    /** True while the model is posed for the camera or drawn in the world pass (the mixins read it). */
     private static boolean drawing;
-    private static boolean hideRightArm, hideLeftArm;
-    /** True while the draw is only a pose pass (the body is out of the picture): every part hidden. */
+    /** True while the draw is only the pose for the camera: every part and layer hidden, nothing reaches a buffer. */
     private static boolean poseOnly;
-    private static final Matrix4f FRAME = new Matrix4f();
+    /** True while the dispatcher draws the player in the world pass. */
+    private static boolean world;
+    private static final PoseStack PRE = new PoseStack();
 
     private OwnBodyDraw() {
     }
 
-    /** True while the body is being drawn (the renderer's parts and layers are being filtered). */
+    /** True while the model is being posed for the camera or drawn in the world pass (the renderer's parts and layers are being filtered). */
     public static boolean drawing() {
         return drawing;
     }
 
-    /** True when the body's {@code arm} is hidden in this draw (it is not a posed carry arm). */
-    public static boolean armHidden(HumanoidArm arm) {
-        return arm == HumanoidArm.RIGHT ? hideRightArm : hideLeftArm;
+    /** True while the model is only posed for the camera (nothing is drawn: parts, layers and held items all hidden). */
+    public static boolean poseOnly() {
+        return poseOnly;
     }
 
-    /** Hides what the first-person body must not show: head, hat, and the arms that are not posed. Called from {@code PlayerRenderer.setModelProperties}. */
+    /** True while the dispatcher draws the own body in the world pass. */
+    public static boolean worldDrawing() {
+        return world;
+    }
+
+    /** Hides what the first-person body must not show: head and hat (and, for the camera's pose, everything). Called from {@code PlayerRenderer.setModelProperties}. */
     public static void hideParts(PlayerModel<AbstractClientPlayer> m) {
         m.head.visible = false;
         m.hat.visible = false;
-        if (poseOnly) { // out of view: the body is posed for the camera's sake, nothing is drawn
+        if (poseOnly) { // the body is posed for the camera's sake, nothing is drawn
             m.body.visible = false;
             m.jacket.visible = false;
             m.rightLeg.visible = false;
             m.leftLeg.visible = false;
             m.rightPants.visible = false;
             m.leftPants.visible = false;
-        }
-        if (hideRightArm) {
             m.rightArm.visible = false;
             m.rightSleeve.visible = false;
-        }
-        if (hideLeftArm) {
             m.leftArm.visible = false;
             m.leftSleeve.visible = false;
         }
     }
 
-    /** The conditions of the body draw other than the pitch bound: the switch, the c80 view, first person, the player the camera is on, an upright body. */
+    /**
+     * The conditions of the own-body draw: the switch, the c80 view, first person, the player the camera is on, not F1 ({@code hideGui}: vanilla's hand pass
+     * draws no hand then either), not dead, invisible, spectating, sleeping, gliding, swimming or spinning, standing or crouching.
+     */
     public static boolean wanted(AbstractClientPlayer player) {
         if (!AnimClientConfig.ownBody() || AnimBodyView.ownView() != AnimBodyView.OwnView.C80) return false;
         Minecraft mc = Minecraft.getInstance();
-        if (player != mc.player || mc.getCameraEntity() != player || !mc.options.getCameraType().isFirstPerson()) return false;
+        if (player != mc.player || mc.getCameraEntity() != player || !mc.options.getCameraType().isFirstPerson() || mc.options.hideGui) return false;
         if (player.isDeadOrDying() || player.isInvisible() || player.isSpectator() || player.isSleeping() || player.isFallFlying() || player.isVisuallySwimming() || player.isAutoSpinAttack()) return false;
         Pose pose = player.getPose();
         return pose == Pose.STANDING || pose == Pose.CROUCHING;
     }
 
-    /** True when {@code hand}'s own arm and item are the body's, so the view-space arm and vanilla's first-person item draw stay out for it. */
-    public static boolean replaces(AbstractClientPlayer player, InteractionHand hand, ItemStack stack) {
-        if (!AnimClientConfig.ownBody() || !RigOwnArm.drawsArm(AnimBodyView.ownView(), stack.isEmpty())) return false;
-        return OwnBodyMath.armReplaced(wanted(player), RigOwnCarryPose.posed(player, hand, stack));
+    /** {@link #wanted} for the local player (the level renderer's lift and the hand pass ask this). */
+    public static boolean wantedNow() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p != null && wanted(p);
     }
 
-    /** Draws the body into {@code pose} (the hand pass's stack, before any hand's own transform). Returns at once when it is off or out of view. */
-    public static void draw(LocalPlayer player, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+    /** The level renderer's wrap: true (and the flags up) when {@code entity} is the local player and the own body is wanted; pair with {@link #endWorld}. */
+    public static boolean beginWorld(Entity entity) {
+        Minecraft mc = Minecraft.getInstance();
+        if (entity != mc.player || !wantedNow()) return false;
+        drawing = true;
+        world = true;
+        RigHeadEyeRecord.beginWorld();
+        return true;
+    }
+
+    public static void endWorld() {
+        drawing = false;
+        world = false;
+        RigHeadEyeRecord.end();
+    }
+
+    /**
+     * The head yaw the renderer uses for the own body: the live view yaw ({@code getViewYRot}, the mouse's), not the per-tick {@code yHeadRot} lerp, so the
+     * head, the arms and the face eye follow a fast turn this frame. {@code vanilla} for every other entity and every other draw.
+     */
+    public static float headYaw(LivingEntity entity, float partial, float vanilla) {
+        if (!drawing || entity != Minecraft.getInstance().player) return vanilla;
+        return entity.getViewYRot(partial);
+    }
+
+    /**
+     * The pose for the camera: poses the local player's model for this frame before {@code Camera.setup} moves the camera, into a no-op buffer, so the
+     * camera takes this frame's head. Returns at once unless the body is wanted. Side effects of the pose hooks run again in the world draw; they are
+     * idempotent for one frame and one partial tick ({@code SneakWalk.watch}: a zero step; {@code AnimStateRows.watch}: keyed by game time and view;
+     * {@code RigLookLean.apply}: a set add; the clip engines sample by time).
+     */
+    public static void prePose(LocalPlayer player, float partial) {
         if (!wanted(player)) return;
-        boolean posedMain = RigOwnCarryPose.posed(player, InteractionHand.MAIN_HAND, player.getMainHandItem());
-        boolean posedOff = RigOwnCarryPose.posed(player, InteractionHand.OFF_HAND, player.getOffhandItem());
-        double fov = RigHandFovEvents.lastHandFov();
-        boolean inView = OwnBodyMath.maybeInView(player.getViewXRot(partial), Double.isNaN(fov) ? 110.0 : fov, posedMain || posedOff);
-        // the camera follows the posed head (RigHeadEyeRecord): out of view the body is still posed (nothing drawn), but only while a clip or a slice
-        // pose actually plays on the player; otherwise the camera keeps RigEye's offset (the neck, the lean, the sneak) and nothing is posed (idle costs nothing)
-        if (!inView && !(RigPose.firing() && (dev.movingcastle.castlelib.client.anim.SliceDraw.movesHead(player)
-                || dev.movingcastle.castlelib.client.anim.AnimPlayer.animatingHead(player)))) return;
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
-        boolean mainRight = player.getMainArm() == HumanoidArm.RIGHT;
-        poseOnly = !inView;
-        hideRightArm = poseOnly || !(mainRight ? posedMain : posedOff);
-        hideLeftArm = poseOnly || !(mainRight ? posedOff : posedMain);
-        Camera cam = mc.gameRenderer.getMainCamera();
-        Vec3 cp = cam.getPosition();
-        // lq-440 D1c: the body sits EYE_BACK_PX behind where it is (first-person draw only), along its body yaw (the one the renderer uses)
-        // the dispatcher adds the renderer's own offset (a crouching player is drawn 2/16 block lower); this draw calls the renderer directly, so it adds it here
-        Vec3 off = renderer.getRenderOffset(player, partial);
-        OwnBodyMath.frameBack(FRAME, cam.rotation(), Mth.lerp(partial, player.xo, player.getX()) - cp.x + off.x, Mth.lerp(partial, player.yo, player.getY()) - cp.y + off.y,
-                Mth.lerp(partial, player.zo, player.getZ()) - cp.z + off.z, Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot),
-                dev.movingcastle.castlelib.rig.RigLean.chestTurn(dev.movingcastle.castlelib.rig.RigEye.leanLookDeg(player, partial))
-                        * dev.movingcastle.castlelib.rig.RigEye.leanScale(player)); // lq-440 E, canon T4 part A: the offset turns with the leaning chest (its total turn, 30 at 90 down)
-        RigHeadEyeRecord.begin(pose.last().pose(), FRAME, off);
-        pose.pushPose();
-        pose.mulPose(FRAME);
+        Vec3 off = renderer.getRenderOffset(player, partial); // the dispatcher adds the renderer's own offset (a crouching player is drawn 2/16 lower)
+        RigHeadEyeRecord.beginPre(off);
         drawing = true;
+        poseOnly = true;
         try {
-            renderer.render(player, Mth.lerp(partial, player.yRotO, player.getYRot()), partial, pose, buffers, light);
+            renderer.render(player, player.getViewYRot(partial), partial, PRE, NoBuffers.INSTANCE, 0);
         } finally {
             drawing = false;
             poseOnly = false;
             RigHeadEyeRecord.end();
-            pose.popPose();
+        }
+    }
+
+    /** A buffer source that takes nothing: the pose-only draw has every part and layer hidden, but the renderer still asks for its buffer once. */
+    private static final class NoBuffers implements MultiBufferSource {
+        static final NoBuffers INSTANCE = new NoBuffers();
+        private static final VertexConsumer NONE = new VertexConsumer() {
+            @Override
+            public VertexConsumer addVertex(float x, float y, float z) {
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setColor(int r, int g, int b, int a) {
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setUv(float u, float v) {
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setUv1(int u, int v) {
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setUv2(int u, int v) {
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setNormal(float x, float y, float z) {
+                return this;
+            }
+        };
+
+        @Override
+        public VertexConsumer getBuffer(RenderType type) {
+            return NONE;
         }
     }
 }

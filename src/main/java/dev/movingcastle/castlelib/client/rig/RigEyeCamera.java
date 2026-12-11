@@ -34,6 +34,19 @@ public final class RigEyeCamera {
         return Mth.wrapDegrees(Mth.rotLerp(partial, e.yHeadRotO, e.yHeadRot) - Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot));
     }
 
+    /**
+     * The head of {@code Camera.setup}, before the camera moves (one-pass own body, part 1 item 4): a new camera frame starts, and the local player's model
+     * is posed once for it ({@link OwnBodyDraw#prePose}), so the camera takes this frame's head, not the last one's. First person only; the view's bob
+     * flag is cleared here and set again if the posed head drives the camera.
+     */
+    public static void beforeSetup(Entity entity, boolean detached, float partial) {
+        RigHeadEyeRecord.drivesView(false);
+        if (detached || !(entity instanceof net.minecraft.client.player.LocalPlayer player) || entity != Minecraft.getInstance().player) return;
+        if (!applies(entity) || AnimBodyView.ownView() != AnimBodyView.OwnView.C80 || !AnimClientConfig.ownBody()) return;
+        RigHeadEyeRecord.nextCameraFrame();
+        OwnBodyDraw.prePose(player, partial);
+    }
+
     /** The camera left the eye-on-the-neck path (third person, a pose that does not apply): the posed-head source starts clean next time. */
     public static void notApplied() {
         RigHeadEyeRecord.reset();
@@ -53,13 +66,17 @@ public final class RigEyeCamera {
             System.arraycopy(TARGET, 0, d, 0, 3);
             return;
         }
-        RigHeadEyeRecord.nextCameraFrame();
         LivingEntity living = (LivingEntity) entity;
         RigHeadEyeRecord.noteRigEye(bx + d[0], by + d[1], bz + d[2]);
         // dead (the corpse's roll), swimming or crawling (the decaying swim tilt): RigEye's offset, as the own body is not drawn then either
         boolean posed = !living.isDeadOrDying() && living.getSwimAmount(partial) < 0.01F && RigHeadEyeRecord.fresh(living);
-        if (posed) RigHeadEyeRecord.posedOffset(living, partial, bx, by, bz, TARGET);
-        else System.arraycopy(d, 0, TARGET, 0, 3);
+        if (posed) {
+            RigHeadEyeRecord.posedOffset(living, partial, bx, by, bz, TARGET);
+            RigHeadEyeRecord.drivesView(true); // the posed head's movement replaces vanilla's walk bob (GameRendererViewCueMixin)
+            // view bobbing OFF (USER card 2026-12-11, "On: full motion; off: steadied head"): the stride's rise and dip of the root is filtered out of the eye
+            if (!Minecraft.getInstance().options.bobView().get()) TARGET[1] -= RigHeadEyeRecord.steadyDrop(now);
+            else RigHeadEyeRecord.forgetSteady();
+        } else System.arraycopy(d, 0, TARGET, 0, 3);
         RigHeadEyeRecord.inertialize(TARGET, posed ? 1 : 0, now, d);
         RigHeadEyeRecord.noteCamera(bx + d[0], by + d[1], bz + d[2], posed ? 1 : 0);
     }

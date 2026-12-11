@@ -75,33 +75,6 @@ public final class AnimFirstPersonHand {
         pose.mulPose(Q.set(ACC[3], ACC[4], ACC[5], ACC[6]));
     }
 
-    private static final double[] DELTA = new double[3];
-
-    /**
-     * lq-379, PROVISIONAL(fp-body-fov): the {@code c80} own body view's arm placement, called by the mixin just after {@code pushPose},
-     * before {@link #apply}. Nothing with {@code today} or {@code squeeze} (one volatile read). The pose stack's axes here are the view's
-     * (the hand pass puts {@code R} in the model-view matrix and {@code R^-1} on the stack; GameRenderer :935-937). The arms are set
-     * forward by {@link AnimBodyView#C_EYE_BACK_PX} (C's eye sits that far behind the camera). The casting hand, when {@code c_place}
-     * has an entry for the cast's kind, is moved from vanilla's rest anchor to the sketch's screen place instead (the forward set is
-     * part of that move). Everything the hand draws then follows, the wand and the tip conversion ({@code CastTip.recordFirstPerson}) too.
-     */
-    public static void applyBodyView(PoseStack pose, Player player, InteractionHand hand) {
-        if (AnimBodyView.ownView() != AnimBodyView.OwnView.C80) return;
-        net.minecraft.world.entity.HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-        CastState st = CastPoseDriver.state(player);
-        RigHandFov.Placement place = st != null && st.hand() == hand ? RigPose.castPlacement(st.kind()) : null;
-        double fov = RigPose.lastHandFov();
-        if (place != null && fov > 0.0) {
-            var window = Minecraft.getInstance().getWindow();
-            double aspect = window.getHeight() > 0 ? (double) window.getWidth() / window.getHeight() : 16.0 / 9.0;
-            AnimBodyView.handPlacementDelta(place.right(), place.down(), place.depth(), fov, aspect,
-                    arm == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1, DELTA);
-            pose.translate(DELTA[0], DELTA[1], DELTA[2]);
-        } else { // part A2: a slice posture or blow takes the forward set too: it is the passed panels' camera 3 px behind the eye (AnimOwnArmDraw.begin)
-            pose.translate(0.0, 0.0, -AnimBodyView.armsForwardBlocks());
-        }
-    }
-
     /** The mixin's call at the head of {@code renderArmWithItem}: true when a playing clip hides this hand (arm group weight 0.5 or more). */
     public static boolean hidden(InteractionHand hand, float partialTick) {
         if (!armed) return false;

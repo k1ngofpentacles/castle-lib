@@ -20,7 +20,7 @@ import org.joml.Quaternionf;
  * item slides along the hold's {@code handle} axis ({@code along_px}) and turns in the fist ({@code rot_deg}); nothing else moves it. One
  * track, one sampler ({@link AnimHandMath}; {@code along_px} rides the accumulator's y slot, which {@code mirrorLeft} leaves alone, the
  * rotation's y and z mirror for the left arm as the old track did). Third person: {@code ItemInHandLayerRigMixin}, after the hold, just
- * before {@code renderItem}. First person: {@code AnimOwnArmDraw.begin}, after the hold (c80 only; today and squeeze draw vanilla's
+ * before {@code renderItem}. First person: none (the own body is drawn in the world pass by the third-person path; today and squeeze draw vanilla's
  * item and no grip applies). Each clip counts by its arm group's weight; a clip whose {@code view} hides that pass is skipped. Idle: one
  * empty-map check, then one stack lookup for an entity that has no clip. No allocation per frame; client thread only.
  */
@@ -65,12 +65,6 @@ public final class AnimHeldItem {
         if (!delta(entity, arm == entity.getMainArm() ? AnimClipDef.HAND_MAIN : AnimClipDef.HAND_OFF, false, arm == HumanoidArm.LEFT, hold, partialTick)) return false;
         out.set(DELTA);
         return true;
-    }
-
-    /** First person: the grip delta for the item in {@code hand} of the local player, onto the pose stack in the item frame (after the hold). */
-    public static void applyFirstPerson(LivingEntity player, InteractionHand hand, RigHolds.Hold hold, PoseStack pose, float partialTick) {
-        HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-        if (delta(player, hand == InteractionHand.MAIN_HAND ? AnimClipDef.HAND_MAIN : AnimClipDef.HAND_OFF, true, arm == HumanoidArm.LEFT, hold, partialTick)) pose.mulPose(DELTA);
     }
 
     /**

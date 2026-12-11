@@ -24,6 +24,15 @@ public abstract class CameraEyeMixin {
     @Shadow
     protected abstract void setPosition(double x, double y, double z);
 
+    /**
+     * One-pass own body (part 1 item 4): at the HEAD of the same {@code Camera.setup}, before the camera moves, the local player's model is posed for this
+     * frame (c80, first person, own body on; nothing otherwise), so the camera below takes this frame's head.
+     */
+    @Inject(method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V", at = @At("HEAD"))
+    private void castlelib$posePass(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+        RigEyeCamera.beforeSetup(entity, detached, partial);
+    }
+
     @Inject(method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V", at = @At("RETURN"))
     private void castlelib$eyeOnNeck(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
         double[] d = SCRATCH;

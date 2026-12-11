@@ -40,7 +40,6 @@ public abstract class PlayerRendererRigMixin {
     private void castlelib$rigShoulderArm(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
                                           ModelPart arm, ModelPart sleeve, CallbackInfo ci) {
         if (RigPose.firstPersonShoulder() != 0) RigPose.reapplyFirstPersonShoulder(((PlayerRenderer) (Object) this).getModel(), arm);
-        RigPose.applyFirstPersonBody(((PlayerRenderer) (Object) this).getModel(), pose); // combat meshes stage A: the slice pose's root and waist (one boolean read idle)
     }
 
     /** Rig lq-47: the same after {@code p_117781_.xRot = 0.0F} (PlayerRenderer.java:213, the sleeve), before it draws. */
@@ -50,7 +49,6 @@ public abstract class PlayerRendererRigMixin {
     private void castlelib$rigShoulderSleeve(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
                                              ModelPart arm, ModelPart sleeve, CallbackInfo ci) {
         if (RigPose.firstPersonShoulder() != 0) RigPose.reapplyFirstPersonShoulder(((PlayerRenderer) (Object) this).getModel(), sleeve);
-        RigPose.followFirstPersonSleeve(((PlayerRenderer) (Object) this).getModel(), sleeve);
     }
 
     /**

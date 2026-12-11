@@ -131,18 +131,6 @@ public abstract class ItemInHandRendererHandMixin {
         dev.movingcastle.castlelib.client.rig.RigHoldModel.end();
     }
 
-    /**
-     * lq-440 part D (lq-442), PROVISIONAL(own-body-look-down): the own body, drawn at the head of the hand pass. {@code renderHandsWithItems} (vanilla
-     * ItemInHandRenderer.java:320, public, called from GameRenderer.java:951) starts by reading the attack and the pitch and then rotates the stack by
-     * 0.1 of the view lag (:330-333); this runs before those rotations, so the sway does not move the body, and after the hurt and view bobs the
-     * caller put on the stack, so the body moves with the world. The stack the caller passes is the hand pass's eye space.
-     */
-    @Inject(method = "renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V",
-            at = @At("HEAD"))
-    private void castlelib$ownBody(float partialTick, PoseStack pose, MultiBufferSource.BufferSource buffers, LocalPlayer player, int light, CallbackInfo ci) {
-        dev.movingcastle.castlelib.client.rig.OwnBodyDraw.draw(player, partialTick, pose, buffers, light);
-    }
-
     @Inject(method = RENDER_ARM, at = @At("HEAD"), cancellable = true)
     private void castlelib$hideHand(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
                                     ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
@@ -150,6 +138,12 @@ public abstract class ItemInHandRendererHandMixin {
         // main hand (vanilla reaches renderPlayerArm only then), so with a held item no row ran in first person; this hand call
         // runs with or without an item, before the hide check so a row clip that hides a hand applies this frame. Once per tick.
         if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(player, true, partialTick);
+        // one-pass own body (brief castle-lib-one-pass part 1 item 2, PROVISIONAL(one-pass-own-body)): while the body is drawn in the world pass the hand
+        // pass draws no own arm and no held item (part 2 adds the map, food and spyglass exceptions and the takeovers); nothing else of the hand pass changes
+        if (player == net.minecraft.client.Minecraft.getInstance().player && dev.movingcastle.castlelib.client.rig.OwnBodyDraw.wanted(player)) {
+            ci.cancel();
+            return;
+        }
         if (AnimFirstPersonHand.hidden(hand, partialTick)) ci.cancel();
     }
 
@@ -158,7 +152,6 @@ public abstract class ItemInHandRendererHandMixin {
                                       ItemStack stack, float equip, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
         dev.movingcastle.castlelib.client.cast.CastTip.firstPersonHandFrame(player, hand, pose); // lq-214 P2c: the tip's frame, before our offset
         dev.movingcastle.castlelib.client.combat.ShieldFace.firstPersonHandFrame(player, hand, pose); // lq-378: the blocking shield's hand frame
-        AnimFirstPersonHand.applyBodyView(pose, player, hand); // lq-379: c80's arm placement (nothing with today)
         AnimFirstPersonHand.apply(pose, hand, partialTick);
     }
 
@@ -173,24 +166,8 @@ public abstract class ItemInHandRendererHandMixin {
     private void castlelib$heldTrack(ItemInHandRenderer self, LivingEntity entity, ItemStack stack, ItemDisplayContext context, boolean left,
                                      PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original,
                                      @Local(argsOnly = true) InteractionHand hand, @Local(argsOnly = true, ordinal = 0) float partialTick) {
-        // PROVISIONAL(c80-hand-frame) (lq-406 G1a, USER decisions.md:809): under c80 the own arm is drawn first and the item is drawn from
-        // the arm's hand frame with the third person's display context, as the wand is; vanilla's item draw (this call, first-person context)
-        // is skipped for that hand. today and squeeze: begin() is one enum read and returns false, vanilla's draw runs untouched.
-        // lq-440 part D: a posed hand's arm and item are the own body's (drawn at the head of the hand pass); nothing is drawn here for it
-        if (entity instanceof AbstractClientPlayer own0 && dev.movingcastle.castlelib.client.rig.OwnBodyDraw.replaces(own0, hand, stack)) return;
-        if (entity instanceof AbstractClientPlayer player && dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.begin(player, hand, stack, pose, buffers, light, partialTick)) {
-            // F1 (triage 0.9.3): end() runs even if a record or the item draw throws (carry pose cleared, push popped)
-            try {
-                if (player instanceof net.minecraft.client.player.LocalPlayer own) {
-                    dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick, true); // the tip, from the frame it is drawn in
-                    dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick, true);
-                }
-                original.call(self, entity, stack, dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.context(), dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.left(), pose, buffers, light);
-            } finally {
-                dev.movingcastle.castlelib.client.anim.AnimOwnArmDraw.end(pose);
-            }
-            return;
-        }
+        // one-pass own body: under c80 the body draws the item in the world pass and this hand's call is cancelled at its head (castlelib$hideHand), so
+        // this wrap only runs for today, squeeze and the fallbacks where the body is not drawn (swimming, gliding, invisible, F1 ...): vanilla's draw
         if (entity instanceof net.minecraft.client.player.LocalPlayer own) {
             dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-214 P2c: the drawn tip, in the world
             dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-378: the blocking shield's face

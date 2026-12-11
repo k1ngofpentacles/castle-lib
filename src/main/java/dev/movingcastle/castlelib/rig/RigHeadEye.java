@@ -7,12 +7,26 @@ import org.joml.Vector3f;
 /**
  * Where the head part's eye is, as the figure is drawn (the own camera in {@code own_body_view = c80} sits there). Pure maths, no client classes.
  * Model space: px, x to the player's left, y down, z back, the neck pivot at the origin (the head part's pivot at rest); the figure is drawn at
- * {@link RigEye#FIGURE_SCALE} with its soles {@link RigEye#GROUND_BELOW_NECK_PX} below the pivot. The eye is {@code (0, -EYE_UP_PX, 0)} in the head
- * part's frame ({@link RigEye#EYE_UP_PX} above the part's pivot), so with no pose it is vanilla's eye: (24 + 3.65) x 0.9375 / 16 = 1.620 blocks.
+ * {@link RigEye#FIGURE_SCALE} with its soles {@link RigEye#GROUND_BELOW_NECK_PX} below the pivot. The eye is {@code (0, -EYE_UP_PX, -FACE_FORWARD_PX)} in
+ * the head part's frame ({@link RigEye#EYE_UP_PX} above the part's pivot, on the face plane), so with no pose it is vanilla's eye height (24 + 3.65) x
+ * 0.9375 / 16 = 1.620 blocks, {@link #FACE_FORWARD_PX} x 0.9375 / 16 = 0.234 block forward of vanilla's.
  *
  * <p>Body frame of the result: blocks from the feet, x to the player's right, y up, z forward (the frame {@link RigEye#offset} uses).
  */
 public final class RigHeadEye {
+    /**
+     * PROVISIONAL(eye-at-the-face) (brief castle-lib-one-pass, part 1 item 3): how far in front of the head's axis the camera sits, px, on the head cube's
+     * face plane (the cube is 8 px deep, the axis in its middle). The eye is at (0, -EYE_UP_PX, -FACE_FORWARD_PX) px in the head part's frame (z back is
+     * positive, so forward is negative). No set-back of the drawn body applies with it.
+     */
+    public static final float FACE_FORWARD_PX = 4F;
+    /** PROVISIONAL(bob-off-filter): time constant, ticks, of the low-pass that takes the root's rise and dip out of the camera with view bobbing off. */
+    public static final double STEADY_TICKS = 6.0;
+
+    /** One step of the steadying low-pass: {@code prev} moved toward {@code rise} over {@code dtTicks} with time constant {@code tauTicks}. Pure. */
+    public static double steady(double rise, double prev, double dtTicks, double tauTicks) {
+        return prev + (rise - prev) * (1.0 - Math.exp(-dtTicks / tauTicks));
+    }
     private static final Matrix4f PART = new Matrix4f(), ROOT = new Matrix4f(), M = new Matrix4f();
     private static final Vector3f P = new Vector3f();
 
@@ -24,7 +38,7 @@ public final class RigHeadEye {
      * yRot, xRot)}), into {@code out}. Call on the client thread only (one scratch).
      */
     public static Vector3f partEye(float x, float y, float z, float xRot, float yRot, float zRot, Vector3f out) {
-        out.set(0F, -RigEye.EYE_UP_PX / 16F, 0F);
+        out.set(0F, -RigEye.EYE_UP_PX / 16F, -FACE_FORWARD_PX / 16F);
         PART.identity().translate(x / 16F, y / 16F, z / 16F).rotateZYX(zRot, yRot, xRot).transformPosition(out);
         return out;
     }

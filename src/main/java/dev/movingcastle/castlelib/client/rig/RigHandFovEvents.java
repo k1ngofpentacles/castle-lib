@@ -65,7 +65,7 @@ public final class RigHandFovEvents {
             RigHandFov.Settings s = data;
             double[] o = bodyOverride;
             // lq-379, order of sources: a mod's override, else the own_body_view option (c80: 80, share 1), else first_person.json
-            AnimBodyView.OwnView view = AnimBodyView.ownView();
+            AnimBodyView.OwnView view = AnimBodyView.ownView() == AnimBodyView.OwnView.C80 ? AnimBodyView.OwnView.TODAY : AnimBodyView.ownView(); // c80: no hand-pass body view
             double natural = AnimBodyView.natural(o, view, s.body().natural());
             double share = AnimBodyView.share(o, view, s.body().share());
             fov = RigHandFov.bodyFov(Minecraft.getInstance().options.fov().get(), fov, natural, share, s.min(), s.max());
@@ -195,27 +195,22 @@ public final class RigHandFovEvents {
     private static void publish() {
         RigHandFov.Settings s = data;
         double[] o = bodyOverride;
-        AnimBodyView.OwnView view = AnimBodyView.ownView();
-        AnimBodyView.configure(o != null ? new AnimBodyView.Config(o[0], o[1], s.min(), s.max(), s.human())
-                : view == AnimBodyView.OwnView.C80 ? new AnimBodyView.Config(AnimBodyView.C80_NATURAL, AnimBodyView.C80_SHARE, s.min(), s.max(), s.human())
-                : s.config());
+        // one-pass own body: c80 has no hand-pass body view of its own any more (the body is drawn in the world pass at the world's FOV)
+        AnimBodyView.configure(o != null ? new AnimBodyView.Config(o[0], o[1], s.min(), s.max(), s.human()) : s.config());
     }
 
     /** The body FOV in force for the current FOV option, degrees, before the death and fluid factor (override, else the option's view, else data). */
     static double bodyFov() {
         RigHandFov.Settings s = data;
         double[] o = bodyOverride;
-        AnimBodyView.OwnView view = AnimBodyView.ownView();
-        RigHandFov.BodyFov b = o != null ? new RigHandFov.BodyFov(o[0], o[1], "OVERRIDE", "RigPose.setBodyFov")
-                : view == AnimBodyView.OwnView.C80 ? new RigHandFov.BodyFov(AnimBodyView.C80_NATURAL, AnimBodyView.C80_SHARE, "GUESS", "own_body_view c80 (PROVISIONAL(fp-body-fov))")
-                : s.body();
+        RigHandFov.BodyFov b = o != null ? new RigHandFov.BodyFov(o[0], o[1], "OVERRIDE", "RigPose.setBodyFov") : s.body();
         return RigHandFov.bodyFov(Minecraft.getInstance().options.fov().get(), b, s.min(), s.max());
     }
 
     static RigHandFov.Policy policy() {
         RigHandFov.Policy o = override;
         if (o != null) return o;
-        return AnimBodyView.ownView() == AnimBodyView.OwnView.C80 ? RigHandFov.Policy.BODY : data.handFov(); // c80 is a body view
+        return data.handFov(); // one-pass own body: c80 no longer sets a hand FOV of its own (the hand pass draws no own arm there)
     }
 
     static double lastHandFov() {

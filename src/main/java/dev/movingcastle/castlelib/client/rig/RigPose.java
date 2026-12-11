@@ -88,10 +88,12 @@ public final class RigPose {
         if (EmfStepAside.animated(model)) return; // council P8: EMF animates this model, so the hinge layer poses nothing on it (soft dependency, constant false without EMF)
         if (!dev.movingcastle.castlelib.client.anim.AnimBench.ON) { // part E: the bench off costs this one boolean test
             afterSetupAnimBody(model, entity, partialTick, stack);
+            if (model instanceof HumanoidModel<?> hm) RigHeadEyeRecord.capture(hm, entity, partialTick, stack); // the own camera follows the drawn head
             return;
         }
         long t0 = System.nanoTime();
         afterSetupAnimBody(model, entity, partialTick, stack);
+        if (model instanceof HumanoidModel<?> hm) RigHeadEyeRecord.capture(hm, entity, partialTick, stack);
         dev.movingcastle.castlelib.client.anim.AnimBench.rig(System.nanoTime() - t0, model instanceof HumanoidModel<?>);
     }
 

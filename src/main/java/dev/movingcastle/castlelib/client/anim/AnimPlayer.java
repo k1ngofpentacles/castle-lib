@@ -279,6 +279,25 @@ public final class AnimPlayer {
         return h != null && h.stack.isBusy(layer, mask.groups(), entity.tickCount);
     }
 
+    /**
+     * True when a clip other than a slice clip has weight on the head, trunk, legs or root groups of this entity now (any layer; the arm groups do not
+     * count, and a clip winding down still counts). The own camera's pose pass is gated on it (RigHeadEyeRecord).
+     */
+    public static boolean animatingHead(LivingEntity entity) {
+        Held h = PLAYING.get(entity.getId());
+        if (h == null) return false;
+        int mask = AnimMask.G_HEAD | AnimMask.G_TRUNK | AnimMask.G_LEGS | AnimMask.G_ROOT;
+        double now = entity.tickCount;
+        for (AnimClipDef.Layer layer : AnimClipDef.Layer.values()) {
+            int count = h.stack.count(layer);
+            for (int i = 0; i < count; i++) {
+                AnimStack.Playback p = h.stack.get(layer, i);
+                if (!SliceDraw.isSliceClip(p.id) && (p.weighted(now) & mask) != 0) return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean isPlaying(LivingEntity entity, ResourceLocation id) {
         Held h = PLAYING.get(entity.getId());
         return h != null && h.stack.isPlaying(id, entity.tickCount);

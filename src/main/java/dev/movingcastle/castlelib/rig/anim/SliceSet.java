@@ -166,6 +166,30 @@ public final class SliceSet {
         return poses.get(name);
     }
 
+    private final Map<String, Boolean> movesHead = new java.util.HashMap<>();
+
+    /**
+     * True when the named pose has a non-zero row on a joint that can move the head: the body group (waist, neck, root) or the legs (hip, knee, ankle);
+     * the arm joints cannot. Cached per pose (the carry has arm rows only; high has body rows). Client thread only.
+     */
+    public boolean movesHead(String poseName) {
+        Boolean c = movesHead.get(poseName);
+        if (c != null) return c;
+        Pose p = poses.get(poseName);
+        boolean moves = false;
+        if (p != null) {
+            for (Map.Entry<String, Float> e : p.values().entrySet()) {
+                if (e.getValue() == 0F) continue;
+                if (groupOf(e.getKey().substring(0, e.getKey().indexOf('|'))) != 0) {
+                    moves = true;
+                    break;
+                }
+            }
+        }
+        movesHead.put(poseName, moves);
+        return moves;
+    }
+
     /** The pose of a posture name ({@code carry}, {@code high}, {@code low}, {@code point}), or null when this kind has none. */
     @Nullable
     public String poseOfPosture(String posture) {

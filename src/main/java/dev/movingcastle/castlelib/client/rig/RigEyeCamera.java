@@ -2,6 +2,7 @@ package dev.movingcastle.castlelib.client.rig;
 
 import dev.movingcastle.castlelib.client.anim.AnimClientConfig;
 import dev.movingcastle.castlelib.rig.RigEye;
+import dev.movingcastle.castlelib.rig.anim.AnimBodyView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -32,6 +33,48 @@ public final class RigEyeCamera {
     public static float yawRel(LivingEntity e, float partial) {
         return Mth.wrapDegrees(Mth.rotLerp(partial, e.yHeadRotO, e.yHeadRot) - Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot));
     }
+
+    /** The camera left the eye-on-the-neck path (third person, a pose that does not apply): the posed-head source starts clean next time. */
+    public static void notApplied() {
+        RigHeadEyeRecord.reset();
+    }
+
+    /**
+     * The camera's offset from vanilla's position {@code (bx, by, bz)} into {@code d}: with {@code own_body_view = c80}, {@code own_body} on and a
+     * fresh record of the drawn head ({@link RigHeadEyeRecord}), the posed head's eye; otherwise {@link #worldOffset(Entity, float, double[])} (RigEye's
+     * neck chain, exactly as before: {@code today} and {@code squeeze} never reach the record). A change of source is inertialized.
+     */
+    public static void cameraOffset(Entity entity, float partial, double bx, double by, double bz, double[] d) {
+        worldOffset(entity, partial, d);
+        double now = ((LivingEntity) entity).tickCount + partial;
+        if (!(entity instanceof net.minecraft.world.entity.player.Player) || AnimBodyView.ownView() != AnimBodyView.OwnView.C80 || !AnimClientConfig.ownBody()) {
+            System.arraycopy(d, 0, TARGET, 0, 3);
+            if (RigHeadEyeRecord.easeOut(TARGET, now, d)) return; // the view left c80 mid-pose: the difference decays, no snap
+            System.arraycopy(TARGET, 0, d, 0, 3);
+            return;
+        }
+        RigHeadEyeRecord.nextCameraFrame();
+        LivingEntity living = (LivingEntity) entity;
+        RigHeadEyeRecord.noteRigEye(bx + d[0], by + d[1], bz + d[2]);
+        // dead (the corpse's roll), swimming or crawling (the decaying swim tilt): RigEye's offset, as the own body is not drawn then either
+        boolean posed = !living.isDeadOrDying() && living.getSwimAmount(partial) < 0.01F && RigHeadEyeRecord.fresh(living);
+        if (posed) RigHeadEyeRecord.posedOffset(living, partial, bx, by, bz, TARGET);
+        else System.arraycopy(d, 0, TARGET, 0, 3);
+        RigHeadEyeRecord.inertialize(TARGET, posed ? 1 : 0, now, d);
+        RigHeadEyeRecord.noteCamera(bx + d[0], by + d[1], bz + d[2], posed ? 1 : 0);
+    }
+
+    /**
+     * The eye path does not apply this frame (sleeping, gliding, swimming; first person, the local player): the last posed offset decays to vanilla's eye
+     * through the inertia holder. Returns true when {@code d} is to be added to the camera.
+     */
+    public static boolean exitOffset(Entity entity, float partial, double[] d) {
+        if (!(entity instanceof LivingEntity living) || entity != Minecraft.getInstance().player) return false;
+        TARGET[0] = TARGET[1] = TARGET[2] = 0;
+        return RigHeadEyeRecord.easeOut(TARGET, living.tickCount + partial, d);
+    }
+
+    private static final double[] TARGET = new double[3];
 
     /** The world-space eye offset of {@code entity}'s look into {@code d} (3: x, y, z, blocks). Call only when {@link #applies}. */
     public static void worldOffset(Entity entity, float partial, double[] d) {

@@ -21,6 +21,8 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class AnimViewCue {
     private static final float PX = 1F / 16F;
+    /** PROVISIONAL(no-view-cues), USER 2026-12-11: true = the cue reader is never consulted. */
+    private static final boolean VIEW_CUES_OFF = true;
 
     /** True once a clip with a cue track started on the local player; cleared when a scan finds none playing. */
     private static volatile boolean armed;
@@ -41,6 +43,10 @@ public final class AnimViewCue {
 
     /** The mixin's one call at the RETURN of {@code bobHurt(PoseStack, float)}: the cue for this frame onto the stack. */
     public static void apply(PoseStack pose, float partialTick) {
+        // PROVISIONAL(no-view-cues), USER 2026-12-11 (relayed by the combat chief): "Drop the manual cues entirely in favor of the more formulaic
+        // approach": the hand-written first_person.cue tracks (push, dip, roll) no longer move the view in any mode; the view comes from the posed
+        // head (RigHeadEyeRecord). The tracks stay in the clip data, parsed and unread. Delete this return to bring them back.
+        if (VIEW_CUES_OFF) return;
         if (!armed || !AnimClientConfig.viewCue()) return;
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;

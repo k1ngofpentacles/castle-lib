@@ -1,0 +1,58 @@
+package dev.movingcastle.castlelib.rig;
+
+import dev.movingcastle.castlelib.rig.math.RigRootMath;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/**
+ * Where the head part's eye is, as the figure is drawn (the own camera in {@code own_body_view = c80} sits there). Pure maths, no client classes.
+ * Model space: px, x to the player's left, y down, z back, the neck pivot at the origin (the head part's pivot at rest); the figure is drawn at
+ * {@link RigEye#FIGURE_SCALE} with its soles {@link RigEye#GROUND_BELOW_NECK_PX} below the pivot. The eye is {@code (0, -EYE_UP_PX, 0)} in the head
+ * part's frame ({@link RigEye#EYE_UP_PX} above the part's pivot), so with no pose it is vanilla's eye: (24 + 3.65) x 0.9375 / 16 = 1.620 blocks.
+ *
+ * <p>Body frame of the result: blocks from the feet, x to the player's right, y up, z forward (the frame {@link RigEye#offset} uses).
+ */
+public final class RigHeadEye {
+    private static final Matrix4f PART = new Matrix4f(), ROOT = new Matrix4f(), M = new Matrix4f();
+    private static final Vector3f P = new Vector3f();
+
+    private RigHeadEye() {
+    }
+
+    /**
+     * The eye in model space, in blocks before the figure scale ({@code ModelPart.translateAndRotate}: the pivot in px/16, then {@code rotateZYX(zRot,
+     * yRot, xRot)}), into {@code out}. Call on the client thread only (one scratch).
+     */
+    public static Vector3f partEye(float x, float y, float z, float xRot, float yRot, float zRot, Vector3f out) {
+        out.set(0F, -RigEye.EYE_UP_PX / 16F, 0F);
+        PART.identity().translate(x / 16F, y / 16F, z / 16F).rotateZYX(zRot, yRot, xRot).transformPosition(out);
+        return out;
+    }
+
+    /**
+     * The head eye in the body frame (right, up, forward; blocks from the feet) into {@code out} (3), for a head part state
+     * ({@code x y z} in px, {@code xRot yRot zRot} in radians, ModelPart order), the pose's root channels ({@code root}: shifts px x y z, then yaw,
+     * pitch, roll radians as {@code RigPose} accumulates them; null = none) with its pivot flag {@code hip}, the stack's stance yaw in degrees
+     * ({@code RigPose} {@code stack.mulPose(YP(yaw))}) and the ground offset in px ({@code stack.translate(0, ground / 16, 0)}). The order is the
+     * stack's: yaw, ground, root, then the head part.
+     */
+    public static void eyeBody(float x, float y, float z, float xRot, float yRot, float zRot, float[] root, boolean hip, float stanceYawDeg,
+                               float groundPx, float[] out) {
+        partEye(x, y, z, xRot, yRot, zRot, P);
+        M.identity().rotateY((float) Math.toRadians(stanceYawDeg)).translate(0F, groundPx / 16F, 0F);
+        if (root != null && !RigRootMath.isZero(root)) M.mul(RigRootMath.fromChannels(root, hip, ROOT));
+        M.transformPosition(P);
+        float s = RigEye.FIGURE_SCALE;
+        out[0] = -P.x * s;
+        out[1] = (RigEye.GROUND_BELOW_NECK_PX / 16F - P.y) * s;
+        out[2] = -P.z * s;
+    }
+
+    /** A world offset {@code (dx, dy, dz)} blocks to the body frame (right, up, forward) for a body yaw in degrees (the inverse of {@link RigEye#worldX}). */
+    public static void worldToBody(double dx, double dy, double dz, float bodyYawDeg, float[] out) {
+        double r = Math.toRadians(bodyYawDeg), s = Math.sin(r), c = Math.cos(r);
+        out[0] = (float) -(dx * c + dz * s);
+        out[1] = (float) dy;
+        out[2] = (float) (-dx * s + dz * c);
+    }
+}

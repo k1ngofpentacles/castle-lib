@@ -36,6 +36,8 @@ public final class OwnBodyDraw {
     /** True only while {@link #draw} runs the renderer; the mixins read it. */
     private static boolean drawing;
     private static boolean hideRightArm, hideLeftArm;
+    /** True while the draw is only a pose pass (the body is out of the picture): every part hidden. */
+    private static boolean poseOnly;
     private static final Matrix4f FRAME = new Matrix4f();
 
     private OwnBodyDraw() {
@@ -55,6 +57,14 @@ public final class OwnBodyDraw {
     public static void hideParts(PlayerModel<AbstractClientPlayer> m) {
         m.head.visible = false;
         m.hat.visible = false;
+        if (poseOnly) { // out of view: the body is posed for the camera's sake, nothing is drawn
+            m.body.visible = false;
+            m.jacket.visible = false;
+            m.rightLeg.visible = false;
+            m.leftLeg.visible = false;
+            m.rightPants.visible = false;
+            m.leftPants.visible = false;
+        }
         if (hideRightArm) {
             m.rightArm.visible = false;
             m.rightSleeve.visible = false;
@@ -70,7 +80,7 @@ public final class OwnBodyDraw {
         if (!AnimClientConfig.ownBody() || AnimBodyView.ownView() != AnimBodyView.OwnView.C80) return false;
         Minecraft mc = Minecraft.getInstance();
         if (player != mc.player || mc.getCameraEntity() != player || !mc.options.getCameraType().isFirstPerson()) return false;
-        if (player.isInvisible() || player.isSpectator() || player.isSleeping() || player.isFallFlying() || player.isVisuallySwimming() || player.isAutoSpinAttack()) return false;
+        if (player.isDeadOrDying() || player.isInvisible() || player.isSpectator() || player.isSleeping() || player.isFallFlying() || player.isVisuallySwimming() || player.isAutoSpinAttack()) return false;
         Pose pose = player.getPose();
         return pose == Pose.STANDING || pose == Pose.CROUCHING;
     }
@@ -87,19 +97,27 @@ public final class OwnBodyDraw {
         boolean posedMain = RigOwnCarryPose.posed(player, InteractionHand.MAIN_HAND, player.getMainHandItem());
         boolean posedOff = RigOwnCarryPose.posed(player, InteractionHand.OFF_HAND, player.getOffhandItem());
         double fov = RigHandFovEvents.lastHandFov();
-        if (!OwnBodyMath.maybeInView(player.getViewXRot(partial), Double.isNaN(fov) ? 110.0 : fov, posedMain || posedOff)) return;
+        boolean inView = OwnBodyMath.maybeInView(player.getViewXRot(partial), Double.isNaN(fov) ? 110.0 : fov, posedMain || posedOff);
+        // the camera follows the posed head (RigHeadEyeRecord): out of view the body is still posed (nothing drawn), but only while a clip or a slice
+        // pose actually plays on the player; otherwise the camera keeps RigEye's offset (the neck, the lean, the sneak) and nothing is posed (idle costs nothing)
+        if (!inView && !(RigPose.firing() && (dev.movingcastle.castlelib.client.anim.SliceDraw.movesHead(player)
+                || dev.movingcastle.castlelib.client.anim.AnimPlayer.animatingHead(player)))) return;
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
         boolean mainRight = player.getMainArm() == HumanoidArm.RIGHT;
-        hideRightArm = !(mainRight ? posedMain : posedOff);
-        hideLeftArm = !(mainRight ? posedOff : posedMain);
+        poseOnly = !inView;
+        hideRightArm = poseOnly || !(mainRight ? posedMain : posedOff);
+        hideLeftArm = poseOnly || !(mainRight ? posedOff : posedMain);
         Camera cam = mc.gameRenderer.getMainCamera();
         Vec3 cp = cam.getPosition();
         // lq-440 D1c: the body sits EYE_BACK_PX behind where it is (first-person draw only), along its body yaw (the one the renderer uses)
-        OwnBodyMath.frameBack(FRAME, cam.rotation(), Mth.lerp(partial, player.xo, player.getX()) - cp.x, Mth.lerp(partial, player.yo, player.getY()) - cp.y,
-                Mth.lerp(partial, player.zo, player.getZ()) - cp.z, Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot),
+        // the dispatcher adds the renderer's own offset (a crouching player is drawn 2/16 block lower); this draw calls the renderer directly, so it adds it here
+        Vec3 off = renderer.getRenderOffset(player, partial);
+        OwnBodyMath.frameBack(FRAME, cam.rotation(), Mth.lerp(partial, player.xo, player.getX()) - cp.x + off.x, Mth.lerp(partial, player.yo, player.getY()) - cp.y + off.y,
+                Mth.lerp(partial, player.zo, player.getZ()) - cp.z + off.z, Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot),
                 dev.movingcastle.castlelib.rig.RigLean.chestTurn(dev.movingcastle.castlelib.rig.RigEye.leanLookDeg(player, partial))
                         * dev.movingcastle.castlelib.rig.RigEye.leanScale(player)); // lq-440 E, canon T4 part A: the offset turns with the leaning chest (its total turn, 30 at 90 down)
+        RigHeadEyeRecord.begin(pose.last().pose(), FRAME, off);
         pose.pushPose();
         pose.mulPose(FRAME);
         drawing = true;
@@ -107,6 +125,8 @@ public final class OwnBodyDraw {
             renderer.render(player, Mth.lerp(partial, player.yRotO, player.getYRot()), partial, pose, buffers, light);
         } finally {
             drawing = false;
+            poseOnly = false;
+            RigHeadEyeRecord.end();
             pose.popPose();
         }
     }

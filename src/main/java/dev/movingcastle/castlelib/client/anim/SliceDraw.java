@@ -170,6 +170,25 @@ public final class SliceDraw {
         return drawingPose(e.getId(), e.level().getGameTime(), set.poseOfPosture(p.id()) != null && shown(e, p));
     }
 
+    /**
+     * True when a slice pose on this entity can move its head now: a blow's clip is running, or the posture shown has rows on the body or leg joints
+     * ({@link SliceSet#movesHead}); the held carry (arm rows only) does not. The own camera's pose pass is gated on it (RigHeadEyeRecord).
+     */
+    public static boolean movesHead(LivingEntity e) {
+        if (sets.isEmpty()) return false;
+        SliceSet set = set(MovesetKinds.kindOf(e.getMainHandItem()));
+        if (set == null) return false;
+        if (BLOW_END.get(e.getId()) > e.level().getGameTime()) return true;
+        Posture p = postureOf(e.getId());
+        String pose = set.poseOfPosture(p.id());
+        return pose != null && set.movesHead(pose) && shown(e, p);
+    }
+
+    /** True for the id of a clip this class made (posture and blow clips): their head motion is {@link #movesHead}'s, not the generic check's. */
+    public static boolean isSliceClip(ResourceLocation id) {
+        return id.getNamespace().equals("castlelib") && id.getPath().startsWith("slice/g");
+    }
+
     private SliceDraw() {
     }
 

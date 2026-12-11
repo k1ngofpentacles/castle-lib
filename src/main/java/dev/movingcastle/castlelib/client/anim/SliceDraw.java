@@ -93,12 +93,48 @@ public final class SliceDraw {
      * running): the c80 own arm then hangs from the body's shoulder ({@code AnimOwnArmDraw}, USER decisions.md:1091). Pure.
      */
     public static boolean drawingPose(int entityId, long gameTime) {
-        return drawingPose(entityId, gameTime, false);
+        return postureOf(entityId) != Posture.CARRY || BLOW_END.get(entityId) > gameTime;
     }
 
-    /** As above, with the carry held ({@link #carryHeld}): the carry is then a drawn slice pose too. Pure. */
-    public static boolean drawingPose(int entityId, long gameTime, boolean carryHeld) {
-        return postureOf(entityId) != Posture.CARRY || carryHeld || BLOW_END.get(entityId) > gameTime;
+    /** As above when the caller knows whether the posture it holds is shown now ({@link #shown}): a shown posture or a running blow. Pure. */
+    public static boolean drawingPose(int entityId, long gameTime, boolean postureShown) {
+        return postureShown || BLOW_END.get(entityId) > gameTime;
+    }
+
+    /**
+     * Whether posture {@code p} is drawn now (pure). The carry: where {@link #carryHeld} allows, and not while a swing at a block plays (mining or
+     * hitting a block shows vanilla's swing, then the carry returns); sprinting keeps it (USER 2026-12-11: "Sprinting should use the held carry"). A raised posture (high, low, point): everywhere
+     * except not upright on foot, sleeping, gliding or swimming; riding keeps it. PROVISIONAL(combat-slice-gates): decided by the combat chief
+     * by the real-world rule (2026-12-11), until the user says otherwise.
+     */
+    public static boolean shown(Posture p, boolean player, boolean onFootUpright, boolean riding, boolean sleeping, boolean gliding, boolean swimming,
+                                boolean spinning, boolean usingMainHand, boolean swingingAtBlock) {
+        if (!player) return false;
+        if (p == Posture.CARRY) {
+            return carryHeld(true, onFootUpright, riding, sleeping, gliding, swimming, spinning, usingMainHand) && !swingingAtBlock;
+        }
+        return onFootUpright && !sleeping && !gliding && !swimming;
+    }
+
+    /** {@link #shown} for an entity and the posture on record for it. */
+    public static boolean shown(LivingEntity e, Posture p) {
+        net.minecraft.world.entity.Pose pose = e.getPose();
+        return shown(p, e instanceof net.minecraft.world.entity.player.Player,
+                pose == net.minecraft.world.entity.Pose.STANDING || pose == net.minecraft.world.entity.Pose.CROUCHING,
+                e.isPassenger(), e.isSleeping(), e.isFallFlying(), e.isVisuallySwimming(), e.isAutoSpinAttack(),
+                e.isUsingItem() && e.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND,
+                p == Posture.CARRY && swingingAtBlock(e));
+    }
+
+    /**
+     * A swing that is not a slice blow: the local player's swing while the crosshair is on a block; another player's swing with no posture blow
+     * running (the server sends the swing and the strike signal together for a blow). PROVISIONAL(combat-slice-gates).
+     */
+    static boolean swingingAtBlock(LivingEntity e) {
+        if (!e.swinging) return false;
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (e == mc.player) return mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
+        return BLOW_END.get(e.getId()) <= e.level().getGameTime();
     }
 
     /**
@@ -129,7 +165,9 @@ public final class SliceDraw {
     public static boolean drawing(LivingEntity e, net.minecraft.world.InteractionHand hand) {
         if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || sets.isEmpty()) return false;
         SliceSet set = set(MovesetKinds.kindOf(e.getMainHandItem()));
-        return set != null && drawingPose(e.getId(), e.level().getGameTime(), set.poseOfPosture(Posture.CARRY.id()) != null && carryHeld(e));
+        if (set == null) return false;
+        Posture p = postureOf(e.getId());
+        return drawingPose(e.getId(), e.level().getGameTime(), set.poseOfPosture(p.id()) != null && shown(e, p));
     }
 
     private SliceDraw() {
@@ -244,7 +282,7 @@ public final class SliceDraw {
         if (set != null) {
             Posture p = postureOf(e.getId());
             // the carry is held too (USER card 2026-12-11, "Hold the dropped-elbow carry"), where carryHeld allows; PROVISIONAL(combat-slice-carry)
-            String pose = p == Posture.CARRY && !carryHeld(e) ? null : set.poseOfPosture(p.id());
+            String pose = shown(e, p) ? set.poseOfPosture(p.id()) : null; // PROVISIONAL(combat-slice-carry, combat-slice-gates)
             if (pose != null) {
                 // idle: the whole passed pose; once movement starts the upper-body clip, the swap hands over smoothly (the engine's inertia)
                 if (cur != null) cur.still = isStill(e.getX() - e.xo, e.getZ() - e.zo) ? Math.min(cur.still + 1, STILL_TICKS) : 0;

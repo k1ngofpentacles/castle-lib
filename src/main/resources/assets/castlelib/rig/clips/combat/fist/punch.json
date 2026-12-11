@@ -8,6 +8,7 @@
   "length": 6,
   "blend_in": 0,
   "blend_out": 2,
+  "group": "combat",
   "suppress_swing": true,
   "keys": [
     {"t": 0, "ease": "out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 0}, {"joint": "waist", "axis": "rotation_right", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 0}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 0}, {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": 0}, {"joint": "shoulder", "axis": "glide", "side": "main", "px": 0}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "forearm", "axis": "pronation", "side": "main", "deg": 0}, {"joint": "wrist", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": 0}]},

@@ -8,6 +8,7 @@
   "length": 7,
   "blend_in": 1,
   "blend_out": 3,
+  "group": "combat",
   "keys": [
     {"t": 0, "ease": "out", "rows": [{"joint": "neck", "axis": "flexion", "deg": 60}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 80}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 80}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 10}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 10}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 110}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 110}]},
     {"t": 2, "ease": "linear", "rows": [{"joint": "neck", "axis": "flexion", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 30}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 30}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 15}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 15}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 55}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 55}]},

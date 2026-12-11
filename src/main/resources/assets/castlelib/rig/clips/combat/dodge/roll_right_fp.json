@@ -9,6 +9,7 @@
   "blend_in": 1,
   "blend_out": 3,
   "root_pivot": "hip",
+  "group": "combat",
   "keys": [
     {"t": 0, "ease": "linear", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},
     {"t": 0.5, "ease": "linear", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},

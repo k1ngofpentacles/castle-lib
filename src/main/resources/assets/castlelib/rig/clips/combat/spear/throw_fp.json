@@ -8,6 +8,7 @@
   "length": 12,
   "blend_in": 1,
   "blend_out": 3,
+  "group": "combat",
   "keys": [
     {"t": 0, "ease": "out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},
     {"t": 2, "ease": "in_out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},

@@ -9,6 +9,7 @@
   "length": 5,
   "blend_in": 0,
   "blend_out": 3,
+  "group": "combat",
   "keys": [
     {"t": 0, "ease": "out", "rows": [{"joint": "waist", "axis": "flexion", "deg": 0}, {"joint": "waist", "axis": "rotation_right", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": -54}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 0}, {"joint": "shoulder", "axis": "internal_rotation", "side": "off", "deg": -30}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "hip", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "hip", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "knee", "axis": "flexion", "side": "main", "deg": 0}, {"joint": "knee", "axis": "flexion", "side": "off", "deg": 0}, {"joint": "root", "axis": "shift_y", "px": 0}]},
     {"t": 5, "ease": "linear", "rows": [{"joint": "waist", "axis": "flexion", "deg": 3}, {"joint": "waist", "axis": "rotation_right", "deg": 8}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": -14}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 4}, {"joint": "shoulder", "axis": "internal_rotation", "side": "off", "deg": 6}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 30}, {"joint": "hip", "axis": "flexion", "side": "main", "deg": 6}, {"joint": "hip", "axis": "flexion", "side": "off", "deg": 6}, {"joint": "knee", "axis": "flexion", "side": "main", "deg": 8}, {"joint": "knee", "axis": "flexion", "side": "off", "deg": 8}, {"joint": "root", "axis": "shift_y", "px": -0.6}]}

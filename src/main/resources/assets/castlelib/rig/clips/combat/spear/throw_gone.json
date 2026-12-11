@@ -8,6 +8,7 @@
   "length": 12,
   "blend_in": 1,
   "blend_out": 3,
+  "group": "combat",
   "suppress_swing": true,
   "hide_item": "main",
   "suppress_equip": true,

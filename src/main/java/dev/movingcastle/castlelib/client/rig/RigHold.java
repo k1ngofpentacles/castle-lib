@@ -28,6 +28,7 @@ public final class RigHold {
      */
     public static final float[] BLOCK_ARM_DEG = {-32F, 75F, -37F, -85F};
 
+    private static final Matrix4f SCRATCH = new Matrix4f();
     private static final float RIGHT_ANGLE = (float) Math.toRadians(90.0);
     private static final float HALF_TURN = (float) Math.toRadians(180.0);
 
@@ -46,7 +47,14 @@ public final class RigHold {
     public static Matrix4f grip(Matrix4f out, RigHolds.Hold hold, float alongPx, Quaternionf q) {
         float[] h = hold.handle();
         float s = alongPx / 16F;
-        return out.identity().translate(h[0] * s, h[1] * s, h[2] * s).rotate(q);
+        out.identity().translate(h[0] * s, h[1] * s, h[2] * s).rotate(q);
+        // combat meshes stage A: an entry with fist_px turns in the hand's frame about the fist (the delta wrapped in the hold's
+        // inverse and the hold, fist shift left out), so a lean written for the frame's axes leans the mesh about its grip
+        if (hold.leansInFrame()) {
+            SCRATCH.set(out);
+            out.set(hold.lean0Inv()).mul(SCRATCH).mul(hold.lean0());
+        }
+        return out;
     }
 
     /**

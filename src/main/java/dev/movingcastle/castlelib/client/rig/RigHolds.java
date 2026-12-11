@@ -31,10 +31,19 @@ public final class RigHolds {
 
     /** One hold. {@code matrix} = Rz Ry Rx(rot_deg) x translate(-grip_px / 16), composed once at load. */
     public record Hold(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, Matrix4f matrix, float[] alongPx,
-                       dev.movingcastle.castlelib.rig.CarryGroundMath.Limits ground) {
+                       dev.movingcastle.castlelib.rig.CarryGroundMath.Limits ground, Matrix4f lean0, Matrix4f lean0Inv) {
         /** lq-440g (ground probe): {@code ground} is the entry's optional ground-probe limits; null when absent (the probe then asks nothing for the item). */
         public Hold(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, Matrix4f matrix, float[] alongPx) {
-            this(forearm, gripPx, rotDeg, handle, matrix, alongPx, null);
+            this(forearm, gripPx, rotDeg, handle, matrix, alongPx, null, null, null);
+        }
+
+        /**
+         * Combat meshes stage A: true when the entry names {@code fist_px}. The grip channel's delta is then taken in the frame the hold leaves
+         * (the hand's), about the fist point, not about the item's own origin: {@code lean0Inv x delta x lean0}, where {@code lean0} is the
+         * hold with the grip at the frame's origin ({@code R x T(-grip)}). Entries without it keep the delta as it was.
+         */
+        public boolean leansInFrame() {
+            return lean0 != null;
         }
 
         public boolean isIdentity() {
@@ -72,8 +81,18 @@ public final class RigHolds {
 
     /** {@code ground}: the ground-probe limits of the entry, or null. */
     public static Hold build(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, float[] alongPx, dev.movingcastle.castlelib.rig.CarryGroundMath.Limits ground) {
-        Matrix4f m = new Matrix4f().rotateZYX(rotDeg[2] * RAD, rotDeg[1] * RAD, rotDeg[0] * RAD).translate(-gripPx[0] / 16F, -gripPx[1] / 16F, -gripPx[2] / 16F);
-        return new Hold(forearm, gripPx.clone(), rotDeg.clone(), handle.clone(), m, alongPx == null ? null : alongPx.clone(), ground);
+        return build(forearm, gripPx, rotDeg, handle, alongPx, ground, null);
+    }
+
+    /**
+     * {@code fistPx}: the point of the hold's output frame (px) the grip lands on, or null for the origin (and the delta as before). With it the
+     * hold is {@code T(fist) x R x T(-grip)} and the grip channel turns about the fist (see {@link Hold#leansInFrame}).
+     */
+    public static Hold build(boolean forearm, float[] gripPx, float[] rotDeg, float[] handle, float[] alongPx, dev.movingcastle.castlelib.rig.CarryGroundMath.Limits ground, float[] fistPx) {
+        Matrix4f h0 = new Matrix4f().rotateZYX(rotDeg[2] * RAD, rotDeg[1] * RAD, rotDeg[0] * RAD).translate(-gripPx[0] / 16F, -gripPx[1] / 16F, -gripPx[2] / 16F);
+        Matrix4f m = fistPx == null ? h0 : new Matrix4f().translate(fistPx[0] / 16F, fistPx[1] / 16F, fistPx[2] / 16F).mul(h0);
+        return new Hold(forearm, gripPx.clone(), rotDeg.clone(), handle.clone(), m, alongPx == null ? null : alongPx.clone(), ground,
+                fistPx == null ? null : h0, fistPx == null ? null : new Matrix4f(h0).invert());
     }
 
     /** Parses the {@code holds} element (null or absent: the empty table); never throws. */
@@ -108,7 +127,7 @@ public final class RigHolds {
     private static Hold entry(String key, JsonObject o, List<String> skipped) {
         String where = "holds[" + key + "].";
         boolean forearm = false;
-        float[] grip = new float[3], rot = new float[3], handle = DEFAULT_HANDLE.clone(), along = null;
+        float[] grip = new float[3], rot = new float[3], handle = DEFAULT_HANDLE.clone(), along = null, fist = null;
         dev.movingcastle.castlelib.rig.CarryGroundMath.Limits ground = null;
         for (var f : o.entrySet()) {
             String name = f.getKey();
@@ -124,6 +143,7 @@ public final class RigHolds {
                 }
                 case "grip_px" -> grip = vec3(v, grip, where + name, skipped);
                 case "rot_deg" -> rot = vec3(v, rot, where + name, skipped);
+                case "fist_px" -> fist = vec3(v, null, where + name, skipped);
                 case "handle" -> {
                     float[] h = vec3(v, null, where + name, skipped);
                     if (h != null) {
@@ -154,7 +174,7 @@ public final class RigHolds {
                 default -> skipped.add(where + name + " dropped: unknown field");
             }
         }
-        return build(forearm, grip, rot, handle, along, ground);
+        return build(forearm, grip, rot, handle, along, ground, fist);
     }
 
     /**

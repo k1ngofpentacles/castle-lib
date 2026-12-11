@@ -1,0 +1,20 @@
+{
+  "_about": "Combat meshes stage A: the game's mace draws our passed mesh (docs/concepts/combat-meshes/mace_great.obj, copied unchanged; the .mtl is rewritten the pack's way). The hand has no display of its own: the hold table (rig/joints.json item:minecraft:mace) hangs it by its grip marker (8, 2, 8). PROVISIONAL(combat-meshes-mace-slot): the slot is the sword family's (no mace placement is ruled). PROVISIONAL(combat-meshes-placements): ground, frame and the first-person fallback are the lane's plain placements, not designed.",
+  "loader": "neoforge:obj",
+  "model": "castlelib:models/item/combat/mace_great.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "textures": {
+    "mace_great": "castlelib:item/combat/mace_great",
+    "particle": "castlelib:item/combat/mace_great"
+  },
+  "display": {
+    "gui": { "rotation": [-14.43, -14.0, -46.78], "translation": [0.15, 0.15, 0], "scale": [1.01, 1.01, 1.01] },
+    "ground": { "rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5] },
+    "fixed": { "rotation": [0, 180, 45], "translation": [0, 0, 0], "scale": [0.8, 0.8, 0.8] },
+    "firstperson_righthand": { "rotation": [0, -90, -20], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68] },
+    "firstperson_lefthand": { "rotation": [0, 90, 20], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68] },
+    "thirdperson_righthand": { "rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1] },
+    "thirdperson_lefthand": { "rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1] }
+  }
+}

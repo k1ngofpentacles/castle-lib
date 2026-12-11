@@ -79,14 +79,21 @@ public final class AnimOwnArmDraw {
         // F1 (triage 0.9.3): a throw from here on ends the carry pose and pops the push before it propagates (no stale rows, no leaked push)
         // combat slice 2c (USER decisions.md:1091): while a slice posture or blow plays on the main arm the passed angles are body values,
         // so the arm hangs from the body's shoulder too (the camera stays at the eye)
-        final boolean bodyFrame = SliceDraw.usesBodyFrame(carryPose != null, SliceDraw.drawing(player, hand));
+        final boolean slice = SliceDraw.drawing(player, hand);
+        final boolean bodyFrame = SliceDraw.usesBodyFrame(carryPose != null, slice);
+        // combat meshes stage A (user card 2026-12-11, "Match the passed sheets"): while a slice posture or blow plays, the arm is the body's whole:
+        // no forward set (AnimFirstPersonHand.applyBodyView leaves the stack unpushed too), and the hand pass draws it after the root and the waist
+        // (RigPose.applyFirstPersonBody). The chain is the one the passed own-view panels use: standing neck pivot, shoulder 5 px out, 2 px below it.
+        final double forward = slice ? 0.0 : AnimBodyView.armsForwardBlocks();
         RigOwnCarryPose.guarded(() -> {
             pose.mulPose(!bodyFrame ? RigOwnArm.chain(CHAIN, right ? 1 : -1, grip)
                     : RigEyeCamera.applies(player)
-                            ? RigOwnArm.bodyChainEye(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks())
-                            : RigOwnArm.bodyChain(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks()));
+                            ? RigOwnArm.bodyChainEye(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), forward)
+                            : RigOwnArm.bodyChain(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), forward));
+            RigPose.setFirstPersonBody(slice);
             if (right) renderer.renderRightHand(pose, buffers, light, player);
             else renderer.renderLeftHand(pose, buffers, light, player);
+            RigPose.setFirstPersonBody(false);
             PlayerModel<AbstractClientPlayer> model = renderer.getModel();
             model.translateToHand(arm, pose);
             lastLeft = !right;
@@ -96,7 +103,10 @@ public final class AnimOwnArmDraw {
             boolean framed = hold.forearm() ? RigPose.forearmFrame(model, arm, HAND) : RigPose.handFrame(model, arm, HAND);
             pose.mulPose(RigHold.local(LOCAL, framed ? HAND : null, lastLeft, hold.matrix()));
             AnimHeldItem.applyFirstPerson(player, hand, hold, pose, partialTick);
-        }, pose::popPose);
+        }, () -> {
+            RigPose.endFirstPersonBody();
+            pose.popPose();
+        });
         return true;
     }
 
@@ -112,6 +122,7 @@ public final class AnimOwnArmDraw {
 
     public static void end(PoseStack pose) {
         RigOwnCarryPose.end();
+        RigPose.endFirstPersonBody(); // puts back the arm the waist follow moved, after the item was drawn on it
         pose.popPose();
     }
 }

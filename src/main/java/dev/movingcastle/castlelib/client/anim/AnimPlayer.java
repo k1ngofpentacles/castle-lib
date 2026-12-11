@@ -422,9 +422,12 @@ public final class AnimPlayer {
         boolean offset = p.layer == AnimClipDef.Layer.OFFSET;
         boolean add = offset || def.mode() == RigPoseDef.Mode.ADD;
         double rootW = 0;
+        // combat meshes stage A (user card 2026-12-11): while a slice posture or blow plays on the main arm, the own view takes its root and trunk rows too
+        // (the arm is then drawn on the body's whole pose, RigPose.applyFirstPersonBody); every other clip keeps the arms only
+        final boolean wholeBody = fp && SliceDraw.drawing(entity, net.minecraft.world.InteractionHand.MAIN_HAND);
         for (int i = 0; i < en.n; i++) {
             int group = en.group[i];
-            if (fp && (group & ARMS) == 0) continue;
+            if (fp && !wholeBody && (group & ARMS) == 0) continue;
             if (inertia != null && p.layer != AnimClipDef.Layer.TELL) inertia.touch(en, i, group);
             double w =WEIGHT[Integer.numberOfTrailingZeros(group)];
             if (w <= 0) continue;

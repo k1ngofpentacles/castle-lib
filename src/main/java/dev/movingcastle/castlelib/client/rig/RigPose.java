@@ -820,6 +820,63 @@ public final class RigPose {
         if ((bits & 4) != 0) part.zRot = FP_SHOULDER[side + 2];
     }
 
+    // ---- combat meshes stage A (user card 2026-12-11, "Match the passed sheets"): the own arm on the body's whole slice pose ----
+
+    private static boolean fpBody;
+    private static HumanoidModel<?> fpFollowed;
+
+    /**
+     * PROVISIONAL(combat-slice): {@code AnimOwnArmDraw.begin} turns this on around the hand pass of a slice posture or blow. The arm part is then
+     * drawn as the third person draws it: after the root (yaw, pitch, roll, shifts about the hip) and with the waist's bend carried into the
+     * arm's pivot and angles ({@link #followWaist}), so the body's turn and the trunk's lean reach the own arm. Off for everything else.
+     */
+    public static void setFirstPersonBody(boolean on) {
+        fpBody = on;
+    }
+
+    /**
+     * After vanilla zeroes the arm's xRot and the shoulder channels are back, before the arm draws: the root onto {@code pose} (the same
+     * multiply {@link #applyRoot} makes in the third person) and the waist follow on the arm. The restore is {@link #endFirstPersonBody}, after the item
+     * has been placed on the moved arm. One boolean read when off.
+     */
+    public static void applyFirstPersonBody(PlayerModel<?> model, com.mojang.blaze3d.vertex.PoseStack pose) {
+        if (!fpBody || !firing || fpFollowed != null) return;
+        if (postRootAny && !dev.movingcastle.castlelib.rig.math.RigRootMath.isZero(POST_ROOT)) {
+            dev.movingcastle.castlelib.rig.math.RigRootMath.fromChannels(POST_ROOT, POST_HIP[0], ROOT_M);
+            com.mojang.blaze3d.vertex.PoseStack.Pose top = pose.last();
+            top.pose().mul(ROOT_M);
+            top.normal().mul(dev.movingcastle.castlelib.rig.math.RigRootMath.normal(ROOT_M, ROOT_N));
+        }
+        boolean look = lookActive; // the third person's look solve is not part of this pass
+        lookActive = false;
+        int before = saved;
+        followWaist(model);
+        lookActive = look;
+        if (saved > before) fpFollowed = model;
+    }
+
+    /** After the arm part is drawn, the sleeve takes the arm's followed pivot and angles (vanilla copies them in {@link #finish}, which ran before the follow). */
+    public static void followFirstPersonSleeve(PlayerModel<?> model, ModelPart sleeve) {
+        if (fpFollowed == null) return;
+        if (sleeve == model.rightSleeve) model.rightSleeve.copyFrom(model.rightArm);
+        else if (sleeve == model.leftSleeve) model.leftSleeve.copyFrom(model.leftArm);
+    }
+
+    /** Puts back what {@link #applyFirstPersonBody} moved (the arm, head and hinges); nothing when it moved nothing. */
+    public static void endFirstPersonBody() {
+        fpBody = false;
+        if (fpFollowed == null) return;
+        HumanoidModel<?> m = fpFollowed;
+        fpFollowed = null;
+        if (saved > 0 && SAVED_MODEL[saved - 1] == m) {
+            float[] s = SAVED[--saved];
+            SAVED_MODEL[saved] = null;
+            restore(m.head, s, 0);
+            restore(m.rightArm, s, 6);
+            restore(m.leftArm, s, 12);
+        }
+    }
+
     /** End of the first-person hand pass ({@code renderHand} RETURN). */
     public static void endHand() {
         fpShoulder = 0;

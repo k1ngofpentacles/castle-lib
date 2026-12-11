@@ -82,9 +82,12 @@ public final class AnimOwnArmDraw {
         final boolean slice = SliceDraw.drawing(player, hand);
         final boolean bodyFrame = SliceDraw.usesBodyFrame(carryPose != null, slice);
         // combat meshes stage A (user card 2026-12-11, "Match the passed sheets"): while a slice posture or blow plays, the arm is the body's whole:
-        // no forward set (AnimFirstPersonHand.applyBodyView leaves the stack unpushed too), and the hand pass draws it after the root and the waist
-        // (RigPose.applyFirstPersonBody). The chain is the one the passed own-view panels use: standing neck pivot, shoulder 5 px out, 2 px below it.
-        final double forward = slice ? 0.0 : AnimBodyView.armsForwardBlocks();
+        // the hand pass draws it after the root and the waist (RigPose.applyFirstPersonBody). The chain is the one the passed own-view panels use:
+        // standing neck pivot, shoulder 5 px out, 2 px below it. Part A2 (2026-12-11): the c80 forward set stays, slice or not. The passed panels'
+        // camera stands C_EYE_BACK_PX (3 px) behind the standing eye (tools/rig-blender/sword_sheet.py C_EYE_BACK_PX, the same constant as
+        // AnimBodyView.C_EYE_BACK_PX), which is this set: taking it off put the High fist 0.19 block nearer the eye than the sheet has it.
+        final double forward = AnimBodyView.armsForwardBlocks();
+        final Matrix4f probeBase = PROBE && slice ? new Matrix4f(pose.last().pose()) : null;
         RigOwnCarryPose.guarded(() -> {
             pose.mulPose(!bodyFrame ? RigOwnArm.chain(CHAIN, right ? 1 : -1, grip)
                     : RigEyeCamera.applies(player)
@@ -103,11 +106,43 @@ public final class AnimOwnArmDraw {
             boolean framed = hold.forearm() ? RigPose.forearmFrame(model, arm, HAND) : RigPose.handFrame(model, arm, HAND);
             pose.mulPose(RigHold.local(LOCAL, framed ? HAND : null, lastLeft, hold.matrix()));
             AnimHeldItem.applyFirstPerson(player, hand, hold, pose, partialTick);
+            if (probeBase != null) probe(player, stack, pose, probeBase, partialTick);
         }, () -> {
             RigPose.endFirstPersonBody();
             pose.popPose();
         });
         return true;
+    }
+
+    /**
+     * Combat meshes stage A part A2 probe (read-only, env {@code CASTLELIB_ARMPROBE} set, slice poses only): the fist and the tip of the held
+     * sword or mace as the drawn stack puts them, in view space (blocks, eye at the origin, -z ahead) and in the body's frame of the passed
+     * sheets (right, up, forward in blocks from the feet and the body's middle: model x to the left, y down from the neck line, 24 px to the feet,
+     * front -z), with the fractions across and down the picture at the hand pass's view of 80 degrees, 16:9. Fist = the item model's grip point,
+     * tip = the sheet's tip point. Logs one line per frame; nothing when the variable is unset.
+     */
+    private static final boolean PROBE = System.getenv("CASTLELIB_ARMPROBE") != null;
+
+    private static void probe(AbstractClientPlayer player, ItemStack stack, PoseStack pose, Matrix4f base, float partialTick) {
+        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        float gripQ, tipQ;
+        if ("minecraft:iron_sword".equals(id)) { gripQ = 1.5F; tipQ = 18.5F; }
+        else if ("minecraft:mace".equals(id)) { gripQ = 2F; tipQ = 17F; }
+        else return;
+        Matrix4f mv = new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix());
+        Matrix4f toView = new Matrix4f(mv).mul(pose.last().pose());
+        Matrix4f modelToView = new Matrix4f(mv).mul(base).mul(CHAIN); // the chain's frame: the entity model's space, y down, front -z
+        Matrix4f viewToModel = new Matrix4f(modelToView).invert();
+        StringBuilder sb = new StringBuilder("CASTLELIB-ARMPROBE ").append(id).append(" tick ").append(player.tickCount).append(String.format(" pt %.2f", partialTick));
+        double t = Math.tan(Math.toRadians(80.0) / 2.0), aspect = 16.0 / 9.0;
+        for (int i = 0; i < 2; i++) {
+            org.joml.Vector3f v = toView.transformPosition(new org.joml.Vector3f(0F, ((i == 0 ? gripQ : tipQ) - 8F) / 16F, 0F));
+            org.joml.Vector3f m = viewToModel.transformPosition(new org.joml.Vector3f(v));
+            double d = -v.z;
+            sb.append(String.format(" | %s view %.3f %.3f %.3f frac %.2f %.2f body(right up fwd) %.3f %.3f %.3f", i == 0 ? "fist" : "tip", v.x, v.y, v.z,
+                    0.5 + 0.5 * v.x / d / (t * aspect), 0.5 - 0.5 * v.y / d / t, -m.x, 1.5F - m.y, -m.z));
+        }
+        com.mojang.logging.LogUtils.getLogger().info(sb.toString());
     }
 
     /** True when the last {@link #begin} drew the left arm (the item's {@code leftHand} flag and display context). */

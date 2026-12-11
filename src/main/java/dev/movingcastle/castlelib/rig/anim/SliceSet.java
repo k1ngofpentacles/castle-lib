@@ -228,6 +228,9 @@ public final class SliceSet {
         o.addProperty("length", length);
         o.addProperty("blend_in", blendIn);
         o.addProperty("blend_out", blendOut);
+        // part A2: the passed pose files state "root pivot hip" (docs/design/combat-slice-sword-poses.json units; the sheets' clip meta root_pivot hip);
+        // without it the root's pitch and yaw turn the body about the feet
+        o.addProperty("root_pivot", "hip");
         return o;
     }
 

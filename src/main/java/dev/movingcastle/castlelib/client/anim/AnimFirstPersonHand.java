@@ -97,7 +97,7 @@ public final class AnimFirstPersonHand {
             AnimBodyView.handPlacementDelta(place.right(), place.down(), place.depth(), fov, aspect,
                     arm == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1, DELTA);
             pose.translate(DELTA[0], DELTA[1], DELTA[2]);
-        } else if (!SliceDraw.drawing(player, hand)) { // combat meshes stage A (user card 2026-12-11): a slice posture or blow takes no forward set
+        } else { // part A2: a slice posture or blow takes the forward set too: it is the passed panels' camera 3 px behind the eye (AnimOwnArmDraw.begin)
             pose.translate(0.0, 0.0, -AnimBodyView.armsForwardBlocks());
         }
     }

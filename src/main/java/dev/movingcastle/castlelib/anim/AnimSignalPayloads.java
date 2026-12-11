@@ -55,6 +55,26 @@ public final class AnimSignalPayloads {
         /** The server dropped this player's buffered blow (combat slice 1b). */
         default void strikeBufferCleared(StrikeBufferClearedPayload payload) {
         }
+
+        /** The server's real length of this player's latest posture blow (combat slice 1c). */
+        default void strikeLength(StrikeLengthPayload payload) {
+        }
+    }
+
+    /**
+     * {@code castlelib:strike_length} (combat slice 1c, decisions.md:1070): the server's real ticks-to-hit for the blow it just started
+     * for this player, sent only when they differ from what the client predicted (the guard rose at the click, or the movement the client
+     * claimed did not count). The client re-times that one blow.
+     */
+    public record StrikeLengthPayload(int ticks) implements CustomPacketPayload {
+        public static final Type<StrikeLengthPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "strike_length"));
+        public static final StreamCodec<ByteBuf, StrikeLengthPayload> CODEC = StreamCodec.of(
+                (buf, p) -> buf.writeByte(p.ticks), buf -> new StrikeLengthPayload(buf.readUnsignedByte()));
+
+        @Override
+        public Type<StrikeLengthPayload> type() {
+            return TYPE;
+        }
     }
 
     /**
@@ -332,6 +352,10 @@ public final class AnimSignalPayloads {
         registrar.playToClient(StrikeBufferClearedPayload.TYPE, StrikeBufferClearedPayload.CODEC, (payload, context) -> {
             ClientSink s = clientSink;
             if (s != null) s.strikeBufferCleared(payload);
+        });
+        registrar.playToClient(StrikeLengthPayload.TYPE, StrikeLengthPayload.CODEC, (payload, context) -> {
+            ClientSink s = clientSink;
+            if (s != null) s.strikeLength(payload);
         });
     }
 }

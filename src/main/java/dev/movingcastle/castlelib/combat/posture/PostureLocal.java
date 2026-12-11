@@ -30,6 +30,8 @@ public final class PostureLocal {
     private boolean has;
     private boolean stored;
     private long storedAt;
+    private StrikeMovement.Move storedMove = StrikeMovement.Move.STANDING;
+    private long begunAt = Long.MIN_VALUE;
 
     /** The posture the server last announced for this player. */
     public void signal(Posture posture) {
@@ -42,6 +44,11 @@ public final class PostureLocal {
 
     /** What a click on a living target does at {@code now} for a weapon with {@code postures}. Pure: nothing is recorded until {@link #begin}. */
     public Step click(Moveset.Postures postures, long now) {
+        return click(postures, now, StrikeMovement.Move.STANDING);
+    }
+
+    /** {@link #click(Moveset.Postures, long)} for a click with {@code move}, the movement as the client claims it (combat slice 1c). */
+    public Step click(Moveset.Postures postures, long now, StrikeMovement.Move move) {
         if (has && data != postures) {
             forget();
         }
@@ -56,22 +63,22 @@ public final class PostureLocal {
             contact = due;
             last = blow;
         } else {
-            return fresh(postures, signal, now);
+            return fresh(postures, signal, now, move);
         }
-        String next = PostureChain.noMovementBlow(postures, from);
+        String next = PostureChain.blowFor(postures, from, move);
         Moveset.Blow nb = next == null ? null : postures.blows().get(next);
         if (nb == null) {
             return Step.NONE;
         }
         long startAt = PostureChain.startAt(postures, now, contact, last, next);
         if (startAt <= now) {
-            return fresh(postures, from, now);
+            return fresh(postures, from, now, move);
         }
         return new Step(Kind.BUFFER, next, from, nb.ends(), PostureChain.ticks(nb, from), startAt);
     }
 
-    private static Step fresh(Moveset.Postures postures, Posture from, long now) {
-        String name = PostureChain.noMovementBlow(postures, from);
+    private static Step fresh(Moveset.Postures postures, Posture from, long now, StrikeMovement.Move move) {
+        String name = PostureChain.blowFor(postures, from, move);
         Moveset.Blow b = name == null ? null : postures.blows().get(name);
         return b == null ? Step.NONE : new Step(Kind.START, name, from, b.ends(), PostureChain.ticks(b, from), now);
     }
@@ -82,15 +89,36 @@ public final class PostureLocal {
         blow = step.blow();
         blowEnd = step.end();
         due = at + step.ticks();
+        begunAt = at;
         cancelled = false;
         has = true;
         stored = false;
     }
 
+    /** The server's real ticks to hit for the current blow (combat slice 1c): it is due {@code ticks} after it began. False when no blow is current. */
+    public boolean retime(int ticks) {
+        if (!has || cancelled) {
+            return false;
+        }
+        due = begunAt + ticks;
+        return true;
+    }
+
+    /** The tick the current blow began (its click, or the chain tick for a stored one). */
+    public long begunAt() {
+        return begunAt;
+    }
+
     /** A click was stored (the server stores it too): it is thrown at {@code startAt}. */
     public void store(long startAt) {
+        store(startAt, StrikeMovement.Move.STANDING);
+    }
+
+    /** A click with {@code move} was stored: it is thrown at {@code startAt} as the blow of that movement. */
+    public void store(long startAt, StrikeMovement.Move move) {
         stored = true;
         storedAt = startAt;
+        storedMove = move;
     }
 
     public boolean stored() {
@@ -107,8 +135,7 @@ public final class PostureLocal {
         if (!has || cancelled || data != postures) {
             return Step.NONE;
         }
-        Step s = fresh(postures, blowEnd, at);
-        return s;
+        return fresh(postures, blowEnd, at, storedMove);
     }
 
     /** The own blow was cancelled (a feint, a hit, a dodge, a stagger, an item switch): it holds its time until due, leaves no recovery, drops the stored click. */

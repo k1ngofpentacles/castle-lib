@@ -13,6 +13,12 @@ public final class DodgeClientConfig {
     public static final ModConfigSpec.IntValue DOUBLE_TAP_TICKS;
     public static final ModConfigSpec.IntValue PREDICTION_TIMEOUT_TICKS;
     public static final ModConfigSpec.BooleanValue CAST_POSES_DEFAULT;
+    public static final ModConfigSpec.BooleanValue SIDE_CUTS;
+
+    /** {@code strike.sideCuts}: true until the config has loaded (the default; combat slice 1c, decisions.md:1058). */
+    public static boolean sideCuts() {
+        return !SPEC.isLoaded() || SIDE_CUTS.get();
+    }
 
     /** {@code castPoses.thaumaturgeDefault}: true until the config has loaded (the default). */
     public static boolean castPosesDefault() {
@@ -30,6 +36,12 @@ public final class DodgeClientConfig {
         // lq-344 S4, PROVISIONAL(dodge-refusal-timeout): the default is DodgeRefusal.TIMEOUT_TICKS, a GUESS
         PREDICTION_TIMEOUT_TICKS = b.comment("Ticks to wait for the server's dodge signal before a predicted dodge clip is cut as refused (GUESS).")
                 .defineInRange("predictionTimeoutTicks", dev.movingcastle.castlelib.combat.dodge.DodgeRefusal.TIMEOUT_TICKS, 2, 40);
+        b.pop();
+        // combat slice 1c (decisions.md:1058, PROVISIONAL(combat-slice)): the player's own switch for the sword's and mace's side cuts
+        b.push("strike");
+        SIDE_CUTS = b.comment("Sword and mace side cuts: sideways movement at an attack click throws a side cut. false: this client sends "
+                + "\"standing\" for sideways input (the server's own switch can turn side cuts off for everyone).")
+                .define("sideCuts", true);
         b.pop();
         // lq-197 (card C-2, USER): Thaumaturge's own channelled wand spells get the pointing pose too (third person only).
         b.push("castPoses");

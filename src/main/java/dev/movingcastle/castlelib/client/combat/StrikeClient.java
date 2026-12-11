@@ -7,7 +7,11 @@ import dev.movingcastle.castlelib.client.anim.ClientStrikes;
 import dev.movingcastle.castlelib.client.anim.StrikeRefusedEvent;
 import dev.movingcastle.castlelib.combat.moveset.Moveset;
 import dev.movingcastle.castlelib.combat.posture.Posture;
+import dev.movingcastle.castlelib.combat.dodge.client.DodgeClientConfig;
 import dev.movingcastle.castlelib.combat.posture.PostureLocal;
+import dev.movingcastle.castlelib.combat.posture.StrikeMoveRequest;
+import dev.movingcastle.castlelib.combat.posture.StrikeMovement;
+import net.neoforged.neoforge.network.PacketDistributor;
 import dev.movingcastle.castlelib.combat.strike.StrikeClicks;
 import dev.movingcastle.castlelib.combat.strike.StrikeLocal;
 import dev.movingcastle.castlelib.combat.strike.StrikeSpec;
@@ -60,6 +64,9 @@ public final class StrikeClient {
     /** The stored click's target (entity id) and the tick listener that throws it locally at its chain tick; null while nothing is stored. */
     private static int chainTarget = -1;
     private static ChainTicker chainTicker;
+    /** The tick and argument of the own latest queued blow (combat slice 1c: the server's length correction re-times it from here). */
+    private static long ownStart = Long.MIN_VALUE;
+    private static int ownArg;
     /** The clip the latest own strike started (the refusal cuts it); null when none. */
     private static ResourceLocation lastClip;
     /** A local miss landing waiting: due game time and argument. */
@@ -98,6 +105,7 @@ public final class StrikeClient {
         POSTURE.reset();
         stopChain();
         lastClip = null;
+        ownStart = Long.MIN_VALUE;
         landAt = -1;
         stopLander();
         STRIKE_AT.clear();
@@ -158,13 +166,15 @@ public final class StrikeClient {
         Moveset.Postures postures = smash || crit ? null : ClientStrikes.posturesOf(stack);
         PostureLocal.Step step = null;
         if (postures != null) {
-            step = POSTURE.click(postures, now);
+            // combat slice 1c: the blow of the movement the client sends with this click (the server validates it; a different length is corrected)
+            StrikeMovement.Move move = StrikeMovement.claimed(claimOf(player));
+            step = POSTURE.click(postures, now, move);
             switch (step.kind()) {
                 case DROP -> {
                     return;
                 }
                 case BUFFER -> {
-                    POSTURE.store(step.startAt());
+                    POSTURE.store(step.startAt(), move);
                     chainTarget = target.getId();
                     startChain();
                     return;
@@ -190,7 +200,32 @@ public final class StrikeClient {
         int variant = variantOf(player, target, smash);
         int side = LOCAL.queue(now, windup);
         lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, StrikeVariant.arg(variant, side));
+        ownStart = now;
+        ownArg = StrikeVariant.arg(variant, side);
         if (step != null) POSTURE.begin(postures, step, now);
+    }
+
+    /** The movement input now: the five inputs a posture click sends (left and right only while the client setting allows side cuts). */
+    private static StrikeMovement.Claim claimOf(LocalPlayer player) {
+        boolean sides = DodgeClientConfig.sideCuts();
+        float fwd = player.input.forwardImpulse;
+        float left = player.input.leftImpulse;
+        return new StrikeMovement.Claim(fwd > 0F, fwd < 0F, sides && left > 0F, sides && left < 0F, player.isSprinting());
+    }
+
+    /**
+     * The server's real length of the own latest posture blow (combat slice 1c, decisions.md:1070), sent only when it differs from what
+     * this client predicted: the pending window, the posture prediction and the local clip are re-timed from the blow's own start.
+     * Nothing happens when no own blow is loading any more.
+     */
+    public static void retime(int ticks) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null || ownStart == Long.MIN_VALUE || ticks <= 0) return;
+        if (mc.level.getGameTime() >= ownStart + Math.max(ticks, 0) && !LOCAL.pending(mc.level.getGameTime())) return; // already over
+        if (!POSTURE.retime(ticks)) return;
+        LOCAL.retime(ownStart, ticks);
+        lastClip = AnimSignalClient.deliverLocalFrom(player, AnimSignalWiring.STRIKE, ownStart, ticks, ownArg);
     }
 
     // ---- the chained blow (combat slice 1b) ----
@@ -247,7 +282,10 @@ public final class StrikeClient {
             if (step.kind() != PostureLocal.Kind.START) return;
             int windup = StrikeClicks.scaled(step.ticks(), 1.0);
             int side = LOCAL.queue(at, windup);
-            lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, StrikeVariant.arg(variantOf(player, target, false), side));
+            int arg = StrikeVariant.arg(variantOf(player, target, false), side);
+            lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, arg);
+            ownStart = at;
+            ownArg = arg;
             POSTURE.begin(postures, step, at);
         }
     }
@@ -345,12 +383,15 @@ public final class StrikeClient {
             boolean onTarget = mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity;
             if (s.kind() == PostureLocal.Kind.BUFFER && onTarget) {
                 event.setSwingHand(false);
+                sendMovement(mc.player); // combat slice 1c: the movement goes ahead of the interact packet, as the dodge's direction does
                 return;
             }
             if (s.kind() == PostureLocal.Kind.DROP || s.kind() == PostureLocal.Kind.BUFFER
                     || (s.kind() == PostureLocal.Kind.NONE && LOCAL.pending(now))) {
                 event.setSwingHand(false);
                 event.setCanceled(true);
+            } else if (onTarget) {
+                sendMovement(mc.player);
             }
             return;
         }
@@ -358,6 +399,11 @@ public final class StrikeClient {
             event.setSwingHand(false);
             event.setCanceled(true);
         }
+    }
+
+    /** Sends the movement input of this attack click (a posture weapon, a living target): one small payload before the interact packet. */
+    private static void sendMovement(LocalPlayer player) {
+        PacketDistributor.sendToServer(new StrikeMoveRequest(claimOf(player)));
     }
 
     // ---- the refusal ----

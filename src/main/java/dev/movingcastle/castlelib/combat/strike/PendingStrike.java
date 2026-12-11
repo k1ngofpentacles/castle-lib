@@ -134,6 +134,16 @@ public final class PendingStrike {
 
     private String postureBlow;
     private boolean chainMarker;
+    private double reachExtra;
+
+    /** Combat slice 1c: blocks added to the landing's reach check (a lunge: the moveset's {@code lunge_reach}); 0 for every other strike. */
+    public double reachExtra() {
+        return reachExtra;
+    }
+
+    void reachExtra(double extra) {
+        this.reachExtra = extra;
+    }
 
     /** Combat slice: the name of the table blow ({@code descending}, {@code rising}, ...); null for every other strike. */
     public String postureBlow() {

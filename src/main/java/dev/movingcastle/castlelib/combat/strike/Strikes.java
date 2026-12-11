@@ -17,6 +17,7 @@ import dev.movingcastle.castlelib.combat.hitstun.HitTier;
 import dev.movingcastle.castlelib.combat.hitstun.HitTiers;
 import dev.movingcastle.castlelib.combat.moveset.Movesets;
 import dev.movingcastle.castlelib.combat.posture.PostureTracker;
+import dev.movingcastle.castlelib.combat.posture.StrikeMovement;
 import dev.movingcastle.castlelib.combat.poise.Poise;
 import dev.movingcastle.castlelib.combat.poise.PoiseData;
 import net.minecraft.core.registries.Registries;
@@ -153,8 +154,9 @@ public final class Strikes {
         // thrown at the chain tick instead of refused; everything else keeps today's rule (a second click is refused)
         PendingStrike held = st.pending;
         boolean chainable = held != null && held.cancelled() == null && held.postureEnd() != null && !held.chainMarker();
+        // combat slice 1c: the movement the client sent with this click (taken once; none is "standing")
         PostureTracker.Decision chain = stunned || smash || crit || (held != null && !chainable) ? PostureTracker.Decision.NONE
-                : PostureTracker.onClick(player, stack, clickTick, chainable ? held : null);
+                : PostureTracker.onClick(player, stack, clickTick, chainable ? held : null, StrikeMovement.take(player, clickTick));
         if (chain.kind() == PostureTracker.Kind.BUFFER) {
             PendingStrike marker = new PendingStrike(player, living, player.serverLevel(), stack.copy(), 0, 0, chain.startAt(), StrikeVariant.PLAIN,
                     player.getYRot(), 0.0, 0, 0);
@@ -234,6 +236,7 @@ public final class Strikes {
                 now + windup, variant, player.getYRot(), sp.trackDeg(), Math.min(sp.delivery(), windup), sp.hold());
         if (posture != null) {
             p.posture(posture.from(), posture.blow().ends(), posture.blowName());
+            p.reachExtra(posture.reach());
         }
         st.pending = p;
         // the recharge counts from the click: vanilla resets the ticker inside attack(), which now runs at the landing, and
@@ -242,6 +245,11 @@ public final class Strikes {
         player.resetAttackStrengthTicker();
         CombatClock.schedule(p);
         AnimSignals.sendToTrackers(player, STRIKE, windup, StrikeVariant.arg(variant, side));
+        if (posture != null && posture.predicted() != posture.ticks()) {
+            // combat slice 1c (decisions.md:1070): the own client predicted another length (the guard rose at the click, or the movement it
+            // claimed did not count): tell it the real one; no message when they agree
+            AnimSignalNet.sendToPlayer(player, new AnimSignalPayloads.StrikeLengthPayload(posture.ticks()));
+        }
         return true;
     }
 
@@ -262,7 +270,11 @@ public final class Strikes {
         Optional<StrikeSpec> spec = StrikeConfig.playersOn() ? Movesets.strike(stack) : Optional.empty();
         boolean ok = player.isAlive() && !player.isRemoved() && player.level() == marker.level() && spec.isPresent()
                 && ItemStack.isSameItem(stack, marker.stack()) && !Poise.isStunned(player) && !Poise.isStaggered(player) && st.pending == null;
-        PostureTracker.Plan plan = ok ? PostureTracker.plan(player, stack, marker.due()) : null;
+        // 1c: the movement validated at the click is the blow's (the velocity at the throw is not asked); the client's predicted ticks ride along
+        PostureTracker.Plan plan = ok ? PostureTracker.plan(player, stack, marker.due(), b.move(), b.move(), null) : null;
+        if (plan != null) {
+            plan = plan.withPredicted(b.predicted());
+        }
         if (plan == null || !launch(player, b.target(), stack, st, spec.get(), plan.ticks(), plan, marker.due())) {
             PostureTracker.notifyCleared(player);
         }
@@ -500,7 +512,7 @@ public final class Strikes {
         // a mob: the goal's own rule (MeleeAttackGoal.canPerformAttack: within melee range and in line of sight)
         boolean inReach = attacker instanceof Mob mob
                 ? mob.isWithinMeleeAttackRange(target) && mob.getSensing().hasLineOfSight(target)
-                : ((ServerPlayer) attacker).canInteractWithEntity(target.getBoundingBox(), 1.0);
+                : ((ServerPlayer) attacker).canInteractWithEntity(target.getBoundingBox(), 1.0 + p.reachExtra()); // 1c: a lunge reaches farther
         if (!inReach) {
             miss(p, StrikeEvent.Reason.OUT_OF_REACH, true);
             return false;

@@ -48,6 +48,9 @@ public final class StrikeCancels {
         }
         PendingStrike p = Strikes.loading(player);
         if (p == null) {
+            // combat slice 1b follow-up (decisions.md:1067, slice page row 14): raising the shield or starting any item use in the recovery
+            // is a feint of the stored blow: it is dropped and the client told (a loading blow's feint clears it in Strikes.cancel below)
+            PostureTracker.clearBuffer(player);
             return;
         }
         if (player.level().getGameTime() >= p.commitPoint()) {

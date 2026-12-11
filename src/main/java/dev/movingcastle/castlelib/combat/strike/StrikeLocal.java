@@ -43,6 +43,11 @@ public final class StrikeLocal {
         return now < pendingUntil;
     }
 
+    /** The server's real length for the blow that started at {@code start} (combat slice 1c): the pending window ends {@code ticks} after it. */
+    public void retime(long start, int ticks) {
+        pendingUntil = start + ticks;
+    }
+
     public void clearPending() {
         pendingUntil = Long.MIN_VALUE;
     }

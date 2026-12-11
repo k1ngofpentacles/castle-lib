@@ -56,20 +56,33 @@ public final class PostureTracker {
     /** The longest a posture hold is announced for (the signal's {@code max_ticks}); a live watcher keeps the last posture regardless. */
     private static final int SIGNAL_TICKS = 200;
 
-    /** What a click with no movement throws: the blow, its table row and the ticks to hit from where the weapon is now. */
-    public record Plan(String blowName, Moveset.Blow blow, Posture from, int ticks) {
+    /**
+     * What a click throws: the blow, its table row and the ticks to hit from where the weapon is now. {@code predicted}: the ticks the
+     * attacker's own client predicted for this click (from the posture it last heard and the movement it claimed); when it differs from
+     * {@code ticks} the server tells that client the real length (decisions.md:1070). {@code reach}: the extra reach on the landing (a lunge).
+     */
+    public record Plan(String blowName, Moveset.Blow blow, Posture from, int ticks, int predicted, double reach) {
+        public Plan withPredicted(int ticks) {
+            return new Plan(blowName, blow, from, this.ticks, ticks, reach);
+        }
     }
 
     /** What {@link #onClick} decided: not a posture click (the caller keeps its own path), start now, or buffer for {@code startAt}. */
     public enum Kind { NONE, START, BUFFER }
 
-    /** The decision of {@link #onClick}: for START the plan to throw now; for BUFFER the tick the stored blow is thrown and its table blow. */
-    public record Decision(Kind kind, Plan plan, long startAt, String blowName) {
-        public static final Decision NONE =new Decision(Kind.NONE, null, 0L, null);
+    /**
+     * The decision of {@link #onClick}: for START the plan to throw now; for BUFFER the tick the stored blow is thrown, its table blow,
+     * the movement the server validated at the click and the ticks the attacker's client predicted for it.
+     */
+    public record Decision(Kind kind, Plan plan, long startAt, String blowName, StrikeMovement.Move move, int predicted) {
+        public static final Decision NONE = new Decision(Kind.NONE, null, 0L, null, StrikeMovement.Move.STANDING, 0);
     }
 
-    /** The one buffered blow (combat slice 1b): the click's target, the tick of the click, the tick it is thrown, and its marker in the clock. */
-    public record Buffer(LivingEntity target, long click, long startAt, String blowName, PendingStrike marker) {
+    /**
+     * The one buffered blow (combat slice 1b): the click's target, the tick of the click, the tick it is thrown, and its marker in the
+     * clock. 1c: the movement validated at the click (read at the click, not at the throw) and the ticks the client predicted.
+     */
+    public record Buffer(LivingEntity target, long click, long startAt, String blowName, PendingStrike marker, StrikeMovement.Move move, int predicted) {
     }
 
     private static final class State {
@@ -115,18 +128,33 @@ public final class PostureTracker {
      * the player. Sub-part 1c adds the movement.
      */
     public static Plan plan(ServerPlayer player, ItemStack stack, long now) {
+        return plan(player, stack, now, StrikeMovement.Move.STANDING, StrikeMovement.Move.STANDING, null);
+    }
+
+    /**
+     * The blow {@code move} (validated) throws from where the weapon is now (combat slice 1c). {@code claimed} is the movement as the
+     * client sent it and {@code clientFrom} the posture that client predicts from (null: the posture last announced to it): they give
+     * {@link Plan#predicted()}.
+     */
+    public static Plan plan(ServerPlayer player, ItemStack stack, long now, StrikeMovement.Move move, StrikeMovement.Move claimed, Posture clientFrom) {
         Moveset.Postures data = dataOf(stack);
         if (data == null) {
             return null;
         }
         State st = track(player, data);
+        Posture announced = st.sent;
         refresh(st, now, true);
-        String name = PostureChain.noMovementBlow(data, st.posture);
+        String name = PostureChain.blowFor(data, st.posture, move);
         Moveset.Blow blow = name == null ? null : data.blows().get(name);
         if (blow == null) {
             return null;
         }
-        return new Plan(name, blow, st.posture, PostureChain.ticks(blow, st.posture));
+        int ticks = PostureChain.ticks(blow, st.posture);
+        Posture pf = clientFrom != null ? clientFrom : announced;
+        String pn = PostureChain.blowFor(data, pf, claimed);
+        Moveset.Blow pb = pn == null ? null : data.blows().get(pn);
+        int predicted = pb == null ? ticks : PostureChain.ticks(pb, pf);
+        return new Plan(name, blow, st.posture, ticks, predicted, PostureChain.reachOf(data, name));
     }
 
     /**
@@ -137,11 +165,22 @@ public final class PostureTracker {
      * own path).
      */
     public static Decision onClick(ServerPlayer player, ItemStack stack, long now, PendingStrike pending) {
+        return onClick(player, stack, now, pending, StrikeMovement.Claim.NONE);
+    }
+
+    /**
+     * {@link #onClick(ServerPlayer, ItemStack, long, PendingStrike)} with the movement the client claimed at the click (combat slice
+     * 1c): the server validates it ({@link StrikeMovement#validate}) and reads the blow of that movement, from the posture the first
+     * blow ends in for a stored one.
+     */
+    public static Decision onClick(ServerPlayer player, ItemStack stack, long now, PendingStrike pending, StrikeMovement.Claim claim) {
         Moveset.Postures data = dataOf(stack);
         if (data == null) {
             return Decision.NONE;
         }
         State st = track(player, data);
+        StrikeMovement.Move move = StrikeMovement.validate(player, claim);
+        StrikeMovement.Move claimed = StrikeMovement.claimed(claim);
         Posture from;
         long contact;
         String lastBlow;
@@ -157,26 +196,29 @@ public final class PostureTracker {
             contact = st.lastContact;
             lastBlow = st.lastBlow;
         } else {
-            Plan plan = plan(player, stack, now);
-            return plan == null ? Decision.NONE : new Decision(Kind.START, plan, now, plan.blowName());
+            Plan plan = plan(player, stack, now, move, claimed, null);
+            return plan == null ? Decision.NONE : new Decision(Kind.START, plan, now, plan.blowName(), move, plan.predicted());
         }
-        String next = PostureChain.noMovementBlow(data, from);
+        String next = PostureChain.blowFor(data, from, move);
         if (next == null || !data.blows().containsKey(next)) {
             return Decision.NONE;
         }
         long startAt = PostureChain.startAt(data, now, contact, lastBlow, next);
         if (startAt <= now) {
-            Plan plan = plan(player, stack, now);
-            return plan == null ? Decision.NONE : new Decision(Kind.START, plan, now, plan.blowName());
+            Plan plan = plan(player, stack, now, move, claimed, from);
+            return plan == null ? Decision.NONE : new Decision(Kind.START, plan, now, plan.blowName(), move, plan.predicted());
         }
-        return new Decision(Kind.BUFFER, null, startAt, next);
+        String predictedName = PostureChain.blowFor(data, from, claimed);
+        Moveset.Blow predictedBlow = predictedName == null ? null : data.blows().get(predictedName);
+        int predicted = predictedBlow == null ? PostureChain.ticks(data.blows().get(next), from) : PostureChain.ticks(predictedBlow, from);
+        return new Decision(Kind.BUFFER, null, startAt, next, move, predicted);
     }
 
     /** Stores the one buffered blow for {@code player} (a later click replaces it: the earlier marker is simply no longer the buffer's). */
     public static void buffer(ServerPlayer player, LivingEntity target, long now, Decision d, PendingStrike marker) {
         State st = STATES.get(player.getUUID());
         if (st != null) {
-            st.buffer = new Buffer(target, now, d.startAt(), d.blowName(), marker);
+            st.buffer = new Buffer(target, now, d.startAt(), d.blowName(), marker, d.move(), d.predicted());
         }
     }
 
@@ -464,6 +506,9 @@ public final class PostureTracker {
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            StrikeMovement.forget(player);
+        }
         if (STATES.remove(event.getEntity().getUUID()) != null && trackedCount() == 0) {
             stop();
         }
@@ -477,6 +522,7 @@ public final class PostureTracker {
     /** Forgets every state and stops the clock (server stop, tests). */
     public static void reset() {
         STATES.clear();
+        StrikeMovement.reset();
         stop();
     }
 }

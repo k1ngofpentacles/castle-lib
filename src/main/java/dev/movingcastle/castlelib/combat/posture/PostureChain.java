@@ -18,6 +18,33 @@ public final class PostureChain {
         return data.noMovement().get(from);
     }
 
+    /**
+     * The name of the blow a click with {@code move} throws from {@code from} (design 3.2): a lunge the lunge (else the thrust), forward
+     * the thrust, back the withdrawing cut, left and right the side cut of that side; a weapon whose table has no such blow (the mace has
+     * no thrust and no lunge) gives its no-movement blow, "its natural next cut". Null when the table names none for this posture.
+     */
+    public static String blowFor(Moveset.Postures data, Posture from, StrikeMovement.Move move) {
+        String[] names = switch (move) {
+            case LUNGE -> new String[]{"lunge", "thrust"};
+            case FORWARD -> new String[]{"thrust"};
+            case BACK -> new String[]{"withdrawing"};
+            case LEFT -> new String[]{"side_left"};
+            case RIGHT -> new String[]{"side_right"};
+            case STANDING -> new String[0];
+        };
+        for (String n : names) {
+            if (data.blows().containsKey(n)) {
+                return n;
+            }
+        }
+        return noMovementBlow(data, from);
+    }
+
+    /** The extra reach of {@code blowName} on the landing's reach check: the moveset's lunge reach for the lunge, else 0. */
+    public static double reachOf(Moveset.Postures data, String blowName) {
+        return "lunge".equals(blowName) ? data.lungeReach() : 0.0;
+    }
+
     /** Ticks to hit of {@code blow} thrown from {@code from}: the carry time from the carry (when the blow has one), else the raised time. */
     public static int ticks(Moveset.Blow blow, Posture from) {
         return from == Posture.CARRY && blow.carry() > 0 ? blow.carry() : blow.raised();

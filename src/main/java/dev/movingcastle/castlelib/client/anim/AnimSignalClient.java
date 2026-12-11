@@ -107,6 +107,12 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
         dev.movingcastle.castlelib.client.combat.StrikeClient.bufferCleared();
     }
 
+    /** The server's real length of the own latest posture blow (combat slice 1c): re-time it. */
+    @Override
+    public void strikeLength(AnimSignalPayloads.StrikeLengthPayload payload) {
+        dev.movingcastle.castlelib.client.combat.StrikeClient.retime(payload.ticks());
+    }
+
     @Override
     public void kinds(AnimSignalPayloads.KindsPayload payload) {
         MovesetKinds.set(payload);
@@ -183,6 +189,23 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
             if (!table.get(i).id().equals(signal)) continue;
             boolean firstPerson = entity == mc.player && mc.options.getCameraType().isFirstPerson();
             return deliver(level, entity, table.get(i), i, arg, level.getGameTime(), duration, mc.getTimer().getGameTimeDeltaPartialTick(false), firstPerson, true);
+        }
+        return null;
+    }
+
+    /**
+     * {@link #deliverLocal} for a signal that began at game tick {@code start} (combat slice 1c: the own blow re-timed by the server's
+     * correction restarts from its own click, so the clip catches up by the ticks that passed).
+     */
+    public static ResourceLocation deliverLocalFrom(LivingEntity entity, ResourceLocation signal, long start, int duration, int arg) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) return null;
+        List<AnimSignalDef> table = defs;
+        for (int i = 0; i < table.size(); i++) {
+            if (!table.get(i).id().equals(signal)) continue;
+            boolean firstPerson = entity == mc.player && mc.options.getCameraType().isFirstPerson();
+            return deliver(level, entity, table.get(i), i, arg, start, duration, mc.getTimer().getGameTimeDeltaPartialTick(false), firstPerson, true);
         }
         return null;
     }

@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.movingcastle.castlelib.client.rig.RigLookLean;
 import dev.movingcastle.castlelib.client.rig.RigPose;
 import dev.movingcastle.castlelib.client.rig.RigPoseEvent;
+import dev.movingcastle.castlelib.client.rig.RigPoseMath;
+import dev.movingcastle.castlelib.rig.RigJoints;
 import dev.movingcastle.castlelib.rig.RigEye;
 import dev.movingcastle.castlelib.rig.SneakGait;
 import dev.movingcastle.castlelib.rig.anim.AnimStack;
@@ -204,7 +206,18 @@ public final class SneakWalk {
             r.yawRel = net.minecraft.util.Mth.wrapDegrees(net.minecraft.util.Mth.rotLerp(partial, pl.yHeadRotO, pl.yHeadRot) - net.minecraft.util.Mth.rotLerp(partial, pl.yBodyRotO, pl.yBodyRot));
         }
         // Set semantics for the body rows (see SneakPoseWriter: an add was eased by SoftLimit and bent the clip); the neck row is an offset on the look.
-        double tilt = SneakPoseWriter.write(e, en, gait, ticks, amount, w);
+        // PROVISIONAL(head-follows-look): the neck row is an offset on the look. The engine now takes the root's pitch out of the head, so the pitch this
+        // source put on the root is added back to the offset: the head shows what it showed before (look + neck row + waist row + root pitch), now stated on the look.
+        int pitch = RigPoseMath.rootIndex(RigJoints.Channel.ROOT_PITCH);
+        float pitchBefore = e.root(pitch);
+        e.headAsOffset(true);
+        double tilt;
+        try {
+            tilt = SneakPoseWriter.write(e, en, gait, ticks, amount, w);
+        } finally {
+            e.headAsOffset(false);
+        }
+        e.addHeadOffset(e.root(pitch) - pitchBefore, 0F, 0F);
         e.rootPivotHip(true);
         if (tilt != 0) { // the arms keep their angles to the world under the tilt, as under the look-down lean
             double back = -Math.toRadians(tilt);

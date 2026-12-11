@@ -55,7 +55,9 @@ final class AnimInertiaHook {
                 touched[s] = false;
                 double mix = RigPoseMath.readResolved(e, axis[s], side[s], part[s], channel[s], hinge[s]);
                 double off = holder.step(s, mix, now, len[group[s]]);
-                if (off != 0) RigPoseMath.applyResolved(e, axis[s], side[s], part[s], channel[s], hinge[s], off, true);
+                if (off == 0) continue;
+                if (e.headIsOffset(part[s], channel[s])) e.channel(part[s], channel[s], hinge[s], axis[s].toChannel(side[s], mix + off)); // the head offset is not clamped
+                else RigPoseMath.applyResolved(e, axis[s], side[s], part[s], channel[s], hinge[s], off, true);
             }
         }
     }

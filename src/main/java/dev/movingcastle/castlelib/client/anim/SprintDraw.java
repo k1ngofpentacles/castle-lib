@@ -24,6 +24,22 @@ import javax.annotation.Nullable;
  * {@code isSprinting} read per watched body.
  */
 public final class SprintDraw {
+    private static boolean headOffsetOn = true;
+
+    /** PROVISIONAL(sprint-head-offset): the sprint clips' head offset on the look (the bob) on or off; default on. {@code /castlelib anim sprinthead off|on}. */
+    public static void headOffset(boolean on) {
+        headOffsetOn = on;
+    }
+
+    public static boolean headOffset() {
+        return headOffsetOn;
+    }
+
+    /** True for a sprint clip's playback whose head offset is switched off: its head rows are skipped (the face stays on the look). */
+    static boolean headOff(ResourceLocation id) {
+        return !headOffsetOn && id != null && "castlelib".equals(id.getNamespace()) && id.getPath().startsWith("locomotion/sprint_");
+    }
+
     /** Which clip a player gets (pure choice, tested). */
     public enum Which {
         NONE(null), UNARMED("sprint_unarmed"), SWORD("sprint_sword"), MACE("sprint_mace"), LOWER("sprint_lower");

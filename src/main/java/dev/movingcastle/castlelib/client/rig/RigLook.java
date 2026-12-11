@@ -124,12 +124,39 @@ public final class RigLook {
      */
     public static boolean solve(RigWaistFollow fw, RigChain body, float[] hinges, float[] bp, float[] vanilla, float[] posed,
                                 Limits n, double[] stance, float[] headOut) {
+        return solve(fw, body, hinges, bp, vanilla, posed, n, stance, headOut, null, null, n.yLim, false);
+    }
+
+    /**
+     * PROVISIONAL(body-turns-before-neck-limit) (USER card 2026-12-11, "Head always follows the look"): the neck turn, against the chest, that the drawn
+     * body follows the look at: past it the body turns on (the stance) until the neck needs no more than this, so the neck never meets its range (80).
+     * Vanilla's own body follow starts at 50 against the HEAD (LivingEntity.tickHeadTurn); this is against the chest, which a clip may have turned.
+     */
+    public static final double NECK_FOLLOW_DEG = 70.0;
+
+    /** The last solve's wanted head orientation {@code V O D} (row-major, the body's frame): what the drawn head's world orientation should be. The probe's target. */
+    public static final double[] LAST_WANT = new double[9];
+
+    /**
+     * PROVISIONAL(head-follows-look) (USER card 2026-12-11, "Head always follows the look"): {@link #solve(RigWaistFollow, RigChain, float[], float[],
+     * float[], float[], Limits, double[], float[])} with the rule's whole chain. The head's world orientation is the look {@code V}, then the pose's own
+     * head angles, then {@code offset} (a clip's neck rows as an offset about the look, row-major, null = none); what the root's rotation does to the head
+     * ({@code rootRot}, row-major, null = none) is taken out with the waist's and the stance's. {@code follow}: the neck turn (radians) the body follows the look at;
+     * past it, when {@code lever}, the stance turn takes the excess (the caller turns the drawn body by the stance), after the stance's own cut and the back's.
+     */
+    public static boolean solve(RigWaistFollow fw, RigChain body, float[] hinges, float[] bp, float[] vanilla, float[] posed,
+                                Limits n, double[] stance, float[] headOut, double[] rootRot, double[] offset, double follow, boolean lever) {
         RigWaistFollow.toMatrix(vanilla[0], vanilla[1], vanilla[2], V);
         // the pose's own neck rows: an offset O = V^T P in the head's local frame, laid on top of the look
         RigWaistFollow.toMatrix(posed[0], posed[1], posed[2], P);
         for (int r = 0; r < 3; r++) {
             for (int k = 0; k < 3; k++) O[r * 3 + k] = V[r] * P[k] + V[3 + r] * P[3 + k] + V[6 + r] * P[6 + k];
         }
+        if (offset != null) { // the clips' neck rows, about the look: O = O D
+            mul(O, offset, G2);
+            System.arraycopy(G2, 0, O, 0, 9);
+        }
+        mul(V, O, LAST_WANT);
         boolean cut = false;
         for (int it = 0; ; it++) {
             fw.frame(body, hinges, bp[0], bp[1], bp[2], bp[3], bp[4], bp[5]);
@@ -138,13 +165,19 @@ public final class RigLook {
             RY[0] = c; RY[1] = 0; RY[2] = sn; RY[3] = 0; RY[4] = 1; RY[5] = 0; RY[6] = -sn; RY[7] = 0; RY[8] = c;
             mul(RY, V, G);
             mul(G, O, G2); // look, then the pose's offset
+            if (rootRot != null) { // the root turns the whole figure after the stance: G2 = R^T G2
+                for (int r = 0; r < 3; r++) {
+                    for (int k = 0; k < 3; k++) G[r * 3 + k] = rootRot[r] * G2[k] + rootRot[3 + r] * G2[3 + k] + rootRot[6 + r] * G2[6 + k];
+                }
+                System.arraycopy(G, 0, G2, 0, 9);
+            }
             for (int r = 0; r < 3; r++) { // N = M^T G2
                 for (int k = 0; k < 3; k++) N[r * 3 + k] = M[r] * G2[k] + M[3 + r] * G2[3 + k] + M[6 + r] * G2[6 + k];
             }
             RigWaistFollow.toEuler(N, vanilla[0], vanilla[1], vanilla[2], EUL);
-            double excess = Math.abs(EUL[1]) - n.yLim;
+            double excess = Math.abs(EUL[1]) - follow;
             if (excess <= 1.0E-4) break;
-            if (it >= 4) break; // the neck stops at its limit below
+            if (it >= 6) break; // the neck stops at its limit below
             double dir = Math.signum(EUL[1]);
             double remain = excess;
             boolean did = false;
@@ -159,10 +192,16 @@ public final class RigLook {
             if (remain > 1.0E-4 && hinges != null && hinges[2] * dir < 0) { // then the back's
                 double take = Math.min(Math.abs(hinges[2]), remain);
                 hinges[2] += (float) (dir * take);
+                remain -= take;
+                did = true;
+            }
+            if (did) cut = true;
+            if (remain > 1.0E-4 && lever) { // then the drawn body follows the look: the stance turn takes what is left (not a cut: the trunk's own turn was kept)
+                sr = Math.toRadians(stance[0]) + dir * remain;
+                stance[0] = Math.toDegrees(sr);
                 did = true;
             }
             if (!did) break; // nothing of the trunk's turn adds to it
-            cut = true;
         }
         headOut[0] = Math.max(Math.min(n.xLo, vanilla[0]), Math.min(Math.max(n.xHi, vanilla[0]), EUL[0]));
         headOut[1] = Math.max(-n.yLim, Math.min(n.yLim, EUL[1]));

@@ -233,7 +233,10 @@ public final class RigPose {
         if (posed && guard) clampSelfCollision(hm, entity, slim);
         if (dbg) RigDebug.afterPose(hm, entity, player, slim);
         lookActive = false;
-        if (posed && trunk(hm, yaw)) yaw = keepLook(hm, yaw); // twist chain A2 (4.2)
+        // twist chain A2 (4.2), widened (PROVISIONAL(head-follows-look)): the head is the look plus the clips' neck offset whenever the body's turn (stance, waist,
+        // root) or an offset is in the pose, whatever the clip, so the face, the camera and what others see agree
+        boolean faceRule = posed && (trunk(hm, yaw) || (fire && (postHeadAny || (stack != null && rootTurns()))));
+        if (faceRule) yaw = keepLook(hm, yaw, entity, stack != null);
         if (yaw != 0F && stack != null) {
             stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
             // harness read (lq-197 part 4): the turn and where the model's front points in the world afterwards
@@ -261,6 +264,7 @@ public final class RigPose {
         if (posed) {
             followWaist(hm);
             finish(hm, player);
+            if (faceRule && lookActive && entity == Minecraft.getInstance().player) captureFace(hm, yaw);
         }
         if (RigLayers.active()) RigSeats.apply(hm, entity, posed, saved > 0 && SAVED_MODEL[saved - 1] == hm);
         if (posed && (dev.movingcastle.castlelib.client.anim.SneakWalk.recordCount() != 0 || RigLookLean.leaningCount() != 0)) captureDrawn(hm, entity);
@@ -723,7 +727,7 @@ public final class RigPose {
     }
 
     /** Spec 4.2: solves the head against the world look (cutting the trunk's turn at the neck's limit); returns the stance turn kept. */
-    private static float keepLook(HumanoidModel<?> m, float yaw) {
+    private static float keepLook(HumanoidModel<?> m, float yaw, LivingEntity entity, boolean hasStack) {
         ModelPart b = m.body;
         RigPart rp = (RigPart) (Object) b;
         float[] h = rp.castlelib$hinges();
@@ -739,11 +743,90 @@ public final class RigPose {
         LOOK_POSED[0] = m.head.xRot; // the pose's neck rows ride on the look as an offset
         LOOK_POSED[1] = m.head.yRot;
         LOOK_POSED[2] = m.head.zRot;
+        // what the root's rotation does to the head (the stack carries it, after the stance) and the clips' neck offset, when this frame has them
+        double[] rootRot = null, offset = null;
+        if (firing && hasStack && rootTurns()) {
+            dev.movingcastle.castlelib.rig.math.RigRootMath.fromChannels(POST_ROOT, POST_HIP[0], ROOT_M);
+            rootRot = LOOK_ROOT;
+            LOOK_ROOT[0] = ROOT_M.m00(); LOOK_ROOT[1] = ROOT_M.m10(); LOOK_ROOT[2] = ROOT_M.m20();
+            LOOK_ROOT[3] = ROOT_M.m01(); LOOK_ROOT[4] = ROOT_M.m11(); LOOK_ROOT[5] = ROOT_M.m21();
+            LOOK_ROOT[6] = ROOT_M.m02(); LOOK_ROOT[7] = ROOT_M.m12(); LOOK_ROOT[8] = ROOT_M.m22();
+        }
+        if (firing && postHeadAny) {
+            offset = LOOK_OFFSET;
+            RigWaistFollow.toMatrix(POST_HEAD[0], POST_HEAD[1], POST_HEAD[2], LOOK_OFFSET);
+        }
+        boolean lever = hasStack && firing && !RigLook.stanceGated(entity);
         boolean cut = RigLook.solve(FOLLOW, bent ? chainOf(b) : null, LOOK_HINGES, LOOK_BODY, LOOK_VANILLA, LOOK_POSED,
-                RigLook.limits(RigJointsReloader.current()), LOOK_STANCE, LOOK_HEAD);
+                RigLook.limits(RigJointsReloader.current()), LOOK_STANCE, LOOK_HEAD, rootRot, offset, firing ? Math.toRadians(RigLook.NECK_FOLLOW_DEG) : RigLook.limits(RigJointsReloader.current()).yLim(), lever);
         lookActive = true;
         if (cut && bent && LOOK_HINGES[2] != h[2]) rp.castlelib$setHinge(0, h[0], h[1], LOOK_HINGES[2]);
         return (float) LOOK_STANCE[0];
+    }
+
+    // ---- PROVISIONAL(head-follows-look): the head is the look plus the clips' neck offset ----
+
+    private static final double[] LOOK_ROOT = new double[9], LOOK_OFFSET = new double[9];
+    /** The clips' neck offset of the last pose pass (xRot, yRot, zRot radians), and whether one was written. */
+    private static final float[] POST_HEAD = new float[3];
+    private static boolean postHeadAny;
+
+    /** True when the root of the last pose pass turns the figure (yaw, pitch or roll not 0): the head then has the root's turn to give back. */
+    private static boolean rootTurns() {
+        return postRootAny && (POST_ROOT[3] != 0F || POST_ROOT[4] != 0F || POST_ROOT[5] != 0F);
+    }
+
+    // the face probe: the drawn head's world orientation against the wanted one (the look plus the offset), of the local player's last solved frame
+    private static final double[] FACE_WANT = new double[9], FACE_WORLD = new double[9], FACE_ROOT = new double[9], FACE_HEAD = new double[9], FACE_TMP = new double[9];
+    private static final float[] FACE_EUL = new float[3];
+    private static float faceYaw;
+    private static boolean faceRoot, faceValid;
+
+    private static void captureFace(HumanoidModel<?> hm, float stanceDeg) {
+        System.arraycopy(RigLook.LAST_WANT, 0, FACE_WANT, 0, 9);
+        faceRoot = false;
+        if (postRootAny && rootTurns()) {
+            dev.movingcastle.castlelib.rig.math.RigRootMath.fromChannels(POST_ROOT, POST_HIP[0], ROOT_M);
+            FACE_ROOT[0] = ROOT_M.m00(); FACE_ROOT[1] = ROOT_M.m10(); FACE_ROOT[2] = ROOT_M.m20();
+            FACE_ROOT[3] = ROOT_M.m01(); FACE_ROOT[4] = ROOT_M.m11(); FACE_ROOT[5] = ROOT_M.m21();
+            FACE_ROOT[6] = ROOT_M.m02(); FACE_ROOT[7] = ROOT_M.m12(); FACE_ROOT[8] = ROOT_M.m22();
+            faceRoot = true;
+        }
+        RigWaistFollow.toMatrix(hm.head.xRot, hm.head.yRot, hm.head.zRot, FACE_HEAD);
+        faceYaw = stanceDeg;
+        faceValid = true;
+    }
+
+    /**
+     * Harness read (probe): {@code {pitch, yaw, roll}} in degrees, the rotation from the wanted head orientation (the look plus the clips' neck offset) to the
+     * head as drawn (stance, root, waist follow, head part), of the local player's last frame the head rule solved; null when there was none. 0 when the
+     * face is where the rule puts it. Render thread.
+     */
+    public static double[] faceError() {
+        if (!faceValid) return null;
+        double s = Math.toRadians(faceYaw), c = Math.cos(s), sn = Math.sin(s);
+        double[] ry = {c, 0, sn, 0, 1, 0, -sn, 0, c};
+        double[] w = FACE_TMP;
+        mat3(ry, faceRoot ? FACE_ROOT : null, w);
+        mat3(w, FACE_HEAD, FACE_WORLD);
+        // E = want^T world
+        double[] e = new double[9];
+        for (int r = 0; r < 3; r++) {
+            for (int k = 0; k < 3; k++) e[r * 3 + k] = FACE_WANT[r] * FACE_WORLD[k] + FACE_WANT[3 + r] * FACE_WORLD[3 + k] + FACE_WANT[6 + r] * FACE_WORLD[6 + k];
+        }
+        RigWaistFollow.toEuler(e, 0, 0, 0, FACE_EUL);
+        return new double[]{Math.toDegrees(FACE_EUL[0]), Math.toDegrees(FACE_EUL[1]), Math.toDegrees(FACE_EUL[2])};
+    }
+
+    /** out = a * b (row-major 3x3); b null = identity. */
+    private static void mat3(double[] a, double[] b, double[] out) {
+        if (b == null) {
+            System.arraycopy(a, 0, out, 0, 9);
+            return;
+        }
+        for (int r = 0; r < 3; r++) {
+            for (int k = 0; k < 3; k++) out[r * 3 + k] = a[r * 3] * b[k] + a[r * 3 + 1] * b[3 + k] + a[r * 3 + 2] * b[6 + k];
+        }
     }
 
     private static void follow(ModelPart p, float[] save, int o, float[] angles) {
@@ -898,7 +981,10 @@ public final class RigPose {
     public static String probeState(PlayerModel<?> m) {
         float[] hb = ((RigPart) (Object) m.body).castlelib$hinges();
         float[] ha = ((RigPart) (Object) m.rightArm).castlelib$hinges();
-        return PRE_FOLLOW + String.format(" | root(px px px rad rad rad) %s hip %s | body xyz %.3f %.3f %.3f rot %.4f %.4f %.4f hinges %s | arm xyz %.3f %.3f %.3f rot %.4f %.4f %.4f hinges %s",
+        double[] fe = faceError();
+        String face = fe == null ? "face_err none" : String.format(java.util.Locale.ROOT, "face_err_deg(pitch yaw roll) %.4f %.4f %.4f stance %.3f headOffset_deg(x y z) %.3f %.3f %.3f",
+                fe[0], fe[1], fe[2], faceYaw, Math.toDegrees(POST_HEAD[0]), Math.toDegrees(POST_HEAD[1]), Math.toDegrees(POST_HEAD[2]));
+        return face + " | " + PRE_FOLLOW + String.format(" | root(px px px rad rad rad) %s hip %s | body xyz %.3f %.3f %.3f rot %.4f %.4f %.4f hinges %s | arm xyz %.3f %.3f %.3f rot %.4f %.4f %.4f hinges %s",
                 java.util.Arrays.toString(POST_ROOT), POST_HIP[0], m.body.x, m.body.y, m.body.z, m.body.xRot, m.body.yRot, m.body.zRot,
                 hb == null ? "null" : java.util.Arrays.toString(hb), m.rightArm.x, m.rightArm.y, m.rightArm.z, m.rightArm.xRot, m.rightArm.yRot, m.rightArm.zRot,
                 ha == null ? "null" : java.util.Arrays.toString(ha));
@@ -1037,6 +1123,7 @@ public final class RigPose {
             postShoulder = e.shoulderMask();
             postLegs = (e.written() & LEG_BITS) != 0L;
             postRootAny = e.copyRoot(POST_ROOT, POST_HIP);
+            postHeadAny = e.copyHeadOffset(POST_HEAD);
             e.release();
             if (mine) eventBusy = false;
         }

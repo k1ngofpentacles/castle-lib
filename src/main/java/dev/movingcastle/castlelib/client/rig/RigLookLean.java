@@ -90,7 +90,17 @@ public final class RigLookLean {
         float look = RigEye.leanLookDeg(player, e.partialTick());
         if (look <= 0F) return;
         ResolvedClip.Entries en = AnimClips.resolved(RigLean.clip().def()).forHand(false);
-        LeanPoseWriter.write(e, en, look, RigEye.leanScale(player));
+        // PROVISIONAL(head-follows-look): the neck row is an offset on the look; the pitch the lean put on the root is added back (the engine takes the root out
+        // of the head), so the head shows what it showed before: neck + waist + root rows against the world
+        int pitch = RigPoseMath.rootIndex(dev.movingcastle.castlelib.rig.RigJoints.Channel.ROOT_PITCH);
+        float pitchBefore = e.root(pitch);
+        e.headAsOffset(true);
+        try {
+            LeanPoseWriter.write(e, en, look, RigEye.leanScale(player));
+        } finally {
+            e.headAsOffset(false);
+        }
+        e.addHeadOffset(e.root(pitch) - pitchBefore, 0F, 0F);
         e.rootPivotHip(true);
         lastLook = look;
         lastId = entity.getId();

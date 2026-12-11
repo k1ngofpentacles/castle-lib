@@ -34,6 +34,14 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
     private final float[] root = new float[6];
     private boolean rootAny;
     private boolean rootHip;
+    /**
+     * PROVISIONAL(head-follows-look): the head's offset on the look (xRot, yRot, zRot channel values, radians), the part of the neck that Castle Lib's clips
+     * and canon writers write while {@link #headAsOffset} is on. The head part itself keeps vanilla's look; {@code RigPose} lays this on the look after
+     * taking out what the body's turn does to the head.
+     */
+    private final float[] headOff = new float[3];
+    private boolean headOffAny;
+    private boolean headAsOffset;
 
     private HumanoidModel<?> model;
     private LivingEntity entity;
@@ -73,6 +81,38 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
         if (rootAny) java.util.Arrays.fill(root, 0F);
         this.rootAny = false;
         this.rootHip = false;
+        if (headOffAny) java.util.Arrays.fill(headOff, 0F);
+        this.headOffAny = false;
+        this.headAsOffset = false;
+    }
+
+    /**
+     * Castle Lib's own sources (not for listeners): while on, writes and reads of the head part's rotation channels (neck flexion, rotation, lateral
+     * flexion) go to the head offset on the look, unclamped (the engine keeps the neck inside its range at the draw), instead of to the part.
+     */
+    public void headAsOffset(boolean on) {
+        this.headAsOffset = on;
+    }
+
+    /** True when a read or write of {@code part}'s {@code channel} goes to the head offset now ({@link #headAsOffset}). */
+    public boolean headIsOffset(int part, RigJoints.Channel channel) {
+        return headAsOffset && part == 0 && channel.ordinal() <= RigJoints.Channel.Z_ROT.ordinal();
+    }
+
+    /** Adds to the head offset (xRot, yRot, zRot channel values, radians); canon writers that compensate the root pitch call it. */
+    public void addHeadOffset(float x, float y, float z) {
+        headOff[0] += x;
+        headOff[1] += y;
+        headOff[2] += z;
+        headOffAny = true;
+        touched = true;
+    }
+
+    /** Copies the head offset into {@code dest} (3: xRot, yRot, zRot, radians); false when none was written (dest untouched). */
+    boolean copyHeadOffset(float[] dest) {
+        if (!headOffAny) return false;
+        System.arraycopy(headOff, 0, dest, 0, 3);
+        return true;
     }
 
     /** {@link RigPoseMath.RootAcc}: read by {@link RigPoseMath}; not for listeners. */
@@ -222,6 +262,7 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
     @Override
     public float channel(int p, RigJoints.Channel channel, int hinge) {
         if (channel.isRoot()) return root[RigPoseMath.rootIndex(channel)];
+        if (headIsOffset(p, channel)) return headOff[channel.ordinal()];
         ModelPart part = part(p);
         return switch (channel) {
             case X_ROT -> part.xRot;
@@ -242,6 +283,12 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
     public void channel(int p, RigJoints.Channel channel, int hinge, float value) {
         if (channel.isRoot()) {
             root(RigPoseMath.rootIndex(channel), value);
+            return;
+        }
+        if (headIsOffset(p, channel)) {
+            headOff[channel.ordinal()] = value;
+            headOffAny = true;
+            touched = true;
             return;
         }
         ModelPart part = part(p);

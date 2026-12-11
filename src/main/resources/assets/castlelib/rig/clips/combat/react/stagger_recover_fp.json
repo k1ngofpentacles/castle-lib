@@ -15,6 +15,7 @@
     {"t": 3, "ease": "out", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]},
     {"t": 7, "ease": "linear", "rows": [{"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 0}]}
   ],
+  "neck_rows": "chest",
   "first_person": {
     "hand": [
       {"t": 0, "ease": "in_out", "side": "main", "pos_px": [9.5546, 1.8646, -1.5312], "rot_deg": [-9.5, 0, -52.2]},

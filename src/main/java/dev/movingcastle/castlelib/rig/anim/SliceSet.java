@@ -307,6 +307,9 @@ public final class SliceSet {
         // part A2: the passed pose files state "root pivot hip" (docs/design/combat-slice-sword-poses.json units; the sheets' clip meta root_pivot hip);
         // without it the root's pitch and yaw turn the body about the feet
         o.addProperty("root_pivot", "hip");
+        // PROVISIONAL(slice-neck-offset-zero) (USER card 2026-12-11, "Head always follows the look"): the pose files' neck rows were authored against the chest;
+        // the head now follows the look, so the loader ignores them (the face stays on the look) until the chief's pose files drop them
+        o.addProperty("neck_rows", "ignore");
         return o;
     }
 

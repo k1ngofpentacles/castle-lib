@@ -14,5 +14,6 @@
     {"t": 2, "ease": "linear", "rows": [{"joint": "neck", "axis": "flexion", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 30}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 30}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 15}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 15}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 55}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 55}]},
     {"t": 7, "ease": "linear", "rows": [{"joint": "neck", "axis": "flexion", "deg": 0}, {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 30}, {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 30}, {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 15}, {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 15}, {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 55}, {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 55}]}
   ],
+  "neck_rows": "chest",
   "view": "third"
 }

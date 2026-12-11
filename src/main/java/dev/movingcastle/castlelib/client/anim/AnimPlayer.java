@@ -382,6 +382,8 @@ public final class AnimPlayer {
         int tell = -1;
         double rootBest = 0;
         boolean rootHip = false;
+        e.headAsOffset(true); // PROVISIONAL(head-follows-look): a clip's neck rows are an offset on the look, never a fixed angle
+        try {
         for (AnimClipDef.Layer layer : ORDER) {
             int count = h.stack.count(layer);
             for (int i = 0; i < count; i++) {
@@ -402,6 +404,9 @@ public final class AnimPlayer {
         }
         inertia = null;
         if (ist != null) ist.finish(e, now);
+        } finally {
+            e.headAsOffset(false);
+        }
         if (rootBest > 0) e.rootPivotHip(rootHip);
     }
 
@@ -437,6 +442,7 @@ public final class AnimPlayer {
             if (d != 0F) RigPoses.addBodyYaw(d);
         }
         def.sample(ct, SCRATCH);
+        def.chestNeck(SCRATCH); // neck_rows "chest": the neck row plus the root's turn, so the offset draws what the row drew
         ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);
         boolean offset = p.layer == AnimClipDef.Layer.OFFSET;
         boolean add = offset || def.mode() == RigPoseDef.Mode.ADD;
@@ -447,6 +453,7 @@ public final class AnimPlayer {
         for (int i = 0; i < en.n; i++) {
             int group = en.group[i];
             if (fp && !wholeBody && (group & ARMS) == 0) continue;
+            if (group == AnimMask.G_HEAD && SprintDraw.headOff(p.id)) continue; // PROVISIONAL(sprint-head-offset): the film comparison switch
             if (inertia != null && p.layer != AnimClipDef.Layer.TELL) inertia.touch(en, i, group);
             double w =WEIGHT[Integer.numberOfTrailingZeros(group)];
             if (w <= 0) continue;
@@ -459,6 +466,11 @@ public final class AnimPlayer {
             } else {
                 double cur = RigPoseMath.readResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);
                 delta = RigPoseTimeline.setDelta(cur, w, v);
+            }
+            if (e.headIsOffset(en.part[i], en.channel[i])) { // the head offset is not clamped: a roll's chest turn rides in it; the draw keeps the neck in range
+                double now0 = RigPoseMath.readResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);
+                e.channel(en.part[i], en.channel[i], en.hinge[i], en.axis[i].toChannel(en.side[i], now0 + delta));
+                continue;
             }
             RigPoseMath.applyResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i], delta, true); // the event clamps only what is added
         }

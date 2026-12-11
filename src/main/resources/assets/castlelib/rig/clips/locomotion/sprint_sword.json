@@ -15,9 +15,9 @@
   "root_pivot": "hip",
   "keys": [
     {"t": 0.0, "ease": "smooth", "rows": [
-      {"joint": "neck", "axis": "flexion", "deg": -27.217},
-      {"joint": "neck", "axis": "rotation_right", "deg": -12.628},
-      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.0},
+      {"joint": "neck", "axis": "flexion", "deg": -0.062},
+      {"joint": "neck", "axis": "rotation_right", "deg": 3.431},
+      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.271},
       {"joint": "waist", "axis": "flexion", "deg": 24.061},
       {"joint": "waist", "axis": "lateral_flexion_right", "deg": 0.144},
       {"joint": "waist", "axis": "rotation_right", "deg": 7.081},
@@ -55,9 +55,9 @@
       {"joint": "root", "axis": "roll", "deg": 2.538}
     ]},
     {"t": 1.175, "ease": "smooth", "rows": [
-      {"joint": "neck", "axis": "flexion", "deg": -29.878},
-      {"joint": "neck", "axis": "rotation_right", "deg": -6.245},
-      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.0},
+      {"joint": "neck", "axis": "flexion", "deg": -0.808},
+      {"joint": "neck", "axis": "rotation_right", "deg": 1.013},
+      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.11},
       {"joint": "waist", "axis": "flexion", "deg": 27.153},
       {"joint": "waist", "axis": "lateral_flexion_right", "deg": 6.694},
       {"joint": "waist", "axis": "rotation_right", "deg": -1.884},
@@ -95,9 +95,9 @@
       {"joint": "root", "axis": "roll", "deg": -4.502}
     ]},
     {"t": 2.35, "ease": "smooth", "rows": [
-      {"joint": "neck", "axis": "flexion", "deg": -26.971},
-      {"joint": "neck", "axis": "rotation_right", "deg": 9.184},
-      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.0},
+      {"joint": "neck", "axis": "flexion", "deg": 1.132},
+      {"joint": "neck", "axis": "rotation_right", "deg": -2.808},
+      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 1.28},
       {"joint": "waist", "axis": "flexion", "deg": 21.632},
       {"joint": "waist", "axis": "lateral_flexion_right", "deg": 4.204},
       {"joint": "waist", "axis": "rotation_right", "deg": -12.693},
@@ -135,9 +135,9 @@
       {"joint": "root", "axis": "roll", "deg": -4.521}
     ]},
     {"t": 3.525, "ease": "smooth", "rows": [
-      {"joint": "neck", "axis": "flexion", "deg": -25.868},
-      {"joint": "neck", "axis": "rotation_right", "deg": 13.118},
-      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.0},
+      {"joint": "neck", "axis": "flexion", "deg": -0.262},
+      {"joint": "neck", "axis": "rotation_right", "deg": -3.753},
+      {"joint": "neck", "axis": "lateral_flexion_right", "deg": -0.077},
       {"joint": "waist", "axis": "flexion", "deg": 20.441},
       {"joint": "waist", "axis": "lateral_flexion_right", "deg": 3.942},
       {"joint": "waist", "axis": "rotation_right", "deg": -12.605},
@@ -175,9 +175,9 @@
       {"joint": "root", "axis": "roll", "deg": -5.651}
     ]},
     {"t": 4.7, "ease": "smooth", "rows": [
-      {"joint": "neck", "axis": "flexion", "deg": -27.217},
-      {"joint": "neck", "axis": "rotation_right", "deg": 12.628},
-      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.0},
+      {"joint": "neck", "axis": "flexion", "deg": -0.062},
+      {"joint": "neck", "axis": "rotation_right", "deg": -3.431},
+      {"joint": "neck", "axis": "lateral_flexion_right", "deg": -0.271},
       {"joint": "waist", "axis": "flexion", "deg": 24.061},
       {"joint": "waist", "axis": "lateral_flexion_right", "deg": -0.144},
       {"joint": "waist", "axis": "rotation_right", "deg": -7.081},
@@ -215,9 +215,9 @@
       {"joint": "root", "axis": "roll", "deg": -2.538}
     ]},
     {"t": 5.875, "ease": "smooth", "rows": [
-      {"joint": "neck", "axis": "flexion", "deg": -29.878},
-      {"joint": "neck", "axis": "rotation_right", "deg": 6.245},
-      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.0},
+      {"joint": "neck", "axis": "flexion", "deg": -0.808},
+      {"joint": "neck", "axis": "rotation_right", "deg": -1.013},
+      {"joint": "neck", "axis": "lateral_flexion_right", "deg": -0.11},
       {"joint": "waist", "axis": "flexion", "deg": 27.153},
       {"joint": "waist", "axis": "lateral_flexion_right", "deg": -6.694},
       {"joint": "waist", "axis": "rotation_right", "deg": 1.884},
@@ -255,9 +255,9 @@
       {"joint": "root", "axis": "roll", "deg": 4.502}
     ]},
     {"t": 7.05, "ease": "smooth", "rows": [
-      {"joint": "neck", "axis": "flexion", "deg": -26.971},
-      {"joint": "neck", "axis": "rotation_right", "deg": -9.184},
-      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.0},
+      {"joint": "neck", "axis": "flexion", "deg": 1.132},
+      {"joint": "neck", "axis": "rotation_right", "deg": 2.808},
+      {"joint": "neck", "axis": "lateral_flexion_right", "deg": -1.28},
       {"joint": "waist", "axis": "flexion", "deg": 21.632},
       {"joint": "waist", "axis": "lateral_flexion_right", "deg": -4.204},
       {"joint": "waist", "axis": "rotation_right", "deg": 12.693},
@@ -295,9 +295,9 @@
       {"joint": "root", "axis": "roll", "deg": 4.521}
     ]},
     {"t": 8.225, "ease": "smooth", "rows": [
-      {"joint": "neck", "axis": "flexion", "deg": -25.868},
-      {"joint": "neck", "axis": "rotation_right", "deg": -13.118},
-      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.0},
+      {"joint": "neck", "axis": "flexion", "deg": -0.262},
+      {"joint": "neck", "axis": "rotation_right", "deg": 3.753},
+      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.077},
       {"joint": "waist", "axis": "flexion", "deg": 20.441},
       {"joint": "waist", "axis": "lateral_flexion_right", "deg": -3.942},
       {"joint": "waist", "axis": "rotation_right", "deg": 12.605},
@@ -335,9 +335,9 @@
       {"joint": "root", "axis": "roll", "deg": 5.651}
     ]},
     {"t": 9.4, "ease": "smooth", "rows": [
-      {"joint": "neck", "axis": "flexion", "deg": -27.217},
-      {"joint": "neck", "axis": "rotation_right", "deg": -12.628},
-      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.0},
+      {"joint": "neck", "axis": "flexion", "deg": -0.062},
+      {"joint": "neck", "axis": "rotation_right", "deg": 3.431},
+      {"joint": "neck", "axis": "lateral_flexion_right", "deg": 0.271},
       {"joint": "waist", "axis": "flexion", "deg": 24.061},
       {"joint": "waist", "axis": "lateral_flexion_right", "deg": 0.144},
       {"joint": "waist", "axis": "rotation_right", "deg": 7.081},

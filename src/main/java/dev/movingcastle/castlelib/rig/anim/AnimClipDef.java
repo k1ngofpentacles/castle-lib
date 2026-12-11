@@ -147,6 +147,17 @@ public final class AnimClipDef {
     private boolean suppressSwing; // set once by the parser (lq-344 S3b)
     private int hideItem; // set once by the parser (lq-344 S3t): HIDE_MAIN | HIDE_OFF bits, 0 none
     private boolean suppressEquip; // set once by the parser (lq-344 S3t)
+    private NeckRows neckRows = NeckRows.OFFSET; // set once by the parser
+    private int[][] neckAdd; // CHEST only: per channel, the channels whose samples the neck row takes on (null for any other channel); set once by the parser
+
+    /**
+     * What a clip's neck rows mean (PROVISIONAL(head-follows-look), USER card 2026-12-11 "Head always follows the look"): the drawn face is the
+     * player's look plus an offset, never a fixed angle. {@code OFFSET} (the default, JSON {@code "neck_rows": "offset"}): the rows are that offset
+     * (yaw, pitch, roll about the look). {@code IGNORE}: the rows are dropped at parse, the face stays on the look (PROVISIONAL(slice-neck-offset-zero):
+     * the slice's and the sprint's rows were authored against the chest). {@code CHEST}: the rows were authored against the chest, and the engine now
+     * takes the body's turn out of the head, so they are converted at parse to what they did as drawn: neck row plus the root's yaw, pitch and roll.
+     */
+    public enum NeckRows { OFFSET, IGNORE, CHEST }
     /** {@link #hideItem()} bit: the main hand's item is drawn as empty. */
     public static final int HIDE_MAIN = 1;
     /** {@link #hideItem()} bit: the off hand's item is drawn as empty. */
@@ -259,6 +270,47 @@ public final class AnimClipDef {
      * re-equip dip (the hand dropping out and rising with a changed item, first person) is not started for that hand.
      */
     public boolean suppressEquip() { return suppressEquip; }
+    /** How the neck rows read ({@link NeckRows}). */
+    public NeckRows neckRows() { return neckRows; }
+
+    /**
+     * {@link NeckRows#CHEST} clips: adds to each neck channel's sample (in {@code samples}, after {@link #sample}) the samples of the body channels the
+     * neck was authored against (root yaw, pitch, roll), so the neck row becomes the offset on the look that draws what the row drew. Nothing for any
+     * other clip. No allocation.
+     */
+    public void chestNeck(float[] samples) {
+        if (neckAdd == null) return;
+        for (int c = 0; c < n; c++) {
+            int[] add = neckAdd[c];
+            if (add == null) continue;
+            for (int a : add) samples[c] += samples[a];
+        }
+    }
+
+    /** Compiles {@link #neckAdd} for a CHEST clip: neck rotation_right takes root yaw, flexion root pitch, lateral_flexion_right root roll (when the mask takes the root). */
+    private void compileChest() {
+        neckAdd = null;
+        if (neckRows != NeckRows.CHEST || (mask.groups() & AnimMask.G_ROOT) == 0) return;
+        int[][] add = new int[n][];
+        boolean any = false;
+        for (int c = 0; c < n; c++) {
+            if (!"neck".equals(joint[c])) continue;
+            String want = switch (axis[c]) {
+                case "rotation_right" -> "yaw";
+                case "flexion" -> "pitch";
+                case "lateral_flexion_right" -> "roll";
+                default -> null;
+            };
+            if (want == null) continue;
+            for (int r = 0; r < n; r++) {
+                if ("root".equals(joint[r]) && want.equals(axis[r])) {
+                    add[c] = new int[]{r};
+                    any = true;
+                }
+            }
+        }
+        if (any) neckAdd = add;
+    }
 
     public int channelCount() { return n; }
     /** Slot of the channel's joint in the table's joint order. */
@@ -489,6 +541,17 @@ public final class AnimClipDef {
                 if (!se.isJsonPrimitive() || !se.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field suppress_equip: not a boolean " + se);
                 suppressEquip = se.getAsBoolean();
             }
+            NeckRows neckRows = NeckRows.OFFSET; // PROVISIONAL(head-follows-look): absent = the rows are an offset on the look
+            if (o.has("neck_rows")) {
+                String nr = str(o, "neck_rows", "offset");
+                neckRows = switch (nr) {
+                    case "offset" -> NeckRows.OFFSET;
+                    case "ignore" -> NeckRows.IGNORE;
+                    case "chest" -> NeckRows.CHEST;
+                    default -> throw new IllegalArgumentException("field neck_rows: unknown " + nr + " (\"offset\", \"ignore\" or \"chest\")");
+                };
+            }
+            int ignoredNeck = 0;
 
             if (!o.has("keys") || !o.get("keys").isJsonArray()) throw new IllegalArgumentException("field keys: missing list");
             JsonArray keys = o.getAsJsonArray("keys");
@@ -521,6 +584,10 @@ public final class AnimClipDef {
                     try {
                         JsonObject row = rk.rows.get(r).getAsJsonObject();
                         String jn = row.get("joint").getAsString(), an = row.get("axis").getAsString();
+                        if (neckRows == NeckRows.IGNORE && "neck".equals(jn)) { // the face stays on the look
+                            ignoredNeck++;
+                            continue;
+                        }
                         String sn = row.has("side") && !row.get("side").isJsonNull() ? row.get("side").getAsString().toLowerCase(Locale.ROOT) : "center";
                         if (sn.isEmpty()) sn = "center";
                         int sc = AnimSide.code(sn);
@@ -560,6 +627,10 @@ public final class AnimClipDef {
                 }
             }
             if (channels.isEmpty()) throw new IllegalArgumentException("no usable row");
+            if (ignoredNeck > 0) {
+                LOGGER.info("[castlelib] rig clip {}: {} neck row(s) ignored (neck_rows \"ignore\", PROVISIONAL(slice-neck-offset-zero)): the head follows the look, "
+                        + "so the face stays on it until the pose files drop these rows", source, ignoredNeck);
+            }
 
             List<Marker> markers = markers(o, length);
             FirstPerson fp = firstPerson(o, length);
@@ -598,6 +669,8 @@ public final class AnimClipDef {
             def.suppressSwing = suppressSwing;
             def.hideItem = hideItem;
             def.suppressEquip = suppressEquip;
+            def.neckRows = neckRows;
+            def.compileChest();
             return def;
         }
 

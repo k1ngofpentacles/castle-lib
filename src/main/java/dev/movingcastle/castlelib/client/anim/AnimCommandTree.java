@@ -74,6 +74,12 @@ public final class AnimCommandTree {
     private AnimCommandTree() {
     }
 
+    private static int sprintHead(CommandContext<CommandSourceStack> c, boolean on) {
+        SprintDraw.headOffset(on);
+        c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("sprint head offset " + (on ? "on" : "off")), false);
+        return 1;
+    }
+
     public static LiteralArgumentBuilder<CommandSourceStack> build(Actions a, SuggestionProvider<CommandSourceStack> clips,
                                                                     SuggestionProvider<CommandSourceStack> joints, SuggestionProvider<CommandSourceStack> axes) {
         return Commands.literal("anim")
@@ -95,6 +101,9 @@ public final class AnimCommandTree {
                         .executes(c -> a.lint(c, null))
                         .then(clipArg(clips).executes(c -> a.lint(c, ResourceLocationArgument.getId(c, "clip")))))
                 .then(Commands.literal("signals").executes(a::signals))
+                .then(Commands.literal("sprinthead") // PROVISIONAL(sprint-head-offset): the sprint clips' head bob on or off, default on
+                        .then(Commands.literal("on").executes(c -> sprintHead(c, true)))
+                        .then(Commands.literal("off").executes(c -> sprintHead(c, false))))
                 .then(Commands.literal("set")
                         .then(Commands.argument("joint", StringArgumentType.word()).suggests(joints)
                                 .then(Commands.argument("axis", StringArgumentType.word()).suggests(axes)

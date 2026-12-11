@@ -1,0 +1,281 @@
+package dev.movingcastle.castlelib.rig.anim;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * The key poses of one weapon kind for the combat slice (part 2), read from {@code assets/castlelib/rig/slice/<kind>.json} (written
+ * by tools/rig/gen_combat_slice_poses.py; PROVISIONAL(combat-slice), the mace's PROVISIONAL(combat-slice-standin)) and turned into
+ * clip JSON that {@link AnimClipDef#parse} reads, so the engine's curves, hand track, grip track, masks and smooth handover all apply.
+ *
+ * <p>A blow is one clip: the start posture at 0, the contact pose reached exactly at {@code W}, the end posture at {@code W + recover}.
+ * The hand leads the body and the body the feet: each joint group's keys after 0 are shifted by its lag ({@code lag_ticks}: arm 0 so the
+ * hand reaches the contact pose at W exactly, body 1, legs 2; PROVISIONAL(combat-slice-lead)). A posture is a looped one-pose clip.
+ * Pure: no client classes.
+ */
+public final class SliceSet {
+    public static final double POSTURE_LENGTH = 60.0;
+    private static final String[] ARM = {"shoulder", "elbow", "forearm", "wrist"};
+    private static final String[] LEGS = {"hip", "knee", "ankle"};
+
+    /** One pose: channel values by {@code joint|axis|side} (side as written in the rows: main, off or empty), whether a channel is px, the hand and grip tracks. */
+    public record Pose(Map<String, Float> values, Map<String, Boolean> px, @Nullable float[] hand, @Nullable float[] grip) {
+        public float value(String channel) {
+            Float v = values.get(channel);
+            return v == null ? 0F : v;
+        }
+    }
+
+    public final String kind;
+    public final int lagArm, lagBody, lagLegs;
+    public final String easeToContact, easeToEnd, maskPosture, maskBlow;
+    private final Map<String, Pose> poses;
+    private final Map<String, String> postures;
+    private final Map<String, String> contacts;
+
+    private SliceSet(String kind, int[] lag, String[] ease, String[] masks, Map<String, Pose> poses, Map<String, String> postures, Map<String, String> contacts) {
+        this.kind = kind;
+        this.lagArm = lag[0];
+        this.lagBody = lag[1];
+        this.lagLegs = lag[2];
+        this.easeToContact = ease[0];
+        this.easeToEnd = ease[1];
+        this.maskPosture = masks[0];
+        this.maskBlow = masks[1];
+        this.poses = poses;
+        this.postures = postures;
+        this.contacts = contacts;
+    }
+
+    public static SliceSet parse(JsonObject o) {
+        String kind = o.get("kind").getAsString();
+        JsonObject lag = o.getAsJsonObject("lag_ticks");
+        JsonObject ease = o.getAsJsonObject("ease");
+        JsonObject masks = o.getAsJsonObject("masks");
+        Map<String, Pose> poses = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("poses").entrySet()) {
+            poses.put(e.getKey(), pose(e.getValue().getAsJsonObject()));
+        }
+        Map<String, String> postures = strings(o.getAsJsonObject("postures"));
+        Map<String, String> contacts = strings(o.getAsJsonObject("contacts"));
+        for (String p : postures.values()) {
+            if (!poses.containsKey(p)) throw new IllegalArgumentException("slice " + kind + ": posture pose " + p + " is not defined");
+        }
+        for (String p : contacts.values()) {
+            if (!poses.containsKey(p)) throw new IllegalArgumentException("slice " + kind + ": contact pose " + p + " is not defined");
+        }
+        return new SliceSet(kind, new int[]{lag.get("arm").getAsInt(), lag.get("body").getAsInt(), lag.get("legs").getAsInt()},
+                new String[]{ease.get("to_contact").getAsString(), ease.get("to_end").getAsString()},
+                new String[]{masks.get("posture").getAsString(), masks.get("blow").getAsString()}, poses, postures, contacts);
+    }
+
+    private static Map<String, String> strings(JsonObject o) {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> e : o.entrySet()) m.put(e.getKey(), e.getValue().getAsString());
+        return m;
+    }
+
+    private static Pose pose(JsonObject p) {
+        Map<String, Float> values = new LinkedHashMap<>();
+        Map<String, Boolean> px = new LinkedHashMap<>();
+        for (JsonElement el : p.getAsJsonArray("rows")) {
+            JsonObject r = el.getAsJsonObject();
+            String side = r.has("side") ? r.get("side").getAsString() : "";
+            String key = r.get("joint").getAsString() + "|" + r.get("axis").getAsString() + "|" + side;
+            boolean isPx = r.has("px");
+            values.put(key, r.get(isPx ? "px" : "deg").getAsFloat());
+            px.put(key, isPx);
+        }
+        float[] hand = null;
+        if (p.has("hand")) {
+            JsonObject h = p.getAsJsonObject("hand");
+            hand = new float[6];
+            for (int i = 0; i < 3; i++) {
+                hand[i] = h.getAsJsonArray("pos_px").get(i).getAsFloat();
+                hand[3 + i] = h.getAsJsonArray("rot_deg").get(i).getAsFloat();
+            }
+        }
+        float[] grip = null;
+        if (p.has("grip")) {
+            grip = new float[3];
+            for (int i = 0; i < 3; i++) grip[i] = p.getAsJsonArray("grip").get(i).getAsFloat();
+        }
+        return new Pose(values, px, hand, grip);
+    }
+
+    // ---- lookups ----
+
+    public boolean has(String pose) {
+        return poses.containsKey(pose);
+    }
+
+    public Pose pose(String name) {
+        return poses.get(name);
+    }
+
+    /** The pose of a posture name ({@code carry}, {@code high}, {@code low}, {@code point}), or null when this kind has none. */
+    @Nullable
+    public String poseOfPosture(String posture) {
+        return postures.get(posture);
+    }
+
+    /** The contact pose of a blow name, or null. */
+    @Nullable
+    public String contactOf(String blow) {
+        return contacts.get(blow);
+    }
+
+    /** The group a joint's rows belong to, for the lead: 0 hand (arm joints), 1 body (waist, neck, root), 2 feet (hip, knee, ankle). */
+    public static int groupOf(String joint) {
+        for (String a : ARM) if (a.equals(joint)) return 0;
+        for (String l : LEGS) if (l.equals(joint)) return 2;
+        return 1;
+    }
+
+    public int lagOf(int group) {
+        return group == 0 ? lagArm : group == 1 ? lagBody : lagLegs;
+    }
+
+    // ---- clips ----
+
+    /** The looped one-pose clip of a posture pose (the posture layer). */
+    public JsonObject postureClip(String pose) {
+        Pose p = poses.get(pose);
+        JsonObject o = header("action", maskPosture, "loop", POSTURE_LENGTH, 4, 4);
+        List<String> channels = new ArrayList<>(p.values().keySet());
+        JsonArray keys = new JsonArray();
+        for (double t : new double[]{0.0, POSTURE_LENGTH}) {
+            keys.add(key(t, "linear", rowsAt(channels, new Pose[]{p}, new int[]{0}, p)));
+        }
+        o.add("keys", keys);
+        tracks(o, new double[]{0.0, POSTURE_LENGTH}, new Pose[]{p, p}, "linear", "linear");
+        return o;
+    }
+
+    /**
+     * The blow clip: {@code start} at 0, {@code contact} reached by the hand at exactly {@code w} ticks, {@code end} reached by the hand at
+     * {@code w + recover}; the body's keys come {@link #lagBody} later, the feet's {@link #lagLegs}. Length = the last key.
+     */
+    public JsonObject blowClip(String start, String contact, String end, int w, int recover) {
+        Pose a = poses.get(start), c = poses.get(contact), e = poses.get(end);
+        Pose[] seq = {a, c, e};
+        // the union of the channels the three poses name (a pose that does not name one is at 0 there)
+        Map<String, Boolean> channels = new LinkedHashMap<>();
+        for (Pose p : seq) channels.putAll(p.px());
+        int maxLag = Math.max(lagArm, Math.max(lagBody, lagLegs));
+        double length = w + recover + maxLag;
+        TreeMap<Double, JsonObject> keys = new TreeMap<>();
+        for (Map.Entry<String, Boolean> ch : channels.entrySet()) {
+            String name = ch.getKey();
+            String joint = name.substring(0, name.indexOf('|'));
+            int lag = lagOf(groupOf(joint));
+            for (int i = 0; i < 3; i++) {
+                double t = i == 0 ? 0.0 : (i == 1 ? w : w + recover) + lag;
+                String ease = i == 0 ? easeToContact : i == 1 ? easeToEnd : "linear";
+                JsonObject k = keys.computeIfAbsent(t, tt -> key(tt, ease, new JsonArray()));
+                k.getAsJsonArray("rows").add(row(name, ch.getValue(), seq[i].value(name)));
+            }
+        }
+        JsonObject o = header("action", maskBlow, "none", length, 1, 3);
+        o.addProperty("suppress_swing", true);
+        JsonArray arr = new JsonArray();
+        keys.values().forEach(arr::add);
+        o.add("keys", arr);
+        JsonArray markers = new JsonArray();
+        JsonObject m = new JsonObject();
+        m.addProperty("t", (double) w + lagArm);
+        m.addProperty("id", "castlelib:contact");
+        markers.add(m);
+        o.add("markers", markers);
+        tracks(o, new double[]{0.0, w + lagArm, w + recover + lagArm}, seq, easeToContact, easeToEnd);
+        return o;
+    }
+
+    private JsonObject header(String layer, String mask, String loop, double length, double blendIn, double blendOut) {
+        JsonObject o = new JsonObject();
+        o.addProperty("format", 1);
+        o.addProperty("layer", layer);
+        o.addProperty("mask", mask);
+        o.addProperty("loop", loop);
+        o.addProperty("length", length);
+        o.addProperty("blend_in", blendIn);
+        o.addProperty("blend_out", blendOut);
+        return o;
+    }
+
+    private static JsonObject key(double t, String ease, JsonArray rows) {
+        JsonObject k = new JsonObject();
+        k.addProperty("t", t);
+        k.addProperty("ease", ease);
+        k.add("rows", rows);
+        return k;
+    }
+
+    private static JsonObject row(String channel, boolean px, float v) {
+        String[] f = channel.split("\\|", -1);
+        JsonObject r = new JsonObject();
+        r.addProperty("joint", f[0]);
+        r.addProperty("axis", f[1]);
+        if (!f[2].isEmpty()) r.addProperty("side", f[2]);
+        r.addProperty(px ? "px" : "deg", v);
+        return r;
+    }
+
+    private JsonArray rowsAt(List<String> channels, Pose[] unused, int[] unusedIdx, Pose p) {
+        JsonArray rows = new JsonArray();
+        for (String ch : channels) rows.add(row(ch, p.px().get(ch), p.value(ch)));
+        return rows;
+    }
+
+    /** The hand and grip tracks at the arm's key times (the hand leads: lag 0): written only when some pose names one. */
+    private static void tracks(JsonObject o, double[] times, Pose[] seq, String ease0, String ease1) {
+        boolean anyHand = false, anyGrip = false;
+        for (Pose p : seq) {
+            anyHand |= p.hand() != null;
+            anyGrip |= p.grip() != null;
+        }
+        if (anyHand) {
+            JsonArray hand = new JsonArray();
+            for (int i = 0; i < times.length; i++) {
+                float[] h = seq[i].hand() == null ? new float[6] : seq[i].hand();
+                JsonObject k = new JsonObject();
+                k.addProperty("t", times[i]);
+                k.addProperty("ease", i == 0 ? ease0 : i == 1 ? ease1 : "linear");
+                k.addProperty("side", "main");
+                k.add("pos_px", vec(h, 0));
+                k.add("rot_deg", vec(h, 3));
+                hand.add(k);
+            }
+            JsonObject fp = new JsonObject();
+            fp.add("hand", hand);
+            o.add("first_person", fp);
+        }
+        if (anyGrip) {
+            JsonArray grip = new JsonArray();
+            for (int i = 0; i < times.length; i++) {
+                float[] g = seq[i].grip() == null ? new float[3] : seq[i].grip();
+                JsonObject k = new JsonObject();
+                k.addProperty("t", times[i]);
+                k.addProperty("ease", i == 0 ? ease0 : i == 1 ? ease1 : "linear");
+                k.addProperty("side", "main");
+                k.add("rot_deg", vec(g, 0));
+                grip.add(k);
+            }
+            o.add("grip", grip);
+        }
+    }
+
+    private static JsonArray vec(float[] a, int from) {
+        JsonArray v = new JsonArray();
+        for (int i = 0; i < 3; i++) v.add(a[from + i]);
+        return v;
+    }
+}

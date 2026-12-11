@@ -6,7 +6,9 @@ import dev.movingcastle.castlelib.client.anim.AnimSignalClient;
 import dev.movingcastle.castlelib.client.anim.ClientStrikes;
 import dev.movingcastle.castlelib.client.anim.StrikeRefusedEvent;
 import dev.movingcastle.castlelib.combat.moveset.Moveset;
+import dev.movingcastle.castlelib.client.anim.SliceDraw;
 import dev.movingcastle.castlelib.combat.posture.Posture;
+import dev.movingcastle.castlelib.combat.posture.PostureBlows;
 import dev.movingcastle.castlelib.combat.dodge.client.DodgeClientConfig;
 import dev.movingcastle.castlelib.combat.posture.PostureLocal;
 import dev.movingcastle.castlelib.combat.posture.StrikeMoveRequest;
@@ -67,6 +69,8 @@ public final class StrikeClient {
     /** The tick and argument of the own latest queued blow (combat slice 1c: the server's length correction re-times it from here). */
     private static long ownStart = Long.MIN_VALUE;
     private static int ownArg;
+    /** The posture the own latest posture blow started from (combat slice part 2), for a re-timed redraw; null for any other blow. */
+    private static Posture ownFrom;
     /** The clip the latest own strike started (the refusal cuts it); null when none. */
     private static ResourceLocation lastClip;
     /** A local miss landing waiting: due game time and argument. */
@@ -199,9 +203,17 @@ public final class StrikeClient {
         int windup = StrikeClicks.scaled(base, 1.0); // the server's windupScale is not synced: 1.0 here (a scaled server shows a longer wind-up to watchers)
         int variant = variantOf(player, target, smash);
         int side = LOCAL.queue(now, windup);
-        lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, StrikeVariant.arg(variant, side));
+        int blowArg = StrikeVariant.arg(variant, side);
+        if (step != null) { // combat slice part 2: the blow names itself, and the clip starts from the posture the table was read from
+            blowArg = PostureBlows.encode(blowArg, step.blow());
+            ownFrom = step.from();
+            SliceDraw.hintFrom(player.getId(), step.from());
+        } else {
+            ownFrom = null;
+        }
+        lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, blowArg);
         ownStart = now;
-        ownArg = StrikeVariant.arg(variant, side);
+        ownArg = blowArg;
         if (step != null) POSTURE.begin(postures, step, now);
     }
 
@@ -225,6 +237,7 @@ public final class StrikeClient {
         if (mc.level.getGameTime() >= ownStart + Math.max(ticks, 0) && !LOCAL.pending(mc.level.getGameTime())) return; // already over
         if (!POSTURE.retime(ticks)) return;
         LOCAL.retime(ownStart, ticks);
+        if (ownFrom != null) SliceDraw.hintFrom(player.getId(), ownFrom);
         lastClip = AnimSignalClient.deliverLocalFrom(player, AnimSignalWiring.STRIKE, ownStart, ticks, ownArg);
     }
 
@@ -282,7 +295,9 @@ public final class StrikeClient {
             if (step.kind() != PostureLocal.Kind.START) return;
             int windup = StrikeClicks.scaled(step.ticks(), 1.0);
             int side = LOCAL.queue(at, windup);
-            int arg = StrikeVariant.arg(variantOf(player, target, false), side);
+            int arg = PostureBlows.encode(StrikeVariant.arg(variantOf(player, target, false), side), step.blow());
+            ownFrom = step.from();
+            SliceDraw.hintFrom(player.getId(), step.from());
             lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, arg);
             ownStart = at;
             ownArg = arg;
@@ -336,16 +351,25 @@ public final class StrikeClient {
         // combat slice 1b: a swing at nothing of a posture weapon takes the same table ticks (the server never sees it, so the posture
         // is not moved) and waits out its own blow
         Moveset.Postures postures = smash || crit ? null : ClientStrikes.posturesOf(stack);
+        PostureLocal.Step swing = null;
         if (postures != null) {
             PostureLocal.Step s = POSTURE.click(postures, now);
-            if (s.kind() == PostureLocal.Kind.START) base = s.ticks();
+            if (s.kind() == PostureLocal.Kind.START) {
+                base = s.ticks();
+                swing = s;
+            }
             else if (s.kind() != PostureLocal.Kind.NONE) return;
         }
         if (base <= 0) return;
         if (LOCAL.pending(now)) return;
         int windup = StrikeClicks.scaled(base, 1.0);
         int side = LOCAL.miss(now, windup);
-        lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, StrikeVariant.arg(variantOf(player, null, smash), side));
+        int missArg = StrikeVariant.arg(variantOf(player, null, smash), side);
+        if (swing != null) { // combat slice part 2: a swing at nothing draws the same blow
+            missArg = PostureBlows.encode(missArg, swing.blow());
+            SliceDraw.hintFrom(player.getId(), swing.from());
+        }
+        lastClip = AnimSignalClient.deliverLocal(player, AnimSignalWiring.STRIKE, windup, missArg);
         landAt = now + windup;
         landArg = StrikeVariant.arg(StrikeVariant.MISS, side);
         if (lander == null) {

@@ -244,7 +244,12 @@ public final class Strikes {
         // javap on the NeoForm jar). Without this every later click read a full charge (exec review of S3a)
         player.resetAttackStrengthTicker();
         CombatClock.schedule(p);
-        AnimSignals.sendToTrackers(player, STRIKE, windup, StrikeVariant.arg(variant, side));
+        // combat slice part 2: a posture blow names itself to the watchers (bits 4..7 of the argument, PostureBlows) so they draw it pose to pose
+        int signalArg = StrikeVariant.arg(variant, side);
+        if (posture != null) {
+            signalArg = dev.movingcastle.castlelib.combat.posture.PostureBlows.encode(signalArg, posture.blowName());
+        }
+        AnimSignals.sendToTrackers(player, STRIKE, windup, signalArg);
         if (posture != null && posture.predicted() != posture.ticks()) {
             // combat slice 1c (decisions.md:1070): the own client predicted another length (the guard rose at the click, or the movement it
             // claimed did not count): tell it the real one; no message when they agree
@@ -421,7 +426,7 @@ public final class Strikes {
         PostureTracker.clearBuffer(player); // combat slice 1b: a blow that never lands has no posture to chain from
         NeoForge.EVENT_BUS.post(new StrikeEvent.Cancelled(p.attacker(), p.target(), reason));
         if (reason != StrikeEvent.Reason.DIED_OR_LEFT) {
-            AnimSignalNet.cancel(player, STRIKE, StrikeVariant.arg(p.variant(), p.side()));
+            AnimSignalNet.cancel(player, STRIKE, dev.movingcastle.castlelib.combat.posture.PostureBlows.encode(StrikeVariant.arg(p.variant(), p.side()), p.postureBlow()));
         }
         return true;
     }

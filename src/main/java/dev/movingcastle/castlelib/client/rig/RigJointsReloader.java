@@ -48,6 +48,7 @@ public final class RigJointsReloader extends SimplePreparableReloadListener<RigJ
         event.registerReloadListener(new RigPoses.Reloader()); // rig P4a: assets/*/rig/poses
         event.registerReloadListener(new dev.movingcastle.castlelib.client.anim.AnimClips.Reloader()); // animation batch 0: assets/*/rig/clips, after joints and poses
         event.registerReloadListener(new dev.movingcastle.castlelib.client.anim.AnimBindings.Reloader()); // animation batch 0 part C: assets/*/rig/bindings
+        event.registerReloadListener(new dev.movingcastle.castlelib.client.anim.SliceDraw.Reloader()); // combat slice part 2: assets/*/rig/slice
     }
 
     /** The published table (never null). */

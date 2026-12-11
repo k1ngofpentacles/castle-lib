@@ -163,9 +163,12 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
                 dev.movingcastle.castlelib.client.combat.StrikeClient.noteClip(entity, started);
                 continue;
             }
-            if (entity == mc.player && table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.POSTURE)) {
-                // combat slice 1b: the own client predicts the server's ticks from the posture it announced (the entry is delivered as any hold)
-                dev.movingcastle.castlelib.client.combat.StrikeClient.notePosture(en.arg(), en.duration());
+            if (table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.POSTURE)) {
+                SliceDraw.notePosture(entity.getId(), en.arg(), en.duration()); // combat slice part 2: the posture layer draws what each player holds
+                if (entity == mc.player) {
+                    // combat slice 1b: the own client predicts the server's ticks from the posture it announced (the entry is delivered as any hold)
+                    dev.movingcastle.castlelib.client.combat.StrikeClient.notePosture(en.arg(), en.duration());
+                }
             }
             if (entity == mc.player && table.get(en.index()).id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE)) {
                 // lq-344 S4: the server accepted the predicted dodge: it stands, and the entry is not delivered again (no restart)
@@ -234,6 +237,17 @@ public final class AnimSignalClient implements AnimSignalPayloads.ClientSink {
 
     private static ResourceLocation deliver(ClientLevel level, LivingEntity entity, AnimSignalDef def, int index, int arg, long start,
                                             int duration, float partial, boolean firstPerson) {
+        if (duration > 0 && def.id().equals(dev.movingcastle.castlelib.anim.AnimSignalWiring.STRIKE)
+                && dev.movingcastle.castlelib.combat.posture.PostureBlows.has(arg)) {
+            // combat slice part 2: a posture blow is drawn pose to pose from its start posture (no binding row plays for it)
+            ResourceLocation blow = SliceDraw.blowClip(entity, arg, duration);
+            if (blow != null) {
+                for (AnimClipDef.Layer layer : def.cancels()) AnimPlayer.stopLayer(entity, layer);
+                double elapsedBlow = level.getGameTime() + partial - start;
+                if (AnimPlayer.start(entity, blow, AnimSignalMath.startOffset(elapsedBlow), true, false, false)) return blow;
+                return null;
+            }
+        }
         BindingTable.Row row = AnimBindings.resolve(index, arg, entity, firstPerson);
         if (row == null) {
             if (NO_ROW_LOGGED.add(def.id())) LOGGER.debug("[castlelib] anim signal {} has no binding row; nothing plays", def.id());

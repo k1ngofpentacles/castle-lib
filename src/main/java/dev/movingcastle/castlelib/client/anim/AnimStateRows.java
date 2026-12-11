@@ -59,11 +59,13 @@ public final class AnimStateRows {
                 int id = e.getEntity().getId();
                 LAST.remove(id);
                 RECS.remove(id);
+                SliceDraw.forget(id);
             }
         });
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> {
             LAST.clear();
             RECS.clear();
+            SliceDraw.clear();
         });
     }
 
@@ -108,10 +110,12 @@ public final class AnimStateRows {
         boolean c80 = firstPerson && dev.movingcastle.castlelib.rig.anim.AnimBodyView.ownView() == dev.movingcastle.castlelib.rig.anim.AnimBodyView.OwnView.C80; // PROVISIONAL(c80-draft-guards)
         BodyView body = AnimBindings.bodyOf(e);
         Rec rec = RECS.get(id);
+        SliceDraw.watch(e, kind); // combat slice part 2: the posture layer of a posture weapon (nothing for any other)
         for (int i = 0; i < n; i++) {
             BindingTable.Row win = null;
             if (PoseStates.value(t.stateId(i), e, partial) > 0F) win = BindingTable.pick(t.stateRowsAt(i), pose, view, kind, body);
             if (win != null && dev.movingcastle.castlelib.anim.C80DraftGuard.skips(win.clip(), firstPerson, c80)) win = null;
+            if (win != null && SliceDraw.skipsDraft(win.clip(), kind)) win = null; // the slice draws the guard of these kinds
             BindingTable.Row cur = rec == null ? null : rec.cur[i];
             if (win == cur) {
                 // something else ended it or took groups from it: play it again, but only for groups no newer clip holds now

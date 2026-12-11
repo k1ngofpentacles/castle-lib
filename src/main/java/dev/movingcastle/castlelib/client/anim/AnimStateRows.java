@@ -105,11 +105,13 @@ public final class AnimStateRows {
         int pose = AnimBindings.poseOf(e);
         int view = firstPerson ? BindingTable.VIEW_FIRST : BindingTable.VIEW_THIRD;
         String kind = MovesetKinds.kindOf(e.getMainHandItem());
+        boolean c80 = firstPerson && dev.movingcastle.castlelib.rig.anim.AnimBodyView.ownView() == dev.movingcastle.castlelib.rig.anim.AnimBodyView.OwnView.C80; // PROVISIONAL(c80-draft-guards)
         BodyView body = AnimBindings.bodyOf(e);
         Rec rec = RECS.get(id);
         for (int i = 0; i < n; i++) {
             BindingTable.Row win = null;
             if (PoseStates.value(t.stateId(i), e, partial) > 0F) win = BindingTable.pick(t.stateRowsAt(i), pose, view, kind, body);
+            if (win != null && dev.movingcastle.castlelib.anim.C80DraftGuard.skips(win.clip(), firstPerson, c80)) win = null;
             BindingTable.Row cur = rec == null ? null : rec.cur[i];
             if (win == cur) {
                 // something else ended it or took groups from it: play it again, but only for groups no newer clip holds now

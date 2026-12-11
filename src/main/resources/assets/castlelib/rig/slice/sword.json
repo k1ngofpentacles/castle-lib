@@ -5,9 +5,10 @@
   "generated_from": "docs/design/combat-slice-sword-poses.json",
   "lag_ticks": {"arm": 0, "body": 1, "legs": 2},
   "ease": {"to_contact": "in", "to_end": "out"},
-  "masks": {"posture": "upper", "blow": "all"},
+  "masks": {"posture_idle": "all", "posture": "upper", "blow": "all"},
   "postures": {"carry": "carry", "high": "high", "low": "low", "point": "point"},
-  "contacts": {"descending": "down_contact", "rising": "rise_contact", "thrust": "thrust_contact", "lunge": "lunge_contact", "side_left": "side_contact", "side_right": "side_contact", "withdrawing": "down_contact", "from_point": "down_contact"},
+  "contacts": {"descending": "down_contact", "rising": "rise_contact", "thrust": "thrust_contact", "lunge": "lunge_contact", "side_left": "side_contact", "side_right": "side_contact_from_left", "withdrawing": "down_contact", "from_point": "down_contact"},
+  "ends": {"descending": "low", "rising": "high", "thrust": "point", "lunge": "point", "side_left": "low", "side_right": "high", "withdrawing": "high", "from_point": "high"},
   "poses": {
     "carry": {
       "_provisional": "PROVISIONAL(combat-slice)",
@@ -65,7 +66,7 @@
         {"joint": "root", "axis": "pitch", "deg": -14.668},
         {"joint": "root", "axis": "roll", "deg": 2.298}
       ],
-      "grip": [40.0, 0.0, 0.0],
+      "grip": [-40.0, 0.0, 0.0],
       "blade_lean_in_fist_deg": 40,
       "_origin": "Body and legs: CMU subject 02 trial 07, frame 831, the instant before the measured downward cut. Chest turned 27 to the weapon side. Changed: the fist moved about 10 cm forward and 8 cm inward of where it was measured. With the weapon shoulder turned back the bent arm reaches no further forward. Blade asked 20 back from upright: the wrist stops at upright. Blade leaning 40 in the fist."
     },
@@ -109,7 +110,7 @@
         {"joint": "root", "axis": "pitch", "deg": 3.6},
         {"joint": "root", "axis": "roll", "deg": 3.867}
       ],
-      "grip": [40.0, 0.0, 0.0],
+      "grip": [-40.0, 0.0, 0.0],
       "blade_lean_in_fist_deg": 40,
       "_origin": "Legs and turn: the same trial, frame 921, where the cut ends. The trunk's lean is the one measured at contact (hips 4, back 24) in place of the measured bow of 62. The fist ends 7 cm from the measured spot by the left hip. Point low and forward (12 off the asked line), the blade leaning 40 forward in the fist."
     },
@@ -129,7 +130,7 @@
         {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": -30.0},
         {"joint": "root", "axis": "yaw", "deg": -20.0}
       ],
-      "grip": [40.0, 0.0, 0.0],
+      "grip": [-40.0, 0.0, 0.0],
       "blade_lean_in_fist_deg": 40,
       "_origin": "Composed, not measured (no thrust in the recordings). The arm out at shoulder height, chest turned 20 with the weapon side forward, standing legs. The blade leaning 40 forward in the fist, 6 off the arm's line."
     },
@@ -173,7 +174,7 @@
         {"joint": "root", "axis": "pitch", "deg": 3.567},
         {"joint": "root", "axis": "roll", "deg": -1.125}
       ],
-      "grip": [40.0, 0.0, 0.0],
+      "grip": [-40.0, 0.0, 0.0],
       "blade_lean_in_fist_deg": 40,
       "_origin": "Body, legs, right arm: CMU subject 02 trial 07, frame 879, the hand at its fastest in the measured downward cut. Trunk leaning 28 forward. Left hand off the hilt. Wrist solved so the blade points forward and up, with the blade leaning 40 forward in the fist."
     },
@@ -221,7 +222,7 @@
         {"joint": "root", "axis": "pitch", "deg": -5.892},
         {"joint": "root", "axis": "roll", "deg": -2.675}
       ],
-      "grip": [40.0, 0.0, 0.0],
+      "grip": [-40.0, 0.0, 0.0],
       "blade_lean_in_fist_deg": 40,
       "_origin": "The same measured frame, the blade leaning 40 further forward in the fist than today (as on the Point picture). The blade comes to 23 off the asked line, the forearm twisted to its limit. In the trial this cut ends high on the left, not low."
     },
@@ -265,7 +266,7 @@
         {"joint": "root", "axis": "pitch", "deg": -3.707},
         {"joint": "root", "axis": "roll", "deg": 3.239}
       ],
-      "grip": [40.0, 0.0, 0.0],
+      "grip": [-40.0, 0.0, 0.0],
       "blade_lean_in_fist_deg": 40,
       "_origin": "Every joint 40% of the way from Low to High: the instant the tip crosses the middle line. The blade points straight ahead and 12 up. The tip stands 1.5 blocks ahead of the body, 1.25 over the floor. This is also where the blade reaches farthest forward on the whole path."
     },
@@ -299,7 +300,7 @@
         {"joint": "root", "axis": "yaw", "deg": -35.0},
         {"joint": "root", "axis": "pitch", "deg": 5.0}
       ],
-      "grip": [40.0, 0.0, 0.0],
+      "grip": [-40.0, 0.0, 0.0],
       "blade_lean_in_fist_deg": 40,
       "_origin": "From Meyer 1570, dussack plate C (left figure): the arm straight out at shoulder height, a wide stance with the weapon-side foot forward, the body upright, the free hand behind the hip. Composed by eye from a small preview: the stance width and the turn (65 in all) are my reading. The blade rises 9 above the asked level line (wrist at limit)."
     },
@@ -334,9 +335,57 @@
         {"joint": "root", "axis": "yaw", "deg": -30.0},
         {"joint": "root", "axis": "pitch", "deg": 20.0}
       ],
-      "grip": [40.0, 0.0, 0.0],
+      "grip": [-40.0, 0.0, 0.0],
       "blade_lean_in_fist_deg": 40,
       "_origin": "From Capo Ferro 1610, plate 5 (and 7): the front thigh near level, the shin upright, the rear leg straight, the trunk leaning 35 into the thrust, the free arm stretched back. Leg angles follow the plate, lengths are this body's (short legs: the feet stand 1.0 block apart). The blade rises 19 above the asked line. The rear heel is lifted 18."
+    },
+    "side_contact_from_left": {
+      "_provisional": "PROVISIONAL(combat-slice)",
+      "source": "passed by the user 2026-12-11, combat design session",
+      "_left_over": {"blade_off_deg": 1.5, "edge_off_deg": 1.6},
+      "rows": [
+        {"joint": "neck", "axis": "flexion", "deg": -3.652},
+        {"joint": "neck", "axis": "rotation_right", "deg": 43.992},
+        {"joint": "neck", "axis": "lateral_flexion_right", "deg": 4.891},
+        {"joint": "waist", "axis": "flexion", "deg": 8.595},
+        {"joint": "waist", "axis": "lateral_flexion_right", "deg": -4.935},
+        {"joint": "waist", "axis": "rotation_right", "deg": -3.305},
+        {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 42.564},
+        {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 18.219},
+        {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 35.521},
+        {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 21.19},
+        {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": -16.292},
+        {"joint": "shoulder", "axis": "internal_rotation", "side": "off", "deg": 8.594},
+        {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 29.59},
+        {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 92.863},
+        {"joint": "forearm", "axis": "pronation", "side": "main", "deg": 47.75},
+        {"joint": "forearm", "axis": "pronation", "side": "off", "deg": 9.032},
+        {"joint": "wrist", "axis": "flexion", "side": "main", "deg": -5.75},
+        {"joint": "wrist", "axis": "flexion", "side": "off", "deg": -26.476},
+        {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": -30.0},
+        {"joint": "wrist", "axis": "radial_deviation", "side": "off", "deg": -19.485},
+        {"joint": "hip", "axis": "flexion", "side": "main", "deg": 4.293},
+        {"joint": "hip", "axis": "flexion", "side": "off", "deg": -3.648},
+        {"joint": "hip", "axis": "abduction", "side": "main", "deg": 0.19},
+        {"joint": "hip", "axis": "abduction", "side": "off", "deg": 13.788},
+        {"joint": "hip", "axis": "internal_rotation", "side": "main", "deg": 1.737},
+        {"joint": "hip", "axis": "internal_rotation", "side": "off", "deg": -2.172},
+        {"joint": "knee", "axis": "flexion", "side": "main", "deg": 31.299},
+        {"joint": "knee", "axis": "flexion", "side": "off", "deg": 29.871},
+        {"joint": "ankle", "axis": "dorsiflexion", "side": "main", "deg": 19.691},
+        {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": 23.833},
+        {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -0.442},
+        {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 5.001},
+        {"joint": "root", "axis": "shift_x", "px": 0.118},
+        {"joint": "root", "axis": "shift_y", "px": -0.4},
+        {"joint": "root", "axis": "shift_z", "px": -0.047},
+        {"joint": "root", "axis": "yaw", "deg": 1.824},
+        {"joint": "root", "axis": "pitch", "deg": -9.452},
+        {"joint": "root", "axis": "roll", "deg": -0.124}
+      ],
+      "grip": [-40.0, 0.0, 0.0],
+      "blade_lean_in_fist_deg": 40,
+      "_origin": "Body, legs, both arms: CMU subject 02 trial 09, frame 251: the hand at its fastest in a measured one-handed level cut from the left, 0.35 s after it starts. Wrist solved so the blade lies level, pointing forward, the edge leading right (2 off the asked line). In the trial this cut ends high behind on the right, not low."
     }
   }
 }

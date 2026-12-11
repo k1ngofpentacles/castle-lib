@@ -8,6 +8,7 @@ import dev.movingcastle.castlelib.combat.posture.PostureBlows;
 import dev.movingcastle.castlelib.client.rig.RigJointsReloader;
 import dev.movingcastle.castlelib.rig.anim.AnimClipDef;
 import dev.movingcastle.castlelib.rig.anim.SliceSet;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
@@ -49,17 +50,47 @@ public final class SliceDraw {
     private static final Map<String, ResourceLocation> CLIPS = new HashMap<>();
     private static final Int2ObjectOpenHashMap<Posture> POSTURE = new Int2ObjectOpenHashMap<>();
     private static final Int2ObjectOpenHashMap<Active> ACTIVE = new Int2ObjectOpenHashMap<>();
+    private static final Int2LongOpenHashMap BLOW_END = new Int2LongOpenHashMap();
     private static int hintEntity = -1;
     private static Posture hint;
+
+    /** PROVISIONAL(combat-slice): a player "stands" once its horizontal move per tick has stayed under this (blocks, squared) for {@link #STILL_TICKS}; any more is "movement starts" at once. */
+    static final double STILL_SPEED_SQ = 1.0e-4;
+    static final int STILL_TICKS = 2;
 
     private static final class Active {
         final LivingEntity entity;
         ResourceLocation clip;
         boolean started;
+        int still = STILL_TICKS;
 
         Active(LivingEntity entity) {
             this.entity = entity;
         }
+    }
+
+    /** True when a tick's horizontal displacement counts as standing still (pure; the locomotion read of the idle stance). */
+    public static boolean isStill(double dx, double dz) {
+        return dx * dx + dz * dz < STILL_SPEED_SQ;
+    }
+
+    /**
+     * Whether the slice poses are being drawn on this entity's main arm now (a raised posture is held, or a blow's clip is still
+     * running): the c80 own arm then hangs from the body's shoulder ({@code AnimOwnArmDraw}, USER decisions.md:1091). Pure.
+     */
+    public static boolean drawingPose(int entityId, long gameTime) {
+        return postureOf(entityId) != Posture.CARRY || BLOW_END.get(entityId) > gameTime;
+    }
+
+    /** The c80 arm hangs from the body's shoulder (not vanilla's first-person place) for a posed class or while a slice pose plays. Pure. */
+    public static boolean usesBodyFrame(boolean carryPosed, boolean slicePlaying) {
+        return carryPosed || slicePlaying;
+    }
+
+    /** As {@link #drawingPose} for a hand: the main hand of a player holding a slice weapon. */
+    public static boolean drawing(LivingEntity e, net.minecraft.world.InteractionHand hand) {
+        if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || sets.isEmpty()) return false;
+        return set(MovesetKinds.kindOf(e.getMainHandItem())) != null && drawingPose(e.getId(), e.level().getGameTime());
     }
 
     private SliceDraw() {
@@ -132,7 +163,9 @@ public final class SliceDraw {
         if (start == null || contact == null || end == null) return null;
         int recover = table.recoverAfter();
         String key = set.kind + "/blow/" + blow + "/" + start + "_" + contact + "_" + end + "/" + duration + "_" + recover;
-        return clip(key, () -> set.blowClip(start, contact, end, duration, recover));
+        ResourceLocation id = clip(key, () -> set.blowClip(start, contact, end, duration, recover));
+        if (id != null) BLOW_END.put(entity.getId(), entity.level().getGameTime() + duration + recover + Math.max(set.lagLegs, Math.max(set.lagBody, set.lagArm)) + 1);
+        return id;
     }
 
     private interface Make {
@@ -171,7 +204,12 @@ public final class SliceDraw {
         if (set != null) {
             Posture p = postureOf(e.getId());
             String pose = p == Posture.CARRY ? null : set.poseOfPosture(p.id());
-            if (pose != null) want = clip(set.kind + "/posture/" + pose, () -> set.postureClip(pose));
+            if (pose != null) {
+                // idle: the whole passed pose; once movement starts the upper-body clip, the swap hands over smoothly (the engine's inertia)
+                if (cur != null) cur.still = isStill(e.getX() - e.xo, e.getZ() - e.zo) ? Math.min(cur.still + 1, STILL_TICKS) : 0;
+                boolean standing = cur == null ? isStill(e.getX() - e.xo, e.getZ() - e.zo) : cur.still >= STILL_TICKS;
+                want = clip(set.kind + "/posture/" + pose + (standing ? "/stand" : "/move"), () -> set.postureClip(pose, standing));
+            }
         }
         if (want == null) {
             if (cur != null) {
@@ -203,12 +241,14 @@ public final class SliceDraw {
     /** An entity left the level or the player logged out. */
     static void forget(int entityId) {
         POSTURE.remove(entityId);
+        BLOW_END.remove(entityId);
         Active a = ACTIVE.remove(entityId);
         if (a != null && a.started && a.clip != null) AnimPlayer.stop(a.entity, a.clip);
     }
 
     static void clear() {
         POSTURE.clear();
+        BLOW_END.clear();
         stopAll();
         hintEntity = -1;
         hint = null;

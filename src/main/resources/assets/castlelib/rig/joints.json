@@ -121,8 +121,8 @@
         {"id": "lateral_flexion_right", "negative": "lateral_flexion_left", "channel": "bend_z", "sign": -1, "min": -25, "max": 25,
          "tag": "SOURCE", "source": "Luttgens thoracolumbar lateral flexion 25",
          "sign_basis": "GUESS: same sense as the neck's zRot; the upper segment is the far one, so T0 RigMath fixes the sense"},
-        {"id": "rotation_right", "negative": "rotation_left", "channel": "twist", "sign": 1, "min": -30, "max": 30,
-         "tag": "SOURCE", "source": "Luttgens thoracolumbar rotation 30",
+        {"id": "rotation_right", "negative": "rotation_left", "channel": "twist", "sign": 1, "min": -40, "max": 40,
+         "tag": "SOURCE", "source": "Luttgens thoracolumbar rotation 30; widened to 40 so the combat slice's passed lunge draws as passed (USER decisions.md:1088)",
          "sign_basis": "GUESS: twist takes yRot's sense (as the neck); waits for T0 RigMath"}
       ]
     },

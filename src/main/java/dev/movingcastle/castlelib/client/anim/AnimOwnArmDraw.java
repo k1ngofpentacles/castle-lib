@@ -77,8 +77,11 @@ public final class AnimOwnArmDraw {
         // lq-406 G5c (USER decisions.md:842): the posed arm hangs from the trunk, so it is composed in body space: the look's pitch is undone about the neck pivot
         // lq-440 part A, PROVISIONAL(eye-on-the-neck): with the eye on the neck the pivot is where RigEye's two hinges put it (the camera moves, the arm does not)
         // F1 (triage 0.9.3): a throw from here on ends the carry pose and pops the push before it propagates (no stale rows, no leaked push)
+        // combat slice 2c (USER decisions.md:1091): while a slice posture or blow plays on the main arm the passed angles are body values,
+        // so the arm hangs from the body's shoulder too (the camera stays at the eye)
+        final boolean bodyFrame = SliceDraw.usesBodyFrame(carryPose != null, SliceDraw.drawing(player, hand));
         RigOwnCarryPose.guarded(() -> {
-            pose.mulPose(carryPose == null ? RigOwnArm.chain(CHAIN, right ? 1 : -1, grip)
+            pose.mulPose(!bodyFrame ? RigOwnArm.chain(CHAIN, right ? 1 : -1, grip)
                     : RigEyeCamera.applies(player)
                             ? RigOwnArm.bodyChainEye(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks())
                             : RigOwnArm.bodyChain(CHAIN, right ? 1 : -1, player.getViewXRot(partialTick), AnimBodyView.armsForwardBlocks()));

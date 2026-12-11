@@ -18,7 +18,7 @@ import java.util.TreeMap;
  *
  * <p>A blow is one clip: the start posture at 0, the contact pose reached exactly at {@code W}, the end posture at {@code W + recover}.
  * The hand leads the body and the body the feet: each joint group's keys after 0 are shifted by its lag ({@code lag_ticks}: arm 0 so the
- * hand reaches the contact pose at W exactly, body 1, legs 2; PROVISIONAL(combat-slice-lead)). A posture is a looped one-pose clip.
+ * hand reaches the contact pose at W exactly, body 1, legs 2; PROVISIONAL(combat-slice)). A posture is a looped one-pose clip.
  * Pure: no client classes.
  */
 public final class SliceSet {
@@ -36,12 +36,16 @@ public final class SliceSet {
 
     public final String kind;
     public final int lagArm, lagBody, lagLegs;
-    public final String easeToContact, easeToEnd, maskPosture, maskBlow;
+    public final String easeToContact, easeToEnd, maskPosture, maskPostureIdle, maskBlow;
     private final Map<String, Pose> poses;
     private final Map<String, String> postures;
     private final Map<String, String> contacts;
+    private final Map<String, String> ends;
 
-    private SliceSet(String kind, int[] lag, String[] ease, String[] masks, Map<String, Pose> poses, Map<String, String> postures, Map<String, String> contacts) {
+    private SliceSet(String kind, int[] lag, String[] ease, String[] masks, Map<String, Pose> poses, Map<String, String> postures, Map<String, String> contacts,
+                     Map<String, String> ends) {
+        this.ends = ends;
+        this.maskPostureIdle = masks[2];
         this.kind = kind;
         this.lagArm = lag[0];
         this.lagBody = lag[1];
@@ -74,7 +78,9 @@ public final class SliceSet {
         }
         return new SliceSet(kind, new int[]{lag.get("arm").getAsInt(), lag.get("body").getAsInt(), lag.get("legs").getAsInt()},
                 new String[]{ease.get("to_contact").getAsString(), ease.get("to_end").getAsString()},
-                new String[]{masks.get("posture").getAsString(), masks.get("blow").getAsString()}, poses, postures, contacts);
+                new String[]{masks.get("posture").getAsString(), masks.get("blow").getAsString(),
+                        masks.has("posture_idle") ? masks.get("posture_idle").getAsString() : masks.get("posture").getAsString()},
+                poses, postures, contacts, o.has("ends") ? strings(o.getAsJsonObject("ends")) : Map.of());
     }
 
     private static Map<String, String> strings(JsonObject o) {
@@ -146,10 +152,24 @@ public final class SliceSet {
 
     // ---- clips ----
 
-    /** The looped one-pose clip of a posture pose (the posture layer). */
+    /** The end posture name of a blow as the pose file's blows table says ({@code ends}), or null (an older file). */
+    @Nullable
+    public String endOf(String blow) {
+        return ends.get(blow);
+    }
+
+    /** The looped one-pose clip of a posture pose while the player is moving (the upper-body mask: the legs walk). */
     public JsonObject postureClip(String pose) {
+        return postureClip(pose, false);
+    }
+
+    /**
+     * The looped one-pose clip of a posture pose (the posture layer). {@code standing}: the whole passed pose (every joint, the idle
+     * stance; USER decisions.md:1087); else the upper-body clip the walk keeps its legs under.
+     */
+    public JsonObject postureClip(String pose, boolean standing) {
         Pose p = poses.get(pose);
-        JsonObject o = header("action", maskPosture, "loop", POSTURE_LENGTH, 4, 4);
+        JsonObject o = header("action", standing ? maskPostureIdle : maskPosture, "loop", POSTURE_LENGTH, 4, 4);
         List<String> channels = new ArrayList<>(p.values().keySet());
         JsonArray keys = new JsonArray();
         for (double t : new double[]{0.0, POSTURE_LENGTH}) {

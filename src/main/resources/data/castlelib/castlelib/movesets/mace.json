@@ -17,7 +17,7 @@
       "descending": {"ends": "low", "raised": 7, "carry": 11},
       "rising": {"ends": "high", "raised": 7},
       "side_left": {"ends": "low", "raised": 7, "carry": 11},
-      "side_right": {"ends": "low", "raised": 7, "carry": 11},
+      "side_right": {"ends": "high", "raised": 7, "carry": 11},
       "withdrawing": {"ends": "high", "raised": 7, "carry": 11}
     },
     "no_movement": {"carry": "descending", "high": "descending", "low": "rising"},

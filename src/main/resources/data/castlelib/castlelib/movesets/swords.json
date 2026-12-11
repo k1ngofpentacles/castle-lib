@@ -19,7 +19,7 @@
       "thrust": {"ends": "point", "raised": 5, "carry": 8},
       "lunge": {"ends": "point", "raised": 8, "carry": 8},
       "side_left": {"ends": "low", "raised": 5, "carry": 8},
-      "side_right": {"ends": "low", "raised": 5, "carry": 8},
+      "side_right": {"ends": "high", "raised": 5, "carry": 8},
       "withdrawing": {"ends": "high", "raised": 5, "carry": 8}
     },
     "no_movement": {"carry": "descending", "high": "descending", "low": "rising", "point": "from_point"},

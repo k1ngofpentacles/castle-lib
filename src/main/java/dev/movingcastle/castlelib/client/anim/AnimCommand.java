@@ -99,6 +99,22 @@ public final class AnimCommand {
                             say(c, "own_body_view is " + v.toLowerCase(Locale.ROOT) + " for this session (the file is not changed)");
                             return 1;
                         })))));
+        // PROVISIONAL(combat-slice-ease-groups): /castlelib anim sliceease [as_answered|smooth], a harness switch for the session
+        event.getDispatcher().register(Commands.literal("castlelib").then(Commands.literal("anim").then(Commands.literal("sliceease")
+                .executes(c -> {
+                    say(c, "slice ease is " + (SliceDraw.proposedEase() ? "smooth (body and legs)" : "as_answered") + " (as_answered | smooth)");
+                    return 1;
+                })
+                .then(Commands.literal("as_answered").executes(c -> {
+                    SliceDraw.setProposedEase(false);
+                    say(c, "slice ease is as_answered for this session");
+                    return 1;
+                }))
+                .then(Commands.literal("smooth").executes(c -> {
+                    SliceDraw.setProposedEase(true);
+                    say(c, "slice ease is smooth (body and legs) for this session");
+                    return 1;
+                })))));
     }
 
     /** {@code self} is the local player; {@code look} the living entity under the crosshair within {@link #LOOK_BLOCKS}; null when none. */

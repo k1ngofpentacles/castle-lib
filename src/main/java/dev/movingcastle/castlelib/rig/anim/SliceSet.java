@@ -42,16 +42,24 @@ public final class SliceSet {
     private final Map<String, String> contacts;
     private final Map<String, String> ends;
 
-    private SliceSet(String kind, int[] lag, String[] ease, String[] masks, Map<String, Pose> poses, Map<String, String> postures, Map<String, String> contacts,
-                     Map<String, String> ends) {
+    /** The ease per joint group (0 arm, 1 body, 2 legs), each [to_contact, to_end]; the active set (the file's "ease"). */
+    private final String[][] easeGroups;
+    /** The proposed set (the file's "ease_proposed"), read only when a debug switch asks for it ({@link #blowClip(String, String, String, int, int, boolean)}); null when the file has none. */
+    @Nullable
+    private final String[][] easeProposed;
+
+    private SliceSet(String kind, int[] lag, String[][] ease, @Nullable String[][] proposed, String[] masks, Map<String, Pose> poses, Map<String, String> postures,
+                     Map<String, String> contacts, Map<String, String> ends) {
         this.ends = ends;
+        this.easeGroups = ease;
+        this.easeProposed = proposed;
         this.maskPostureIdle = masks[2];
         this.kind = kind;
         this.lagArm = lag[0];
         this.lagBody = lag[1];
         this.lagLegs = lag[2];
-        this.easeToContact = ease[0];
-        this.easeToEnd = ease[1];
+        this.easeToContact = ease[0][0];   // the arm's: the hand and grip tracks are the arm's
+        this.easeToEnd = ease[0][1];
         this.maskPosture = masks[0];
         this.maskBlow = masks[1];
         this.poses = poses;
@@ -62,7 +70,8 @@ public final class SliceSet {
     public static SliceSet parse(JsonObject o) {
         String kind = o.get("kind").getAsString();
         JsonObject lag = o.getAsJsonObject("lag_ticks");
-        JsonObject ease = o.getAsJsonObject("ease");
+        String[][] ease = easeOf(o.getAsJsonObject("ease"));
+        String[][] proposed = o.has("ease_proposed") ? easeOf(o.getAsJsonObject("ease_proposed")) : null;
         JsonObject masks = o.getAsJsonObject("masks");
         Map<String, Pose> poses = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("poses").entrySet()) {
@@ -77,10 +86,40 @@ public final class SliceSet {
             if (!poses.containsKey(p)) throw new IllegalArgumentException("slice " + kind + ": contact pose " + p + " is not defined");
         }
         return new SliceSet(kind, new int[]{lag.get("arm").getAsInt(), lag.get("body").getAsInt(), lag.get("legs").getAsInt()},
-                new String[]{ease.get("to_contact").getAsString(), ease.get("to_end").getAsString()},
+                ease, proposed,
                 new String[]{masks.get("posture").getAsString(), masks.get("blow").getAsString(),
                         masks.has("posture_idle") ? masks.get("posture_idle").getAsString() : masks.get("posture").getAsString()},
                 poses, postures, contacts, o.has("ends") ? strings(o.getAsJsonObject("ends")) : Map.of());
+    }
+
+    private static final String[] GROUP_NAMES = {"arm", "body", "legs"};
+
+    /**
+     * The ease table: the old two-field form {@code {"to_contact", "to_end"}} reads as "all groups"; the per-group form is
+     * {@code {"arm": {"to_contact", "to_end"}, "body": {...}, "legs": {...}}} (all three named).
+     */
+    private static String[][] easeOf(JsonObject e) {
+        String[][] out = new String[3][];
+        if (e.has("to_contact")) {
+            for (int g = 0; g < 3; g++) out[g] = new String[]{e.get("to_contact").getAsString(), e.get("to_end").getAsString()};
+            return out;
+        }
+        for (int g = 0; g < 3; g++) {
+            JsonObject f = e.getAsJsonObject(GROUP_NAMES[g]);
+            if (f == null) throw new IllegalArgumentException("ease: group " + GROUP_NAMES[g] + " is not named");
+            out[g] = new String[]{f.get("to_contact").getAsString(), f.get("to_end").getAsString()};
+        }
+        return out;
+    }
+
+    /** True when the file carries a proposed ease set. */
+    public boolean hasProposedEase() {
+        return easeProposed != null;
+    }
+
+    /** The ease {@code span} (0 to the contact, 1 to the end) of a joint group (0 arm, 1 body, 2 legs); {@code proposed} reads the proposed set when the file has one. */
+    public String easeOf(int group, int span, boolean proposed) {
+        return (proposed && easeProposed != null ? easeProposed : easeGroups)[group][span];
     }
 
     private static Map<String, String> strings(JsonObject o) {
@@ -185,6 +224,16 @@ public final class SliceSet {
      * {@code w + recover}; the body's keys come {@link #lagBody} later, the feet's {@link #lagLegs}. Length = the last key.
      */
     public JsonObject blowClip(String start, String contact, String end, int w, int recover) {
+        return blowClip(start, contact, end, w, recover, false);
+    }
+
+    /**
+     * {@link #blowClip(String, String, String, int, int)} with the ease per joint group (PROVISIONAL(combat-slice-ease-groups)):
+     * every key carries the ease of the first group that put a row on it; a row of another group with a different ease says its own
+     * ({@code "ease"} on the row), so the shared key at t = 0 needs no second key. With one ease for all groups (the shipped files) no
+     * row carries one and the clip is the one it always was. {@code proposed}: the file's proposed set (a debug switch), else the active.
+     */
+    public JsonObject blowClip(String start, String contact, String end, int w, int recover, boolean proposed) {
         Pose a = poses.get(start), c = poses.get(contact), e = poses.get(end);
         Pose[] seq = {a, c, e};
         // the union of the channels the three poses name (a pose that does not name one is at 0 there)
@@ -196,12 +245,15 @@ public final class SliceSet {
         for (Map.Entry<String, Boolean> ch : channels.entrySet()) {
             String name = ch.getKey();
             String joint = name.substring(0, name.indexOf('|'));
-            int lag = lagOf(groupOf(joint));
+            int group = groupOf(joint);
+            int lag = lagOf(group);
             for (int i = 0; i < 3; i++) {
                 double t = i == 0 ? 0.0 : (i == 1 ? w : w + recover) + lag;
-                String ease = i == 0 ? easeToContact : i == 1 ? easeToEnd : "linear";
+                String ease = i == 2 ? "linear" : easeOf(group, i, proposed);
                 JsonObject k = keys.computeIfAbsent(t, tt -> key(tt, ease, new JsonArray()));
-                k.getAsJsonArray("rows").add(row(name, ch.getValue(), seq[i].value(name)));
+                JsonObject r = row(name, ch.getValue(), seq[i].value(name));
+                if (!k.get("ease").getAsString().equals(ease)) r.addProperty("ease", ease);
+                k.getAsJsonArray("rows").add(r);
             }
         }
         JsonObject o = header("action", maskBlow, "none", length, 1, 3);

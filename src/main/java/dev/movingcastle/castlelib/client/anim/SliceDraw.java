@@ -51,6 +51,20 @@ public final class SliceDraw {
     private static final Int2ObjectOpenHashMap<Posture> POSTURE = new Int2ObjectOpenHashMap<>();
     private static final Int2ObjectOpenHashMap<Active> ACTIVE = new Int2ObjectOpenHashMap<>();
     private static final Int2LongOpenHashMap BLOW_END = new Int2LongOpenHashMap();
+    /**
+     * PROVISIONAL(combat-slice-ease-groups): the proposed ease set (body and legs on the smooth curve) is drawn only after
+     * {@code /castlelib anim sliceease smooth}, a session switch for the harness; off at every start, never read from a file or option.
+     */
+    private static volatile boolean proposedEase;
+
+    public static void setProposedEase(boolean on) {
+        proposedEase = on;
+    }
+
+    public static boolean proposedEase() {
+        return proposedEase;
+    }
+
     private static int hintEntity = -1;
     private static Posture hint;
 
@@ -162,8 +176,9 @@ public final class SliceDraw {
         String start = set.poseOfPosture(from.id()), contact = set.contactOf(blow), end = set.poseOfPosture(b.ends().id());
         if (start == null || contact == null || end == null) return null;
         int recover = table.recoverAfter();
-        String key = set.kind + "/blow/" + blow + "/" + start + "_" + contact + "_" + end + "/" + duration + "_" + recover;
-        ResourceLocation id = clip(key, () -> set.blowClip(start, contact, end, duration, recover));
+        boolean smooth = proposedEase && set.hasProposedEase();
+        String key = set.kind + "/blow/" + blow + "/" + start + "_" + contact + "_" + end + "/" + duration + "_" + recover + (smooth ? "/proposed" : "");
+        ResourceLocation id = clip(key, () -> set.blowClip(start, contact, end, duration, recover, smooth));
         if (id != null) BLOW_END.put(entity.getId(), entity.level().getGameTime() + duration + recover + Math.max(set.lagLegs, Math.max(set.lagBody, set.lagArm)) + 1);
         return id;
     }

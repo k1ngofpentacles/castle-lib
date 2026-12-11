@@ -534,6 +534,12 @@ public final class AnimClipDef {
                         }
                         if (why == null && (Double.isNaN(v) || Double.isInfinite(v))) why = "value is not finite";
                         if (why == null && !seen.add(jn + "|" + an + "|" + sc)) why = "channel named twice in one key";
+                        // a row may name its own ease (the key's is the default): the combat slice's ease per joint group
+                        Ease rowEase = rk.ease;
+                        if (why == null && row.has("ease")) {
+                            rowEase = Ease.of(row.get("ease").getAsString());
+                            if (rowEase == null) why = "unknown ease " + row.get("ease");
+                        }
                         if (why != null) {
                             drop(where, why);
                             continue;
@@ -546,7 +552,7 @@ public final class AnimClipDef {
                             ch = new Chan(jn, an, sc, joints.joint(jn).axis(an).px());
                             channels.put(id, ch);
                         }
-                        ch.add(rk.t, (float) v, rk.ease);
+                        ch.add(rk.t, (float) v, rowEase);
                     } catch (IllegalStateException | ClassCastException | NullPointerException | UnsupportedOperationException
                              | NumberFormatException e) {
                         drop(where, e.toString());

@@ -45,6 +45,9 @@ public final class AnimOwnArmDraw {
     private static final Matrix4f CHAIN = new Matrix4f();
     private static final Matrix4f HAND = new Matrix4f();
     private static final Matrix4f LOCAL = new Matrix4f();
+    /** Probe only (CASTLELIB_ARMPROBE): the arm part's frame at translateToHand, and the elbow hinge's height below the shoulder pivot (joints.json). */
+    private static final Matrix4f ARM_PROBE = new Matrix4f();
+    private static final float ELBOW_PX = 4.2F;
     private static boolean lastLeft;
 
     private AnimOwnArmDraw() {
@@ -99,6 +102,7 @@ public final class AnimOwnArmDraw {
             RigPose.setFirstPersonBody(false);
             PlayerModel<AbstractClientPlayer> model = renderer.getModel();
             model.translateToHand(arm, pose);
+            if (probeBase != null) ARM_PROBE.set(pose.last().pose()); // probe only: the arm part's frame, for the shoulder and elbow points
             lastLeft = !right;
             // lq-406 G1b: the per-item hold's bone (hand, or the forearm for a strapped hold), the hold, then the clip's grip channel
             // lq-406 G5a2: one hold (the holds table) serves both views; a pose carries none
@@ -135,6 +139,18 @@ public final class AnimOwnArmDraw {
         Matrix4f viewToModel = new Matrix4f(modelToView).invert();
         StringBuilder sb = new StringBuilder("CASTLELIB-ARMPROBE ").append(id).append(" tick ").append(player.tickCount).append(String.format(" pt %.2f", partialTick));
         double t = Math.tan(Math.toRadians(80.0) / 2.0), aspect = 16.0 / 9.0;
+        // the shoulder pivot and the elbow on the arm's axis, in translateToHand's frame (slim: the frame sits 0.5 px out; the axis is 1 px in from it,
+        // slim or wide); the elbow hinge is ELBOW_PX below the pivot (joints.json elbow hinge_px), where no hinge has moved it yet
+        Matrix4f armToView = new Matrix4f(mv).mul(ARM_PROBE);
+        float side = lastLeft ? -1F : 1F, slimOut = player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM ? 0.5F : 0F;
+        org.joml.Vector3f[] pts = {new org.joml.Vector3f(-side * slimOut / 16F, 0F, 0F), new org.joml.Vector3f(-side * 1F / 16F, ELBOW_PX / 16F, 0F)};
+        for (int i = 0; i < 2; i++) {
+            org.joml.Vector3f v = armToView.transformPosition(pts[i]);
+            org.joml.Vector3f m = viewToModel.transformPosition(new org.joml.Vector3f(v));
+            double d = -v.z;
+            sb.append(String.format(" | %s view %.3f %.3f %.3f frac %.2f %.2f body(right up fwd) %.3f %.3f %.3f", i == 0 ? "shoulder" : "elbow", v.x, v.y, v.z,
+                    0.5 + 0.5 * v.x / d / (t * aspect), 0.5 - 0.5 * v.y / d / t, -m.x, 1.5F - m.y, -m.z));
+        }
         for (int i = 0; i < 2; i++) {
             org.joml.Vector3f v = toView.transformPosition(new org.joml.Vector3f(0F, ((i == 0 ? gripQ : tipQ) - 8F) / 16F, 0F));
             org.joml.Vector3f m = viewToModel.transformPosition(new org.joml.Vector3f(v));

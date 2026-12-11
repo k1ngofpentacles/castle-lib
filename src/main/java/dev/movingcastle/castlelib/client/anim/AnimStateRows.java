@@ -60,12 +60,14 @@ public final class AnimStateRows {
                 LAST.remove(id);
                 RECS.remove(id);
                 SliceDraw.forget(id);
+                SprintDraw.forget(id);
             }
         });
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> {
             LAST.clear();
             RECS.clear();
             SliceDraw.clear();
+            SprintDraw.clear();
         });
     }
 
@@ -111,6 +113,7 @@ public final class AnimStateRows {
         BodyView body = AnimBindings.bodyOf(e);
         Rec rec = RECS.get(id);
         SliceDraw.watch(e, kind); // combat slice part 2: the posture layer of a posture weapon (nothing for any other)
+        SprintDraw.watch(e, kind); // the sprint cycle (PROVISIONAL(sprint-cycle-v1)): the whole body while sprinting
         for (int i = 0; i < n; i++) {
             BindingTable.Row win = null;
             if (PoseStates.value(t.stateId(i), e, partial) > 0F) win = BindingTable.pick(t.stateRowsAt(i), pose, view, kind, body);

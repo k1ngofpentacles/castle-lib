@@ -301,7 +301,9 @@ public final class SliceDraw {
         if (set != null) {
             Posture p = postureOf(e.getId());
             // the carry is held too (USER card 2026-12-11, "Hold the dropped-elbow carry"), where carryHeld allows; PROVISIONAL(combat-slice-carry)
-            String pose = shown(e, p) ? set.poseOfPosture(p.id()) : null; // PROVISIONAL(combat-slice-carry, combat-slice-gates)
+            // sprinting with the guard down: the sprint clip holds the whole body with the carry in it, the one-pose carry must not also play (PROVISIONAL(sprint-cycle-v1))
+            boolean sprintHolds = p == Posture.CARRY && SprintDraw.ownsCarry(e, kind);
+            String pose = shown(e, p) && !sprintHolds ? set.poseOfPosture(p.id()) : null; // PROVISIONAL(combat-slice-carry, combat-slice-gates)
             if (pose != null) {
                 // idle: the whole passed pose; once movement starts the upper-body clip, the swap hands over smoothly (the engine's inertia)
                 if (cur != null) cur.still = isStill(e.getX() - e.xo, e.getZ() - e.zo) ? Math.min(cur.still + 1, STILL_TICKS) : 0;

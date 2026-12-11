@@ -74,6 +74,24 @@ public final class RigHolds {
         return m;
     }
 
+    /**
+     * The boxes of {@code box} (measured in {@code frame}, {@link #itemFrame}) as drawn once the clip's grip delta {@code delta} is multiplied
+     * after the hold: {@code frame * delta * frame^-1 * box}, written into {@code out} (reused when its length fits, else a new array). Pure
+     * (no client class), so the guard's item box follows the item as the draw places it.
+     */
+    public static float[] moveByGrip(float[] box, Matrix4f frame, Matrix4f delta, float[] out) {
+        if (out == null || out.length != box.length) out = new float[box.length];
+        float[] t = new float[16];
+        new Matrix4f(frame).mul(delta).mul(new Matrix4f(frame).invert()).get(t);
+        float[] one = new float[12];
+        for (int o = 0; o + 12 <= box.length; o += 12) {
+            System.arraycopy(box, o, one, 0, 12);
+            dev.movingcastle.castlelib.rig.math.RigObb.transform(t, one, one);
+            System.arraycopy(one, 0, out, o, 12);
+        }
+        return out;
+    }
+
     /** The identity hold on the hand: the shipped default. */
     public static final Hold IDENTITY = build(false, new float[3], new float[3], DEFAULT_HANDLE);
 

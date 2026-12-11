@@ -465,6 +465,14 @@ public final class RigPose {
         return SELF.stage3Frames();
     }
 
+    private static int OVER_ID = Integer.MIN_VALUE;
+    private static String OVER = "";
+
+    /** Debug read (guard table): the pairs over their allowed depth at the last full pose of {@code entity}, as {@code pair d=.. a=.. b=..;} text ("" none). */
+    public static String lastCollisionOver(net.minecraft.world.entity.Entity entity) {
+        return entity.getId() == OVER_ID ? OVER : "";
+    }
+
     private static final float[][] NO_ITEM_BOXES = {new float[0], new float[0]};
     private static int ITEM_BOXES_ID = Integer.MIN_VALUE;
     private static float[][] ITEM_BOXES = NO_ITEM_BOXES;
@@ -563,6 +571,8 @@ public final class RigPose {
             // fix 2 debug read: the item boxes as drawn this frame (only while the debug hooks are on)
             ITEM_BOXES_ID = entity.getId();
             ITEM_BOXES = SELF.itemBoxesOfState(sh, BLEND); // the staged result as drawn (lq-107 triage 1)
+            OVER_ID = entity.getId();
+            OVER = SELF.debugOver(sh, POSED); // the pairs over their allowed depth at the full pose (d = depth px, a = allowed, b = depth in vanilla)
         }
         if (!SELF.lastClamped()) return; // not s >= 1: stage 2 at scale 1 reports 1 but still moves the hinges (bone3 triage 1)
         write(m.head, BLEND, RigSelfCollision.HEAD);
@@ -581,10 +591,30 @@ public final class RigPose {
         if (!HeldItemGate.draws(entity, stack)) return 0;
         net.minecraft.client.resources.model.BakedModel model = RigItemExtent.modelFor(entity, stack, arm);
         float[] box = RigItemExtent.boxFor(model, stack, arm);
+        int gripHash = 0;
+        if (box != null) {
+            // the clip's grip channel turns / slides the item in the fist after the hold (ItemInHandLayerRigMixin): the cached box is in the
+            // hold frame, so the drawn box is F * D * F^-1 * box (F = RigHolds.itemFrame, D = the delta); a copy, the cache is not touched
+            RigHolds.Hold hold = RigHoldTable.holdFor(stack);
+            boolean left = arm == HumanoidArm.LEFT;
+            if (dev.movingcastle.castlelib.client.anim.AnimHeldItem.gripDeltaThirdPerson(entity, arm, hold,
+                    net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false), GRIP_D)) {
+                float[] moved = RigHolds.moveByGrip(box, RigHolds.itemFrame(left, hold), GRIP_D, left ? GRIP_BOX_L : GRIP_BOX_R);
+                if (left) GRIP_BOX_L = moved;
+                else GRIP_BOX_R = moved;
+                box = moved;
+                GRIP_D.get(GRIP_M);
+                for (int i = 0; i < 16; i++) gripHash = 31 * gripHash + Float.floatToIntBits(GRIP_M[i]);
+            }
+        }
         if (arm == HumanoidArm.RIGHT) sh.rightItem = box;
         else sh.leftItem = box;
-        return box == null ? 0 : System.identityHashCode(model);
+        return box == null ? 0 : System.identityHashCode(model) + gripHash;
     }
+
+    private static final org.joml.Matrix4f GRIP_D = new org.joml.Matrix4f();
+    private static final float[] GRIP_M = new float[16];
+    private static float[] GRIP_BOX_R = new float[0], GRIP_BOX_L = new float[0];
 
     private static ModelPart.Cube firstCube(ModelPart part) {
         java.util.List<ModelPart.Cube> cubes = ((ModelPartAccessor) (Object) part).castlelib$cubes();

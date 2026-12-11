@@ -81,6 +81,15 @@ public final class RigDebug {
      * without sides (neck, waist). Throws IllegalArgumentException on an unknown joint, axis or side.
      */
     public static void set(String jointId, String axisId, String side, float degrees) {
+        if ("grip".equals(jointId)) { // the clip grip channel's rotation as a debug override (probe of the guard): axes x, y, z in degrees, Rz Ry Rx
+            int i = "x".equals(axisId) ? 0 : "y".equals(axisId) ? 1 : "z".equals(axisId) ? 2 : -1;
+            if (i < 0) throw new IllegalArgumentException("grip has axes x, y, z, not " + axisId);
+            GRIP_DEG[i] = degrees;
+            gripSet = true;
+            overrides = true;
+            active = true;
+            return;
+        }
         RigJoints joints = RigJointsReloader.current();
         RigJoints.Joint joint = joints.joint(jointId);
         if (joint == null) throw new IllegalArgumentException("unknown joint " + jointId + " (joints: " + joints.joints().keySet() + ")");
@@ -137,8 +146,20 @@ public final class RigDebug {
         return -1;
     }
 
+    private static final float[] GRIP_DEG = new float[3];
+    private static volatile boolean gripSet;
+
+    /** The grip override's rotation (degrees about x, y, z of the hold's frame, applied Rz Ry Rx) into {@code out}; false when none is set. */
+    public static boolean gripOverride(float[] out) {
+        if (!gripSet) return false;
+        System.arraycopy(GRIP_DEG, 0, out, 0, 3);
+        return true;
+    }
+
     /** Drops every override (the dump switch is left as it is). */
     public static void clear() {
+        java.util.Arrays.fill(GRIP_DEG, 0F);
+        gripSet = false;
         java.util.Arrays.fill(rot, 0F);
         java.util.Arrays.fill(rotSet, false);
         java.util.Arrays.fill(shift, 0F);

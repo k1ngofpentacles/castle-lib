@@ -27,6 +27,7 @@ import org.joml.Quaternionf;
 public final class AnimHeldItem {
     private static final float[] ACC = new float[AnimHandMath.ACC], TMP = new float[AnimHandMath.ACC];
     private static final Quaternionf Q = new Quaternionf();
+    private static final float[] DBG = new float[3];
     private static final Matrix4f DELTA = new Matrix4f();
 
     /** Holds already warned per clip (weak: a reload replaces the holds). Allocates only the first time a clip meets a hold. */
@@ -56,6 +57,16 @@ public final class AnimHeldItem {
         if (delta(entity, arm == entity.getMainArm() ? AnimClipDef.HAND_MAIN : AnimClipDef.HAND_OFF, false, arm == HumanoidArm.LEFT, hold, partialTick)) pose.mulPose(DELTA);
     }
 
+    /**
+     * Third person, for the anti-clipping guard: the same grip delta {@link #applyThirdPerson} multiplies, copied into {@code out}; false (out
+     * untouched) when no clip moves the grip. Lets the guard measure the item where the clip draws it (hold, then this delta).
+     */
+    public static boolean gripDeltaThirdPerson(LivingEntity entity, HumanoidArm arm, RigHolds.Hold hold, float partialTick, Matrix4f out) {
+        if (!delta(entity, arm == entity.getMainArm() ? AnimClipDef.HAND_MAIN : AnimClipDef.HAND_OFF, false, arm == HumanoidArm.LEFT, hold, partialTick)) return false;
+        out.set(DELTA);
+        return true;
+    }
+
     /** First person: the grip delta for the item in {@code hand} of the local player, onto the pose stack in the item frame (after the hold). */
     public static void applyFirstPerson(LivingEntity player, InteractionHand hand, RigHolds.Hold hold, PoseStack pose, float partialTick) {
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
@@ -67,6 +78,18 @@ public final class AnimHeldItem {
      * the grip. {@code left}: the item is in the left arm; the right-arm keys are mirrored for it (lq-214 P2c, {@link AnimHandMath#mirrorLeft}).
      */
     private static boolean delta(LivingEntity entity, int side, boolean firstPerson, boolean left, RigHolds.Hold hold, float partialTick) {
+        // the rig debug hooks' grip override (harness probe of the guard): the local player only, the rotation in place of the clips
+        if (entity == net.minecraft.client.Minecraft.getInstance().player && dev.movingcastle.castlelib.client.rig.RigDebug.gripOverride(DBG)) {
+            AnimHandMath.clear(ACC);
+            Q.rotationZYX((float) Math.toRadians(DBG[2]), (float) Math.toRadians(DBG[1]), (float) Math.toRadians(DBG[0]));
+            ACC[3] = Q.x;
+            ACC[4] = Q.y;
+            ACC[5] = Q.z;
+            ACC[6] = Q.w;
+            if (left) AnimHandMath.mirrorLeft(ACC);
+            RigHold.grip(DELTA, hold, 0F, Q.set(ACC[3], ACC[4], ACC[5], ACC[6]));
+            return true;
+        }
         if (!AnimPlayer.anyPlaying()) return false;
         AnimStack stack = AnimPlayer.stackOf(entity);
         if (stack == null) return false;

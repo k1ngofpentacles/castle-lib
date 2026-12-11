@@ -1,4 +1,5 @@
 {
+  "_provisional": "PROVISIONAL(combat-axe-vanilla): the axes hit at the click with vanilla's swing until they get their own guard and blows (the user, 2026-12-11: 'Vanilla swing for now (Recommended)'); remove the axes entry when the axe's blows land",
   "replace": false,
-  "values": []
+  "values": ["#minecraft:axes"]
 }

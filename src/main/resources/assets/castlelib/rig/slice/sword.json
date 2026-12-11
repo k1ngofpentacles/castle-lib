@@ -16,17 +16,16 @@
       "source": "passed by the user 2026-12-11, combat design session",
       "_left_over": {},
       "rows": [
-        {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 77.77},
-        {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": -9.41},
-        {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": 2.79},
-        {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 11.58},
-        {"joint": "forearm", "axis": "pronation", "side": "main", "deg": -14.02},
-        {"joint": "wrist", "axis": "flexion", "side": "main", "deg": 53.44},
-        {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": 13.72}
+        {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": -15.0},
+        {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": -9.0},
+        {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 115.0},
+        {"joint": "forearm", "axis": "pronation", "side": "main", "deg": -14.0},
+        {"joint": "wrist", "axis": "flexion", "side": "main", "deg": 6.0},
+        {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": -5.0}
       ],
       "grip": [2.4132, 0.0, 0.0],
       "blade_lean_in_fist_deg": -2.4132,
-      "_origin": "Fist +0 right +15 up +12 fwd cm, turned 2 deg. Gap 0.30 px to the head with a helmet."
+      "_origin": "Upper arm 15 from down, fist 40 cm out and 18 forward, helmet gap 0.3 px."
     },
     "high": {
       "_provisional": "PROVISIONAL(combat-slice)",
@@ -37,18 +36,17 @@
         {"joint": "neck", "axis": "rotation_right", "deg": -17.3},
         {"joint": "waist", "axis": "flexion", "deg": 2.0},
         {"joint": "waist", "axis": "rotation_right", "deg": 5.283},
-        {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 75.0},
+        {"joint": "shoulder", "axis": "flexion", "side": "main", "deg": 36.0},
         {"joint": "shoulder", "axis": "flexion", "side": "off", "deg": 29.2},
-        {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": -36.0},
+        {"joint": "shoulder", "axis": "abduction", "side": "main", "deg": 5.0},
         {"joint": "shoulder", "axis": "abduction", "side": "off", "deg": 13.9},
-        {"joint": "shoulder", "axis": "internal_rotation", "side": "main", "deg": 0.5},
         {"joint": "shoulder", "axis": "internal_rotation", "side": "off", "deg": -5.0},
-        {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 81.0},
+        {"joint": "elbow", "axis": "flexion", "side": "main", "deg": 77.0},
         {"joint": "elbow", "axis": "flexion", "side": "off", "deg": 95.5},
-        {"joint": "forearm", "axis": "pronation", "side": "main", "deg": 8.25},
-        {"joint": "wrist", "axis": "flexion", "side": "main", "deg": 41.0},
-        {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": -24.25},
-        {"joint": "hand", "axis": "grip", "side": "main", "deg": 38.75},
+        {"joint": "forearm", "axis": "pronation", "side": "main", "deg": -29.0},
+        {"joint": "wrist", "axis": "flexion", "side": "main", "deg": 15.0},
+        {"joint": "wrist", "axis": "radial_deviation", "side": "main", "deg": 10.0},
+        {"joint": "hand", "axis": "grip", "side": "main", "deg": 17.0},
         {"joint": "hip", "axis": "flexion", "side": "main", "deg": -2.81},
         {"joint": "hip", "axis": "flexion", "side": "off", "deg": 23.28},
         {"joint": "hip", "axis": "abduction", "side": "main", "deg": -1.88},
@@ -68,7 +66,7 @@
       ],
       "grip": [2.4132, 0.0, 0.0],
       "blade_lean_in_fist_deg": -2.4132,
-      "_origin": "Chest turned 12, fist 54 cm to the side and 37 forward, helmet gap 1.1 px. Edge forward."
+      "_origin": "Upper arm 34 from down, fist 49 cm out and 31 forward, helmet gap 0.5 px."
     },
     "low": {
       "_provisional": "PROVISIONAL(combat-slice)",

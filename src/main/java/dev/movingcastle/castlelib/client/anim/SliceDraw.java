@@ -31,7 +31,7 @@ import java.util.Map;
  * The combat slice's drawing (part 2), client: pose to pose. Two things per player holding a posture weapon whose kind has a
  * {@link SliceSet} ({@code rig/slice/<kind>.json}; the sword and the mace):
  * <ul>
- *   <li>the posture layer: the pose of the posture the {@code castlelib:posture} signal last carried for this player (carry draws
+ *   <li>the posture layer: the pose of the posture the {@code castlelib:posture} signal last carried for this player (carry: the stored carry pose where {@link #carryHeld}, else
  *   nothing), as a held one-pose clip started by the state watcher ({@link AnimStateRows#watch}), re-started like the draft guard
  *   was when a blow took its groups and gave them back;</li>
  *   <li>a blow: the {@code castlelib:strike} signal with the posture-blow flag ({@link PostureBlows}) becomes one clip, start posture to
@@ -93,7 +93,31 @@ public final class SliceDraw {
      * running): the c80 own arm then hangs from the body's shoulder ({@code AnimOwnArmDraw}, USER decisions.md:1091). Pure.
      */
     public static boolean drawingPose(int entityId, long gameTime) {
-        return postureOf(entityId) != Posture.CARRY || BLOW_END.get(entityId) > gameTime;
+        return drawingPose(entityId, gameTime, false);
+    }
+
+    /** As above, with the carry held ({@link #carryHeld}): the carry is then a drawn slice pose too. Pure. */
+    public static boolean drawingPose(int entityId, long gameTime, boolean carryHeld) {
+        return postureOf(entityId) != Posture.CARRY || carryHeld || BLOW_END.get(entityId) > gameTime;
+    }
+
+    /**
+     * Whether the stored carry pose is held as a posture (USER card 2026-12-11, "Hold the dropped-elbow carry"; PROVISIONAL(combat-slice-carry)):
+     * a player on foot, standing or crouching, not riding, sleeping, gliding, swimming or spin-attacking, and not using the main-hand item.
+     * Anywhere else the arm is vanilla's (or another clip's), as before. Pure.
+     */
+    public static boolean carryHeld(boolean player, boolean onFootUpright, boolean riding, boolean sleeping, boolean gliding, boolean swimming,
+                                    boolean spinning, boolean usingMainHand) {
+        return player && onFootUpright && !riding && !sleeping && !gliding && !swimming && !spinning && !usingMainHand;
+    }
+
+    /** {@link #carryHeld} for an entity. */
+    public static boolean carryHeld(LivingEntity e) {
+        net.minecraft.world.entity.Pose pose = e.getPose();
+        return carryHeld(e instanceof net.minecraft.world.entity.player.Player,
+                pose == net.minecraft.world.entity.Pose.STANDING || pose == net.minecraft.world.entity.Pose.CROUCHING,
+                e.isPassenger(), e.isSleeping(), e.isFallFlying(), e.isVisuallySwimming(), e.isAutoSpinAttack(),
+                e.isUsingItem() && e.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
     /** The c80 arm hangs from the body's shoulder (not vanilla's first-person place) for a posed class or while a slice pose plays. Pure. */
@@ -104,7 +128,8 @@ public final class SliceDraw {
     /** As {@link #drawingPose} for a hand: the main hand of a player holding a slice weapon. */
     public static boolean drawing(LivingEntity e, net.minecraft.world.InteractionHand hand) {
         if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || sets.isEmpty()) return false;
-        return set(MovesetKinds.kindOf(e.getMainHandItem())) != null && drawingPose(e.getId(), e.level().getGameTime());
+        SliceSet set = set(MovesetKinds.kindOf(e.getMainHandItem()));
+        return set != null && drawingPose(e.getId(), e.level().getGameTime(), set.poseOfPosture(Posture.CARRY.id()) != null && carryHeld(e));
     }
 
     private SliceDraw() {
@@ -218,7 +243,8 @@ public final class SliceDraw {
         SliceSet set = set(kind);
         if (set != null) {
             Posture p = postureOf(e.getId());
-            String pose = p == Posture.CARRY ? null : set.poseOfPosture(p.id());
+            // the carry is held too (USER card 2026-12-11, "Hold the dropped-elbow carry"), where carryHeld allows; PROVISIONAL(combat-slice-carry)
+            String pose = p == Posture.CARRY && !carryHeld(e) ? null : set.poseOfPosture(p.id());
             if (pose != null) {
                 // idle: the whole passed pose; once movement starts the upper-body clip, the swap hands over smoothly (the engine's inertia)
                 if (cur != null) cur.still = isStill(e.getX() - e.xo, e.getZ() - e.zo) ? Math.min(cur.still + 1, STILL_TICKS) : 0;

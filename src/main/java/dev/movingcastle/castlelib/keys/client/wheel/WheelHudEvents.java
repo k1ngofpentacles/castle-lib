@@ -2,6 +2,7 @@ package dev.movingcastle.castlelib.keys.client.wheel;
 
 import com.mojang.logging.LogUtils;
 import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.hud.orb.client.OrbHud;
 import dev.movingcastle.castlelib.keys.wheel.WheelPlacement;
 import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.resources.ResourceLocation;
@@ -57,6 +58,7 @@ public final class WheelHudEvents {
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public static void onLayers(RegisterGuiLayersEvent event) {
             event.registerAbove(VanillaGuiLayers.EXPERIENCE_BAR, LAYER, WheelRenderer::render);
+            event.registerAbove(LAYER, OrbHud.LAYER, OrbHud::render);
             UnaryLayer left = pusher(-1);
             UnaryLayer right = pusher(1);
             event.wrapLayer(VanillaGuiLayers.PLAYER_HEALTH, left);

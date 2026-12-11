@@ -3,6 +3,8 @@ package dev.movingcastle.castlelib.keys.client.wheel;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.movingcastle.castlelib.CastleLib;
+import dev.movingcastle.castlelib.hud.orb.client.OrbHud;
+import dev.movingcastle.castlelib.hud.orb.client.OrbRenderer;
 import dev.movingcastle.castlelib.keys.client.CastleKeys;
 import dev.movingcastle.castlelib.keys.wheel.MenuKeyLogic;
 import dev.movingcastle.castlelib.keys.wheel.WheelGeometry;
@@ -31,8 +33,13 @@ final class WheelRenderer {
     private static final ResourceLocation LENS = tex("lens"), LENS_LIT = tex("lens_lit"), LENS_SMALL = tex("lens_small"),
             LENS_SMALL_LIT = tex("lens_small_lit"), RULE = tex("rule"), PEARL = tex("pearl"), PIVOT = tex("pivot"),
             PIVOT_CANCEL = tex("pivot_cancel"), HUB = tex("hub"), KEYSTONE = tex("keystone"),
-            /** PROVISIONAL(wheel-stop-stone-dark): round 3's red texture; the user ruled a dark stone with a white cross. */
-            KEYSTONE_CANCEL = tex("keystone_cancel"), PLATE = tex("plate");
+            PLATE = tex("plate");
+    /** The stop stone: dark with a white cross (USER round 3b ruling), 12 GUI px, from tools/gen_temperature_orb.py. */
+    private static final ResourceLocation STONE_DARK = ResourceLocation.fromNamespaceAndPath(NS, "textures/gui/temperature_orb/stone_dark.png");
+    /** GUI px above the pivot where the stone sits; -1 = the layout's key_r (today 16, on the well's rim). Dev blockout, PROVISIONAL(wheel-stone-place). */
+    /** Dev blockout (USER 2026-12-11 ring-around-the-orb mockups): the dial is not drawn, the rows still move apart. */
+    private static final boolean HIDE_DIAL = Boolean.getBoolean("castlelib.debug.wheel.hideDial");
+    private static final int STONE_UP = Integer.getInteger("castlelib.debug.wheel.stoneUp", -1);
 
     private static final float Z_PICKED = 170.0F;
     private static final float Z_TOP = 340.0F;
@@ -52,7 +59,7 @@ final class WheelRenderer {
             return;
         }
         MenuWheel.State s = MenuWheel.state();
-        if (!s.visible()) {
+        if (!s.visible() || HIDE_DIAL) {
             return;
         }
         WheelLayoutData d = WheelLayout.data();
@@ -122,11 +129,20 @@ final class WheelRenderer {
         // 6. hub, or the round 2 pivot; stop stone (hub only)
         if (hub) {
             gg.blit(HUB, -40, -40, 0.0F, 0.0F, 80, 80, 80, 80);
-            int ky = -2 * d.keyRadius;
+            if (OrbHud.active()) {
+                // the temperature orb, sunk in the hub's well: rises from its closed place to the pivot as the dial opens (2 texels per GUI px), full opacity
+                ps.pushPose();
+                ps.translate(0.0F, 2.0F * (d.pivotUp - OrbHud.CLOSED_UP) * (1.0F - e), 0.0F);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                OrbRenderer.draw(gg, e);
+                ps.popPose();
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, t);
+            }
+            int ky = -2 * (STONE_UP >= 0 ? STONE_UP : d.keyRadius);
             if (picked >= 0) {
                 gg.blit(KEYSTONE, -8, ky - 8, 0.0F, 0.0F, 16, 16, 16, 16);
             } else {
-                gg.blit(KEYSTONE_CANCEL, -16, ky - 16, 0.0F, 0.0F, 32, 32, 32, 32);
+                gg.blit(STONE_DARK, -12, ky - 12, 0.0F, 0.0F, 24, 24, 24, 24);
             }
         } else if (picked >= 0) {
             gg.blit(PIVOT, -12, -12, 0.0F, 0.0F, 24, 24, 24, 24);

@@ -1,5 +1,6 @@
 package dev.movingcastle.castlelib.mixin.homeostatic;
 
+import dev.movingcastle.castlelib.compat.homeostatic.HomeostaticOrbClient;
 import dev.movingcastle.castlelib.compat.homeostatic.HomeostaticWaterClient;
 import dev.movingcastle.castlelib.hud.HudConfig;
 import homeostatic.overlay.OverlayManager;
@@ -10,8 +11,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Leaves Homeostatic's own water bar out while Castle Lib's water instrument is on (HUD instruments part 3). Client only,
- * optional config, applied only with Homeostatic loaded. The temperature overlay and everything else of Homeostatic stay.
+ * Leaves Homeostatic's own water bar out while Castle Lib's water instrument is on (HUD instruments part 3), and its
+ * temperature blob ({@code renderTemperatureOverlay}) out while the temperature orb is on (setting {@code temperature_orb}).
+ * Client only, optional config, applied only with Homeostatic loaded. Everything else of Homeostatic stays.
  * The wetness overlay is drawn from inside {@code renderWaterOverlay}; it is drawn here so it stays.
  */
 @Mixin(value = OverlayManager.class, remap = false)
@@ -20,6 +22,13 @@ public abstract class OverlayManagerWaterMixin {
     private void castlelib$waterBarLeftOut(GuiGraphics guiGraphics, int rightHeight, CallbackInfo ci) {
         if (HudConfig.instruments() && HomeostaticWaterClient.available()) {
             OverlayManager.INSTANCE.render(guiGraphics, OverlayManager.INSTANCE.wetnessOverlay, false, 0);
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "renderTemperatureOverlay", at = @At("HEAD"), cancellable = true, remap = false)
+    private void castlelib$temperatureBlobLeftOut(GuiGraphics guiGraphics, CallbackInfo ci) {
+        if (HudConfig.temperatureOrb() && HomeostaticOrbClient.available()) {
             ci.cancel();
         }
     }

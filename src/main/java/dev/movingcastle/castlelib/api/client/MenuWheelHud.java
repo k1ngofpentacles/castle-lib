@@ -19,7 +19,7 @@ public final class MenuWheelHud {
         return WheelHud.rowOffset(1);
     }
 
-    /** GUI px to add to the gauge's y: {@code -4 * e} (up) while the dial is open with a hub; 0 when closed. */
+    /** GUI px to add to the gauge's y: {@code -gauge_lift * e} (up; gauge_lift is 2 in menu_wheel_layout.json) while the dial is open with a hub; 0 when closed. */
     public static float gaugeOffsetY() {
         return WheelHud.gaugeOffsetY();
     }

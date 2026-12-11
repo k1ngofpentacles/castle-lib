@@ -1,6 +1,8 @@
 package dev.movingcastle.castlelib.keys.client.wheel;
 
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import dev.movingcastle.castlelib.hud.orb.client.OrbHud;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.movingcastle.castlelib.CastleLib;
 import net.minecraft.client.Minecraft;
@@ -15,7 +17,8 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 
 /**
  * Harness debug, client side only: {@code /castlelib wheel open <dirDeg|none>} holds the wheel open at a direction until
- * {@code /castlelib wheel close}; {@code /castlelib controls} opens the Controls screen.
+ * {@code /castlelib wheel close}; {@code /castlelib controls} opens the Controls screen; {@code /castlelib orb <n>} shows the
+ * temperature orb's debug state n of {@code -Dcastlelib.debug.orb} (-1: back to the time steps).
  */
 @EventBusSubscriber(modid = CastleLib.MODID, value = Dist.CLIENT)
 public final class WheelCommand {
@@ -40,6 +43,14 @@ public final class WheelCommand {
             mc.tell(() -> mc.setScreen(new KeyBindsScreen(null, mc.options)));
             return 1;
         })));
+        event.getDispatcher().register(Commands.literal("castlelib").then(Commands.literal("orb")
+                .then(Commands.argument("state", IntegerArgumentType.integer(-1, 63)).executes(c -> {
+                    if (!OrbHud.debugState(IntegerArgumentType.getInteger(c, "state"))) {
+                        c.getSource().sendFailure(Component.literal("no such orb state (set -Dcastlelib.debug.orb=<states>)"));
+                        return 0;
+                    }
+                    return 1;
+                }))));
     }
 
     private static int open(CommandSourceStack source, double dir) {

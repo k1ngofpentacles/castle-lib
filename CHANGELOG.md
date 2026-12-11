@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.6 (2026-12-10, HUD hotfix cut from 0.8.5)
+
+- HUD instruments are now **off by default** (`hud_instruments = false` in `config/castlelib-hud-client.toml`): the
+  vanilla health, armour, hunger and air rows show unless you switch the instruments on. A game that already ran 0.8.5
+  keeps the `true` that 0.8.5 wrote into that file; set it to `false` there to get the vanilla rows back.
+- Fixed the instruments drawing as black strips with only the heart and drumstick icons showing (GitHub issue 1). After
+  the first small fill on the HUD, blending was left off, so the dark glass overlay covered the coloured fill and the
+  icons lost their transparent corners. Each fill now restores blending.
+- README: says what the instruments replace and where the switch is; Interstice is public.
+
 ## 0.8.5 (2026-12-03, port split leftovers; demo pack only)
 
 - Mob casting trimmed to what the ports use: the `when` move conditions (registry `castlelib:cast_condition_type`) are

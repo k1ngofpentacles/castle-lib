@@ -242,19 +242,30 @@ public final class InstrumentHud {
                 int argb = (alpha(st.edgeLighten) << 24) | (ks.litR << 16) | (ks.litG << 8) | ks.litB;
                 for (int e = 0; e < st.edgeTexels && n - 1 - e >= 0; e++) {
                     int x = column(right, ox, n - 1 - e);
-                    gg.fill(x, oy + top, x + 1, oy + GLASS_ROWS_Y + GLASS_H, argb);
+                    rect(gg, x, oy + top, x + 1, oy + GLASS_ROWS_Y + GLASS_H, argb);
                 }
             }
         }
         if (kind == Kind.AIR) {
             int nd = f.needleColumn();
             int x = column(right, ox, nd);
-            gg.fill(x, oy + GLASS_ROWS_Y, x + 1, oy + GLASS_ROWS_Y + GLASS_H, 0xFF000000 | rgb(st.needle));
+            rect(gg, x, oy + GLASS_ROWS_Y, x + 1, oy + GLASS_ROWS_Y + GLASS_H, 0xFF000000 | rgb(st.needle));
             if (nd + 1 < InstrumentMath.GLASS_TEXELS) {
                 int x2 = column(right, ox, nd + 1);
-                gg.fill(x2, oy + GLASS_ROWS_Y, x2 + 1, oy + GLASS_ROWS_Y + GLASS_H, (alpha(st.needleShadeNext) << 24) | rgb(st.needleShade));
+                rect(gg, x2, oy + GLASS_ROWS_Y, x2 + 1, oy + GLASS_ROWS_Y + GLASS_H, (alpha(st.needleShadeNext) << 24) | rgb(st.needleShade));
             }
         }
+    }
+
+    /**
+     * {@code GuiGraphics.fill} outside a managed draw flushes at once, and the gui render type's clear state switches blending
+     * off ({@code RenderStateShard.TRANSLUCENT_TRANSPARENCY}). Every blit after it then drew opaque: the overlay's dark glass
+     * covered the fill and the label corners turned black (GitHub issue 1, 0.8.6). So each fill puts the blend back.
+     */
+    private static void rect(GuiGraphics gg, int x0, int y0, int x1, int y1, int argb) {
+        gg.fill(x0, y0, x1, y1, argb);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
     }
 
     private static int alpha(double a) {
@@ -268,8 +279,8 @@ public final class InstrumentHud {
     private static void lamp(GuiGraphics gg, Style st, InstrumentMath.Frame f, int ox, int oy, boolean right) {
         // the inner cap: left kinds the right cap, right kinds the left cap; lamp texels x 3..4, y 5..6 of the cap
         int cx = ox + (right ? 3 : TW - 8 + 3), cy = oy + 5;
-        gg.fill(cx, cy, cx + 2, cy + 2, 0xFF000000 | f.lampBase);
-        gg.fill(cx, cy, cx + 1, cy + 1, 0xFF000000 | f.lampCorner);
+        rect(gg, cx, cy, cx + 2, cy + 2, 0xFF000000 | f.lampBase);
+        rect(gg, cx, cy, cx + 1, cy + 1, 0xFF000000 | f.lampCorner);
         if (f.lampHalo > 0) {
             gg.setColor((float) (f.lampR / 255), (float) (f.lampG / 255), (float) (f.lampB2 / 255), (float) f.lampHalo);
             int hx = ox + (right ? 4 : TW - 4), hy = oy + 6;

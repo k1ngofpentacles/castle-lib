@@ -15,8 +15,8 @@ public final class HudConfig {
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
-        HUD_INSTRUMENTS = b.comment("Draw health, armour, hunger and air as the bronze-capped glass instruments. Off = the vanilla rows.")
-                .define("hud_instruments", true);
+        HUD_INSTRUMENTS = b.comment("Draw health, armour, hunger and air as the bronze-capped glass instruments in place of the vanilla rows. Off (the default) = the vanilla rows.")
+                .define("hud_instruments", false);
         HUD_WARN_AT = b.comment("An instrument starts to warn under this fraction of its level (lamp, breathing light, glow).")
                 .defineInRange("hud_warn_at", InstrumentMath.WARN_FROM, 0.0, 1.0);
         HUD_WORST_AT = b.comment("The warning is at its worst at this fraction (below hud_warn_at).")
@@ -27,9 +27,9 @@ public final class HudConfig {
     private HudConfig() {
     }
 
-    /** False means the vanilla rows. True until the config has loaded. */
+    /** False means the vanilla rows. False until the config has loaded (0.8.6: off by default). */
     public static boolean instruments() {
-        return !SPEC.isLoaded() || HUD_INSTRUMENTS.get();
+        return SPEC.isLoaded() && HUD_INSTRUMENTS.get();
     }
 
     public static double warnAt() {

@@ -2,7 +2,7 @@
 
 A shared library for [Thaumaturge](https://www.curseforge.com/minecraft/mc-mods/thaumaturge) add-ons on NeoForge 1.21.1:
 host bug fixes, research-book hooks, helpers and APIs for mod authors. It is a library, not a port of an older mod.
-Version 0.8.5, Minecraft 1.21.1, NeoForge. MIT licence.
+Version 0.8.6, Minecraft 1.21.1, NeoForge. MIT licence.
 
 Castle Lib mixes into Thaumaturge at runtime. It contains none of Thaumaturge's code or assets. Players normally install
 it only because another mod asks for it.
@@ -58,6 +58,14 @@ count as silver for Witchery; Witchery's werewolf and vampire, Thaumaturge's tai
 pech and others) are in `#castlelib:not_silver_sensitive` and left out. Thaumaturge aspects for The Silver Age's silver:
 ingot metallum 10, desiderium 5, ordo 9; nugget metallum 1, ordo 1; ores and raw silver as the ingot plus terra.
 
+## HUD instruments (off by default)
+
+Castle Lib can draw health, armour, hunger and air (and water, with Homeostatic) as bronze-capped glass instruments.
+**With the instruments switched on, Castle Lib replaces the vanilla health, armour, hunger and air rows** with them;
+hearts, armour icons, drumsticks and bubbles are no longer drawn. They are off by default since 0.8.6 (0.8.5 had them
+on). Switch: `hud_instruments` in `config/castlelib-hud-client.toml` (client only; `true` = instruments, `false` = the
+vanilla rows). The same file holds `hud_warn_at` and `hud_worst_at`, the levels at which an instrument starts to warn.
+
 ## Optional features
 
 Off unless a mod that needs them says so. A dependent calls `CastleLibFeatures.require(Feature...)` from its
@@ -74,9 +82,9 @@ matching recipes and tags out otherwise. Nothing idle is registered or ticked.
 
 ## Experimental (moving to Interstice)
 
-These systems are still inside this jar but are being moved to Interstice, a separate content mod. They are unfinished:
-their tuning numbers are provisional, and they will leave Castle Lib in a later version. Do not build new mods on them.
-Interstice is not public yet; it ships in a later release.
+These systems are still inside this jar but are being moved to [Interstice](https://github.com/k1ngofpentacles/interstice),
+a separate content mod (public as a pre-release since 0.6.0). They are unfinished: their tuning numbers are provisional,
+and they will leave Castle Lib in a later version. Do not build new mods on them.
 
 - Poise, stagger and hitstun (with moveset data)
 - Dodge (Left Alt or double tap)
@@ -104,8 +112,9 @@ side = "BOTH"
 [Thaumic Concilium](https://github.com/k1ngofpentacles/thaumic-concilium),
 [Forbidden Magic](https://github.com/k1ngofpentacles/forbidden-magic-thaumaturge),
 [Gadomancy](https://github.com/k1ngofpentacles/gadomancy),
-[Thaumic Horizons](https://github.com/k1ngofpentacles/thaumic-horizons) and
-[Thaumic Bases](https://github.com/k1ngofpentacles/thaumic-bases). Install Castle Lib next to them.
+[Thaumic Horizons](https://github.com/k1ngofpentacles/thaumic-horizons),
+[Thaumic Bases](https://github.com/k1ngofpentacles/thaumic-bases) and
+[Interstice](https://github.com/k1ngofpentacles/interstice). Install Castle Lib next to them.
 
 ## Looks still owed
 
@@ -119,7 +128,7 @@ The mechanics work; these visual pieces are still being made:
 
 ## Download
 
-The current pre-release is [0.8.5](https://github.com/k1ngofpentacles/castle-lib/releases/tag/v0.8.5).
+The current pre-release is [0.8.6](https://github.com/k1ngofpentacles/castle-lib/releases/tag/v0.8.6).
 Get the newest build from the [Releases page](https://github.com/k1ngofpentacles/castle-lib/releases). Builds marked
 **pre-release** have passed the automated tests but not yet the in-game test sweep. The `main` branch is development
 and may be ahead of the newest release.

@@ -849,10 +849,27 @@ public final class RigPose {
         }
         boolean look = lookActive; // the third person's look solve is not part of this pass
         lookActive = false;
+        if (PROBE_STATE) PRE_FOLLOW = String.format("pre-follow arm xyz %.3f %.3f %.3f rot %.4f %.4f %.4f", model.rightArm.x, model.rightArm.y, model.rightArm.z, model.rightArm.xRot, model.rightArm.yRot, model.rightArm.zRot);
         int before = saved;
         followWaist(model);
         lookActive = look;
         if (saved > before) fpFollowed = model;
+    }
+
+    /**
+     * Combat meshes stage A part A3 probe (read-only; only {@code AnimOwnArmDraw.probe} calls it, with CASTLELIB_ARMPROBE set): the root values,
+     * the hip flag, the body's hinges, the right arm part's pivot and angles as followed, and its hinges, as one text.
+     */
+    private static final boolean PROBE_STATE = System.getenv("CASTLELIB_ARMPROBE") != null;
+    private static String PRE_FOLLOW = "";
+
+    public static String probeState(PlayerModel<?> m) {
+        float[] hb = ((RigPart) (Object) m.body).castlelib$hinges();
+        float[] ha = ((RigPart) (Object) m.rightArm).castlelib$hinges();
+        return PRE_FOLLOW + String.format(" | root(px px px rad rad rad) %s hip %s | body xyz %.3f %.3f %.3f rot %.4f %.4f %.4f hinges %s | arm xyz %.3f %.3f %.3f rot %.4f %.4f %.4f hinges %s",
+                java.util.Arrays.toString(POST_ROOT), POST_HIP[0], m.body.x, m.body.y, m.body.z, m.body.xRot, m.body.yRot, m.body.zRot,
+                hb == null ? "null" : java.util.Arrays.toString(hb), m.rightArm.x, m.rightArm.y, m.rightArm.z, m.rightArm.xRot, m.rightArm.yRot, m.rightArm.zRot,
+                ha == null ? "null" : java.util.Arrays.toString(ha));
     }
 
     /** After the arm part is drawn, the sleeve takes the arm's followed pivot and angles (vanilla copies them in {@link #finish}, which ran before the follow). */

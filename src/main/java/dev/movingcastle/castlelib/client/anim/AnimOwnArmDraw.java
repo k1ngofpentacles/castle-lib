@@ -142,6 +142,7 @@ public final class AnimOwnArmDraw {
             sb.append(String.format(" | %s view %.3f %.3f %.3f frac %.2f %.2f body(right up fwd) %.3f %.3f %.3f", i == 0 ? "fist" : "tip", v.x, v.y, v.z,
                     0.5 + 0.5 * v.x / d / (t * aspect), 0.5 - 0.5 * v.y / d / t, -m.x, 1.5F - m.y, -m.z));
         }
+        if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer pr) sb.append(" || STATE ").append(RigPose.probeState(pr.getModel()));
         com.mojang.logging.LogUtils.getLogger().info(sb.toString());
     }
 

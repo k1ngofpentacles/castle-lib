@@ -12,7 +12,6 @@
     {"signal": "castlelib:strike", "kind": "mace", "arg": 9, "clip": "castlelib:combat/mace/crit", "group": "combat"},
     {"signal": "castlelib:strike", "kind": "mace", "arg": 2, "clip": "castlelib:combat/mace/sprint", "group": "combat"},
     {"signal": "castlelib:strike", "kind": "mace", "arg": 10, "clip": "castlelib:combat/mace/sprint", "group": "combat"},
-    {"state": "castlelib:always", "kind": "mace", "pose": "airborne", "using": false, "clip": "castlelib:combat/mace/raise", "group": "combat"},
     {"signal": "castlelib:strike", "kind": "mace", "arg": 6, "clip": "castlelib:combat/mace/smash", "group": "combat"},
     {"signal": "castlelib:strike", "kind": "mace", "arg": 14, "clip": "castlelib:combat/mace/smash", "group": "combat"},
     {"signal": "castlelib:hitstun", "arg": 0, "clip": "castlelib:combat/react/flinch_light_front", "_note": "C9: hitstun tier light (0), attacker front (0): arg 0 | 0 << 3. PROVISIONAL(combat-clips-vanilla)", "view": "third", "group": "combat"},

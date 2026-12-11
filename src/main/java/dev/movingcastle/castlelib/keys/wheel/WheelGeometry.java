@@ -48,9 +48,25 @@ public final class WheelGeometry {
         }
     }
 
-    /** Rows move only for the hotbar placement: GUI px for opening progress {@code e}. */
-    public static int rowPush(WheelPlacement p, int push, double e) {
-        return p == WheelPlacement.HOTBAR ? (int) Math.round(push * e) : 0;
+    /** The iris's outer rim radius in GUI px (iris round 2, R2.rimOut). */
+    public static final double IRIS_RIM = 25.6;
+    /** Where the rows' inner ends stand while the iris is open: rim + 2 px, rounded (28). */
+    public static final int ROW_TARGET_INNER = (int) Math.round(IRIS_RIM + 2.0);
+    /** Closed distance of the rows' inner ends from the centre with the HUD instruments (14) and with the vanilla rows (10). */
+    public static final int INNER_INSTRUMENTS = 14;
+    public static final int INNER_VANILLA = 10;
+
+    /** The iris's smoothstep, {@code u^2 (3 - 2u)} clamped to 0..1 (iris2.js). */
+    public static double ease(double u) {
+        return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+    }
+
+    /**
+     * Rows move only for the hotbar placement: GUI px for unfold {@code e}, so their inner ends (at {@code innerEnd} GUI px from
+     * the centre when closed) clear the iris. Translate only; the rows never fade.
+     */
+    public static int rowPush(WheelPlacement p, int innerEnd, double e) {
+        return p == WheelPlacement.HOTBAR ? (int) Math.round(Math.max(0, ROW_TARGET_INNER - innerEnd) * ease(e)) : 0;
     }
 
     /** Title plate width: text width + 22 (round 3). */

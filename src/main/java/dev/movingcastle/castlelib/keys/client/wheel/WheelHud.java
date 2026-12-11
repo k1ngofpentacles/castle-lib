@@ -1,17 +1,15 @@
 package dev.movingcastle.castlelib.keys.client.wheel;
 
+import dev.movingcastle.castlelib.hud.HudConfig;
 import dev.movingcastle.castlelib.keys.wheel.WheelGeometry;
-import dev.movingcastle.castlelib.keys.wheel.WheelLayoutData;
-import dev.movingcastle.castlelib.keys.wheel.WheelPlacement;
 import net.neoforged.fml.ModList;
 
 /**
- * What the open dial does to the rest of the HUD: how far the rows move, whether the gauge ring is used. Every method returns
- * at once (one boolean) while the wheel is idle. Client thread only; read by the layer wrappers, the hide handler and
- * {@code api.client.MenuWheelHud}.
+ * What the open iris does to the rest of the HUD: how far the rows slide. Every method returns at once (one boolean) while the
+ * wheel is idle. Client thread only; read by the layer wrappers, the hide handler and {@code api.client.MenuWheelHud}.
  */
 public final class WheelHud {
-    /** The mod id of the Homeostatic fork whose gauge sits in the hub. */
+    /** The mod id of the Homeostatic fork. */
     public static final String HOMEOSTATIC = "homeostatic";
     private static int homeostatic = -1;
 
@@ -26,17 +24,25 @@ public final class WheelHud {
         return homeostatic == 1;
     }
 
-    /** True while the dial is drawn (not idle, not the pre-threshold hold). */
+    /** True while the iris is drawn (not idle, not the pre-threshold hold). */
     public static boolean open() {
         return !MenuWheel.isIdle() && MenuWheel.state().visible();
     }
 
-    /** The hub (gauge ring) replaces the pivot only with Homeostatic, and only where the gauge stands (hotbar placement). */
-    public static boolean hubMode(WheelPlacement placement) {
-        return placement == WheelPlacement.HOTBAR && homeostaticLoaded();
+    /** True while the iris is drawn at the hotbar (so it draws the device and the orb itself, and the HUD's closed orb stays out). */
+    public static boolean irisDrawsOrb() {
+        if (!open()) {
+            return false;
+        }
+        MenuWheel.State s = MenuWheel.state();
+        return s.placement() == dev.movingcastle.castlelib.keys.wheel.WheelPlacement.HOTBAR && s.count() >= 1
+            && s.menus().size() == s.count();
     }
 
-    /** Rounded GUI px the left rows move left ({@code side = -1}) or the right rows move right ({@code side = 1}); 0 when closed or not the hotbar placement. */
+    /**
+     * Rounded GUI px the left rows move left ({@code side = -1}) or the right rows move right ({@code side = 1}) so their inner
+     * ends clear the iris; 0 when closed or not the hotbar placement. Translate only: the rows are not faded or darkened.
+     */
     public static int rowOffset(int side) {
         if (MenuWheel.isIdle()) {
             return 0;
@@ -45,21 +51,12 @@ public final class WheelHud {
         if (!s.visible()) {
             return 0;
         }
-        WheelLayoutData d = WheelLayout.data();
-        WheelLayoutData.Count c = d == null ? null : d.count(s.count());
-        return c == null ? 0 : side * WheelGeometry.rowPush(s.placement(), c.push, s.e());
+        int inner = HudConfig.instruments() ? WheelGeometry.INNER_INSTRUMENTS : WheelGeometry.INNER_VANILLA;
+        return side * WheelGeometry.rowPush(s.placement(), inner, s.e());
     }
 
-    /** Gauge rise in GUI px (negative = up): {@code -gaugeLift * e}, rounded; 0 when closed or no hub. */
+    /** Gauge rise: always 0 since the iris replaced the dial's hub (the gauge no longer sinks into it). */
     public static int gaugeOffsetY() {
-        if (MenuWheel.isIdle()) {
-            return 0;
-        }
-        MenuWheel.State s = MenuWheel.state();
-        WheelLayoutData d = WheelLayout.data();
-        if (d == null || !s.visible() || !hubMode(s.placement())) {
-            return 0;
-        }
-        return -(int) Math.round(d.gaugeLift * s.e());
+        return 0;
     }
 }

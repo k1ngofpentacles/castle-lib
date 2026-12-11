@@ -44,11 +44,12 @@ public final class MenuKeyLogic {
     private double closeFrom;
     private int n;
     private int lastSlot = -1;
-    private double dx;
-    private double dy;
+    /** The slot held in the fixed socket (the top of the iris). */
     private int slot = -1;
-    private double dir;
-    private int ruleLen;
+    /** Unwrapped visual turn, in slots: from, target, and when the last notch started. */
+    private double turnFrom;
+    private double turnTarget;
+    private double turnAt;
     private boolean swallowRelease;
     private boolean frozen;
 
@@ -66,7 +67,7 @@ public final class MenuKeyLogic {
         downAt = now;
         n = Math.min(menuCount, WheelPick.MAX_MENUS);
         this.lastSlot = lastSlot >= 0 && lastSlot < n ? lastSlot : -1;
-        clearPick();
+        clearPick(now);
         swallowRelease = false;
         frozen = false;
         return Outcome.NONE;
@@ -89,7 +90,7 @@ public final class MenuKeyLogic {
             }
             mode = Mode.LATCHED;
             fadeStart = now;
-            clearPick();
+            clearPick(now);
             return Outcome.NONE;
         }
         return confirm(now);
@@ -115,28 +116,34 @@ public final class MenuKeyLogic {
         mode = Mode.IDLE;
         swallowRelease = false;
         frozen = false;
-        clearPick();
-    }
-
-    /** Mouse movement since the last call (screen px, y down). Ignored unless held or latched (and not frozen). */
-    public void move(double ddx, double ddy) {
-        if ((mode != Mode.HELD && mode != Mode.LATCHED) || frozen) {
-            return;
-        }
-        dx += ddx;
-        dy += ddy;
-        double len = Math.hypot(dx, dy);
-        if (len > params.clampPx() && len > 0.0) {
-            double k = params.clampPx() / len;
-            dx *= k;
-            dy *= k;
-        }
-        repick();
+        clearPick(0);
     }
 
     /**
-     * Debug: holds the wheel open (latched, input ignored) pointing along {@code dirDeg}, or at nothing for NaN.
-     * Used by {@code /castlelib wheel open}.
+     * One scroll notch while the key is held or the wheel is latched (not frozen): the socket moves one slot, wrapping.
+     * {@code delta > 0} (wheel up) turns back, {@code delta < 0} (wheel down) forward; the visual turn eases over
+     * {@link #TURN_SECONDS}. Ignored for fewer than two menus.
+     */
+    public void scroll(double now, double delta) {
+        if ((mode != Mode.HELD && mode != Mode.LATCHED) || n < 2 || delta == 0.0) {
+            return; // the debug hold (frozen) turns too, so the harness can film the scroll
+        }
+        turnFrom = turn(now);
+        turnTarget += delta > 0 ? -1 : 1;
+        turnAt = now;
+        slot = Math.floorMod((int) Math.round(turnTarget), n);
+    }
+
+    /** The visual turn in slots (unwrapped, eased): the item at index {@code i} stands {@code i - turn} slots from the top. */
+    public double turn(double now) {
+        double f = clamp01((now - turnAt) / TURN_SECONDS);
+        double s = f * f * (3.0 - 2.0 * f);
+        return turnFrom + (turnTarget - turnFrom) * s;
+    }
+
+    /**
+     * Debug: holds the wheel open (latched, input ignored) with the socket at the slot nearest {@code dirDeg}
+     * ({@code -90} the first menu, {@code +90} the last), or at the last menu for NaN. Used by {@code /castlelib wheel open}.
      */
     public void debugOpen(double now, Params p, int menuCount, int lastSlot, double dirDeg) {
         if (menuCount <= 0) {
@@ -149,24 +156,25 @@ public final class MenuKeyLogic {
         frozen = true;
         swallowRelease = false;
         fadeStart = now;
-        clearPick();
+        clearPick(now);
         if (!Double.isNaN(dirDeg)) {
-            double r = Math.toRadians(dirDeg);
-            dx = p.clampPx() * Math.sin(r);
-            dy = -p.clampPx() * Math.cos(r);
-            repick();
+            debugDir(now, dirDeg);
         }
     }
 
-    /** Debug: change the held direction of an already debug-opened wheel without restarting the fade. */
-    public void debugDir(double dirDeg) {
-        if (mode != Mode.LATCHED || !frozen || Double.isNaN(dirDeg)) {
+    /** Debug: move the socket of an already debug-opened wheel (eased turn, no fade restart). */
+    public void debugDir(double now, double dirDeg) {
+        if (mode != Mode.LATCHED || !frozen || Double.isNaN(dirDeg) || n < 1) {
             return;
         }
-        double r = Math.toRadians(dirDeg);
-        dx = params.clampPx() * Math.sin(r);
-        dy = -params.clampPx() * Math.cos(r);
-        repick();
+        int s = (int) Math.round((Math.max(-90, Math.min(90, dirDeg)) + 90.0) / 180.0 * (n - 1));
+        if (s == slot) {
+            return;
+        }
+        turnFrom = turn(now);
+        turnTarget = s;
+        turnAt = now;
+        slot = s;
     }
 
     /** Debug close: starts the fade-out with no outcome. */
@@ -234,19 +242,9 @@ public final class MenuKeyLogic {
         return n;
     }
 
-    /** Picked slot or -1. */
+    /** The slot in the socket, or -1 when closed. */
     public int slot() {
         return slot;
-    }
-
-    /** Rule direction in degrees [-90, 90]. */
-    public double dir() {
-        return dir;
-    }
-
-    /** Rule length in GUI px for the current pick state (0 when closed). */
-    public int ruleLen() {
-        return ruleLen;
     }
 
     /** Index of the last menu in the open list, or -1 (the pearl). */
@@ -272,21 +270,16 @@ public final class MenuKeyLogic {
         frozen = false;
     }
 
-    private void clearPick() {
-        dx = 0;
-        dy = 0;
-        slot = -1;
-        dir = 0;
-        ruleLen = n > 0 ? WheelPick.deadRuleLen(n) : 0;
+    /** The socket holds the last menu (or the first) when the wheel opens; no turn in progress. */
+    private void clearPick(double now) {
+        slot = n > 0 ? Math.max(lastSlot, 0) : -1;
+        turnFrom = slot;
+        turnTarget = slot;
+        turnAt = now;
     }
 
-    private void repick() {
-        WheelPick.Result r = WheelPick.pick(dx, dy, n, slot, dir,
-                params.deadZonePx(), params.clampPx(), params.hysteresisDeg());
-        slot = r.slot();
-        dir = r.dirDeg();
-        ruleLen = r.ruleLen();
-    }
+    /** Seconds a scroll notch takes to turn the iris one slot. */
+    public static final double TURN_SECONDS = 0.15;
 
     private static double clamp01(double v) {
         return v < 0 ? 0 : Math.min(1, v);

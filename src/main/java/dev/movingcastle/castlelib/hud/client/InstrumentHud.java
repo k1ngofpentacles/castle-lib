@@ -88,22 +88,36 @@ public final class InstrumentHud {
                 HeartLook.absorptionFraction(p.getAbsorptionAmount(), max), hardcore);
     }
 
+    // ---- layout: paired stacks, orb in a gap (USER 2026-12-11, blockout v2) ------------------------------------------------
+    /** GUI px each side's rows stand outward of the hotbar edge, so the orb has a clear gap (v2: 4; dev override castlelib.debug.hud.gap). */
+    private static final int GAP = Integer.getInteger("castlelib.debug.hud.gap", 4);
+    /** The armour row is drawn even with no armour, so both stacks always have two rows (v2; dev override castlelib.debug.hud.armorAlways=false). */
+    private static final boolean ARMOR_ALWAYS = !"false".equals(System.getProperty("castlelib.debug.hud.armorAlways"));
+
+    private static int leftX(GuiGraphics gg) {
+        return gg.guiWidth() / 2 - 91 - GAP;
+    }
+
+    private static int rightX(GuiGraphics gg) {
+        return gg.guiWidth() / 2 + 91 + GAP;
+    }
+
     // ---- the four vanilla rows, same gating and the same height steps -------------------------------------------------
 
     public static void health(GuiGraphics gg, DeltaTracker delta, Minecraft mc, Player p) {
         double max = Math.max(1.0, Math.max(p.getAttributeValue(Attributes.MAX_HEALTH), p.getHealth()));
         int y = gg.guiHeight() - mc.gui.leftHeight;
-        draw(gg, Kind.HEALTH, gg.guiWidth() / 2 - 91, y, p.getHealth() / max, seconds(mc, delta), heartLook(p, mc));
+        draw(gg, Kind.HEALTH, leftX(gg), y, p.getHealth() / max, seconds(mc, delta), heartLook(p, mc));
         mc.gui.leftHeight += InstrumentMath.ROW_STEP;
     }
 
     public static void armor(GuiGraphics gg, DeltaTracker delta, Minecraft mc, Player p) {
         int armor = p.getArmorValue();
-        if (armor <= 0) {
+        if (armor <= 0 && !ARMOR_ALWAYS) {
             return;
         }
         int y = gg.guiHeight() - mc.gui.leftHeight;
-        draw(gg, Kind.ARMOR, gg.guiWidth() / 2 - 91, y, armor / 20.0, seconds(mc, delta), null);
+        draw(gg, Kind.ARMOR, leftX(gg), y, armor / 20.0, seconds(mc, delta), null);
         mc.gui.leftHeight += InstrumentMath.ROW_STEP;
     }
 
@@ -112,7 +126,7 @@ public final class InstrumentHud {
             return; // vanilla shows the mount's hearts here instead
         }
         int y = gg.guiHeight() - mc.gui.rightHeight;
-        draw(gg, Kind.HUNGER, gg.guiWidth() / 2 + 91, y, p.getFoodData().getFoodLevel() / 20.0, seconds(mc, delta), null);
+        draw(gg, Kind.HUNGER, rightX(gg), y, p.getFoodData().getFoodLevel() / 20.0, seconds(mc, delta), null);
         mc.gui.rightHeight += InstrumentMath.ROW_STEP;
     }
 
@@ -120,7 +134,7 @@ public final class InstrumentHud {
         int max = p.getMaxAirSupply(), now = Math.min(p.getAirSupply(), max);
         if (p.isEyeInFluid(FluidTags.WATER) || now < max) {
             int y = gg.guiHeight() - mc.gui.rightHeight;
-            draw(gg, Kind.AIR, gg.guiWidth() / 2 + 91, y, Math.max(0, now) / (double) Math.max(1, max), seconds(mc, delta), null);
+            draw(gg, Kind.AIR, rightX(gg), y, Math.max(0, now) / (double) Math.max(1, max), seconds(mc, delta), null);
             mc.gui.rightHeight += InstrumentMath.ROW_STEP;
         }
         drawWater(gg, delta, mc, p);
@@ -136,7 +150,7 @@ public final class InstrumentHud {
             return;
         }
         int y = gg.guiHeight() - mc.gui.rightHeight;
-        draw(gg, Kind.THIRST, gg.guiWidth() / 2 + 91, y, level, seconds(mc, delta), null);
+        draw(gg, Kind.THIRST, rightX(gg), y, level, seconds(mc, delta), null);
         mc.gui.rightHeight += InstrumentMath.ROW_STEP;
     }
 
@@ -242,19 +256,30 @@ public final class InstrumentHud {
                 int argb = (alpha(st.edgeLighten) << 24) | (ks.litR << 16) | (ks.litG << 8) | ks.litB;
                 for (int e = 0; e < st.edgeTexels && n - 1 - e >= 0; e++) {
                     int x = column(right, ox, n - 1 - e);
-                    gg.fill(x, oy + top, x + 1, oy + GLASS_ROWS_Y + GLASS_H, argb);
+                    rect(gg, x, oy + top, x + 1, oy + GLASS_ROWS_Y + GLASS_H, argb);
                 }
             }
         }
         if (kind == Kind.AIR) {
             int nd = f.needleColumn();
             int x = column(right, ox, nd);
-            gg.fill(x, oy + GLASS_ROWS_Y, x + 1, oy + GLASS_ROWS_Y + GLASS_H, 0xFF000000 | rgb(st.needle));
+            rect(gg, x, oy + GLASS_ROWS_Y, x + 1, oy + GLASS_ROWS_Y + GLASS_H, 0xFF000000 | rgb(st.needle));
             if (nd + 1 < InstrumentMath.GLASS_TEXELS) {
                 int x2 = column(right, ox, nd + 1);
-                gg.fill(x2, oy + GLASS_ROWS_Y, x2 + 1, oy + GLASS_ROWS_Y + GLASS_H, (alpha(st.needleShadeNext) << 24) | rgb(st.needleShade));
+                rect(gg, x2, oy + GLASS_ROWS_Y, x2 + 1, oy + GLASS_ROWS_Y + GLASS_H, (alpha(st.needleShadeNext) << 24) | rgb(st.needleShade));
             }
         }
+    }
+
+    /**
+     * {@code GuiGraphics.fill} outside a managed draw flushes at once, and the gui render type's clear state switches blending
+     * off ({@code RenderStateShard.TRANSLUCENT_TRANSPARENCY}). Every blit after it then drew opaque: the overlay's dark glass
+     * covered the fill and the label corners turned black (GitHub issue 1, 0.8.6). So each fill puts the blend back.
+     */
+    private static void rect(GuiGraphics gg, int x0, int y0, int x1, int y1, int argb) {
+        gg.fill(x0, y0, x1, y1, argb);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
     }
 
     private static int alpha(double a) {
@@ -268,8 +293,8 @@ public final class InstrumentHud {
     private static void lamp(GuiGraphics gg, Style st, InstrumentMath.Frame f, int ox, int oy, boolean right) {
         // the inner cap: left kinds the right cap, right kinds the left cap; lamp texels x 3..4, y 5..6 of the cap
         int cx = ox + (right ? 3 : TW - 8 + 3), cy = oy + 5;
-        gg.fill(cx, cy, cx + 2, cy + 2, 0xFF000000 | f.lampBase);
-        gg.fill(cx, cy, cx + 1, cy + 1, 0xFF000000 | f.lampCorner);
+        rect(gg, cx, cy, cx + 2, cy + 2, 0xFF000000 | f.lampBase);
+        rect(gg, cx, cy, cx + 1, cy + 1, 0xFF000000 | f.lampCorner);
         if (f.lampHalo > 0) {
             gg.setColor((float) (f.lampR / 255), (float) (f.lampG / 255), (float) (f.lampB2 / 255), (float) f.lampHalo);
             int hx = ox + (right ? 4 : TW - 4), hy = oy + 6;

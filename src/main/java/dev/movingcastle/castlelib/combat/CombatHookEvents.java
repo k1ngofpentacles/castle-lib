@@ -18,6 +18,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
  * Applies the three hook points that need an event (physiology §6.3): melee damage dealt, bow and crossbow draw time, and
@@ -74,7 +75,7 @@ public final class CombatHookEvents {
                 || source.getEntity() != player || player.level().isClientSide()) {
             return;
         }
-        double scale = CombatHooks.meleeDamageScale(player);
+        double scale = CombatHooks.meleeDamageScaleForHit(player);
         if (scale < 1.0) {
             event.setAmount((float) (event.getAmount() * scale));
         }
@@ -110,5 +111,11 @@ public final class CombatHookEvents {
     /** The ticks added to a draw of {@code base} ticks at {@code scale} (rounded). */
     public static int extraDrawTicks(int base, double scale) {
         return (int) Math.round(base * (scale - 1.0));
+    }
+
+    /** PROVISIONAL(physiology-cost-after-hit): the noted pre-swing scale is per player; drop it at logout. */
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        CombatHooks.forgetPreSwing(event.getEntity());
     }
 }

@@ -114,6 +114,31 @@ public final class CombatHooks {
         return Math.max(MELEE_DAMAGE_FLOOR, Math.min(1.0, meleeDamageScale.applyAsDouble(e)));
     }
 
+    private record PreSwing(long tick, double scale) {
+    }
+
+    private static final java.util.Map<java.util.UUID, PreSwing> PRE_SWING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * PROVISIONAL(physiology-cost-after-hit): user, 2026-12-11, "Charge the cost after the hit": the swing's melee damage scale
+     * is worked out from the body before that swing's own cost is spent. The attack event (physiology spends at LOW) notes the
+     * scale first, keyed to the player and the game tick; the damage hook of the same tick (sweep hits included) uses it.
+     */
+    public static void notePreSwingScale(Player player) {
+        PRE_SWING.put(player.getUUID(), new PreSwing(player.level().getGameTime(), meleeDamageScale(player)));
+    }
+
+    /** Drops the player's noted pre-swing scale (logout). */
+    public static void forgetPreSwing(Player player) {
+        PRE_SWING.remove(player.getUUID());
+    }
+
+    /** The melee scale for a hit: the one noted at this tick's attack event, else the live scale. */
+    public static double meleeDamageScaleForHit(Player player) {
+        PreSwing noted = PRE_SWING.get(player.getUUID());
+        return noted != null && noted.tick() == player.level().getGameTime() ? noted.scale() : meleeDamageScale(player);
+    }
+
     /** Bow and crossbow draw time multiplier, clamped to [1, {@link #DRAW_TIME_CEILING}]. */
     public static double drawTimeScale(LivingEntity e) {
         return Math.max(1.0, Math.min(DRAW_TIME_CEILING, drawTimeScale.applyAsDouble(e)));

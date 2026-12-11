@@ -72,6 +72,8 @@ public final class PhysiologyEvents {
         if (!(event.getEntity() instanceof ServerPlayer player) || !Physiology.applies(player)) {
             return;
         }
+        // PROVISIONAL(physiology-cost-after-hit): the hit's damage scale is read before this swing's cost is spent
+        dev.movingcastle.castlelib.combat.CombatHooks.notePreSwingScale(player);
         if (hostile(event.getTarget())) {
             Respike.engage(player, event.getTarget(), Respike.Kind.DEALT);
         }

@@ -34,7 +34,14 @@ public final class RigMath {
     /** Work needed without zones (the arrays older callers allocate): segment, plane and temp slots. */
     private static final int PLAIN_WORK = 12 * (2 * RigChain.MAX_HINGES + 2);
     /** Size of the work array every caller may pass, with or without zones. */
-    public static final int WORK_SIZE = PLAIN_WORK + zoneWork() + 12;
+    public static final int WORK_SIZE = PLAIN_WORK + zoneWork() + 24;
+
+    /** How many hinges right after hinge {@code i} are bound to it (same height, same point: the hand's grip turn). */
+    private static int boundAfter(RigChain chain, int i) {
+        int c = 0;
+        while (i + c + 1 < chain.hingeCount() && chain.bound(i + c + 1)) c++;
+        return c;
+    }
     /** Zone rings per hinge in the work array (RigMesh.Zones.MAX_STEPS + 1). */
     private static final int ZRINGS = RigMesh.Zones.MAX_STEPS + 1;
 
@@ -121,6 +128,7 @@ public final class RigMath {
                                     RigMesh.Zones zones) {
         int n = chain.hingeCount();
         int temp = WORK_SIZE - 12;
+        int temp2 = WORK_SIZE - 24;
         float cx = chain.centreX, cz = chain.centreZ;
         float sgnY = chain.farIsMaxY ? 1F : -1F;
         identity(work, 0);
@@ -138,11 +146,20 @@ public final class RigMath {
                 continue;
             }
             int m = zones.steps[i];
-            float theta = (float) Math.sqrt(bx * bx + bz * bz);
+            // hand-grip-axis: the hinges bound to this one (same point, no plane of their own) turn the far piece too, so the
+            // zone's fan and its rings blend the whole far transform; the fan's direction takes their bend as an addition
+            int bound = boundAfter(chain, i);
+            float gx = 0F, gz = 0F;
+            for (int b = 1; b <= bound; b++) {
+                gx += angle(params[3 * (i + b)]);
+                gz += angle(params[3 * (i + b) + 1]);
+            }
+            float fx = bx + gx, fz = bz + gz;
+            float theta = (float) Math.sqrt(fx * fx + fz * fz);
             float ux = 1F, uz = 0F;
             if (theta > 0F) {
-                ux = bx / theta;
-                uz = bz / theta;
+                ux = fx / theta;
+                uz = fz / theta;
             }
             int h = ZH + i * 8;
             work[h] = sgnY * -uz;                  // n: the horizontal direction the far piece swings toward
@@ -163,7 +180,8 @@ public final class RigMath {
                 int ring = i * ZRINGS + j;
                 float d = zones.ringPast(i, j);
                 float w = d < -PLANE_EPSILON ? 0F : (d > PLANE_EPSILON ? 1F : 0.5F);
-                if (twist == 0F || w == 0F) {
+                boolean seamOrder = chain.seam(i); // a blended seam (the wrist) turns the far piece AFTER its bend: the ring's matrix carries the twist
+                if (twist == 0F || w == 0F || seamOrder) {
                     work[ZT + ring * 2] = 1F;
                     work[ZT + ring * 2 + 1] = 0F;
                 } else {
@@ -171,8 +189,13 @@ public final class RigMath {
                     work[ZT + ring * 2 + 1] = (float) Math.sin(twist * w);
                 }
                 if (j > 0) { // ring 0 is the segment matrix before the hinge, ring m the one after it
-                    hinge(cx, hy, cz, bx * share[j], bz * share[j], 0F, false, work, temp);
+                    hinge(cx, hy, cz, bx * share[j], bz * share[j], seamOrder ? twist * w : 0F, seamOrder, work, temp);
                     mul(work, i * 12, work, temp, work, ZM + ring * 12);
+                    for (int b = 1; b <= bound; b++) { // the bound hinges' turns, by the same share, about the same point
+                        hinge(cx, hy, cz, angle(params[3 * (i + b)]) * share[j], angle(params[3 * (i + b) + 1]) * share[j], 0F, false, work, temp);
+                        mul(work, ZM + ring * 12, work, temp, work, temp2);
+                        System.arraycopy(work, temp2, work, ZM + ring * 12, 12);
+                    }
                 }
             }
         }
@@ -243,7 +266,7 @@ public final class RigMath {
                 continue;
             }
             if (zi < -1) { // the zone's far ring moves with the far piece
-                slot = (-2 - zi + 1) * 12;
+                slot = (-2 - zi + 1 + boundAfter(chain, -2 - zi)) * 12; // past the hinges bound to it too
                 out[p] = work[slot] * x + work[slot + 1] * y + work[slot + 2] * z + work[slot + 3];
                 out[p + 1] = work[slot + 4] * x + work[slot + 5] * y + work[slot + 6] * z + work[slot + 7];
                 out[p + 2] = work[slot + 8] * x + work[slot + 9] * y + work[slot + 10] * z + work[slot + 11];

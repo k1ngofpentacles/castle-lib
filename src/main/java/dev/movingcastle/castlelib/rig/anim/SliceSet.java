@@ -23,7 +23,7 @@ import java.util.TreeMap;
  */
 public final class SliceSet {
     public static final double POSTURE_LENGTH = 60.0;
-    private static final String[] ARM = {"shoulder", "elbow", "forearm", "wrist"};
+    private static final String[] ARM = {"shoulder", "elbow", "forearm", "wrist", "hand"};
     private static final String[] LEGS = {"hip", "knee", "ankle"};
 
     /** One pose: channel values by {@code joint|axis|side} (side as written in the rows: main, off or empty), whether a channel is px, the hand and grip tracks. */

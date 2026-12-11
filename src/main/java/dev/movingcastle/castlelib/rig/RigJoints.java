@@ -553,8 +553,7 @@ public final class RigJoints {
             if (root.has("zones")) {
                 Map<String, Zone> m = new LinkedHashMap<>();
                 for (var e : root.getAsJsonObject("zones").entrySet()) {
-                    Joint zj = joints.get(e.getKey());
-                    if (zj != null && zj.seam()) throw new IllegalArgumentException("zones." + e.getKey() + ": a seam joint has no zone");
+                    // hand-grip-axis: a seam joint may have a zone; the zone blends it (it keeps its turn order, the part is not cut)
                     m.put(e.getKey(), parseZone(e.getValue().getAsJsonObject()));
                 }
                 zones = Collections.unmodifiableMap(m);

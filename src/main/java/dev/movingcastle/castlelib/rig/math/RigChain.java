@@ -68,9 +68,12 @@ public final class RigChain {
         if (hinges == null || hinges.length < 1 || hinges.length > MAX_HINGES)
             throw new IllegalArgumentException("a chain holds 1 to " + MAX_HINGES + " hinges");
         float last = farIsMaxY ? minY : maxY;
-        for (float h : hinges) {
+        for (int k = 0; k < hinges.length; k++) {
+            float h = hinges[k];
             if (!(h > minY && h < maxY)) throw new IllegalArgumentException("hinge y " + h + " outside the box");
-            if (farIsMaxY ? h <= last : h >= last) throw new IllegalArgumentException("hinges must run from the root out");
+            // a hinge at the same height as the one before it (the hand's grip turn, hand-grip-axis) turns about the same point
+            boolean bound = k > 0 && h == last;
+            if (!bound && (farIsMaxY ? h <= last : h >= last)) throw new IllegalArgumentException("hinges must run from the root out");
             last = h;
         }
         return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges.clone());
@@ -107,7 +110,26 @@ public final class RigChain {
 
     /** A copy of this chain with the limb narrowing {@code taper} (null = none); the cube, hinges, seams and shares are shared. */
     public RigChain withTaper(RigTaper taper) {
-        return new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges, shareTwist, shareX, shareZ, seams, taper);
+        RigChain c = new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges, shareTwist, shareX, shareZ, seams, taper);
+        c.blended = blended;
+        return c;
+    }
+
+    /** Hinges whose seam is blended by a zone (hand-grip-axis: the wrist); null = none. A blended seam keeps its turn order but is not cut. */
+    private boolean[] blended;
+
+    /** A copy of this chain whose seam hinges flagged in {@code blended} are not cut (they keep the seam's turn order). */
+    public RigChain withBlended(boolean[] blended) {
+        RigChain c = new RigChain(minX, minY, minZ, maxX, maxY, maxZ, farIsMaxY, hinges, shareTwist, shareX, shareZ, seams, taper);
+        boolean any = false;
+        for (boolean b : blended) any |= b;
+        c.blended = any ? blended.clone() : null;
+        return c;
+    }
+
+    /** True when hinge {@code i} cuts the part into separate rigid pieces: a seam that no zone blends. */
+    public boolean cut(int i) {
+        return seam(i) && (blended == null || !blended[i]);
     }
 
     /** The limb narrowing of this chain's cube, or null (full width everywhere). */
@@ -188,6 +210,14 @@ public final class RigChain {
 
     public float hingeY(int i) {
         return hinges[i];
+    }
+
+    /**
+     * True when hinge {@code i} sits at the same height as hinge {@code i - 1} and turns about the same point (the hand's grip
+     * turn after the wrist, hand-grip-axis): no plane, ring or zone of its own; its transform follows the hinge before it.
+     */
+    public boolean bound(int i) {
+        return i > 0 && hinges[i] == hinges[i - 1];
     }
 
     /** Signed distance past hinge {@code i} toward the far end (positive = beyond the plane). */

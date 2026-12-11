@@ -26,11 +26,11 @@ import org.joml.Quaternionf;
  * 12-31 % and a forward raise at 80 deg bare, 55 deg in a chestplate). Everything in the model root frame, px (y down).
  *
  * <p>State layout ({@link #STATE} floats): per part ({@link #HEAD}, {@link #BODY}, {@link #RIGHT}, {@link #LEFT}),
- * {@link #PART} floats: x, y, z, xRot, yRot, zRot, then two hinges of (bendX, bendZ, twist) (radians, as RigPart).
+ * {@link #PART} floats: x, y, z, xRot, yRot, zRot, then three hinges of (bendX, bendZ, twist) (elbow, wrist, the grip turn) (radians, as RigPart).
  */
 public final class RigSelfCollision {
     public static final int HEAD = 0, BODY = 1, RIGHT = 2, LEFT = 3;
-    public static final int PART = 12;
+    public static final int PART = 15;
     public static final int STATE = 4 * PART;
     /** Binary search steps (brief lq-49). */
     public static final int STEPS = 6;
@@ -81,7 +81,7 @@ public final class RigSelfCollision {
     // ---- scratch ----
     private final float[] state = new float[STATE];
     private final float[] part = new float[6];
-    private final float[] hinge = new float[6];
+    private final float[] hinge = new float[9];
     private final float[] m16 = new float[16];
     private final Matrix4f mat = new Matrix4f(), hand = new Matrix4f();
     private final Quaternionf q = new Quaternionf();
@@ -569,7 +569,7 @@ public final class RigSelfCollision {
     }
 
     private float[] hingesOf(int o) {
-        System.arraycopy(state, o + 6, hinge, 0, 6);
+        System.arraycopy(state, o + 6, hinge, 0, 9);
         return hinge;
     }
 

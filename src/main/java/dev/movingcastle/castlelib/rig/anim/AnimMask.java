@@ -63,6 +63,7 @@ public enum AnimMask {
             case "elbow":
             case "forearm":
             case "wrist":
+            case "hand": // hand-grip-axis: the hand turns with the arm
                 if (sideCode == AnimSide.MAIN) return G_MAIN_ARM;
                 if (sideCode == AnimSide.OFF) return G_OFF_ARM;
                 return G_MAIN_ARM | G_OFF_ARM;

@@ -70,6 +70,11 @@ public final class RigChains {
         }
         RigChain out = anySeam ? RigChain.ofSeams(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hinges, seams)
                 : RigChain.of(minX, minY, minZ, maxX, maxY, maxZ, !FAR_UP.contains(base), hinges);
+        if (anySeam) { // a seam with a zone in the table is blended: it keeps its turn order, the part is not cut (the wrist)
+            boolean[] blended = new boolean[hinges.length];
+            for (int i = 0; i < hinges.length; i++) blended[i] = seams[i] && joints.zones().containsKey(chain.get(i));
+            out = out.withBlended(blended);
+        }
         return out.withTaper(taperFor(joints, base, out));
     }
 
@@ -90,13 +95,23 @@ public final class RigChains {
         ys[k] = chain.farIsMaxY ? chain.minY : chain.maxY;
         rs[k++] = limb.girth().get("root")[0];
         for (int i = 0; i < n; i++) {
+            if (chain.bound(i)) continue; // hand-grip-axis: the hinge at the same height adds no knot
             float[] g = limb.girth().get(limb.chain().get(i));
             float h = chain.hingeY(i);
-            if (chain.seam(i)) {
+            RigJoints.Zone zone = joints.zones().get(limb.chain().get(i));
+            if (chain.cut(i)) {
                 float d = chain.farIsMaxY ? RigMesh.SEAM_GAP : -RigMesh.SEAM_GAP;
                 ys[k] = h - d;
                 rs[k++] = g[0];
                 ys[k] = h + d;
+                rs[k++] = g[1];
+            } else if (zone != null && g[0] != g[1]) {
+                // a smooth joint with a [near, far] girth (the wrist, hand-grip-axis): the near ratio at the zone's near ring,
+                // the far one at its far ring, linear across the zone
+                float sgn = chain.farIsMaxY ? 1F : -1F;
+                ys[k] = h - sgn * zone.rootPx();
+                rs[k++] = g[0];
+                ys[k] = h + sgn * zone.farPx();
                 rs[k++] = g[1];
             } else {
                 ys[k] = h;

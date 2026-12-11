@@ -294,7 +294,7 @@ public final class RigMeshLevels {
             }
             // 0.8.11: a span ending at a seam stops at the seam's near ring (SEAM_GAP before the plane), so the strip to it is
             // not a 0.001 px sliver and the rings stay in order (RigMesh merges the two)
-            if (i + 1 < n && chain.seam(i + 1)) {
+            if (i + 1 < n && chain.cut(i + 1)) {
                 float nearPast = Math.abs(chain.hingeY(i + 1) - h) - RigMesh.SEAM_GAP;
                 if (to > nearPast && from < nearPast) to = nearPast;
             }

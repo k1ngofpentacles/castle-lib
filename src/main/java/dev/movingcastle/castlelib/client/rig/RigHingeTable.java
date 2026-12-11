@@ -14,8 +14,8 @@ public final class RigHingeTable {
     /** Base parts, the vanilla PlayerModel names joints.json uses. */
     public static final String[] PARTS = {"head", "body", "right_arm", "left_arm", "right_leg", "left_leg"};
     public static final int MAX_HINGES = 6;
-    /** Hinges the humanoid parts use (elbow and wrist): the layout of the pose snapshot and the hinge push. */
-    public static final int BASE_HINGES = 2;
+    /** Hinges the humanoid parts use (elbow, wrist and the hand-grip turn bound to the wrist; 2 before hand-grip-axis): the layout of the pose snapshot and the hinge push. */
+    public static final int BASE_HINGES = 3;
 
     private final float[] hinge = new float[PARTS.length * MAX_HINGES * 3];
     private final boolean[] set = new boolean[PARTS.length];

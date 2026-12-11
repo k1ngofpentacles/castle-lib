@@ -234,7 +234,8 @@ public final class RigMesh {
         for (int kk = 0; kk < n; kk++) {
             int i = chain.farIsMaxY ? kk : n - 1 - kk; // increasing y
             float h = chain.hingeY(i);
-            if (chain.seam(i)) { // a seam cuts the cube in two closed boxes, even the seat mesh (no zone on a seam)
+            if (chain.bound(i)) continue; // hand-grip-axis: no plane of its own, the hinge before it cuts the ring
+            if (chain.cut(i)) { // a seam cuts the cube in two closed boxes, even the seat mesh (no zone on a seam)
                 if (Math.abs(h - SEAM_GAP - ys[rings - 1]) < 1.0E-4F) { // the hinge before it ends its twist span here: one ring
                     ringSmooth[rings - 1] = true;
                 } else {

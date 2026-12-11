@@ -503,7 +503,7 @@ public final class RigPose {
         out[o + 4] = p.yRot;
         out[o + 5] = p.zRot;
         float[] h = ((RigPart) (Object) p).castlelib$hinges();
-        for (int i = 0; i < 6; i++) out[o + 6 + i] = h != null && i < h.length ? h[i] : 0F;
+        for (int i = 0; i < 9; i++) out[o + 6 + i] = h != null && i < h.length ? h[i] : 0F;
     }
 
     private static void write(ModelPart p, float[] in, int part) {

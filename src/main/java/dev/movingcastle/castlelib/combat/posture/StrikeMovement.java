@@ -43,7 +43,16 @@ public final class StrikeMovement {
      * (lunge when the claim says sprint), back, left, right, else standing.
      */
     public static Move claimed(Claim c) {
-        return pick(c.forward(), c.back(), c.left(), c.right(), c.forward() && c.sprint());
+        return claimed(c, 1.0, 1.0);
+    }
+
+    /**
+     * As {@link #claimed(Claim)} with the size of the two inputs ({@code forwardSpeed} along the facing, {@code leftSpeed} sideways; only
+     * their sizes count) for the diagonal rule: the attacker's own client passes its input impulses.
+     */
+    public static Move claimed(Claim c, double forwardSpeed, double leftSpeed) {
+        return pick(c.forward(), c.back(), c.left(), c.right(), c.forward() && c.sprint(),
+                Math.abs(forwardSpeed), Math.abs(leftSpeed), StrikeConfig.diagonalShare());
     }
 
     /**
@@ -52,18 +61,31 @@ public final class StrikeMovement {
      * horizontal velocity along the facing (negative: backward), {@code leftSpeed} along the player's left (negative: to the right).
      */
     public static Move validated(Claim c, double forwardSpeed, double leftSpeed, boolean serverSprinting, boolean sideCuts, double share) {
+        return validated(c, forwardSpeed, leftSpeed, serverSprinting, sideCuts, share, StrikeConfig.DEFAULT_DIAGONAL_SHARE);
+    }
+
+    /** As above with the diagonal share ({@link StrikeConfig#diagonalShare()}). */
+    public static Move validated(Claim c, double forwardSpeed, double leftSpeed, boolean serverSprinting, boolean sideCuts, double share,
+                                 double diagonalShare) {
         boolean fwd = c.forward() && forwardSpeed >= share;
         boolean back = c.back() && -forwardSpeed >= share;
         boolean left = sideCuts && c.left() && leftSpeed >= share;
         boolean right = sideCuts && c.right() && -leftSpeed >= share;
-        return pick(fwd, back, left, right, fwd && c.sprint() && serverSprinting);
+        return pick(fwd, back, left, right, fwd && c.sprint() && serverSprinting, Math.abs(forwardSpeed), Math.abs(leftSpeed), diagonalShare);
     }
 
     /**
-     * When more than one direction counts at once (forward and left, a diagonal), the first of this order wins: forward (a lunge when
-     * sprinting), back, left, right. PROVISIONAL(combat-slice-diagonals): the records name no order; the user is asked (notes 1c, Q1).
+     * When a forward or back direction and a sideways one count at once (a diagonal), the larger velocity component wins, except that a
+     * near-even diagonal goes to forward (decisions.md:1071, "within a share"): the forward/back component wins while it is at least
+     * {@code diagonalShare} of the sideways one. (Forward and back, or left and right, cannot both count: one velocity.) The same
+     * function reads the server's velocity and the client's input. PROVISIONAL(combat-slice): the share is {@link StrikeConfig#diagonalShare()}.
      */
-    private static Move pick(boolean fwd, boolean back, boolean left, boolean right, boolean lunge) {
+    private static Move pick(boolean fwd, boolean back, boolean left, boolean right, boolean lunge,
+                             double along, double across, double diagonalShare) {
+        boolean side = left || right;
+        if ((fwd || back) && side && along < diagonalShare * across) {
+            return left ? Move.LEFT : Move.RIGHT; // clearly more sideways than forward
+        }
         if (fwd) {
             return lunge ? Move.LUNGE : Move.FORWARD;
         }
@@ -111,7 +133,8 @@ public final class StrikeMovement {
         double cos = Mth.cos(yaw);
         double forward = -sin * v.x + cos * v.z; // the facing is (-sin, cos); the left is (cos, sin)
         double left = cos * v.x + sin * v.z;
-        return validated(claim, forward, left, player.isSprinting(), StrikeConfig.sideCuts(), StrikeConfig.movementShare());
+        return validated(claim, forward, left, player.isSprinting(), StrikeConfig.sideCuts(), StrikeConfig.movementShare(),
+                StrikeConfig.diagonalShare());
     }
 
     /** Forgets every claim (server stop, tests, logout). */

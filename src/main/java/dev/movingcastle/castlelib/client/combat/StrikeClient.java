@@ -167,7 +167,7 @@ public final class StrikeClient {
         PostureLocal.Step step = null;
         if (postures != null) {
             // combat slice 1c: the blow of the movement the client sends with this click (the server validates it; a different length is corrected)
-            StrikeMovement.Move move = StrikeMovement.claimed(claimOf(player));
+            StrikeMovement.Move move = StrikeMovement.claimed(claimOf(player), player.input.forwardImpulse, player.input.leftImpulse);
             step = POSTURE.click(postures, now, move);
             switch (step.kind()) {
                 case DROP -> {

@@ -17,6 +17,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * lq-344 S3c: what ends a strike during its wind-up (design castle-lib-strike-windup sections 6, 7, 15.4). Every hook is an
@@ -60,6 +61,17 @@ public final class StrikeCancels {
             AnimSignalNet.sendToPlayer(player, new AnimSignalPayloads.StrikeUseHeldPayload());
         } else {
             Strikes.cancel(player, StrikeEvent.Reason.FEINT);
+        }
+    }
+
+    /**
+     * Combat slice 1d (decisions.md:1073): any right-click use with an item in the recovery drops the stored blow, instant uses too (an
+     * ender pearl, a snowball), which start no use and so fire no {@code Start}. The client is told by the existing cleared payload.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (event.getEntity() instanceof ServerPlayer player && !player.level().isClientSide() && Strikes.loading(player) == null) {
+            PostureTracker.clearBuffer(player);
         }
     }
 

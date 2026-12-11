@@ -27,6 +27,10 @@ public final class StrikeConfig {
     /** Combat slice 1c, PROVISIONAL(combat-slice) (decisions.md:1056): the velocity along a claimed direction that counts, blocks a tick (a third of walking). */
     public static final double DEFAULT_MOVEMENT_SHARE = 0.07;
 
+    /** PROVISIONAL(combat-slice): forward counts as near-even with the side while it is at least 0.8 of it (a diagonal key pair moves 1:1; forward wins up to about 51 degrees off the facing). */
+    public static final double DEFAULT_DIAGONAL_SHARE = 0.8;
+    private static final ModConfigSpec.DoubleValue DIAGONAL_SHARE;
+    private static volatile Double diagonalOverride;
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.push("combat");
@@ -39,6 +43,10 @@ public final class StrikeConfig {
         MOVEMENT_SHARE = b.comment("Movement at a click: a claimed direction counts when the player's velocity along it is at least this many "
                 + "blocks a tick (about a third of walking speed). PROVISIONAL(combat-slice) (decisions.md:1056).")
                 .defineInRange("movementShare", DEFAULT_MOVEMENT_SHARE, 0.0, 1.0);
+        DIAGONAL_SHARE = b.comment("Diagonal movement at a click (forward or back with a side): the larger velocity component picks the blow, "
+                + "but the forward/back one wins while it is at least this share of the sideways one (1.0: strictly the larger; "
+                + "0.0: forward always). PROVISIONAL(combat-slice), a proposal awaiting the user's word (decisions.md:1071).")
+                .defineInRange("diagonalShare", DEFAULT_DIAGONAL_SHARE, 0.0, 1.0);
         b.pop();
         SPEC = b.build();
     }
@@ -79,6 +87,20 @@ public final class StrikeConfig {
             return o;
         }
         return SPEC.isLoaded() ? MOVEMENT_SHARE.get() : DEFAULT_MOVEMENT_SHARE;
+    }
+
+    /** The share of the sideways component the forward/back one needs to win a diagonal. */
+    public static double diagonalShare() {
+        Double o = diagonalOverride;
+        if (o != null) {
+            return o;
+        }
+        return SPEC.isLoaded() ? DIAGONAL_SHARE.get() : DEFAULT_DIAGONAL_SHARE;
+    }
+
+    /** Tests: forces the diagonal share; {@code null} restores the file's. */
+    public static void setDiagonalOverride(Double share) {
+        diagonalOverride = share;
     }
 
     /** Tests: forces the side-cut switch; {@code null} restores the file's. */

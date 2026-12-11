@@ -25,7 +25,7 @@
     "no_movement": {"carry": "descending", "high": "descending", "low": "rising", "point": "from_point"},
     "chain_after": 2,
     "recover_after": 5,
-    "lunge_reach": 0.5,
+    "lunge_reach": 0.0,
     "guard": {"range": 4.0, "cone_deg": 75.0, "hold": 60, "scan_ticks": 10}
   }
 }

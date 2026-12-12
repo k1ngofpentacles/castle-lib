@@ -1,7 +1,7 @@
 package dev.movingcastle.castlelib.client.rig;
 
 /**
- * PROVISIONAL(roll-root-carries-ground), PROVISIONAL(cycle-root-carries-ground) (castle-lib 0.9.6.6): clips that carry their own height.
+ * PROVISIONAL(roll-root-carries-ground), DECIDED(cycle-root-carries-ground, USER 2026-12-12 "It passes") (castle-lib 0.9.6.6): clips that carry their own height.
  *
  * <p>A clip with {@code "root_carries_ground": true} (the dodge rolls, the sprint cycles) has a {@code root.shift_y} row that already stands its figure on the
  * ground (the keys were solved with no leg contact), so the engine's leg ground contact ({@code RigPose.groundOffset}) would lower the figure a second time

@@ -559,7 +559,7 @@ public final class AnimPlayer {
             double hw = WEIGHT[Integer.numberOfTrailingZeros(AnimMask.G_HEAD)];
             dev.movingcastle.castlelib.client.rig.RollView.note(hw, carried ? dev.movingcastle.castlelib.client.rig.RollView.lookWeight(def, ct, hw) : 1.0);
         }
-        // PROVISIONAL(roll-root-carries-ground), PROVISIONAL(cycle-root-carries-ground): the clip's root height row stands the figure on the ground; the leg contact
+        // PROVISIONAL(roll-root-carries-ground), DECIDED(cycle-root-carries-ground, USER 2026-12-12 "It passes"): the clip's root height row stands the figure on the ground; the leg contact
         // counts only for the rest of the pose (RigGroundFlag, drawn pass: the own first-person arms have no leg contact)
         if (!fp && def.rootCarriesGround()) dev.movingcastle.castlelib.client.rig.RigGroundFlag.note(WEIGHT[Integer.numberOfTrailingZeros(AnimMask.G_ROOT)]);
         ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);

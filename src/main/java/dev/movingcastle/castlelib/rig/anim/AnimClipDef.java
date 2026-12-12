@@ -289,7 +289,7 @@ public final class AnimClipDef {
     private boolean viewFollowsHead; // set once by the parser
 
     /**
-     * PROVISIONAL(roll-root-carries-ground), PROVISIONAL(cycle-root-carries-ground): {@code "root_carries_ground": true}. The clip's {@code root.shift_y} row
+     * PROVISIONAL(roll-root-carries-ground), DECIDED(cycle-root-carries-ground, USER 2026-12-12 "It passes"): {@code "root_carries_ground": true}. The clip's {@code root.shift_y} row
      * already stands the figure on the ground (its keys were solved with no leg contact), so while it plays the leg ground contact is scaled by
      * {@code 1 - the summed weight of such playbacks} ({@code RigGroundFlag}). Default false: the contact is whole.
      */

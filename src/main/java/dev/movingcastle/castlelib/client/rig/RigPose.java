@@ -184,7 +184,7 @@ public final class RigPose {
 
     private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
         RollView.begin(); // PROVISIONAL(roll-look-solve-aside): a flagged clip (the rolls) notes its weights while this pass poses
-        RigGroundFlag.begin(); // PROVISIONAL(roll-root-carries-ground), PROVISIONAL(cycle-root-carries-ground): clips that carry their own height note their weights
+        RigGroundFlag.begin(); // PROVISIONAL(roll-root-carries-ground), DECIDED(cycle-root-carries-ground, USER 2026-12-12 "It passes"): clips that carry their own height note their weights
         if (model instanceof PlayerModel<?> leaner) RigLookLean.apply(leaner, entity, partialTick, stack); // lq-440 E, PROVISIONAL(look-down-lean): before the poses, so they work in the trunk's frame
         // canon T4 part A: the lean's Blender source was solved with its own spine split; it holds for this entity's whole draw (to endDraw), the table's 5:4:3 for every other
         if (RigLookLean.leaning(entity.getId())) {
@@ -267,7 +267,7 @@ public final class RigPose {
             }
             // canon T4 part A: the same for the canon lean, whose root shift and ankle rows keep the feet planted (the knee's 1 degree and the thigh tilt are in the solve)
             if (!Float.isNaN(ground) && ground != 0F && RigLookLean.leaning(entity.getId())) ground = 0F;
-            // PROVISIONAL(roll-root-carries-ground), PROVISIONAL(cycle-root-carries-ground) (0.9.6.6): a clip with "root_carries_ground" (the rolls, the sprint
+            // PROVISIONAL(roll-root-carries-ground), DECIDED(cycle-root-carries-ground, USER 2026-12-12 "It passes") (0.9.6.6): a clip with "root_carries_ground" (the rolls, the sprint
             // cycles) solved its root.shift_y with no leg contact, so the contact counts only for the share of the pose that is not such a clip
             if (!Float.isNaN(ground) && ground != 0F) ground = RigGroundFlag.scale(ground, RigGroundFlag.share());
             if (!Float.isNaN(ground) && ground != 0F) stack.translate(0.0, ground / 16.0, 0.0);

@@ -442,7 +442,11 @@ public final class AnimPlayer {
             if (d != 0F) RigPoses.addBodyYaw(d);
         }
         def.sample(ct, SCRATCH);
-        def.chestNeck(SCRATCH); // neck_rows "chest": the neck row plus the root's turn, so the offset draws what the row drew
+        // PROVISIONAL(rollhead-switch): a roll in "body" mode carries the head with the body: the neck rows stay the chest-relative angles they were authored
+        // as (no chest conversion), write the head part (clamped) and the widened face rule is skipped for the frame
+        final boolean carried = !fp && RollHeadSwitch.carried(p.id);
+        if (carried) e.headCarried(true);
+        else def.chestNeck(SCRATCH); // neck_rows "chest": the neck row plus the root's turn, so the offset draws what the row drew
         ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);
         boolean offset = p.layer == AnimClipDef.Layer.OFFSET;
         boolean add = offset || def.mode() == RigPoseDef.Mode.ADD;
@@ -450,6 +454,8 @@ public final class AnimPlayer {
         // combat meshes stage A (user card 2026-12-11): while a slice posture or blow plays on the main arm, the own view takes its root and trunk rows too
         // (the arm is then drawn on the body's whole pose, RigPose.applyFirstPersonBody); every other clip keeps the arms only
         final boolean wholeBody = fp && SliceDraw.drawing(entity, net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (carried) e.headAsOffset(false); // the head rows write the part for this playback; restored below
+        try {
         for (int i = 0; i < en.n; i++) {
             int group = en.group[i];
             if (fp && !wholeBody && (group & ARMS) == 0) continue;
@@ -467,12 +473,15 @@ public final class AnimPlayer {
                 double cur = RigPoseMath.readResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);
                 delta = RigPoseTimeline.setDelta(cur, w, v);
             }
-            if (e.headIsOffset(en.part[i], en.channel[i])) { // the head offset is not clamped: a roll's chest turn rides in it; the draw keeps the neck in range
+            if (!carried && e.headIsOffset(en.part[i], en.channel[i])) { // the head offset is not clamped: a roll's chest turn rides in it; the draw keeps the neck in range
                 double now0 = RigPoseMath.readResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);
                 e.channel(en.part[i], en.channel[i], en.hinge[i], en.axis[i].toChannel(en.side[i], now0 + delta));
                 continue;
             }
             RigPoseMath.applyResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i], delta, true); // the event clamps only what is added
+        }
+        } finally {
+            if (carried) e.headAsOffset(true);
         }
         return rootW;
     }

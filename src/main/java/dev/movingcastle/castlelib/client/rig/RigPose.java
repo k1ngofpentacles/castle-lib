@@ -235,7 +235,7 @@ public final class RigPose {
         lookActive = false;
         // twist chain A2 (4.2), widened (PROVISIONAL(head-follows-look)): the head is the look plus the clips' neck offset whenever the body's turn (stance, waist,
         // root) or an offset is in the pose, whatever the clip, so the face, the camera and what others see agree
-        boolean faceRule = posed && (trunk(hm, yaw) || (fire && (postHeadAny || (stack != null && rootTurns()))));
+        boolean faceRule = posed && (trunk(hm, yaw) || (fire && !postHeadCarried && (postHeadAny || (stack != null && rootTurns()))));
         if (faceRule) yaw = keepLook(hm, yaw, entity, stack != null);
         if (yaw != 0F && stack != null) {
             stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
@@ -770,6 +770,8 @@ public final class RigPose {
     /** The clips' neck offset of the last pose pass (xRot, yRot, zRot radians), and whether one was written. */
     private static final float[] POST_HEAD = new float[3];
     private static boolean postHeadAny;
+    /** PROVISIONAL(rollhead-switch): a playing clip carries the head with the body this frame (the widened face rule is not applied; the old trunk rule is). */
+    private static boolean postHeadCarried;
 
     /** True when the root of the last pose pass turns the figure (yaw, pitch or roll not 0): the head then has the root's turn to give back. */
     private static boolean rootTurns() {
@@ -1067,6 +1069,7 @@ public final class RigPose {
             postLegs = (e.written() & LEG_BITS) != 0L;
             postRootAny = e.copyRoot(POST_ROOT, POST_HIP);
             postHeadAny = e.copyHeadOffset(POST_HEAD);
+            postHeadCarried = e.headCarried();
             e.release();
             if (mine) eventBusy = false;
         }

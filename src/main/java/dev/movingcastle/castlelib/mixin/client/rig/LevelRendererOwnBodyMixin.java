@@ -40,6 +40,7 @@ public abstract class LevelRendererOwnBodyMixin {
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;" + RENDER_ENTITY))
     private void castlelib$ownBodyWrap(LevelRenderer self, Entity entity, double camX, double camY, double camZ, float partial, PoseStack pose,
                                        MultiBufferSource buffers, Operation<Void> original) {
+        if (OwnBodyDraw.repeatDraw(entity)) return; // once per frame (part 3 item 4)
         if (!OwnBodyDraw.bodyFrame() || !OwnBodyDraw.beginWorld(entity)) {
             original.call(self, entity, camX, camY, camZ, partial, pose, buffers);
             return;

@@ -57,6 +57,15 @@ public final class OwnBodyDraw {
         return world;
     }
 
+    /**
+     * Part 3 item 2: true when the dispatcher's fire billboard is not to be drawn for {@code entity}: the own body while it is drawn in the world pass
+     * (vanilla's screen overlay shows the burning). Part 3 item 3: nothing here touches the blob shadow, which is drawn for the own body as for any entity
+     * (USER card 2026-12-11, "Show it (Recommended)").
+     */
+    public static boolean skipFlame(Entity entity) {
+        return world && entity == Minecraft.getInstance().player;
+    }
+
     /** Hides what the first-person body must not show: head and hat (and, for the camera's pose, everything). Called from {@code PlayerRenderer.setModelProperties}. */
     public static void hideParts(PlayerModel<AbstractClientPlayer> m) {
         m.head.visible = false;
@@ -109,6 +118,23 @@ public final class OwnBodyDraw {
     public static void beginFrame() {
         bodyFrame = false;
         worldDrew = false;
+        worldDraws = 0;
+    }
+
+    /** Part 3 item 4: how many times the own body was drawn in this frame's main world pass (it is once; asked by the tests and the probe). */
+    private static int worldDraws;
+
+    public static int worldDraws() {
+        return worldDraws;
+    }
+
+    /**
+     * Part 3 item 4 (the Iris double draw): true when {@code entity} is the local player and the body was already drawn in this frame's world pass, so the
+     * wrapper skips the repeat altogether (a plain second draw would put the head and helmet round the camera). Nothing in vanilla's entity loop or Iris's
+     * entity pass does this today (Iris's hand pass ran twice, which is gone with the hand-pass body); this is the guard that keeps "once per frame" true.
+     */
+    public static boolean repeatDraw(Entity entity) {
+        return worldDraws > 0 && bodyFrame && entity == Minecraft.getInstance().player;
     }
 
     /** The level renderer's lift: the gate of this frame. */
@@ -131,6 +157,7 @@ public final class OwnBodyDraw {
         if (!bodyFrame || entity != Minecraft.getInstance().player) return false;
         drawing = true;
         world = true;
+        worldDraws++;
         RigHeadEyeRecord.beginWorld();
         return true;
     }

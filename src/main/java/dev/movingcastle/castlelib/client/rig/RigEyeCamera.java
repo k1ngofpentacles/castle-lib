@@ -2,6 +2,7 @@ package dev.movingcastle.castlelib.client.rig;
 
 import dev.movingcastle.castlelib.client.anim.AnimClientConfig;
 import dev.movingcastle.castlelib.rig.RigEye;
+import dev.movingcastle.castlelib.rig.RigEyeWall;
 import dev.movingcastle.castlelib.rig.anim.AnimBodyView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -53,6 +54,7 @@ public final class RigEyeCamera {
 
     /** The camera left the eye-on-the-neck path (third person, a pose that does not apply): the posed-head source starts clean next time. */
     public static void notApplied() {
+        pullAt = Double.NaN;
         RigHeadEyeRecord.reset();
     }
 
@@ -101,6 +103,8 @@ public final class RigEyeCamera {
             }
         }
         RigHeadEyeRecord.inertialize(TARGET, source, now, d);
+        if (source != 0) wallPull(living, partial, now, bx, by, bz, d);
+        else pullAt = Double.NaN;
         RigHeadEyeRecord.noteCamera(bx + d[0], by + d[1], bz + d[2], source);
     }
 
@@ -115,6 +119,31 @@ public final class RigEyeCamera {
     }
 
     private static final double[] TARGET = new double[3];
+
+    /** The wall pull-back of the last camera frame (blocks) and its game time; NaN time = none held. */
+    private static double pullPrev, pullAt = Double.NaN;
+
+    /**
+     * One-pass own body, part 3 item 1 (USER card 2026-12-11, "Pull the eye back near a block"): within 0.1 block of a solid block in front of the face
+     * eye the eye pulls back along the look toward the head's axis ({@link RigEyeWall}), so the near plane never passes the wall. {@code d} is the offset from
+     * {@code (bx, by, bz)} to the eye; it gets the pull taken off. The release is eased, the pull-in immediate.
+     */
+    private static void wallPull(LivingEntity living, float partial, double now, double bx, double by, double bz, double[] d) {
+        net.minecraft.world.level.Level level = living.level();
+        double maxLen = dev.movingcastle.castlelib.rig.RigHeadEye.FACE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
+        net.minecraft.world.phys.Vec3 look = living.getViewVector(partial);
+        double ex = bx + d[0], ey = by + d[1], ez = bz + d[2];
+        double reach = RigEyeWall.reach(level, living, ex - look.x * maxLen, ey - look.y * maxLen, ez - look.z * maxLen, look.x, look.y, look.z, maxLen);
+        double target = maxLen - reach;
+        double dt = Double.isNaN(pullAt) || now < pullAt ? 99 : now - pullAt;
+        double pull = Double.isNaN(pullAt) ? target : RigEyeWall.smooth(pullPrev, target, dt, maxLen);
+        pullPrev = pull;
+        pullAt = now;
+        if (pull <= 0) return;
+        d[0] -= look.x * pull;
+        d[1] -= look.y * pull;
+        d[2] -= look.z * pull;
+    }
 
     /** The world-space eye offset of {@code entity}'s look into {@code d} (3: x, y, z, blocks). Call only when {@link #applies}. */
     public static void worldOffset(Entity entity, float partial, double[] d) {

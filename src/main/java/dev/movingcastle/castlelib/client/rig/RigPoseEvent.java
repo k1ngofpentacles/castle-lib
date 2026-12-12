@@ -84,6 +84,18 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
         if (headOffAny) java.util.Arrays.fill(headOff, 0F);
         this.headOffAny = false;
         this.headAsOffset = false;
+        this.headCarried = false;
+    }
+
+    /** PROVISIONAL(rollhead-switch): a clip carries the head with the body this frame (Castle Lib's own source, not for listeners). */
+    private boolean headCarried;
+
+    public void headCarried(boolean on) {
+        if (on) this.headCarried = true;
+    }
+
+    boolean headCarried() {
+        return headCarried;
     }
 
     /**

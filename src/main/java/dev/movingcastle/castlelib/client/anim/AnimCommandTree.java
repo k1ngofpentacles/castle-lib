@@ -80,6 +80,12 @@ public final class AnimCommandTree {
         return 1;
     }
 
+    private static int rollHead(CommandContext<CommandSourceStack> c, boolean body) {
+        RollHeadSwitch.body(body);
+        c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("dodge roll head " + (body ? "body (carried by the body)" : "look (held on the look)")), false);
+        return 1;
+    }
+
     public static LiteralArgumentBuilder<CommandSourceStack> build(Actions a, SuggestionProvider<CommandSourceStack> clips,
                                                                     SuggestionProvider<CommandSourceStack> joints, SuggestionProvider<CommandSourceStack> axes) {
         return Commands.literal("anim")
@@ -104,6 +110,9 @@ public final class AnimCommandTree {
                 .then(Commands.literal("sprinthead") // PROVISIONAL(sprint-head-offset): the sprint clips' head bob on or off, default on
                         .then(Commands.literal("on").executes(c -> sprintHead(c, true)))
                         .then(Commands.literal("off").executes(c -> sprintHead(c, false))))
+                .then(Commands.literal("rollhead") // PROVISIONAL(rollhead-switch): the dodge rolls' head on the look (default) or carried by the body, for a film comparison
+                        .then(Commands.literal("look").executes(c -> rollHead(c, false)))
+                        .then(Commands.literal("body").executes(c -> rollHead(c, true))))
                 .then(Commands.literal("set")
                         .then(Commands.argument("joint", StringArgumentType.word()).suggests(joints)
                                 .then(Commands.argument("axis", StringArgumentType.word()).suggests(axes)

@@ -35,7 +35,9 @@ import java.util.Optional;
  * look; every other row, the layering, the masks, the handover between clips and the anti-clipping guard are the engine's, untouched.
  * <ul>
  *   <li>Posture clip: the look's yaw against the body (head yaw minus body yaw; a left-handed player's mirrored: yaw + is toward the weapon side) and pitch
- *   (+ down) are the DRAWN ones, with no smoothing (DECIDED(look-follows-at-once, USER 2026-12-12, Follow the head at once)); the key set is picked by the
+ *   (+ down) are the DRAWN ones, with no smoothing; the head yaw as the view being drawn draws it (the own view: the camera yaw) and the chest turn beyond the
+ *   posture's own stance subtracted ({@link SliceKeyTurn}; PROVISIONAL(own-view-key-yaw), PROVISIONAL(keys-beyond-stance), until the four fast looks down
+ *   and the backstep are filmed again) (DECIDED(look-follows-at-once, USER 2026-12-12, Follow the head at once)); the key set is picked by the
  *   state (a helmet worn, as the guard's head-growth test; for High, standing or moving, as the posture's mask is), and {@link HeadKeys.Blender} gives the
  *   rows. The arithmetic is {@link LiveHeadBlend}.</li>
  *   <li>A switch (helmet on or off, standing to moving, the left-hander toggle) is inertialized: the difference of the old output and the new rows decays
@@ -164,9 +166,10 @@ public final class SliceLive {
 
     /**
      * Called by {@link AnimPlayer#play} right after a bound clip is sampled: replaces its arm rows in {@code scratch} (indexed by the clip's channels).
-     * {@code now}: render time in ticks; {@code ct}: the clip time.
+     * {@code now}: render time in ticks; {@code ct}: the clip time; {@code fp}: the first-person hand pass; {@code turn}: the chest turn beyond the posture's
+     * own stance in this pass (degrees, {@link SliceKeyTurn#extra}, PROVISIONAL(keys-beyond-stance)).
      */
-    static void apply(LivingEntity e, Binding b, float[] scratch, float partial, double now, double ct, boolean leftHanded) {
+    static void apply(LivingEntity e, Binding b, float[] scratch, float partial, double now, double ct, boolean leftHanded, boolean fp, double turn) {
         if (b.blow()) {
             State s = STATES.get(e.getId());
             if (s == null || s.blowFor != b) return;
@@ -184,7 +187,20 @@ public final class SliceLive {
             s.live.clear();
             s.blowFor = null;
         }
-        if (now > s.live.now() + 1.0E-9) step(e, b, s, k, partial, now, leftHanded);
+        // the DRAWN look: the arm follows the head at once (DECIDED(look-follows-at-once, USER 2026-12-12, Follow the head at once)), the head as THIS view draws
+        // it (PROVISIONAL(own-view-key-yaw): the own body's head at the camera yaw, OwnBodyDraw.headYaw, the renderer's own call; every other view the yHeadRot
+        // lerp), less the chest turn beyond the posture's own stance (PROVISIONAL(keys-beyond-stance)); both until the four fast looks down and the backstep
+        // are filmed again
+        float bodyYaw = Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot);
+        float headYaw = dev.movingcastle.castlelib.client.rig.OwnBodyDraw.headYaw(e, partial, Mth.rotLerp(partial, e.yHeadRotO, e.yHeadRot));
+        double lookYaw = SliceKeyTurn.keyYaw(headYaw, bodyYaw, turn);
+        float lookPitch = Mth.lerp(partial, e.xRotO, e.getXRot());
+        // stepped once per frame and view: a second pass of the same view reuses the output; another view of the same frame (F5, a mirror) is stepped at its own
+        // look. A hand pass after the world pass drew the weapon arm on the own body (a map or a mod's arm in the other hand) draws no weapon arm: it keeps the
+        // body's rows, so a blow clicked after this frame starts from the arm on the screen (captureBlowStart); with no own body drawn (plain first person, a
+        // cancelled draw) or the weapon hand left to the hand pass, the hand pass IS the drawn arm and reads its own look as before
+        boolean keepDrawn = fp && dev.movingcastle.castlelib.client.rig.OwnBodyHands.bodyDrewArm(e, net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (s.live.needsStep(now, lookYaw, lookPitch, keepDrawn)) step(e, b, s, k, now, leftHanded, lookYaw, lookPitch);
         if (!s.live.hasOut()) return;
         float[] out = s.live.out();
         for (int c = 0; c < b.rowOf().length; c++) {
@@ -193,16 +209,13 @@ public final class SliceLive {
         }
     }
 
-    private static void step(LivingEntity e, Binding b, State s, HeadKeys k, float partial, double now, boolean leftHanded) {
+    private static void step(LivingEntity e, Binding b, State s, HeadKeys k, double now, boolean leftHanded, double lookYaw, float lookPitch) {
         Binding sb = dev.movingcastle.castlelib.rig.anim.SliceSwap.steer(b.blow() ? null : s.swap.succ(), b); // PROVISIONAL(posture-swap-arm-rows): after a swap the new set steers from the swap's frame, not when the old playback expires
         HeadKeys.KeySet set = k.set(sb.poseKey(), setName(sb.high(), sb.standing(), helmet(e)));
         if (set == null) {
             s.live.clear();
             return;
         }
-        // the DRAWN look: the arm follows the head at once (DECIDED(look-follows-at-once, USER 2026-12-12, Follow the head at once))
-        float lookYaw = Mth.wrapDegrees(Mth.rotLerp(partial, e.yHeadRotO, e.yHeadRot) - Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot));
-        float lookPitch = Mth.lerp(partial, e.xRotO, e.getXRot());
         s.live.step(set, leftHanded, lookYaw, lookPitch, now);
         s.poseKey = sb.poseKey();
     }

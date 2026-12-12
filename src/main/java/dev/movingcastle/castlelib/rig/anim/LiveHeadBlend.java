@@ -36,6 +36,36 @@ public final class LiveHeadBlend {
         return now;
     }
 
+    /** The look yaw (unmirrored) of the last step. */
+    public double lookYaw() {
+        return lookYaw;
+    }
+
+    /** The look pitch of the last step. */
+    public double lookPitch() {
+        return lookPitch;
+    }
+
+    /**
+     * PROVISIONAL(own-view-key-yaw), until the four fast looks down and the backstep are filmed again: true when a frame at render time {@code time} with this
+     * look must be stepped: a later time, or the same time read at another look (a second view of the entity in the same frame that draws its head elsewhere,
+     * the own view's camera yaw against the F5 view's or a mirror's yHeadRot lerp; or another chest turn). The same frame at the same look reuses {@link #out()}.
+     */
+    public boolean needsStep(double time, double yaw, double pitch) {
+        return needsStep(time, yaw, pitch, false);
+    }
+
+    /**
+     * {@link #needsStep(double, double, double)} for a pass that does not draw the arm the rows are for: {@code keepDrawn} true (the own view's hand pass
+     * after the world pass drew the weapon arm on the own body this frame) keeps the output of this frame's drawn view whatever look this pass reads, so the
+     * rows a blow starts from ({@code SliceLive.captureBlowStart} copies {@link #out()}) are the ones on the screen. A later time is stepped as always (no
+     * view of this frame stepped yet).
+     */
+    public boolean needsStep(double time, double yaw, double pitch, boolean keepDrawn) {
+        if (time > now + 1.0E-9) return true;
+        return !keepDrawn && hasOut && Math.abs(time - now) <= 1.0E-9 && (yaw != lookYaw || pitch != lookPitch);
+    }
+
     /** Forget everything: the next step starts at the blend, no offset. */
     public void clear() {
         hasOut = false;

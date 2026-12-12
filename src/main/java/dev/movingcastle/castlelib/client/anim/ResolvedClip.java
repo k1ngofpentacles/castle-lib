@@ -31,6 +31,15 @@ public final class ResolvedClip {
         public final boolean[] flip;
         /** DECIDED(backstep-look, USER 2026-12-12 "It passes"): true for a row of a joint the clip lists in {@code add_joints}: it is added onto the pose even though the clip is in set mode. */
         public final boolean[] add;
+        /** PROVISIONAL(keys-beyond-stance): true for the waist's rotation_right row (the chest's turn against the hips, which the head keys' yaw reads beyond the stance). */
+        public final boolean[] chest;
+        /** PROVISIONAL(keys-beyond-stance): true when the clip writes a root rotation row or the waist's rotation_right (a chest turn); set by the build. */
+        private boolean turns;
+
+        /** PROVISIONAL(keys-beyond-stance): true when an entry turns the chest (a root rotation row or the waist's rotation_right): {@link SliceKeyTurn} replays only such clips. */
+        public boolean turns() {
+            return turns;
+        }
 
         Entries(int n) {
             this.n = n;
@@ -44,6 +53,7 @@ public final class ResolvedClip {
             angle = new boolean[n];
             flip = new boolean[n];
             add = new boolean[n];
+            chest = new boolean[n];
         }
     }
 
@@ -131,6 +141,7 @@ public final class ResolvedClip {
                 tmp.angle[n] = !axis.px();
                 tmp.flip[n] = leftHanded && def.mirrorCentre() && bit == AnimGroups.SIDE_CENTER && isLateral(def.joint(c), def.axis(c));
                 tmp.add[n] = def.addsJoint(def.joint(c));
+                tmp.chest[n] = "waist".equals(joint.id()) && "rotation_right".equals(axis.id());
                 n++;
             }
         }
@@ -145,6 +156,8 @@ public final class ResolvedClip {
         System.arraycopy(tmp.angle, 0, out.angle, 0, n);
         System.arraycopy(tmp.flip, 0, out.flip, 0, n);
         System.arraycopy(tmp.add, 0, out.add, 0, n);
+        System.arraycopy(tmp.chest, 0, out.chest, 0, n);
+        for (int i = 0; i < n && !out.turns; i++) out.turns = out.chest[i] || AnimRootWrite.rootTurn(out.channel[i]);
         return out;
     }
 }

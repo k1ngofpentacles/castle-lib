@@ -11,7 +11,8 @@ import dev.movingcastle.castlelib.rig.RigPoseTimeline;
  * groups is left out (it only clamps a delta). The real player stays the source of truth; this mirror serves the measurements.
  */
 public final class AnimMix {
-    private static final AnimClipDef.Layer[] ORDER = {AnimClipDef.Layer.LOCOMOTION, AnimClipDef.Layer.GESTURE, AnimClipDef.Layer.ACTION,
+    /** The engine's write order, bottom to top (AnimPlayer.onPose and the key turn's replay, SliceKeyTurn, use this one array). Do not modify. */
+    public static final AnimClipDef.Layer[] ORDER = {AnimClipDef.Layer.LOCOMOTION, AnimClipDef.Layer.GESTURE, AnimClipDef.Layer.ACTION,
             AnimClipDef.Layer.TELL, AnimClipDef.Layer.OFFSET};
 
     private AnimMix() {

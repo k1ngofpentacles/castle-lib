@@ -46,8 +46,7 @@ import java.util.Set;
 public final class AnimPlayer {
     private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
     private static final Object SOURCE = new Object();
-    private static final AnimClipDef.Layer[] ORDER = {AnimClipDef.Layer.LOCOMOTION, AnimClipDef.Layer.GESTURE, AnimClipDef.Layer.ACTION,
-            AnimClipDef.Layer.TELL, AnimClipDef.Layer.OFFSET};
+    private static final AnimClipDef.Layer[] ORDER = dev.movingcastle.castlelib.rig.anim.AnimMix.ORDER; // locomotion, gesture, action, tell, offset
     private static final int ARMS = AnimMask.G_MAIN_ARM | AnimMask.G_OFF_ARM;
 
     private static final class Held {
@@ -434,6 +433,18 @@ public final class AnimPlayer {
         inertia = ist;
         turnHeld = h;
         turnFp = fp;
+        turnPartial = e.partialTick();
+        // PROVISIONAL(keys-beyond-stance), until the four fast looks down and the backstep are filmed again: the chest turn the clips write this pass beyond the
+        // key-bound posture's own (the backstep's root yaw and added waist, later the walk's strafe), known BEFORE the action layer steps the keys: a replay of
+        // the root rotation and waist rotation writes of this pass from the same samples, weights and rules (SliceKeyTurn); 0 with no sampling when no other
+        // clip turns the chest
+        keyTurn = 0;
+        try {
+            keyTurn = KEY_TURN.extra(h.stack, now, fp, KEY_TURN_SOURCE, e, e, fp ? h.turnFirst : h.turnDrawn); // the hand pass: 0 (it draws no chest)
+        } catch (RuntimeException ex) {
+            if (WARNED_FAIL.add(KEY_TURN_ID)) LOGGER.warn("[castlelib] head keys: the chest turn replay failed ({}); the keys read the look as before", ex.toString());
+            keyTurn = 0;
+        }
         int tell = -1;
         double rootBest = 0;
         boolean rootHip = false;
@@ -482,95 +493,65 @@ public final class AnimPlayer {
     /** The inertia state of the frame being posed (client thread, set around the playback loop only). */
     private static AnimInertiaHook.State inertia;
 
-    // PROVISIONAL(dodge-roll-v1): the root's rotation written as one rotation. Scratch for one playback (client thread); nothing is allocated per frame.
+    // PROVISIONAL(dodge-roll-v1): the root's rotation written as one rotation (AnimRootWrite). Scratch for one playback (client thread); nothing is allocated per frame.
     private static Held turnHeld;
     private static boolean turnFp;
-    private static final int ROOT_YAW_I = RigPoseMath.rootIndex(RigJoints.Channel.ROOT_YAW);
-    private static final double[] ROOT_CUR = new double[3], ROOT_TGT = new double[3], ROOT_OUT = new double[3], ROOT_NECK = new double[3], ROOT_SIGN = new double[3];
-    private static final boolean[] ROOT_HAS = new boolean[3], ROOT_FLIP = new boolean[3];
+    private static final double[] ROOT_NECK = new double[3];
 
-    private static int turnKind(RigJoints.Channel ch) {
-        return ch == RigJoints.Channel.ROOT_YAW ? 0 : ch == RigJoints.Channel.ROOT_PITCH ? 1 : 2;
-    }
-
-    /** The clip's own rows' sign and mirror flip for each of the three root rotation channels (a row the clip lacks keeps sign 1, no flip). */
-    private static void scanRoot(ResolvedClip.Entries en) {
-        for (int k = 0; k < 3; k++) {
-            ROOT_SIGN[k] = 1;
-            ROOT_FLIP[k] = false;
-        }
-        for (int i = 0; i < en.n; i++) {
-            if (!AnimInertiaHook.rootTurn(en.channel[i])) continue;
-            int k = turnKind(en.channel[i]);
-            ROOT_SIGN[k] = en.axis[i].sign();
-            ROOT_FLIP[k] = en.flip[i];
-        }
-    }
-
-    /** The root rotation channel {@code k} as the angle the joint table gives (degrees, -180..180). */
-    private static double rootDeg(RigPoseEvent e, int k) {
-        return RigRootTurn.wrap(ROOT_SIGN[k] * Math.toDegrees(e.root(ROOT_YAW_I + k)));
-    }
-
-    /**
-     * The root's three rotation rows of one playback, written as one rotation (set mode: the clip's rotation slerped in by its weight over what earlier
-     * writers left; add mode: composed after it), the Euler triple nearest the last frame's, each angle in -180..180. A row the clip lacks keeps the
-     * current value (set) or adds nothing (add).
-     */
-    private static void writeRootTurn(RigPoseEvent e, ResolvedClip.Entries en, boolean fp, boolean wholeBody, boolean add, boolean offset, int tell) {
-        scanRoot(en);
-        boolean any = false;
-        double w = 0;
-        for (int k = 0; k < 3; k++) ROOT_HAS[k] = false;
-        for (int i = 0; i < en.n; i++) {
-            if (!AnimInertiaHook.rootTurn(en.channel[i])) continue;
-            int group = en.group[i];
-            if (fp && !wholeBody && (group & ARMS) == 0) continue;
-            double wi = WEIGHT[Integer.numberOfTrailingZeros(group)];
-            if (wi <= 0) continue;
-            int k = turnKind(en.channel[i]);
-            double v = en.flip[i] ? -SCRATCH[en.chan[i]] : SCRATCH[en.chan[i]];
-            if (add) {
-                double d = RigPoseTimeline.blendAdd(wi, v);
-                if (offset && en.angle[i]) d = AnimStack.capOffset((float) d, (tell & group) != 0);
-                ROOT_TGT[k] = d;
-            } else {
-                ROOT_TGT[k] = v;
-            }
-            ROOT_HAS[k] = true;
-            any = true;
-            if (wi > w) w = wi;
-        }
-        if (!any) return;
-        for (int k = 0; k < 3; k++) {
-            ROOT_CUR[k] = rootDeg(e, k);
-            if (!ROOT_HAS[k]) ROOT_TGT[k] = add ? 0 : ROOT_CUR[k];
-        }
+    /** The per-entity, per-view root rotation writer (the last triple it wrote), made at its first use. */
+    private static RigRootTurn rootTurnWriter() {
         RigRootTurn t = turnFp ? turnHeld.turnFirst : turnHeld.turnDrawn;
         if (t == null) {
             t = new RigRootTurn();
             if (turnFp) turnHeld.turnFirst = t;
             else turnHeld.turnDrawn = t;
         }
-        if (add) t.add(ROOT_CUR[0], ROOT_CUR[1], ROOT_CUR[2], ROOT_TGT[0], ROOT_TGT[1], ROOT_TGT[2], ROOT_OUT);
-        else t.set(ROOT_CUR[0], ROOT_CUR[1], ROOT_CUR[2], ROOT_TGT[0], ROOT_TGT[1], ROOT_TGT[2], w, ROOT_OUT);
-        for (int k = 0; k < 3; k++) e.root(ROOT_YAW_I + k, (float) Math.toRadians(ROOT_SIGN[k] * ROOT_OUT[k]));
+        return t;
     }
 
     /** The root as it now stands (written above, or left by earlier writers), in the clip's sample space: what a chest clip's neck rows take on. */
     private static void neckRoot(RigPoseEvent e, ResolvedClip.Entries en) {
-        scanRoot(en);
+        AnimRootWrite.scan(en);
         for (int k = 0; k < 3; k++) {
-            double d = rootDeg(e, k);
-            ROOT_NECK[k] = ROOT_FLIP[k] ? -d : d;
+            double d = AnimRootWrite.rootDeg(e, k);
+            ROOT_NECK[k] = AnimRootWrite.FLIP[k] ? -d : d;
         }
     }
 
-    /** Applies one playback. Returns its strongest weight on the root group (0 when none). */
-    private static double play(RigPoseEvent e, LivingEntity entity, AnimStack.Playback p, double now, boolean fp, int tell) {
+    // PROVISIONAL(own-view-key-yaw), PROVISIONAL(keys-beyond-stance), until the four fast looks down and the backstep are filmed again: the head keys' chest
+    // turn beyond the posture's own stance, replayed once per pass before the layers are written (the posture that steps the keys plays on the action layer,
+    // the backstep on the tell layer after it)
+    private static final SliceKeyTurn KEY_TURN = new SliceKeyTurn();
+    private static final SliceKeyTurn.Source KEY_TURN_SOURCE = new SliceKeyTurn.Source() {
+        @Override
+        public ResolvedClip.Entries entries(AnimStack.Playback p) {
+            Data d = (Data) p.client;
+            return d == null ? null : d.resolved.forHand(p.leftHanded);
+        }
+
+        @Override
+        public boolean own(AnimStack.Playback p) {
+            Data d = (Data) p.client;
+            return d != null && d.live != null && !d.live.blow();
+        }
+
+        @Override
+        public void prepare(AnimStack.Playback p) {
+            advancePhase(p, turnHeld.entity, turnPartial);
+        }
+    };
+    private static float turnPartial;
+    private static final ResourceLocation KEY_TURN_ID = ResourceLocation.fromNamespaceAndPath("castlelib", "head_keys_turn");
+    /** The chest turn beyond the stance of the pass being posed (degrees; 0 when none), read by {@link SliceLive#apply}. */
+    private static double keyTurn;
+
+    /**
+     * A distance, state or use clip's phase for this frame (a time clip has none). Idempotent within a frame: a second call at the same partial tick adds no
+     * distance and reads the same state, so every pass of a frame (and the key turn's replay before the layers) sees the same clip time.
+     */
+    private static void advancePhase(AnimStack.Playback p, LivingEntity entity, float partial) {
         Data data = (Data) p.client;
         AnimClipDef def = p.def;
-        float partial = e.partialTick();
         if (def.phase().kind() == AnimClipDef.PhaseKind.DISTANCE) {
             double x = Mth.lerp(partial, entity.xo, entity.getX()), z = Mth.lerp(partial, entity.zo, entity.getZ());
             if (p.positionKnown) p.distancePx += Math.hypot(x - p.lastX, z - p.lastZ) * 16.0;
@@ -583,6 +564,14 @@ public final class AnimPlayer {
         } else if (def.phase().kind() == AnimClipDef.PhaseKind.USE) {
             p.phase(entity.isUsingItem() ? entity.getTicksUsingItem() + partial : 0); // the use clock: use ticks plus the partial tick
         }
+    }
+
+    /** Applies one playback. Returns its strongest weight on the root group (0 when none). */
+    private static double play(RigPoseEvent e, LivingEntity entity, AnimStack.Playback p, double now, boolean fp, int tell) {
+        Data data = (Data) p.client;
+        AnimClipDef def = p.def;
+        float partial = e.partialTick();
+        advancePhase(p, entity, partial);
         double ct = p.clipTime(now);
         if (!fp) {
             markerEntity = entity;
@@ -595,7 +584,7 @@ public final class AnimPlayer {
             if (d != 0F) RigPoses.addBodyYaw(d);
         }
         def.sample(ct, SCRATCH);
-        if (data.live != null) SliceLive.apply(entity, data.live, SCRATCH, partial, now, ct, p.leftHanded); // the head keys: the weapon arm's rows by the look (PROVISIONAL(head-keys-v3))
+        if (data.live != null) SliceLive.apply(entity, data.live, SCRATCH, partial, now, ct, p.leftHanded, fp, keyTurn); // the head keys: the weapon arm's rows by the look (PROVISIONAL(head-keys-v3)), less the chest turn beyond the stance (PROVISIONAL(keys-beyond-stance))
         // PROVISIONAL(rollhead-switch): a roll in "body" mode carries the head with the body: the neck rows stay the chest-relative angles they were authored
         // as (no chest conversion), write the head part (clamped) and the widened face rule is skipped for the frame
         final boolean carried = !fp && RollHeadSwitch.carried(p.id);
@@ -618,13 +607,15 @@ public final class AnimPlayer {
         boolean offset = p.layer == AnimClipDef.Layer.OFFSET;
         boolean add = dev.movingcastle.castlelib.rig.anim.AnimMix.adds(offset, def.mode(), false);
         double rootW = 0;
-        // combat meshes stage A (user card 2026-12-11): while a slice posture or blow plays on the main arm, the own view takes its root and trunk rows too
-        // (the arm is then drawn on the body's whole pose, RigPose.applyFirstPersonBody); every other clip keeps the arms only
+        // combat meshes stage A (user card 2026-12-11): while a slice posture or blow plays on the main arm, the hand pass writes its root and trunk rows too;
+        // every other clip keeps the arms only. They turn nothing on the screen: the follow that drew the hand-pass arm on the body's whole pose
+        // (RigPose.applyFirstPersonBody) is retired with the one-pass own body, and the root turn (RigPose.applyRoot) and the arms' waist follow
+        // (RigPose.followWaist) run only on the body draw; so the hand pass's key turn is 0 (SliceKeyTurn.extra)
         final boolean wholeBody = fp && SliceDraw.drawing(entity, net.minecraft.world.InteractionHand.MAIN_HAND);
         // PROVISIONAL(dodge-roll-v1): the root's three rotation rows are written first, as ONE rotation (a roll turns right over, a blend takes the short way);
         // the neck rows of a "chest" clip then take on the root AS WRITTEN (wrapped), so the head offset and the drawn body agree
         final boolean rootPre = (def.mask().groups() & AnimMask.G_ROOT) != 0;
-        if (rootPre) writeRootTurn(e, en, fp, wholeBody, add, offset, tell);
+        if (rootPre) AnimRootWrite.write(e, en, SCRATCH, WEIGHT, fp, wholeBody, add, offset, tell, rootTurnWriter());
         if (!carried && def.chestNeckActive()) { // neck_rows "chest": the neck row plus the root's turn, so the offset draws what the row drew
             neckRoot(e, en);
             def.chestNeck(SCRATCH, ROOT_NECK[0], ROOT_NECK[1], ROOT_NECK[2]);
@@ -641,7 +632,7 @@ public final class AnimPlayer {
             final int kr = keyOf != null && en.chan[i] < keyOf.length ? keyOf[en.chan[i]] : -1;
             if (curve != null && kr >= 0) w = dev.movingcastle.castlelib.rig.anim.SliceSwap.keyRowWeight(curve.at(group, now), KEEP[chain][kr], p.weightAtOnce(group, now));
             if (group == AnimMask.G_ROOT && w > rootW) rootW = w;
-            if (rootPre && AnimInertiaHook.rootTurn(en.channel[i])) continue; // written above, as one rotation
+            if (rootPre && AnimRootWrite.rootTurn(en.channel[i])) continue; // written above, as one rotation
             double v = en.flip[i] ? -SCRATCH[en.chan[i]] : SCRATCH[en.chan[i]]; // a left-handed player's mirrored centre row (mirror_centre)
             double delta;
             if (dev.movingcastle.castlelib.rig.anim.AnimMix.adds(offset, def.mode(), en.add[i])) { // the one rule (AnimMix.adds); en.add: DECIDED(backstep-look, USER 2026-12-12 "It passes") add_joints, a joint added onto the pose inside a set-mode clip

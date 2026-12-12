@@ -108,6 +108,15 @@ public final class OwnBodyHands {
         return OwnBodyDraw.worldDrew() && !vanillaHand(hand);
     }
 
+    /**
+     * True when {@code entity} is the local player and the world pass of this frame drew {@code hand}'s arm on the own body ({@link #bodyDrewHand}): that
+     * arm's pose on the screen is the body's, so a hand pass of the same frame does not re-read it (SliceLive keeps the body's head-key rows). False with no
+     * own body drawn (plain first person, a cancelled draw) and for a vanilla hand: there the hand pass draws the arm.
+     */
+    public static boolean bodyDrewArm(net.minecraft.world.entity.LivingEntity entity, InteractionHand hand) {
+        return entity == Minecraft.getInstance().player && bodyDrewHand(hand);
+    }
+
     /** The hand pass's gate for one hand (the mixin): cancel it when the body drew that hand. */
     public static boolean cancelsHandPass(InteractionHand hand) {
         return OwnHandSplit.cancelsHandPass(OwnBodyDraw.worldDrew(), vanillaHand(hand));

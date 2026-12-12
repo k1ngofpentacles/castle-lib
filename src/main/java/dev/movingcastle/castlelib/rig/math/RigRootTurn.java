@@ -35,6 +35,19 @@ public final class RigRootTurn {
     }
 
     /**
+     * PROVISIONAL(keys-beyond-stance): takes {@code other}'s remembered triple (none when {@code other} is null or has written nothing), so a replay of this
+     * frame's root writes ({@code SliceKeyTurn}) picks the same Euler triples the real writer will.
+     */
+    public void copyFrom(RigRootTurn other) {
+        if (other == null || !other.hasPrev) {
+            hasPrev = false;
+            return;
+        }
+        System.arraycopy(other.prev, 0, prev, 0, 3);
+        hasPrev = true;
+    }
+
+    /**
      * {@code out} = the rotation {@code slerp(current, target, w)} as an Euler triple (yaw, pitch, roll degrees, each in -180..180), by the shortest arc.
      * Known edge: while {@code w} is partial, a target that passes exactly opposite the current rotation (180 degrees from it) flips the arc for one frame.
      * {@code w >= 1} writes the target's own triple (reduced) with no decomposition: a clip that owns the root keeps the triple it authored.

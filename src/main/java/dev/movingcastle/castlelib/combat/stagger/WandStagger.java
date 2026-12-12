@@ -44,6 +44,18 @@ final class WandStagger {
     }
 
     /**
+     * A use of the caster {@code wand} ended without its release (the dodge, {@link StaggerGates#dropUse}): a CHANNELED spell's beam is told to stop, as
+     * the channel-ends branch of {@link #onStagger} does; a CHARGED spell needs nothing more than {@code stopUsingItem} (no cast).
+     */
+    static void beamStopIfChanneled(Player player, ItemStack wand, FocusCaster caster, InteractionHand hand) {
+        CastStyle style = style(caster, wand);
+        if (style == CastStyle.CHANNELED && player.level() instanceof ServerLevel level) {
+            PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY(), player.getZ(), 64.0,
+                    ClientboundStreamEffectPayload.beamStop(player.getId(), hand));
+        }
+    }
+
+    /**
      * Stagger start while {@code entity} uses the caster {@code wand}: a CHARGED spell loses its charge
      * ({@code stopUsingItem}, never {@code releaseUsingItem}, so no cast); a CHANNELED spell takes the burst
      * ({@code channel_burst} x the spell's vis cost) now, or the channel ends when the wand cannot pay. Creative players

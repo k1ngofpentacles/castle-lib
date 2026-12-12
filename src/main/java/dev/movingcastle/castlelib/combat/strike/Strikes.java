@@ -109,6 +109,11 @@ public final class Strikes {
             instantTarget = null;
             landing = null;
         }
+        // PROVISIONAL(roll-hands-busy): no attack while rolling (the client does not send one; a crafted packet is taken and dropped here, nothing queued,
+        // nothing spent, vanilla's attack not called). The gate is RollGate's one question.
+        if (dev.movingcastle.castlelib.combat.dodge.RollGate.isRolling(player)) {
+            return true;
+        }
         ItemStack stack = player.getMainHandItem();
         // lq-344 S3f, DECIDED(bare-hand-strike-signal): a bare-hand punch is vanilla at once, but sends strike + strike_land like an
         // instant smash (the clip lane tells a punch from digging by the signal). Never queued: no PendingStrike.

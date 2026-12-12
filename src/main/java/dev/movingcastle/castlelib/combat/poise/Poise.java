@@ -262,7 +262,7 @@ public final class Poise {
         e.stunUntil = Math.max(e.stunUntil, now + ticks);
         NeoForge.EVENT_BUS.post(new HitstunEvent(target, attacker, tier, ticks, n));
         if (target instanceof ServerPlayer player && player.connection != null) {
-            PacketDistributor.sendToPlayer(player, new StaggerNetwork.HitstunPayload(e.stunUntil, Long.MIN_VALUE));
+            PacketDistributor.sendToPlayer(player, new StaggerNetwork.HitstunPayload(e.stunUntil));
         }
         return ticks;
     }

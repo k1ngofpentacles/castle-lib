@@ -3,7 +3,6 @@ package dev.movingcastle.castlelib.anim;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.api.anim.AnimSignals;
 import dev.movingcastle.castlelib.combat.dodge.DodgeEvent;
-import dev.movingcastle.castlelib.combat.dodge.PerfectDodgeEvent;
 import dev.movingcastle.castlelib.combat.hitstun.HitstunEvent;
 import dev.movingcastle.castlelib.combat.poise.StaggerEvent;
 import dev.movingcastle.castlelib.combat.stagger.FizzleEvent;
@@ -82,7 +81,6 @@ public final class AnimSignalWiring {
     public static final ResourceLocation STAGGER = id("stagger");
     public static final ResourceLocation HITSTUN = id("hitstun");
     public static final ResourceLocation DODGE = id("dodge");
-    public static final ResourceLocation PERFECT_DODGE = id("perfect_dodge");
     /** lq-375: one-shot, arg 0: a dodge was pressed during hitstun (the panic roll's press). Own client delivers it locally; trackers get it from the server. */
     public static final ResourceLocation PANIC_PRESS = id("panic_press");
     public static final ResourceLocation FIZZLE = id("fizzle");
@@ -230,11 +228,6 @@ public final class AnimSignalWiring {
     public static void onServerStopping(ServerStoppingEvent event) {
         REFUSED_AT.clear();
         lastKnockback = null;
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)
-    public static void onPerfectDodge(PerfectDodgeEvent event) {
-        AnimSignals.send(event.getEntity(), PERFECT_DODGE, ONE_SHOT_TICKS, 0);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)

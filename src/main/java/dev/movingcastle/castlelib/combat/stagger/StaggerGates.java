@@ -70,9 +70,8 @@ public final class StaggerGates {
     private static volatile int clientEntityId = -1;
     private static volatile long clientUntil = Long.MIN_VALUE;
     private static volatile WeakReference<Level> clientLevel = new WeakReference<>(null);
-    // client side: the local player's hitstun end and a dodge-ready tick after a perfect dodge (castlelib:hitstun)
+    // client side: the local player's hitstun end (castlelib:hitstun)
     private static volatile long clientStunUntil = Long.MIN_VALUE;
-    private static volatile long clientDodgeReadyAt = Long.MIN_VALUE;
 
     private StaggerGates() {
     }
@@ -120,16 +119,6 @@ public final class StaggerGates {
     }
 
     /**
-     * Client: a dodge-ready tick the server sent after a perfect dodge, or {@link Long#MIN_VALUE}; reading it clears it.
-     * Read by the dodge client.
-     */
-    public static long takeClientDodgeReadyAt() {
-        long v = clientDodgeReadyAt;
-        clientDodgeReadyAt = Long.MIN_VALUE;
-        return v;
-    }
-
-    /**
      * The beam stray (council: one rotation at fire): {@code look} turned by {@code stray_degrees} up, down, left or right
      * (picked at random, relative to the look) while the entity is staggered; {@code look} unchanged otherwise. Spells
      * that aim once at fire (Concilium's Shadowbeam) call this on the vector they aim along.
@@ -166,6 +155,24 @@ public final class StaggerGates {
     }
 
     /** Payload handler (client): the local player is staggered until {@code until}. */
+    /**
+     * The dodge's accept stops an item use in progress (USER card 2026-12-11 "Dodge interrupts it"): vanilla's {@code LivingEntity.stopUsingItem}
+     * (the item's {@code onStopUsing}, the use flag cleared, the use item emptied) and NEVER {@code releaseUsingItem}: no {@code releaseUsing} (no arrow, no
+     * cast), no {@code finishUsingItem} (no food eaten), no {@code LivingEntityUseItemEvent.Stop}. Server: a channelled cast's beam is told to stop (as its
+     * stagger path does); the use flag syncs to every client. Client (the owner, at the press): the local use ends at once. Nothing happens when no use runs.
+     */
+    public static void dropUse(Player player) {
+        if (!player.isUsingItem()) {
+            return;
+        }
+        ItemStack using = player.getUseItem();
+        InteractionHand hand = player.getUsedItemHand();
+        player.stopUsingItem();
+        if (!player.level().isClientSide() && using.getItem() instanceof FocusCaster caster) {
+            WandStagger.beamStopIfChanneled(player, using, caster, hand);
+        }
+    }
+
     static void setClientStagger(Player player, long until) {
         if (player.getId() != clientEntityId || player.level() != clientLevel.get()) {
             clientStunUntil = Long.MIN_VALUE;
@@ -175,8 +182,8 @@ public final class StaggerGates {
         clientUntil = until;
     }
 
-    /** Payload handler (client): hitstun end and/or a new dodge-ready tick ({@link Long#MIN_VALUE} = unchanged). */
-    static void setClientHitstun(Player player, long stunUntil, long dodgeReadyAt) {
+    /** Payload handler (client): the hitstun end ({@link Long#MIN_VALUE} = unchanged). */
+    static void setClientHitstun(Player player, long stunUntil) {
         if (player.getId() != clientEntityId || player.level() != clientLevel.get()) {
             clientUntil = Long.MIN_VALUE; // a new player or level: the old stagger bit belongs to someone else
         }
@@ -184,9 +191,6 @@ public final class StaggerGates {
         clientEntityId = player.getId();
         if (stunUntil != Long.MIN_VALUE) {
             clientStunUntil = stunUntil;
-        }
-        if (dodgeReadyAt != Long.MIN_VALUE) {
-            clientDodgeReadyAt = dodgeReadyAt;
         }
     }
 

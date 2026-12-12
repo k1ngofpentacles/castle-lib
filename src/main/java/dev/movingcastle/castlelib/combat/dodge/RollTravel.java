@@ -73,6 +73,25 @@ public final class RollTravel {
     }
 
     /**
+     * PROVISIONAL(roll-wall-stop), never rewinds: as {@link #verdict(int, boolean, boolean)}, but a wall met at or after the clip's recovery marker
+     * ({@code recoveryTick}, a clip tick, fractions allowed; driven tick {@code k} is clip tick {@code k}) is not a WALL: the get-up is playing and a
+     * restart at the marker would rewind it. The push goes on (the wall blocks the body by itself) and the clip is left alone.
+     */
+    public static Verdict verdict(int k, boolean onGround, boolean horizontalCollision, double recoveryTick) {
+        Verdict v = verdict(k, onGround, horizontalCollision);
+        return v == Verdict.WALL && k >= recoveryTick ? Verdict.DRIVE : v;
+    }
+
+    /**
+     * The roll's drive ends for the player (the client's {@code RollDrive} asks this every driven tick): water or swimming, death, a passenger, a spectator,
+     * or {@code flinched} (PROVISIONAL(roll-ends-on-flinch): a hit's hitstun or stagger ended the roll). Sneaking is NOT an end condition any more (brief 3b:
+     * sneak held at the end of the roll then takes effect as normal). Pure on the entity's state; tests call it on a server player.
+     */
+    public static boolean endsDrive(net.minecraft.world.entity.LivingEntity p, boolean flinched) {
+        return flinched || p.isSpectator() || p.isPassenger() || !p.isAlive() || Dodge.waterRefuses(p);
+    }
+
+    /**
      * The step of driven tick {@code k} along the horizontal unit direction ({@code dx}, {@code dz}) fixed at the press: forward along it, sideways to its
      * right ({@code (-dz, dx)}: for the facing {@code (-sin, cos)} the right is {@code (-cos, -sin)}), times {@code scale}. Writes {@code out[0]} (x) and
      * {@code out[1]} (z). A tick outside the table is a zero step.

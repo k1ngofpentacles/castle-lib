@@ -43,10 +43,7 @@
     "stagger_immunity": 40,
     "damage_bands": {"medium": 5.0, "heavy": 9.0, "break": 15.0},
     "spell": {"instant": "medium", "charged": "heavy", "channeled": "tick"},
-    "dodge_stun_slack": 2,
-    "perfect_dodge_ticks": 3,
-    "perfect_dodge_slack": 0,
-    "perfect_dodge_cooldown": 8
+    "dodge_stun_slack": 2
   },
   "stun": {
     "first_base": 0.7,

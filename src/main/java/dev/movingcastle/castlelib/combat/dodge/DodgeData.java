@@ -27,17 +27,23 @@ public final class DodgeData {
     /** Where the numbers live: {@code data/castlelib/castlelib/dodge.json}. */
     public static final ResourceLocation FILE = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "castlelib/dodge.json");
 
-    /** The three numbers. {@code pushScale} multiplies the travel table (1.0 = the table as recorded). */
-    public record Values(int cooldown, int iframes, double pushScale) {
+    /**
+     * The four numbers. {@code pushScale} multiplies the travel table (1.0 = the table as recorded). {@code iframesDelay} (PROVISIONAL(dodge-iframes-late)):
+     * ticks from the server's accept to the first i-frame tick; the window is open on accept + delay .. accept + delay + iframes - 1.
+     */
+    public record Values(int cooldown, int iframes, int iframesDelay, double pushScale) {
         public Values {
-            if (cooldown < 1 || iframes < 1 || !(pushScale >= 0.0) || !Double.isFinite(pushScale)) {
-                throw new IllegalArgumentException("dodge data out of range: " + cooldown + ", " + iframes + ", " + pushScale);
+            if (cooldown < 1 || iframes < 1 || iframesDelay < 0 || iframesDelay > MAX_DELAY || !(pushScale >= 0.0) || !Double.isFinite(pushScale)) {
+                throw new IllegalArgumentException("dodge data out of range: " + cooldown + ", " + iframes + ", " + iframesDelay + ", " + pushScale);
             }
         }
     }
 
-    /** What the file says when it is missing or bad: the numbers the constants held (cooldown 20, i-frames 6, push 1.0). */
-    public static final Values DEFAULT = new Values(Dodge.DODGE_COOLDOWN, Dodge.IFRAME_TICKS, 1.0);
+    /** The largest {@code iframes_delay} the file may name (ticks): a window never starts after the roll's get-up. */
+    public static final int MAX_DELAY = 40;
+
+    /** What the file says when it is missing or bad: the numbers the constants held (cooldown 20, i-frames 7 after a delay of 5, push 1.0). */
+    public static final Values DEFAULT = new Values(Dodge.DODGE_COOLDOWN, Dodge.IFRAME_TICKS, Dodge.IFRAME_DELAY_TICKS, 1.0);
 
     private static volatile Values server = DEFAULT;
     private static volatile Values client = DEFAULT;
@@ -73,6 +79,20 @@ public final class DodgeData {
         acceptSeq++;
     }
 
+    /** Client: the game tick until which the server says the roll holds the player (accept tick + recovery), from the last accept ({@link DodgeSync}). */
+    private static volatile long acceptedRollUntil = Long.MIN_VALUE;
+
+    /** Client: the server's "rolling until" of the last accept. */
+    public static long acceptedRollUntil() {
+        return acceptedRollUntil;
+    }
+
+    /** The server accepted a dodge: its scaled cooldown and the game tick the roll ends (see {@link RollGate}). */
+    public static void accepted(int cooldownTicks, long rollUntil) {
+        acceptedRollUntil = rollUntil;
+        accepted(cooldownTicks);
+    }
+
     /** Client: a number that changes whenever an accept arrives. */
     public static int acceptSeq() {
         return acceptSeq;
@@ -88,8 +108,9 @@ public final class DodgeData {
         JsonObject o = json.getAsJsonObject();
         int cooldown = o.has("cooldown") ? o.get("cooldown").getAsInt() : DEFAULT.cooldown();
         int iframes = o.has("iframes") ? o.get("iframes").getAsInt() : DEFAULT.iframes();
+        int delay = o.has("iframes_delay") ? o.get("iframes_delay").getAsInt() : DEFAULT.iframesDelay();
         double push = o.has("push_scale") ? o.get("push_scale").getAsDouble() : DEFAULT.pushScale();
-        return new Values(cooldown, iframes, push);
+        return new Values(cooldown, iframes, delay, push);
     }
 
     /** Tests: sets the server copy. */

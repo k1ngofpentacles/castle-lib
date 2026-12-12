@@ -6,6 +6,7 @@ import dev.movingcastle.castlelib.client.anim.AnimClips;
 import dev.movingcastle.castlelib.client.anim.AnimPlayer;
 import dev.movingcastle.castlelib.combat.dodge.Dodge;
 import dev.movingcastle.castlelib.combat.dodge.DodgeData;
+import dev.movingcastle.castlelib.combat.dodge.RollGate;
 import dev.movingcastle.castlelib.combat.dodge.RollTravel;
 import dev.movingcastle.castlelib.rig.anim.AnimClipDef;
 import net.minecraft.client.Minecraft;
@@ -54,6 +55,8 @@ public final class RollDrive {
     private static int code;
     private static int k;
     private static int ticks;
+    /** {@link RollGate#clientFlinchSeq} when the drive began: a later number means a hit's flinch or stagger ended the roll (PROVISIONAL(roll-ends-on-flinch)). */
+    private static int flinchSeq;
     private static double lastX, lastZ;
     @Nullable
     private static ResourceLocation clip;
@@ -94,6 +97,7 @@ public final class RollDrive {
         lastX = 0;
         lastZ = 0;
         clip = rollClip;
+        flinchSeq = RollGate.clientFlinchSeq();
         active = true;
     }
 
@@ -132,7 +136,8 @@ public final class RollDrive {
                 return; // one boolean read per tick while no roll runs
             }
             LocalPlayer p = Minecraft.getInstance().player;
-            if (p == null || event.getEntity() != p || p.isSpectator() || p.isPassenger() || !p.isAlive() || Dodge.waterRefuses(p)) {
+            // a flinch (hitstun/stagger payload) ended the roll: the velocity is vanilla's now; sneak is not an end condition
+            if (p == null || event.getEntity() != p || RollTravel.endsDrive(p, RollGate.clientFlinchSeq() != flinchSeq)) {
                 end();
                 return;
             }
@@ -142,7 +147,9 @@ public final class RollDrive {
                 end();
                 return;
             }
-            switch (RollTravel.verdict(k, p.onGround(), p.horizontalCollision && !p.minorHorizontalCollision)) {
+            // PROVISIONAL(roll-wall-stop): a wall met at or after the recovery marker changes nothing (the get-up plays on, no rewind)
+            switch (RollTravel.verdict(k, p.onGround(), p.horizontalCollision && !p.minorHorizontalCollision,
+                    clip != null ? recoveryTick(t, clip) : t.recoveryTick())) {
                 case AIRBORNE -> {
                     // PROVISIONAL(roll-edge-momentum): the body keeps the velocity it had on leaving the ground (the friction of the last grounded tick
                     // took the step down to 0.546 of it); the table stops, vanilla's air physics take it

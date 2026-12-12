@@ -8,13 +8,13 @@ import dev.movingcastle.castlelib.combat.dodge.DodgeData;
 import dev.movingcastle.castlelib.combat.dodge.DodgeRefusal;
 import dev.movingcastle.castlelib.combat.dodge.DodgeRequest;
 import dev.movingcastle.castlelib.combat.dodge.PanicPressRequest;
+import dev.movingcastle.castlelib.combat.dodge.RollGate;
 import dev.movingcastle.castlelib.combat.stagger.StaggerGates;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -47,6 +47,8 @@ public final class DodgeClient {
     /** PROVISIONAL(dodge-roll-v1): the game tick of the last press, and the last accept counter seen ({@link DodgeData#acceptSeq}). */
     private static long pressedAt = Long.MIN_VALUE;
     private static int seenAccept = DodgeData.acceptSeq();
+    /** True from a press until the server's accept arrives or the refusal timeout cuts it (independent of a predicted clip). */
+    private static boolean awaitingAccept;
     /**
      * A dodge pressed during hitstun (the panic roll, USER H-3): local (left, forward) input, fired on the tick the synced
      * stun ends; null when none is buffered. No tech out of hitstun: it never fires early.
@@ -84,10 +86,17 @@ public final class DodgeClient {
         return false;
     }
 
+    /** The local roll is over (death): no clip, no push, no gate, no pending refusal timeout. */
+    private static void endRoll(LocalPlayer player) {
+        awaitingAccept = false;
+        cutRefused(player);
+    }
+
     private static void cutRefused(LocalPlayer player) {
         ResourceLocation clip = predictedClip;
         predictedClip = null;
         RollDrive.cancel(); // the server refused: no clip and no push
+        RollGate.clearClient(); // and no roll gate
         if (clip != null) {
             AnimPlayer.stop(player, clip);
         }
@@ -122,6 +131,11 @@ public final class DodgeClient {
             if (player == null) {
                 return;
             }
+            if (player.isDeadOrDying()) { // a dead player rolls no more (respawn clears too: onClone)
+                if (awaitingAccept || RollGate.clientUntil() != Long.MIN_VALUE || RollDrive.active()) {
+                    endRoll(player);
+                }
+            }
             if (predictedClip != null) { // one field read per tick while idle
                 if (confirmed) {
                     predictedClip = null;
@@ -129,15 +143,24 @@ public final class DodgeClient {
                     cutRefused(player);
                 }
             }
+            // a press the server never answered (no clip was predicted, so the branch above never runs): the same refusal timeout, from the press itself;
+            // the gate comes down and the push is cancelled
+            if (awaitingAccept && DodgeRefusal.refused(pressedAt, false, player.level().getGameTime(), DodgeClientConfig.predictionTimeoutTicks())) {
+                awaitingAccept = false;
+                cutRefused(player);
+            }
             float[] tap = DodgeClientConfig.doubleTap() ? pollTaps(mc, player.tickCount) : null;
             int accept = DodgeData.acceptSeq();
             if (accept != seenAccept) { // the server accepted the last dodge: its scaled cooldown (physiology) is the client's too
                 seenAccept = accept;
+                awaitingAccept = false;
                 readyAt = pressedAt + DodgeData.acceptedCooldown();
-            }
-            long cut = StaggerGates.takeClientDodgeReadyAt();
-            if (cut != Long.MIN_VALUE && cut < readyAt) {
-                readyAt = cut; // a perfect dodge cut the cooldown on the server
+                // PROVISIONAL(roll-hands-busy): a block being mined stops being mined (as letting go would: the ABORT goes to the server), now that the
+                // server took the dodge (a refused press keeps its mining progress). The client's gate stays on the PRESS estimate (set at the press): the
+                // server's end tick is later by the press's travel time, and the server alone is authoritative, so the client unlocks a little earlier at most.
+                if (mc.gameMode != null) {
+                    mc.gameMode.stopDestroyBlock();
+                }
             }
             boolean stunned = StaggerGates.isStunned(player);
             if (buffered != null && !stunned) {
@@ -180,6 +203,17 @@ public final class DodgeClient {
             readyAt = Long.MIN_VALUE;
             buffered = null;
             predictedClip = null;
+            awaitingAccept = false;
+            RollGate.clearClient();
+        }
+
+        /** Respawn (and dimension change): a new local player; the old one's roll is not carried over. */
+        @SubscribeEvent
+        public static void onClone(ClientPlayerNetworkEvent.Clone event) {
+            predictedClip = null;
+            awaitingAccept = false;
+            RollDrive.cancel();
+            RollGate.clearClient();
         }
     }
 
@@ -208,8 +242,10 @@ public final class DodgeClient {
         if (player.isSpectator() || player.isPassenger() || !player.onGround() || Dodge.waterRefuses(player)) {
             return;
         }
-        if (player.isUsingItem() && player.getUseItem().getUseAnimation() == UseAnim.BLOCK) {
-            return;   // shield up
+        // USER card 2026-12-11: a raised shield no longer refuses the roll; the use (shield, bow, food, cast) is dropped below once the press is accepted
+        // PROVISIONAL(roll-no-cut-before-feet-down): no roll while rolling, as a press inside the cooldown: nothing spent, nothing buffered
+        if (RollGate.isRolling(player)) {
+            return;
         }
         long now = player.level().getGameTime();
         if (now < readyAt) {
@@ -232,7 +268,15 @@ public final class DodgeClient {
         float dz = forward * cos + left * sin;
         // PROVISIONAL(dodge-roll-v1): no impulse and no hop any more: RollDrive moves the player by the roll's travel table, tick by tick, from the next tick
         readyAt = now + Dodge.cooldownTicks(player);
-        pressedAt = now;   // the server's accept (DodgeSync.AcceptPayload) re-stamps readyAt from here with the server's scaled cooldown
+        // USER card 2026-12-11 "Dodge interrupts it": this press passed every client check, so the use in progress ends now (stopUsingItem: no
+        // releaseUsing, no finish). The server does the same at its accept. (A press only the server refuses, e.g. a stun the client has not heard of,
+        // leaves the server's use running; the next use packet or key release of the owner settles it. Rare, and no effect is lost or fired.)
+        StaggerGates.dropUse(player);
+        // PROVISIONAL(roll-hands-busy): the press's own estimate of the roll's end, which the client keeps (the server's number is later by the travel time of the
+        // press and the server stays authoritative); the block being mined stops being mined at the accept (see onTick), not here
+        RollGate.setClient(player, now + RollGate.recoveryTicks(Dodge.signalArg(player, dx, dz) & 3));
+        awaitingAccept = true;
+        pressedAt = now;  // the server's accept (DodgeSync.AcceptPayload) re-stamps readyAt from here with the server's scaled cooldown
         // lq-375: a backstep sends (0, 0): the server reads zero as backwards from the facing and signals it as a backstep
         PacketDistributor.sendToServer(backstep ? new DodgeRequest(0F, 0F) : new DodgeRequest(dx, dz));
         // lq-344 S4 fix 3: the own screen starts at once (design API 16 row 5): the signal the server will send for this request, delivered locally

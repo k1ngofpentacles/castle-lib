@@ -31,16 +31,14 @@ import com.leclowndu93150.thaumaturge.api.spell.CastStyle;
  * @param spellCharged            tier of a charged spell's hit (heavy)
  * @param spellChanneled          tier of a channel pulse (tick)
  * @param dodgeStunSlack          the server accepts a dodge this many ticks before the stun ends (GUESS 2, latency)
- * @param perfectDodgeTicks       a hit negated in the first this many i-frame ticks is a perfect dodge (3)
- * @param perfectDodgeSlack       server slack added to that (0, as shipped and as the fallback; it was GUESS 2, latency)
- * @param perfectDodgeCooldown    the dodge cooldown after a perfect dodge, ticks from the negated hit (8)
+ *                                (USER 2026-12-11: no perfect dodge, the reward for a good dodge is not taking damage: the three perfect_dodge_* numbers are gone)
  */
 public record HitstunRules(boolean enabled, Map<HitTier, Integer> base, Map<HitTier, Double> share,
                            boolean shareRelativeToMoveset, double regression, int bracedBelow, int chainReset,
                            int heavyAfterHeavyExtra, boolean breakAfterBreakStuns, int staggerImmunity,
                            double bandMedium, double bandHeavy, double bandBreak,
                            HitTier spellInstant, HitTier spellCharged, HitTier spellChanneled,
-                           int dodgeStunSlack, int perfectDodgeTicks, int perfectDodgeSlack, int perfectDodgeCooldown) {
+                           int dodgeStunSlack) {
 
     /** PROVISIONAL(P6-share): whether a moveset's own poise_damage is its normal tier's value (see the record doc). */
     public static final boolean SHARE_RELATIVE_TO_MOVESET = true;
@@ -50,7 +48,7 @@ public record HitstunRules(boolean enabled, Map<HitTier, Integer> base, Map<HitT
             SHARE_RELATIVE_TO_MOVESET, 0.6, 3, 30, 1, false, 40,
             5.0, 9.0, 15.0,
             HitTier.MEDIUM, HitTier.HEAVY, HitTier.TICK,
-            2, 3, 0, 8); // perfect_dodge_slack 0: equal to the shipped poise/rules.json (this fallback said 2; part 5b)
+            2);
 
     public HitstunRules {
         base = Map.copyOf(base);
@@ -148,9 +146,7 @@ public record HitstunRules(boolean enabled, Map<HitTier, Integer> base, Map<HitT
                 num(bands, "medium", bandMedium), num(bands, "heavy", bandHeavy), num(bands, "break", bandBreak),
                 tier(spells, "instant", spellInstant), tier(spells, "charged", spellCharged),
                 tier(spells, "channeled", spellChanneled),
-                (int) num(o, "dodge_stun_slack", dodgeStunSlack), (int) num(o, "perfect_dodge_ticks", perfectDodgeTicks),
-                (int) num(o, "perfect_dodge_slack", perfectDodgeSlack),
-                (int) num(o, "perfect_dodge_cooldown", perfectDodgeCooldown));
+                (int) num(o, "dodge_stun_slack", dodgeStunSlack));
     }
 
     /**

@@ -27,8 +27,11 @@ public final class CombatWindows {
     public static final ResourceLocation BASH = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "bash");
     public static final ResourceLocation DODGE = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "dodge");
 
-    /** An open window: the game tick it opened and the first tick it is closed. */
-    private record Window(long openedAt, long expiresAt) {
+    /**
+     * An open window: the game tick it opened, the first tick it reads open ({@code startsAt}, = {@code openedAt} unless it was opened with a start in the
+     * future, {@link #openExactDelayed}) and the first tick it is closed again.
+     */
+    private record Window(long openedAt, long startsAt, long expiresAt) {
     }
 
     private static final Map<UUID, Map<ResourceLocation, Window>> OPEN = new HashMap<>();
@@ -61,7 +64,7 @@ public final class CombatWindows {
         }
         long now = entity.level().getGameTime();
         long expiresAt = now + Math.max(0, delayTicks) + scaledLength(entity, baseTicks);
-        OPEN.computeIfAbsent(entity.getUUID(), id -> new HashMap<>(4)).put(kind, new Window(now, expiresAt));
+        OPEN.computeIfAbsent(entity.getUUID(), id -> new HashMap<>(4)).put(kind, new Window(now, now, expiresAt));
         return expiresAt;
     }
 
@@ -75,25 +78,48 @@ public final class CombatWindows {
         }
         long now = entity.level().getGameTime();
         long expiresAt = now + Math.max(1, ticks);
-        OPEN.computeIfAbsent(entity.getUUID(), id -> new HashMap<>(4)).put(kind, new Window(now, expiresAt));
+        OPEN.computeIfAbsent(entity.getUUID(), id -> new HashMap<>(4)).put(kind, new Window(now, now, expiresAt));
         return expiresAt;
     }
 
-    /** Whether the window is open now (an entry that ran out is dropped here). */
+    /**
+     * PROVISIONAL(dodge-iframes-late): opens (or re-opens) {@code kind} so that it reads open from {@code delayTicks} after now for exactly {@code ticks}
+     * (at least 1, not scaled by {@link CombatHooks#windowScale}): open on now+delay .. now+delay+ticks-1, closed before and after. The window is one entry
+     * with a start tick, read lazily like the rest (no per-tick work, no scheduled opening); {@link #openedAt} stays the tick of this call. Returns the
+     * expiry tick, or -1 on a client level.
+     */
+    public static long openExactDelayed(LivingEntity entity, ResourceLocation kind, int delayTicks, int ticks) {
+        if (entity.level().isClientSide) {
+            return -1L;
+        }
+        long now = entity.level().getGameTime();
+        long startsAt = now + Math.max(0, delayTicks);
+        long expiresAt = startsAt + Math.max(1, ticks);
+        OPEN.computeIfAbsent(entity.getUUID(), id -> new HashMap<>(4)).put(kind, new Window(now, startsAt, expiresAt));
+        return expiresAt;
+    }
+
+    /** Whether the window is open now (a start still in the future reads closed, an entry that ran out is dropped). */
     public static boolean isOpen(LivingEntity entity, ResourceLocation kind) {
         return live(entity, kind) != null;
     }
 
-    /** The game tick the open window opened, or -1 if it is not open. */
+    /** The game tick the window was opened (a window with a start still in the future counts), or -1 if there is none. */
     public static long openedAt(LivingEntity entity, ResourceLocation kind) {
-        Window w = live(entity, kind);
+        Window w = entry(entity, kind);
         return w == null ? -1L : w.openedAt();
     }
 
-    /** The first game tick the open window is closed, or -1 if it is not open. */
+    /** The first game tick the window is closed (a window with a start still in the future counts), or -1 if there is none. */
     public static long expiresAt(LivingEntity entity, ResourceLocation kind) {
-        Window w = live(entity, kind);
+        Window w = entry(entity, kind);
         return w == null ? -1L : w.expiresAt();
+    }
+
+    /** The first game tick the window reads open (its opening tick, or the later start of {@link #openExactDelayed}), or -1 if there is none. */
+    public static long startsAt(LivingEntity entity, ResourceLocation kind) {
+        Window w = entry(entity, kind);
+        return w == null ? -1L : w.startsAt();
     }
 
     /** One-shot use: true and the window closes if it was open; false otherwise. */
@@ -132,6 +158,12 @@ public final class CombatWindows {
     }
 
     private static Window live(LivingEntity entity, ResourceLocation kind) {
+        Window w = entry(entity, kind);
+        return w == null || entity.level().getGameTime() < w.startsAt() ? null : w;
+    }
+
+    /** The entry of {@code kind}, started or not; one that ran out is dropped here. */
+    private static Window entry(LivingEntity entity, ResourceLocation kind) {
         if (OPEN.isEmpty() || entity.level().isClientSide) {
             return null;
         }

@@ -2,10 +2,8 @@ package dev.movingcastle.castlelib.combat.dodge;
 
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.combat.CombatHooks;
-import dev.movingcastle.castlelib.combat.hitstun.HitstunRules;
 import dev.movingcastle.castlelib.combat.poise.Poise;
 import dev.movingcastle.castlelib.combat.poise.PoiseData;
-import dev.movingcastle.castlelib.combat.stagger.StaggerNetwork;
 import dev.movingcastle.castlelib.combat.window.CombatWindows;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -40,6 +38,13 @@ public final class Dodge {
     /** Fallback base i-frame ticks, x {@link CombatHooks#iframeScale} (GUESS, card C-1; the data file's {@code iframes} replaces it). */
     public static final int IFRAME_TICKS = 7; // USER 2026-12-11 "I want to speed up the roll slightly and increase the i frames to 7 ticks"
     /**
+     * PROVISIONAL(dodge-iframes-late): fallback ticks from the server's accept to the first i-frame tick (the data file's {@code iframes_delay} replaces it).
+     * USER 2026-12-11 "the 7 i frames should be from near the end of the windup, so late dodges can still be punished, about .25-.33s after the button
+     * press", card answer "Tick 5, 0.25 s (Recommended)". The window is open on accept+5 .. accept+11 at the base 7. Only the LENGTH is scaled by the
+     * physiology and skill hooks ({@link #iframeTicks}); the delay never is (at scale 0.4 the window is round(2.8) = 3 ticks, open on accept+5 .. accept+7).
+     */
+    public static final int IFRAME_DELAY_TICKS = 5;
+    /**
      * PROVISIONAL(roll-water-depth): the water depth above the feet past which a dodge is refused (USER "No roll in water (Recommended)", 2026-12-11).
      * 0.75 blocks = the model's leg (12 px), "leg-deep": a roll in a puddle or a wade stands, one in water above the leg does not.
      */
@@ -47,8 +52,6 @@ public final class Dodge {
 
     /** Player UUID -> the first game tick the next dodge is allowed. */
     private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
-    /** Entity UUID -> opening tick of the dodge window that already gave a perfect dodge (one per window). */
-    private static final Map<UUID, Long> PERFECT = new HashMap<>();
     /** lq-375: player UUID -> the {@code Poise.stunnedUntil} value of the stun whose panic press was already signalled. */
     private static final Map<UUID, Long> PANIC = new HashMap<>();
     /** lq-375: player UUID -> the end tick of the player's latest hitstun. */
@@ -76,6 +79,11 @@ public final class Dodge {
     @SuppressWarnings("deprecation")
     public static boolean waterRefuses(LivingEntity entity) {
         return entity.isSwimming() || entity.isUnderWater() || entity.getFluidHeight(net.minecraft.tags.FluidTags.WATER) > WATER_REFUSE_DEPTH;
+    }
+
+    /** The data file's i-frame delay (this side's copy), never scaled. */
+    public static int iframeDelayTicks(LivingEntity entity) {
+        return DodgeData.forSide(entity.level().isClientSide).iframesDelay();
     }
 
     /** Whether {@code player} is on dodge cooldown now (an entry that ran out is dropped here). */
@@ -108,7 +116,7 @@ public final class Dodge {
      */
     public static boolean handle(Player player, double dx, double dz) {
         if (player == null || player.level().isClientSide || !player.isAlive() || player.isDeadOrDying()
-                || player.isSpectator() || player.isPassenger() || onCooldown(player) || Poise.isStaggered(player)
+                || player.isSpectator() || player.isPassenger() || RollGate.isRolling(player) || onCooldown(player) || Poise.isStaggered(player)
                 || stunnedBeyondSlack(player)) {
             return false;
         }
@@ -119,16 +127,23 @@ public final class Dodge {
         if (waterRefuses(player)) {
             return false; // PROVISIONAL(roll-water-depth): no roll in water; a refusal costs no cooldown, no window and no effort (the event is not posted)
         }
+        // USER card 2026-12-11 "Dodge interrupts it": an accepted dodge ends any item use in progress (eat, drink, bow, cast, raised shield) through vanilla's
+        // stopUsingItem, never releaseUsingItem: no arrow, no cast, no food eaten (StaggerGates.dropUse). A refusal above leaves the use running.
+        dev.movingcastle.castlelib.combat.stagger.StaggerGates.dropUse(player);
         Vec3 dir = direction(player, dx, dz);
         int ticks = iframeTicks(player);
         int cooldown = cooldownTicks(player);
-        // Already scaled by iframeScale; openExact skips windowScale.
-        CombatWindows.openExact(player, CombatWindows.DODGE, ticks);
-        COOLDOWN.put(player.getUUID(), player.level().getGameTime() + cooldown);
+        // PROVISIONAL(dodge-iframes-late): the window opens iframes_delay ticks after this accept and lasts the scaled i-frames (already scaled by
+        // iframeScale; openExactDelayed skips windowScale). The delay is not scaled. A hit that lands before it is taken as on any other tick.
+        CombatWindows.openExactDelayed(player, CombatWindows.DODGE, iframeDelayTicks(player), ticks);
+        long now = player.level().getGameTime();
+        COOLDOWN.put(player.getUUID(), now + cooldown);
+        // PROVISIONAL(roll-no-cut-before-feet-down): the one rolling state, this accept tick + the roll clip's recovery marker; the owner is told
+        long rollUntil = RollGate.begin(player, now, signalArg(player, dx, dz) & 3);
         NeoForge.EVENT_BUS.post(new DodgeEvent(player, dir, ticks, noDirection(dx, dz)));
         if (player instanceof ServerPlayer sp && sp.connection != null) {
             // PROVISIONAL(dodge-roll-v1): the owner's client takes the server's scaled cooldown (physiology: today server-only)
-            PacketDistributor.sendToPlayer(sp, new DodgeSync.AcceptPayload(cooldown));
+            PacketDistributor.sendToPlayer(sp, new DodgeSync.AcceptPayload(cooldown, rollUntil));
         }
         return true;
     }
@@ -220,10 +235,9 @@ public final class Dodge {
     }
 
     /**
-     * Inside the i-frames, damage with an entity source is cancelled. A negated hit clears the victim's hitstun chain; one
-     * negated in the first {@code perfect_dodge_ticks} (+ {@code perfect_dodge_slack}) ticks of the window is a perfect
-     * dodge: the cooldown is cut to {@code perfect_dodge_cooldown} ticks from now (never lengthened), the client told,
-     * {@link PerfectDodgeEvent} posted once per dodge.
+     * Inside the i-frames, damage with an entity source is cancelled and the victim's hitstun chain cleared. USER 2026-12-11: no perfect dodge, the
+     * reward for a good dodge is not taking damage (the cooldown cut, the signal and {@code PerfectDodgeEvent} are gone). A hit before the window
+     * opens ({@link CombatWindows#openExactDelayed}) or after it closes is not cancelled here: it lands as on any other tick.
      */
     @SubscribeEvent
     public static void onIncoming(LivingIncomingDamageEvent event) {
@@ -233,35 +247,12 @@ public final class Dodge {
         }
         event.setCanceled(true);
         Poise.clearChain(e);
-        HitstunRules rules = PoiseData.hitstunRules();
-        long now = e.level().getGameTime();
-        long opened = CombatWindows.openedAt(e, CombatWindows.DODGE);
-        long elapsed = now - opened;
-        if (opened < 0 || elapsed >= (long) rules.perfectDodgeTicks() + rules.perfectDodgeSlack()) {
-            return;
-        }
-        Long done = PERFECT.get(e.getUUID());
-        if (done != null && done == opened) {
-            return; // one perfect dodge per window
-        }
-        PERFECT.put(e.getUUID(), opened);
-        long ready = now + Math.max(0, rules.perfectDodgeCooldown());
-        Long until = COOLDOWN.get(e.getUUID());
-        if (until == null || ready < until) {
-            COOLDOWN.put(e.getUUID(), ready);
-        }
-        if (e instanceof ServerPlayer player && player.connection != null) {
-            PacketDistributor.sendToPlayer(player, new StaggerNetwork.HitstunPayload(Long.MIN_VALUE, ready));
-        }
-        DamageSource source = event.getSource();
-        NeoForge.EVENT_BUS.post(new PerfectDodgeEvent(e, source.getEntity() != null ? source.getEntity()
-                : source.getDirectEntity(), (int) elapsed));
     }
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         clearCooldown(event.getEntity());
-        PERFECT.remove(event.getEntity().getUUID());
+        RollGate.forget(event.getEntity());
         PANIC.remove(event.getEntity().getUUID());
         LAST_STUN.remove(event.getEntity().getUUID());
     }
@@ -269,7 +260,7 @@ public final class Dodge {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         COOLDOWN.clear();
-        PERFECT.clear();
+        RollGate.clearAll();
         PANIC.clear();
         LAST_STUN.clear();
     }

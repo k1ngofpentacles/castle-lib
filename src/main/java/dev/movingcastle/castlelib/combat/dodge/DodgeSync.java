@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
- * PROVISIONAL(dodge-roll-v1) (part 5b): the two clientbound payloads of the dodge. {@link DataPayload} carries {@link DodgeData}'s three numbers at login and
+ * PROVISIONAL(dodge-roll-v1) (part 5b): the two clientbound payloads of the dodge. {@link DataPayload} carries {@link DodgeData}'s four numbers at login and
  * on {@code /reload} (the same moment as the animation tables); {@link AcceptPayload} goes to the owner when the server accepts its dodge, with the
  * cooldown the server stamped (physiology scaled), so the client's cooldown equals the server's. A refusal still sends nothing.
  */
@@ -22,16 +22,17 @@ public final class DodgeSync {
     }
 
     /** The data file's numbers. */
-    public record DataPayload(int cooldown, int iframes, double pushScale) implements CustomPacketPayload {
+    public record DataPayload(int cooldown, int iframes, int iframesDelay, double pushScale) implements CustomPacketPayload {
         public static final Type<DataPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "dodge_data"));
         public static final StreamCodec<ByteBuf, DataPayload> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, DataPayload::cooldown,
                 ByteBufCodecs.VAR_INT, DataPayload::iframes,
+                ByteBufCodecs.VAR_INT, DataPayload::iframesDelay,
                 ByteBufCodecs.DOUBLE, DataPayload::pushScale,
                 DataPayload::new);
 
         public static DataPayload of(DodgeData.Values v) {
-            return new DataPayload(v.cooldown(), v.iframes(), v.pushScale());
+            return new DataPayload(v.cooldown(), v.iframes(), v.iframesDelay(), v.pushScale());
         }
 
         @Override
@@ -40,11 +41,16 @@ public final class DodgeSync {
         }
     }
 
-    /** The server accepted the owner's dodge; {@code cooldownTicks} is the scaled cooldown it stamped. */
-    public record AcceptPayload(int cooldownTicks) implements CustomPacketPayload {
+    /**
+     * The server accepted the owner's dodge; {@code cooldownTicks} is the scaled cooldown it stamped, {@code rollUntil} the game tick the roll holds the player
+     * until (the server's accept tick + the roll clip's recovery marker, see {@link RollGate}) so the client asks the same question.
+     */
+    public record AcceptPayload(int cooldownTicks, long rollUntil) implements CustomPacketPayload {
         public static final Type<AcceptPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "dodge_accept"));
         public static final StreamCodec<ByteBuf, AcceptPayload> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, AcceptPayload::cooldownTicks, AcceptPayload::new);
+                ByteBufCodecs.VAR_INT, AcceptPayload::cooldownTicks,
+                ByteBufCodecs.VAR_LONG, AcceptPayload::rollUntil,
+                AcceptPayload::new);
 
         @Override
         public Type<AcceptPayload> type() {
@@ -55,7 +61,7 @@ public final class DodgeSync {
     /** The client's handler of {@link DataPayload}: this client's copy takes the numbers; nonsense leaves it on what it had. */
     public static void apply(DataPayload payload) {
         try {
-            DodgeData.setClient(new DodgeData.Values(payload.cooldown(), payload.iframes(), payload.pushScale()));
+            DodgeData.setClient(new DodgeData.Values(payload.cooldown(), payload.iframes(), payload.iframesDelay(), payload.pushScale()));
         } catch (IllegalArgumentException e) {
             // a server that sends nonsense leaves this client on what it had
         }
@@ -68,10 +74,11 @@ public final class DodgeSync {
 
         @SubscribeEvent
         public static void register(RegisterPayloadHandlersEvent event) {
-            var registrar = event.registrar("1");
+            // version "2": DataPayload gained iframesDelay, AcceptPayload gained rollUntil (0.9.6.4)
+            var registrar = event.registrar("2");
             registrar.playToClient(DataPayload.TYPE, DataPayload.STREAM_CODEC, (payload, context) -> apply(payload));
             registrar.playToClient(AcceptPayload.TYPE, AcceptPayload.STREAM_CODEC,
-                    (payload, context) -> DodgeData.accepted(payload.cooldownTicks()));
+                    (payload, context) -> DodgeData.accepted(payload.cooldownTicks(), payload.rollUntil()));
         }
     }
 

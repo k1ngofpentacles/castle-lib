@@ -36,15 +36,14 @@ public final class StaggerNetwork {
 
     /**
      * Sibling of {@link StaggerPayload} (hitstun council), to one player only (itself): {@code stunUntil} is the first game
-     * tick it is no longer in hitstun (the client buffers a dodge pressed before it, rule H-3); {@code dodgeReadyAt} is a
-     * new, earlier dodge-ready tick after a perfect dodge. {@link Long#MIN_VALUE} in a field means "unchanged".
+     * tick it is no longer in hitstun (the client buffers a dodge pressed before it, rule H-3). {@link Long#MIN_VALUE} means "unchanged".
+     * (The {@code dodgeReadyAt} field of a perfect dodge is gone: USER 2026-12-11 no perfect dodge.)
      */
-    public record HitstunPayload(long stunUntil, long dodgeReadyAt) implements CustomPacketPayload {
+    public record HitstunPayload(long stunUntil) implements CustomPacketPayload {
         public static final Type<HitstunPayload> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "hitstun"));
         public static final StreamCodec<ByteBuf, HitstunPayload> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG, HitstunPayload::stunUntil,
-                ByteBufCodecs.VAR_LONG, HitstunPayload::dodgeReadyAt,
                 HitstunPayload::new);
 
         @Override
@@ -70,12 +69,19 @@ public final class StaggerNetwork {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
-        registrar.playToClient(StaggerPayload.TYPE, StaggerPayload.STREAM_CODEC,
-                (payload, context) -> StaggerGates.setClientStagger(context.player(), payload.until()));
-        registrar.playToClient(HitstunPayload.TYPE, HitstunPayload.STREAM_CODEC,
-                (payload, context) -> StaggerGates.setClientHitstun(context.player(), payload.stunUntil(),
-                        payload.dodgeReadyAt()));
+        // version "2": the HitstunPayload codec changed (dodgeReadyAt removed, USER 2026-12-11 no perfect dodge)
+        var registrar = event.registrar("2");
+        registrar.playToClient(StaggerPayload.TYPE, StaggerPayload.STREAM_CODEC, (payload, context) -> {
+            StaggerGates.setClientStagger(context.player(), payload.until());
+            // PROVISIONAL(roll-ends-on-flinch): the stagger takes the tell layer from the roll clip: the owner's roll is over
+            dev.movingcastle.castlelib.combat.dodge.RollGate.flinchClient();
+        });
+        registrar.playToClient(HitstunPayload.TYPE, HitstunPayload.STREAM_CODEC, (payload, context) -> {
+            StaggerGates.setClientHitstun(context.player(), payload.stunUntil());
+            if (payload.stunUntil() != Long.MIN_VALUE) { // MIN_VALUE = "unchanged": no new flinch
+                dev.movingcastle.castlelib.combat.dodge.RollGate.flinchClient();
+            }
+        });
         registrar.playToClient(FizzlePayload.TYPE, FizzlePayload.STREAM_CODEC,
                 (payload, context) -> NeoForge.EVENT_BUS.post(
                         new FizzleClientEvent(context.player().level(), payload.entityId(), payload.hand())));

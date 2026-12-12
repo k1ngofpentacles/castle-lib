@@ -396,6 +396,8 @@ public final class StrikeClient {
     private static void onInput(InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isAttack() || !ClientStrikes.on()) return;
         Minecraft mc = Minecraft.getInstance();
+        // PROVISIONAL(roll-hands-busy): a click during a roll is refused whole by RollHandsClient (cancelled, no swing): no strike state is touched
+        if (mc.player != null && dev.movingcastle.castlelib.combat.dodge.RollGate.isRolling(mc.player)) return;
         ClientLevel level = mc.level;
         if (level == null) return;
         long now = level.getGameTime();

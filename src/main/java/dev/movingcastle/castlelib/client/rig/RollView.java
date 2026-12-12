@@ -6,7 +6,8 @@ import org.joml.Quaternionf;
 
 /**
  * The own view turns with the head in a roll (castle-lib 0.9.6.3, combat executive order 2026-12-11 on the USER's answer "Tumble with the head").
- * PROVISIONAL(own-view-follows-head-orientation), PROVISIONAL(roll-look-solve-aside).
+ * PROVISIONAL(own-view-follows-head-orientation): scope DECIDED by the USER 2026-12-11, whole-body tumbles only (flagged clips: the rolls now; knockdowns,
+ * falls and getting up when they exist); sprint, walk, flinches and attacks never turn the view. PROVISIONAL(roll-look-solve-aside).
  *
  * <p>Two jobs, both for a clip that carries {@code "view_follows_head": true} (the dodge rolls) and both only while it plays:
  * <ol>
@@ -98,12 +99,14 @@ public final class RollView {
     private static final Quaternionf TARGET = new Quaternionf();
     private static final Matrix3f M = new Matrix3f();
     private static double camWeight;
+    private static double camLook = 1.0;
     private static boolean camValid;
 
     /** The head of {@code Camera.setup}: this frame has no head orientation yet. */
     public static void frameStart() {
         camValid = false;
         camWeight = 0.0;
+        camLook = 1.0;
     }
 
     /**
@@ -132,6 +135,7 @@ public final class RollView {
         if (sumView <= 0.0) return;
         headToCamera(stackPose, xRot, yRot, zRot, HEAD_Q, M);
         camWeight = viewWeight();
+        camLook = lookWeight(); // for the crosshair: read later in the frame, when another entity's pass has reset the sums
         camValid = true;
     }
 
@@ -146,6 +150,7 @@ public final class RollView {
      */
     public static boolean applyToCamera(Quaternionf rotation) {
         if (!cameraActive()) return false;
+        if (keepLevel()) return false; // the client option "keep my view level in rolls": the orientation stays on the look (the eye's position still follows the head)
         TARGET.set(rotation).slerp(HEAD_Q, (float) camWeight);
         rotation.set(TARGET);
         LAST.set(rotation); // kept for the ease out
@@ -161,8 +166,49 @@ public final class RollView {
      */
     public static boolean previewBlend(Quaternionf lookRotation, Quaternionf out) {
         if (!cameraActive()) return false;
-        out.set(lookRotation).slerp(HEAD_Q, (float) camWeight);
+        orientation(lookRotation, HEAD_Q, camWeight, keepLevel(), out);
         return true;
+    }
+
+    /**
+     * PROVISIONAL(roll-view-level-option) (USER card 2026-12-11, "Yes, off by default"): the camera's orientation in a flagged clip, pure: the look's
+     * quaternion slerped to the head's by {@code weight}, or the look's own when {@code level} (the client option {@code keep_view_level}). Into {@code out}.
+     */
+    public static Quaternionf orientation(Quaternionf look, Quaternionf head, double weight, boolean level, Quaternionf out) {
+        out.set(look);
+        if (!level) out.slerp(head, (float) weight);
+        return out;
+    }
+
+    /** The client option "keep my view level in rolls" (off by default): one volatile read. */
+    public static boolean keepLevel() {
+        return keepLevel;
+    }
+
+    private static volatile boolean keepLevel;
+
+    /** Set by {@code AnimClientConfig} when the config loads or reloads (kept here so this class never loads the config screen's client classes). */
+    public static void keepLevel(boolean on) {
+        keepLevel = on;
+    }
+
+    // ---- the crosshair (USER card 2026-12-11, "Hide it while tumbling") ----
+
+    /**
+     * The vanilla crosshair's alpha, pure: {@code 1 - turn}, where {@code turn} is how far the own view is turned off the look (0 outside a roll, 1 between the
+     * clip's markers, ramping over the lead-in and the recovery); always 1 with the level option on (the view never leaves the look then).
+     */
+    public static double crosshairAlpha(double turn, boolean level) {
+        if (level) return 1.0;
+        return 1.0 - Math.max(0.0, Math.min(1.0, turn));
+    }
+
+    /**
+     * The alpha for this frame's HUD: the local player's camera pass noted how far the look solve stands aside ({@code 1 - lookWeight}, the same ramp as
+     * the head leaves the look); 1 when no flagged clip drives the camera this frame. Read by {@code RollCrosshair}.
+     */
+    public static double crosshairAlpha() {
+        return crosshairAlpha(cameraActive() ? 1.0 - camLook : 0.0, keepLevel());
     }
 
     // ---- the ease out: the head's orientation stops applying (death, dying, a stale record, the eye path ending) ----

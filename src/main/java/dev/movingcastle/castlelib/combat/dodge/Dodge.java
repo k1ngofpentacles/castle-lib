@@ -65,6 +65,15 @@ public final class Dodge {
         return Math.max(1, (int) Math.round(DodgeData.forSide(entity.level().isClientSide).cooldown() * CombatHooks.cooldownScale(entity)));
     }
 
+    /**
+     * PROVISIONAL(roll-next-at-feet-down) (USER 2026-12-11): the cooldown a dodge of direction {@code dirCode} stamps: 0 when its clip carries the recovery
+     * marker (the rolling gate T alone decides when the next one may start; the physiology and skill scales do not touch T), else {@link #cooldownTicks}
+     * (the fallback for a dodge clip without a marker, roll_back until it is rebuilt).
+     */
+    public static int cooldownFor(LivingEntity entity, int dirCode) {
+        return RollGate.hasMarker(dirCode) ? 0 : cooldownTicks(entity);
+    }
+
     /** The data file's base i-frames (this side's copy) x iframeScale, rounded, at least 1 (the same rounding as {@code CombatWindows.scaledLength}). */
     public static int iframeTicks(LivingEntity entity) {
         return Math.max(1, (int) Math.round(DodgeData.forSide(entity.level().isClientSide).iframes() * CombatHooks.iframeScale(entity)));
@@ -132,14 +141,17 @@ public final class Dodge {
         dev.movingcastle.castlelib.combat.stagger.StaggerGates.dropUse(player);
         Vec3 dir = direction(player, dx, dz);
         int ticks = iframeTicks(player);
-        int cooldown = cooldownTicks(player);
+        int dirCode = signalArg(player, dx, dz) & 3;
+        int cooldown = cooldownFor(player, dirCode);
         // PROVISIONAL(dodge-iframes-late): the window opens iframes_delay ticks after this accept and lasts the scaled i-frames (already scaled by
         // iframeScale; openExactDelayed skips windowScale). The delay is not scaled. A hit that lands before it is taken as on any other tick.
         CombatWindows.openExactDelayed(player, CombatWindows.DODGE, iframeDelayTicks(player), ticks);
         long now = player.level().getGameTime();
-        COOLDOWN.put(player.getUUID(), now + cooldown);
+        if (cooldown > 0) {
+            COOLDOWN.put(player.getUUID(), now + cooldown); // only a dodge clip without a recovery marker (roll_back); the others: T alone
+        }
         // PROVISIONAL(roll-no-cut-before-feet-down): the one rolling state, this accept tick + the roll clip's recovery marker; the owner is told
-        long rollUntil = RollGate.begin(player, now, signalArg(player, dx, dz) & 3);
+        long rollUntil = RollGate.begin(player, now, dirCode);
         NeoForge.EVENT_BUS.post(new DodgeEvent(player, dir, ticks, noDirection(dx, dz)));
         if (player instanceof ServerPlayer sp && sp.connection != null) {
             // PROVISIONAL(dodge-roll-v1): the owner's client takes the server's scaled cooldown (physiology: today server-only)

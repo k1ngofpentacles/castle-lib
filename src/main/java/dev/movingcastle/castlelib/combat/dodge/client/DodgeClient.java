@@ -267,7 +267,8 @@ public final class DodgeClient {
         float dx = left * cos - forward * sin;
         float dz = forward * cos + left * sin;
         // PROVISIONAL(dodge-roll-v1): no impulse and no hop any more: RollDrive moves the player by the roll's travel table, tick by tick, from the next tick
-        readyAt = now + Dodge.cooldownTicks(player);
+        // PROVISIONAL(roll-next-at-feet-down): a roll with a recovery marker has no cooldown (0): the rolling gate below decides; roll_back keeps it
+        readyAt = now + Dodge.cooldownFor(player, Dodge.signalArg(player, dx, dz) & 3);
         // USER card 2026-12-11 "Dodge interrupts it": this press passed every client check, so the use in progress ends now (stopUsingItem: no
         // releaseUsing, no finish). The server does the same at its accept. (A press only the server refuses, e.g. a stun the client has not heard of,
         // leaves the server's use running; the next use packet or key release of the owner settles it. Rare, and no effect is lost or fired.)

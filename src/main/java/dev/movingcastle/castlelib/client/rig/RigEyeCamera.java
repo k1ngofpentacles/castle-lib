@@ -57,11 +57,19 @@ public final class RigEyeCamera {
 
     /** The camera left the eye-on-the-neck path (third person, a pose that does not apply): the posed-head source starts clean next time. */
     public static void notApplied() {
+        resetFloorState();
+        RigHeadEyeRecord.reset();
+    }
+
+    /**
+     * Step B review 3: forgets the wall pull and the held floor push (a crawl or a swim after a roll, a third-person frame, the eye path not applying): a stale
+     * push must not pop back when the path applies again.
+     */
+    public static void resetFloorState() {
         pullAt = Double.NaN;
         floorHeld = false;
         floorAt = Double.NaN;
         FLOOR_PREV[0] = FLOOR_PREV[1] = FLOOR_PREV[2] = 0.0;
-        RigHeadEyeRecord.reset();
     }
 
     /**
@@ -82,6 +90,7 @@ public final class RigEyeCamera {
         worldOffset(entity, partial, d);
         double now = ((LivingEntity) entity).tickCount + partial;
         if (!(entity instanceof net.minecraft.world.entity.player.Player) || AnimBodyView.ownView() != AnimBodyView.OwnView.C80 || !AnimClientConfig.ownBody()) {
+            resetFloorState(); // this path never clears floors: no stale push or pull
             System.arraycopy(d, 0, TARGET, 0, 3);
             if (RigHeadEyeRecord.easeOut(TARGET, now, d)) return; // the view left c80 mid-pose: the difference decays, no snap
             System.arraycopy(TARGET, 0, d, 0, 3);
@@ -122,7 +131,7 @@ public final class RigEyeCamera {
         boolean roll = source == 1 && lookRotation != null && RollView.cameraActive() && RigHeadEyeRecord.drivesView() && rollAxes(lookRotation);
         if (source != 0) wallPull(living, partial, now, bx, by, bz, d, roll);
         else pullAt = Double.NaN;
-        if (roll || floorHeld) floorClear(living, now, bx + d[0], by + d[1], bz + d[2], roll, d);
+        if (roll || floorHeld) floorClear(living, now, bx + d[0], by + d[1], bz + d[2], roll, lookRotation, d);
         RigHeadEyeRecord.noteCamera(bx + d[0], by + d[1], bz + d[2], source);
     }
 
@@ -176,6 +185,8 @@ public final class RigEyeCamera {
 
     private static final double[] AXES = new double[9]; // the camera's forward (0-2), up (3-5), left (6-8) this frame
     private static final double[] FLOOR_TARGET = new double[3];
+    private static final double[] FLOOR_NOW = new double[3];
+    private static final double[] FLOOR_RESIDUAL = new double[3];
     private static final double[] FLOOR_PREV = new double[3];
     private static final org.joml.Quaternionf ROLL_Q = new org.joml.Quaternionf();
     private static final org.joml.Vector3f ROLL_V = new org.joml.Vector3f();
@@ -187,6 +198,13 @@ public final class RigEyeCamera {
     /** The camera's axes of this frame's roll orientation into {@link #AXES}; false when the head does not drive the camera. */
     private static boolean rollAxes(Quaternionf lookRotation) {
         if (!RollView.previewBlend(lookRotation, ROLL_Q)) return false;
+        axesOf(ROLL_Q);
+        return true;
+    }
+
+    /** The camera's forward, up and left for the rotation {@code q} into {@link #AXES}. */
+    private static void axesOf(Quaternionf q) {
+        ROLL_Q.set(q);
         ROLL_V.set(0F, 0F, -1F);
         ROLL_Q.transform(ROLL_V);
         AXES[0] = ROLL_V.x;
@@ -202,7 +220,6 @@ public final class RigEyeCamera {
         AXES[6] = ROLL_V.x;
         AXES[7] = ROLL_V.y;
         AXES[8] = ROLL_V.z;
-        return true;
     }
 
     /**
@@ -210,20 +227,39 @@ public final class RigEyeCamera {
      * zero; each axis pushes at once and eases out ({@link RigEyeFloor#smooth}). {@code (ex, ey, ez)} is the eye after the wall pull; {@code d} gets the
      * displacement added. Runs only while a flagged clip drives the view, and until the held push has eased to nothing.
      */
-    private static void floorClear(LivingEntity living, double now, double ex, double ey, double ez, boolean roll, double[] d) {
-        if (roll) {
+    private static void floorClear(LivingEntity living, double now, double ex, double ey, double ez, boolean roll, Quaternionf lookRotation, double[] d) {
+        // the plane's axes: the roll's (already in AXES), or, while a held push eases out after the roll, the camera's own (the look) so the held push can be re-checked
+        boolean axes = roll;
+        if (!roll && lookRotation != null) {
+            axesOf(lookRotation);
+            axes = true;
+        }
+        double halfW = 0.0, halfH = 0.0;
+        if (axes) {
             Minecraft mc = Minecraft.getInstance();
-            double halfH = RigEyeFloor.halfHeight(mc.options.fov().get());
-            double aspect = (double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
-            RigEyeFloor.clear(living.level(), ex, ey, ez, AXES, halfH * aspect, halfH, FLOOR_TARGET);
+            // step B review 1: the REAL projection fov (the last ComputeFov value: sprint, Speed, water), not the option's
+            halfH = RigEyeFloor.halfHeight(ProjectionFov.get(mc.options.fov().get()));
+            halfW = halfH * ((double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight()));
+        }
+        if (roll) {
+            RigEyeFloor.clear(living.level(), ex, ey, ez, AXES, halfW, halfH, FLOOR_TARGET);
         } else {
             FLOOR_TARGET[0] = FLOOR_TARGET[1] = FLOOR_TARGET[2] = 0.0;
         }
         double dt = Double.isNaN(floorAt) || now < floorAt ? 99 : now - floorAt;
+        for (int i = 0; i < 3; i++) FLOOR_NOW[i] = RigEyeFloor.smooth(FLOOR_PREV[i], FLOOR_TARGET[i], dt);
+        // step B review 4: the eased (held) push is checked against the shapes every frame; an axis that is not clear takes the fresh target instead
+        if (axes && (FLOOR_NOW[0] != 0.0 || FLOOR_NOW[1] != 0.0 || FLOOR_NOW[2] != 0.0)) {
+            RigEyeFloor.clear(living.level(), ex + FLOOR_NOW[0], ey + FLOOR_NOW[1], ez + FLOOR_NOW[2], AXES, halfW, halfH, FLOOR_RESIDUAL);
+            if (FLOOR_RESIDUAL[0] != 0.0 || FLOOR_RESIDUAL[1] != 0.0 || FLOOR_RESIDUAL[2] != 0.0) {
+                if (!roll) RigEyeFloor.clear(living.level(), ex, ey, ez, AXES, halfW, halfH, FLOOR_TARGET); // the fresh target the held push stood in for
+                for (int i = 0; i < 3; i++) if (FLOOR_RESIDUAL[i] != 0.0) FLOOR_NOW[i] = FLOOR_TARGET[i];
+            }
+        }
         boolean any = false;
         double len2 = 0.0;
         for (int i = 0; i < 3; i++) {
-            double v = RigEyeFloor.smooth(FLOOR_PREV[i], FLOOR_TARGET[i], dt);
+            double v = FLOOR_NOW[i];
             FLOOR_PREV[i] = v;
             d[i] += v;
             len2 += v * v;

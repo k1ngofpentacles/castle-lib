@@ -31,6 +31,12 @@ public final class AnimClientConfig {
     /** lq-440 part D: the own body drawn in the first-person hand pass (cached in {@link #ownBody}). */
     public static final ModConfigSpec.BooleanValue OWN_BODY;
     private static volatile boolean ownBody = true;
+    /**
+     * PROVISIONAL(roll-view-level-option) (USER card 2026-12-11, "Yes, off by default"): keep the own camera's orientation on the look in whole-body tumbles
+     * (the rolls). Client only; nothing is sent. Mods > Castle Lib > Config > Animation.
+     */
+    public static final ModConfigSpec.BooleanValue KEEP_VIEW_LEVEL;
+    private static volatile boolean keepViewLevel;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -48,6 +54,8 @@ public final class AnimClientConfig {
                 .define("eye_on_neck", true);
         OWN_BODY = b.comment("lq-440 part D, PROVISIONAL(own-body-look-down): with own_body_view = c80, your own body (chest, legs, feet, and a posed carry arm with its item) is drawn where the body really is, so a look down shows it and the carry arm stays with the body. Off: the posed arm is drawn in the view as before and no body is shown.")
                 .define("own_body", true);
+        KEEP_VIEW_LEVEL = b.comment("PROVISIONAL(roll-view-level-option): keep my view level in rolls. On: your camera keeps facing where you look while your body tumbles in a roll (the eye still moves with the head, the crosshair stays). Off (default): the view tumbles with the head. Client only.")
+                .define("keep_view_level", false);
         b.pop();
         SPEC = b.build();
     }
@@ -79,6 +87,8 @@ public final class AnimClientConfig {
         dev.movingcastle.castlelib.client.rig.RigPose.setOwnBodyView(OWN_BODY_VIEW.get(), false); // no in-between push: the final value is sent once below
         eyeOnNeck = EYE_ON_NECK.get();
         ownBody = OWN_BODY.get();
+        keepViewLevel = KEEP_VIEW_LEVEL.get();
+        dev.movingcastle.castlelib.client.rig.RollView.keepLevel(keepViewLevel);
         if (was != eyeOnNeckEffective()) dev.movingcastle.castlelib.client.rig.RigEyeSwitchSync.push();
     }
 
@@ -94,6 +104,11 @@ public final class AnimClientConfig {
     /** True while the eye on the neck is on (one volatile read; lq-440 part A). */
     public static boolean eyeOnNeck() {
         return eyeOnNeck;
+    }
+
+    /** True while "keep my view level in rolls" is on (one volatile read; off until the config has loaded). */
+    public static boolean keepViewLevel() {
+        return keepViewLevel;
     }
 
     /** True while the own-body draw is on (one volatile read; lq-440 part D). */

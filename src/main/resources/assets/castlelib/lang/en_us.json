@@ -45,6 +45,8 @@
   "castlelib.configuration.view_cue.tooltip": "The small first-person eye motion that clips can carry (a push, a dip, a roll). Off = no eye motion at all.",
   "castlelib.configuration.own_body_view": "Own arms view",
   "castlelib.configuration.own_body_view.tooltip": "How your own arms are drawn on your own screen: today | c80. today = as now (the body at the game's 70). c80 = a fixed body view of 80 at any FOV setting, the arms set forward, the casting hand placed for the screen (cast-refresh sheet 0, \"C at 80\"). An old value squeeze (the view that was removed, USER 2026-12-11) reads as today. /castlelib anim bodyview <value> switches it for the session.",
+  "castlelib.configuration.keep_view_level": "Keep my view level in rolls",
+  "castlelib.configuration.keep_view_level.tooltip": "On: your camera keeps facing where you look while your body tumbles in a roll (the eye still moves with the head, and the crosshair stays). Off (default): the view tumbles with the head and the crosshair hides while it does. Only your own screen; nothing is sent.",
   "subtitles.castlelib.combat.perfect_block": "Shield rings",
   "castlelib.subtitle.world_brain.alarm.chicken": "Chicken clucks in alarm",
   "castlelib.subtitle.world_brain.alarm.pig": "Pig barks in alarm",

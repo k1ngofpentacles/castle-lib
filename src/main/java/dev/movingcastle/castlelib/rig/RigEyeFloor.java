@@ -24,8 +24,11 @@ public final class RigEyeFloor {
     public static final double NEAR = RigEyeWall.NEAR;
     /** PROVISIONAL(eye-floor-clear): how far past the surface the near plane is put, blocks (0.03 world px), so rounding never leaves a corner on it. */
     public static final double MARGIN = 0.002;
-    /** PROVISIONAL(eye-floor-clear): the plane is sized for the option's field of view times this (sprint and speed effects widen the view up to about 1.15). */
-    public static final double FOV_SAFETY = 1.2;
+    /**
+     * PROVISIONAL(eye-floor-clear): the plane is sized for the REAL projection field of view (the last {@code ViewportEvent.ComputeFov} value, which already
+     * holds sprint, Speed, water and the like: step B review 1) times this small margin (the value is the last frame's; hurt tilt and bob roll the view a little).
+     */
+    public static final double FOV_SAFETY = 1.05;
     /** Passes of the clear loop (each pushes out of the worst corner; a push can bring another corner in). */
     public static final int MAX_ITER = 4;
     /** The longest walk out of a shape in one direction, blocks; further counts as no way out that way. */
@@ -37,14 +40,16 @@ public final class RigEyeFloor {
     private static final double OUT = 1.0E-6;
     private static final double INF = Double.POSITIVE_INFINITY;
 
-    private static final double[] OFF = new double[18]; // six points relative to the eye: the eye, the plane's centre and four corners
+    /** The points tested: the eye, the plane's centre, its four corners and its four edge midpoints (step B review 5: the midpoints narrow the gap at block edges). */
+    private static final int POINTS = 10;
+    private static final double[] OFF = new double[POINTS * 3]; // the points relative to the eye
     private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
     private static final Probe PROBE = new Probe();
 
     private RigEyeFloor() {
     }
 
-    /** Half the near plane's height for a vertical field of view of {@code fovDeg} degrees (with {@link #FOV_SAFETY}). */
+    /** Half the near plane's height for the vertical field of view {@code fovDeg} degrees of the projection (with {@link #FOV_SAFETY}). */
     public static double halfHeight(double fovDeg) {
         double f = Math.min(170.0, Math.max(10.0, fovDeg * FOV_SAFETY));
         return NEAR * Math.tan(Math.toRadians(f) * 0.5);
@@ -66,7 +71,7 @@ public final class RigEyeFloor {
      */
     public static boolean clear(BlockGetter level, double ex, double ey, double ez, double[] axes, double halfW, double halfH, double[] out) {
         out[0] = out[1] = out[2] = 0.0;
-        // the six points relative to the eye
+        // the ten points relative to the eye: the eye (0), the plane's centre (1), its four corners (2-5) and its four edge midpoints (6-9)
         for (int k = 0; k < 3; k++) {
             OFF[k] = 0.0;
             double c = axes[k] * NEAR;
@@ -75,12 +80,19 @@ public final class RigEyeFloor {
                 double su = (q & 1) == 0 ? 1.0 : -1.0, sv = (q & 2) == 0 ? 1.0 : -1.0;
                 OFF[6 + q * 3 + k] = c + su * axes[6 + k] * halfW + sv * axes[3 + k] * halfH;
             }
+            OFF[18 + k] = c + axes[6 + k] * halfW;
+            OFF[21 + k] = c - axes[6 + k] * halfW;
+            OFF[24 + k] = c + axes[3 + k] * halfH;
+            OFF[27 + k] = c - axes[3 + k] * halfH;
         }
         if (!anyShape(level, ex, ey, ez)) return false;
         double tx = 0, ty = 0, tz = 0;
-        for (int it = 0; it < MAX_ITER; it++) {
+        // step B review 6: the pass with the smallest residual is kept (the residual of a pass = the longest way still needed by its worst point), so a tiny
+        // slot, where a push brings another corner in, never ends on a worse or jumping answer
+        double keepRes = INF, kx = 0, ky = 0, kz = 0;
+        for (int it = 0; it <= MAX_ITER; it++) {
             double bestLen = 0, mx = 0, my = 0, mz = 0;
-            for (int k = 0; k < 6; k++) {
+            for (int k = 0; k < POINTS; k++) {
                 double x = ex + tx + OFF[k * 3], y = ey + ty + OFF[k * 3 + 1], z = ez + tz + OFF[k * 3 + 2];
                 double up = exitAlong(level, x, y, z, 1, 1);
                 if (up == 0.0) continue; // this point is in the air
@@ -105,21 +117,27 @@ public final class RigEyeFloor {
                     mz = ax == 2 ? s * len : 0;
                 }
             }
-            if (bestLen == 0.0) break;
+            if (bestLen < keepRes) {
+                keepRes = bestLen;
+                kx = tx;
+                ky = ty;
+                kz = tz;
+            }
+            if (bestLen == 0.0 || it == MAX_ITER) break;
             tx += mx;
             ty += my;
             tz += mz;
         }
-        out[0] = tx;
-        out[1] = ty;
-        out[2] = tz;
-        return tx != 0.0 || ty != 0.0 || tz != 0.0;
+        out[0] = kx;
+        out[1] = ky;
+        out[2] = kz;
+        return kx != 0.0 || ky != 0.0 || kz != 0.0;
     }
 
     /** True when any block cell near the plane has a collision shape (the cheap pre-check; a push can move a corner by up to a block, so the pad covers it a little). */
     private static boolean anyShape(BlockGetter level, double ex, double ey, double ez) {
         double minX = ex, maxX = ex, minY = ey, maxY = ey, minZ = ez, maxZ = ez;
-        for (int k = 0; k < 6; k++) {
+        for (int k = 0; k < POINTS; k++) {
             double x = ex + OFF[k * 3], y = ey + OFF[k * 3 + 1], z = ez + OFF[k * 3 + 2];
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
@@ -133,7 +151,7 @@ public final class RigEyeFloor {
             for (int y = y0; y <= y1; y++) {
                 for (int z = z0; z <= z1; z++) {
                     BlockState s = level.getBlockState(POS.set(x, y, z));
-                    if (!s.isAir() && !s.getCollisionShape(level, POS, CollisionContext.empty()).isEmpty()) return true;
+                    if (!s.isAir() && !s.getVisualShape(level, POS, CollisionContext.empty()).isEmpty()) return true;
                 }
             }
         }
@@ -150,7 +168,7 @@ public final class RigEyeFloor {
             int bx = Mth.floor(x), by = Mth.floor(y), bz = Mth.floor(z);
             BlockState s = level.getBlockState(POS.set(bx, by, bz));
             if (s.isAir()) return moved;
-            VoxelShape shape = s.getCollisionShape(level, POS, CollisionContext.empty());
+            VoxelShape shape = s.getVisualShape(level, POS, CollisionContext.empty()); // the shape that is drawn (step B review 2), as RigEyeWall
             if (shape.isEmpty()) return moved;
             PROBE.start(x - bx, y - by, z - bz, axis, sign);
             shape.forAllBoxes(PROBE);

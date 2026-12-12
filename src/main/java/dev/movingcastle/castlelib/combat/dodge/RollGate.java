@@ -36,7 +36,9 @@ import org.slf4j.LoggerFactory;
  * path below ASKS {@link #isRolling}; none keeps a copy.
  *
  * <p>PROVISIONAL(roll-no-cut-before-feet-down): a dodge while rolling is refused ({@link Dodge#handle}, {@code DodgeClient}) as a press inside the cooldown
- * is: no cooldown, window or effort spent, no buffer. From T on a new roll may start if the cooldown allows.
+ * is: no cooldown, window or effort spent, no buffer. From T on a new roll may start (PROVISIONAL(roll-next-at-feet-down), USER 2026-12-11: a roll with a
+ * recovery marker has no cooldown at all, T alone decides; {@link #hasMarker}). T is fixed at the accept: nothing here shortens it (the wall rule's jump to the
+ * get-up moves the picture, not T).
  *
  * <p>PROVISIONAL(roll-hands-busy): while rolling, attack, block, item use (eat, drink, bow, cast: the use-item path), and everything that goes through the
  * pick (breaking, placing, using blocks and entities) are refused, on both sides, with no buffer and nothing spent. The click paths are drained by
@@ -60,6 +62,7 @@ public final class RollGate {
     private static volatile long clientUntil = Long.MIN_VALUE;
     private static volatile int clientFlinchSeq;
     private static final Map<Integer, Integer> TICKS = new ConcurrentHashMap<>();
+    private static final Map<Integer, Boolean> MARKED = new ConcurrentHashMap<>();
 
     private RollGate() {
     }
@@ -101,6 +104,34 @@ public final class RollGate {
             }
         }
         return (int) Math.ceil(t - 1.0E-9);
+    }
+
+    /** Whether a parsed clip file carries the {@code castlelib:roll_recovery} marker. Pure; tests call it. */
+    public static boolean hasMarkerIn(JsonObject clip) {
+        if (clip.has("markers") && clip.get("markers").isJsonArray()) {
+            for (JsonElement m : clip.getAsJsonArray("markers")) {
+                JsonObject mo = m.getAsJsonObject();
+                if (mo.has("id") && MARKER.equals(mo.get("id").getAsString())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * PROVISIONAL(roll-next-at-feet-down) (USER card 2026-12-11 "When the feet are down"): whether the roll of direction {@code dirCode} carries the recovery
+     * marker. Such a roll has no cooldown: the next dodge is accepted when the rolling gate opens (T). A clip without the marker (roll_back until it is
+     * rebuilt) falls back to {@code dodge.json}'s {@code cooldown}. Read once from the shipped clip and cached; false when the file is unreadable.
+     */
+    public static boolean hasMarker(int dirCode) {
+        return MARKED.computeIfAbsent(dirCode & 3, c -> {
+            try (InputStream in = RollGate.class.getResourceAsStream(CLIP_DIR + CLIP[c] + ".json")) {
+                return in != null && hasMarkerIn(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+            } catch (Exception e) {
+                return false;
+            }
+        });
     }
 
     // ---- server ----

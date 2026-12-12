@@ -11,6 +11,8 @@ import dev.movingcastle.castlelib.rig.RigPoseDef;
 import dev.movingcastle.castlelib.rig.RigPoseTimeline;
 import dev.movingcastle.castlelib.rig.anim.AnimClipDef;
 import dev.movingcastle.castlelib.rig.anim.AnimMask;
+import dev.movingcastle.castlelib.rig.RigJoints;
+import dev.movingcastle.castlelib.rig.math.RigRootTurn;
 import dev.movingcastle.castlelib.rig.anim.AnimStack;
 import dev.movingcastle.castlelib.rig.anim.AnimSwitches;
 import net.minecraft.client.Minecraft;
@@ -52,6 +54,8 @@ public final class AnimPlayer {
         final AnimStack stack = new AnimStack();
         /** Canon M1: the inertia state per view (0 drawn, 1 first person), made at the first frame it is on. */
         AnimInertiaHook.State inertiaDrawn, inertiaFirst;
+        /** PROVISIONAL(dodge-roll-v1): the root's rotation writer per view (the last triple it wrote), made when a clip first writes the root's rotation. */
+        RigRootTurn turnDrawn, turnFirst;
 
         Held(LivingEntity entity) {
             this.entity = entity;
@@ -383,6 +387,8 @@ public final class AnimPlayer {
             h.inertiaFirst = null;
         }
         inertia = ist;
+        turnHeld = h;
+        turnFp = fp;
         int tell = -1;
         double rootBest = 0;
         boolean rootHip = false;
@@ -407,6 +413,7 @@ public final class AnimPlayer {
             }
         }
         inertia = null;
+        turnHeld = null;
         if (ist != null) ist.finish(e, now);
         } finally {
             e.headAsOffset(false);
@@ -416,6 +423,90 @@ public final class AnimPlayer {
 
     /** The inertia state of the frame being posed (client thread, set around the playback loop only). */
     private static AnimInertiaHook.State inertia;
+
+    // PROVISIONAL(dodge-roll-v1): the root's rotation written as one rotation. Scratch for one playback (client thread); nothing is allocated per frame.
+    private static Held turnHeld;
+    private static boolean turnFp;
+    private static final int ROOT_YAW_I = RigPoseMath.rootIndex(RigJoints.Channel.ROOT_YAW);
+    private static final double[] ROOT_CUR = new double[3], ROOT_TGT = new double[3], ROOT_OUT = new double[3], ROOT_NECK = new double[3], ROOT_SIGN = new double[3];
+    private static final boolean[] ROOT_HAS = new boolean[3], ROOT_FLIP = new boolean[3];
+
+    private static int turnKind(RigJoints.Channel ch) {
+        return ch == RigJoints.Channel.ROOT_YAW ? 0 : ch == RigJoints.Channel.ROOT_PITCH ? 1 : 2;
+    }
+
+    /** The clip's own rows' sign and mirror flip for each of the three root rotation channels (a row the clip lacks keeps sign 1, no flip). */
+    private static void scanRoot(ResolvedClip.Entries en) {
+        for (int k = 0; k < 3; k++) {
+            ROOT_SIGN[k] = 1;
+            ROOT_FLIP[k] = false;
+        }
+        for (int i = 0; i < en.n; i++) {
+            if (!AnimInertiaHook.rootTurn(en.channel[i])) continue;
+            int k = turnKind(en.channel[i]);
+            ROOT_SIGN[k] = en.axis[i].sign();
+            ROOT_FLIP[k] = en.flip[i];
+        }
+    }
+
+    /** The root rotation channel {@code k} as the angle the joint table gives (degrees, -180..180). */
+    private static double rootDeg(RigPoseEvent e, int k) {
+        return RigRootTurn.wrap(ROOT_SIGN[k] * Math.toDegrees(e.root(ROOT_YAW_I + k)));
+    }
+
+    /**
+     * The root's three rotation rows of one playback, written as one rotation (set mode: the clip's rotation slerped in by its weight over what earlier
+     * writers left; add mode: composed after it), the Euler triple nearest the last frame's, each angle in -180..180. A row the clip lacks keeps the
+     * current value (set) or adds nothing (add).
+     */
+    private static void writeRootTurn(RigPoseEvent e, ResolvedClip.Entries en, boolean fp, boolean wholeBody, boolean add, boolean offset, int tell) {
+        scanRoot(en);
+        boolean any = false;
+        double w = 0;
+        for (int k = 0; k < 3; k++) ROOT_HAS[k] = false;
+        for (int i = 0; i < en.n; i++) {
+            if (!AnimInertiaHook.rootTurn(en.channel[i])) continue;
+            int group = en.group[i];
+            if (fp && !wholeBody && (group & ARMS) == 0) continue;
+            double wi = WEIGHT[Integer.numberOfTrailingZeros(group)];
+            if (wi <= 0) continue;
+            int k = turnKind(en.channel[i]);
+            double v = en.flip[i] ? -SCRATCH[en.chan[i]] : SCRATCH[en.chan[i]];
+            if (add) {
+                double d = RigPoseTimeline.blendAdd(wi, v);
+                if (offset && en.angle[i]) d = AnimStack.capOffset((float) d, (tell & group) != 0);
+                ROOT_TGT[k] = d;
+            } else {
+                ROOT_TGT[k] = v;
+            }
+            ROOT_HAS[k] = true;
+            any = true;
+            if (wi > w) w = wi;
+        }
+        if (!any) return;
+        for (int k = 0; k < 3; k++) {
+            ROOT_CUR[k] = rootDeg(e, k);
+            if (!ROOT_HAS[k]) ROOT_TGT[k] = add ? 0 : ROOT_CUR[k];
+        }
+        RigRootTurn t = turnFp ? turnHeld.turnFirst : turnHeld.turnDrawn;
+        if (t == null) {
+            t = new RigRootTurn();
+            if (turnFp) turnHeld.turnFirst = t;
+            else turnHeld.turnDrawn = t;
+        }
+        if (add) t.add(ROOT_CUR[0], ROOT_CUR[1], ROOT_CUR[2], ROOT_TGT[0], ROOT_TGT[1], ROOT_TGT[2], ROOT_OUT);
+        else t.set(ROOT_CUR[0], ROOT_CUR[1], ROOT_CUR[2], ROOT_TGT[0], ROOT_TGT[1], ROOT_TGT[2], w, ROOT_OUT);
+        for (int k = 0; k < 3; k++) e.root(ROOT_YAW_I + k, (float) Math.toRadians(ROOT_SIGN[k] * ROOT_OUT[k]));
+    }
+
+    /** The root as it now stands (written above, or left by earlier writers), in the clip's sample space: what a chest clip's neck rows take on. */
+    private static void neckRoot(RigPoseEvent e, ResolvedClip.Entries en) {
+        scanRoot(en);
+        for (int k = 0; k < 3; k++) {
+            double d = rootDeg(e, k);
+            ROOT_NECK[k] = ROOT_FLIP[k] ? -d : d;
+        }
+    }
 
     /** Applies one playback. Returns its strongest weight on the root group (0 when none). */
     private static double play(RigPoseEvent e, LivingEntity entity, AnimStack.Playback p, double now, boolean fp, int tell) {
@@ -451,7 +542,6 @@ public final class AnimPlayer {
         // as (no chest conversion), write the head part (clamped) and the widened face rule is skipped for the frame
         final boolean carried = !fp && RollHeadSwitch.carried(p.id);
         if (carried) e.headCarried(true);
-        else def.chestNeck(SCRATCH); // neck_rows "chest": the neck row plus the root's turn, so the offset draws what the row drew
         ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);
         boolean offset = p.layer == AnimClipDef.Layer.OFFSET;
         boolean add = offset || def.mode() == RigPoseDef.Mode.ADD;
@@ -459,6 +549,14 @@ public final class AnimPlayer {
         // combat meshes stage A (user card 2026-12-11): while a slice posture or blow plays on the main arm, the own view takes its root and trunk rows too
         // (the arm is then drawn on the body's whole pose, RigPose.applyFirstPersonBody); every other clip keeps the arms only
         final boolean wholeBody = fp && SliceDraw.drawing(entity, net.minecraft.world.InteractionHand.MAIN_HAND);
+        // PROVISIONAL(dodge-roll-v1): the root's three rotation rows are written first, as ONE rotation (a roll turns right over, a blend takes the short way);
+        // the neck rows of a "chest" clip then take on the root AS WRITTEN (wrapped), so the head offset and the drawn body agree
+        final boolean rootPre = (def.mask().groups() & AnimMask.G_ROOT) != 0;
+        if (rootPre) writeRootTurn(e, en, fp, wholeBody, add, offset, tell);
+        if (!carried && def.chestNeckActive()) { // neck_rows "chest": the neck row plus the root's turn, so the offset draws what the row drew
+            neckRoot(e, en);
+            def.chestNeck(SCRATCH, ROOT_NECK[0], ROOT_NECK[1], ROOT_NECK[2]);
+        }
         if (carried) e.headAsOffset(false); // the head rows write the part for this playback; restored below
         try {
         for (int i = 0; i < en.n; i++) {
@@ -469,6 +567,7 @@ public final class AnimPlayer {
             double w =WEIGHT[Integer.numberOfTrailingZeros(group)];
             if (w <= 0) continue;
             if (group == AnimMask.G_ROOT && w > rootW) rootW = w;
+            if (rootPre && AnimInertiaHook.rootTurn(en.channel[i])) continue; // written above, as one rotation
             double v = en.flip[i] ? -SCRATCH[en.chan[i]] : SCRATCH[en.chan[i]]; // a left-handed player's mirrored centre row (mirror_centre)
             double delta;
             if (add) {

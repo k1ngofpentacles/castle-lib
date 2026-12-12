@@ -307,13 +307,13 @@
         {"id": "shift_z", "channel": "root_shift_z", "unit": "px", "sign": 1, "min": -4, "max": 2,
          "tag": "CODE", "source": "vanilla's crouch moves the legs 4 px back (HumanoidModel.java:197-198, rightLeg.z = 4.0F); the drawn body stays inside vanilla's own sneak envelope; batch 1's sneak sets the hips 3.2 px back (animation council batch 1). The forward limit stays the hitbox tolerance, 2 px (castle-lib-anim-batch0 section 2)",
          "sign_basis": "GUESS: positive shifts the body forward; Part B proves it in the drawn frame"},
-        {"id": "yaw", "channel": "root_yaw", "sign": 1, "min": -180, "max": 180,
+        {"id": "yaw", "channel": "root_yaw", "sign": 1, "min": -180, "max": 180, "free": true,
          "tag": "RULING", "source": "rotation is free, council anim-1 ruling 3",
          "sign_basis": "GUESS: positive turns the body's front to its right; Part B proves it in the drawn frame"},
-        {"id": "pitch", "channel": "root_pitch", "sign": 1, "min": -180, "max": 180,
+        {"id": "pitch", "channel": "root_pitch", "sign": 1, "min": -180, "max": 180, "free": true,
          "tag": "RULING", "source": "rotation is free, council anim-1 ruling 3",
          "sign_basis": "GUESS: positive tips the top forward; Part B proves it in the drawn frame"},
-        {"id": "roll", "channel": "root_roll", "sign": 1, "min": -180, "max": 180,
+        {"id": "roll", "channel": "root_roll", "sign": 1, "min": -180, "max": 180, "free": true,
          "tag": "RULING", "source": "rotation is free, council anim-1 ruling 3",
          "sign_basis": "GUESS: positive tips the top to the body's right; Part B proves it in the drawn frame"}
       ]

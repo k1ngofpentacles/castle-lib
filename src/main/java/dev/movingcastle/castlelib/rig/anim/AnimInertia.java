@@ -85,6 +85,9 @@ public final class AnimInertia {
     public static final class Holder {
         private final int[] key = new int[CAPACITY];
         private final boolean[] used = new boolean[CAPACITY];
+        // PROVISIONAL(dodge-roll-v1): a slot holding an angle in degrees that wraps at 360 (the root's rotations): every difference of two of its values is
+        // taken to -180..180, so a handover out of a turned root decays the short way and a velocity is not read across the seam
+        private final boolean[] wrapped = new boolean[CAPACITY];
         // final-output history (newest first) and the previous frame's mix
         private final double[] o0 = new double[CAPACITY], o1 = new double[CAPACITY], o2 = new double[CAPACITY];
         private final double[] ot0 = new double[CAPACITY], ot1 = new double[CAPACITY], ot2 = new double[CAPACITY];
@@ -119,10 +122,21 @@ public final class AnimInertia {
             used[free] = true;
             key[free] = k;
             n[free] = 0;
+            wrapped[free] = false;
             grp[free] = -1;
             active[free] = false;
             pending[free] = false;
             return free;
+        }
+
+        /** Marks a slot as an angle in degrees whose differences wrap at 360 (see {@link #wrapped}). Set once, when the slot is bound. */
+        public void markWrapped(int s) {
+            wrapped[s] = true;
+        }
+
+        /** A difference of two values of slot {@code s}: to -180..180 for a wrapped slot. */
+        private double diff(int s, double d) {
+            return wrapped[s] ? dev.movingcastle.castlelib.rig.math.RigRootTurn.wrap(d) : d;
         }
 
         public boolean isUsed(int s) {
@@ -185,10 +199,10 @@ public final class AnimInertia {
         private void capture(int s, double mix, double now, double len) {
             double dt = now - ot0[s];
             if (dt <= SAME_FRAME) return;
-            double vOut = n[s] >= 2 && ot0[s] - ot1[s] > SAME_FRAME ? (o0[s] - o1[s]) / (ot0[s] - ot1[s]) : 0;
+            double vOut = n[s] >= 2 && ot0[s] - ot1[s] > SAME_FRAME ? diff(s, o0[s] - o1[s]) / (ot0[s] - ot1[s]) : 0;
             double aOut = 0;
             if (n[s] >= 3 && ot1[s] - ot2[s] > SAME_FRAME) {
-                double vPrev = (o1[s] - o2[s]) / (ot1[s] - ot2[s]);
+                double vPrev = diff(s, o1[s] - o2[s]) / (ot1[s] - ot2[s]);
                 aOut = (vOut - vPrev) / (0.5 * (ot0[s] - ot2[s]));
             }
             // vOut is the velocity over the last interval (about its middle): bring it to the previous frame, then to now, with aOut
@@ -198,8 +212,8 @@ public final class AnimInertia {
             vOut = vAtPrev + aOut * dt; // its velocity now
             // The new mix's velocity cannot be seen on the handover frame itself (the frame before ran the old configuration), so the
             // velocity is settled one frame later ({@link #settle}); this frame only shows the position, x0 away from the new mix.
-            x0[s] = xPred - mix;
-            travelStash[s] = xPred - anchor[s]; // what the output travelled since the last handover (or the first frame)
+            x0[s] = diff(s, xPred - mix); // a wrapped slot: the short way round (PROVISIONAL(dodge-roll-v1))
+            travelStash[s] = diff(s, xPred - anchor[s]); // what the output travelled since the last handover (or the first frame)
             anchor[s] = xPred;
             v0[s] = 0;
             a0[s] = 0;
@@ -216,7 +230,7 @@ public final class AnimInertia {
         private void settle(int s, double mix, double now) {
             pending[s] = false;
             double dt = now - ts[s];
-            double vMix = dt > SAME_FRAME ? (mix - mixPrev[s]) / dt : 0; // the new mix's velocity, about the middle of this frame
+            double vMix = dt > SAME_FRAME ? diff(s, mix - mixPrev[s]) / dt : 0; // the new mix's velocity, about the middle of this frame
             double vOld = vStash[s] + aStash[s] * 0.5 * dt; // the old velocity brought to the middle of this frame
             double dv = vOld - vMix;
             // A velocity difference that is small beside the speeds involved is a jump in acceleration read through a one-frame

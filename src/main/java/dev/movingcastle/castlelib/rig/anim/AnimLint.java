@@ -22,6 +22,8 @@ public final class AnimLint {
     public static final double SEGMENT_DEG = 90.0;
     /** A {@code tell} clip's first contact or tell_peak marker under this many ticks from t 0 is flagged. */
     public static final double MIN_TELL_TICKS = 2.0;
+    /** PROVISIONAL(dodge-roll-v1): a free (root rotation) key past this many degrees either way is flagged. */
+    public static final double FREE_WARN_DEG = 720.0;
 
     private AnimLint() {
     }
@@ -37,7 +39,12 @@ public final class AnimLint {
             boolean rootShift = a.channel().isRoot() && a.px();
             for (int k = 0; k < clip.channelKeys(c); k++) {
                 float v = clip.keyValue(c, k);
-                if (v < a.min() || v > a.max()) {
+                if (a.free()) { // PROVISIONAL(dodge-roll-v1): a free axis (the root's rotations) may be keyed unwrapped; warn only past two full turns
+                    if (Math.abs(v) > FREE_WARN_DEG) {
+                        out.add(describe(clip, c) + ": value " + v + " at t " + clip.keyTime(c, k) + " is past +-" + FREE_WARN_DEG
+                                + " degrees (a free axis may turn, but more than two full turns is probably a typo)");
+                    }
+                } else if (v < a.min() || v > a.max()) {
                     out.add(describe(clip, c) + (rootShift ? ": root shift " : ": value ") + v + " at t " + clip.keyTime(c, k)
                             + " is outside the table's range " + a.min() + ".." + a.max()
                             + (rootShift ? " (the hitbox rule keeps the body inside its box)" : ""));

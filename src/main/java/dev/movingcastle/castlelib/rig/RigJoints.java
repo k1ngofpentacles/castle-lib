@@ -81,7 +81,11 @@ public final class RigJoints {
 
     /** One anatomical axis of a joint. {@code mirrorFlip}: the channel changes sign on the left side. */
     public record Axis(String id, String negative, Channel channel, int sign, double min, double max, boolean px,
-                       boolean mirrorFlip) {
+                       boolean mirrorFlip, boolean free) {
+        /**
+         * PROVISIONAL(dodge-roll-v1): {@code free} (joints.json {@code "free": true}) marks an axis with no range: it is exempt from
+         * {@code clampSet} and the soft limit (the root's rotations turn right over); min and max stay for the lint's information.
+         */
         /** Anatomical value (degrees, or px for shift_y) to the channel value (radians, or px) on {@code side}. */
         public float toChannel(String side, double value) {
             double v = sign * value;
@@ -379,7 +383,7 @@ public final class RigJoints {
                     boolean px = a.has("unit") && "px".equals(a.get("unit").getAsString());
                     axes.add(new Axis(a.get("id").getAsString(), a.has("negative") ? a.get("negative").getAsString() : null,
                             ch, a.get("sign").getAsInt(), a.get("min").getAsDouble(), a.get("max").getAsDouble(), px,
-                            flip.contains(ch)));
+                            flip.contains(ch), a.has("free") && a.get("free").getAsBoolean()));
                 }
                 checkRootKind(je.getKey(), kind, axes, parts);
                 Spread spread = j.has("spread") ? parseSpread(j.getAsJsonObject("spread")) : null;

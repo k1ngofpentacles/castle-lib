@@ -5,6 +5,7 @@ import dev.movingcastle.castlelib.client.rig.RigPoseMath;
 import dev.movingcastle.castlelib.rig.RigJoints;
 import dev.movingcastle.castlelib.rig.anim.AnimInertia;
 import dev.movingcastle.castlelib.rig.anim.AnimStack;
+import dev.movingcastle.castlelib.rig.math.RigRootTurn;
 
 /**
  * Canon motions M1: where {@link AnimPlayer}'s per-frame mix meets {@link AnimInertia}. One {@link State} per entity and view (the
@@ -13,6 +14,11 @@ import dev.movingcastle.castlelib.rig.anim.AnimStack;
  */
 final class AnimInertiaHook {
     private AnimInertiaHook() {
+    }
+
+    /** True for the root's three rotation channels (yaw, pitch, roll): the free, wrapping axes. */
+    static boolean rootTurn(RigJoints.Channel ch) {
+        return ch == RigJoints.Channel.ROOT_YAW || ch == RigJoints.Channel.ROOT_PITCH || ch == RigJoints.Channel.ROOT_ROLL;
     }
 
     static final class State {
@@ -41,6 +47,7 @@ final class AnimInertiaHook {
             hinge[s] = en.hinge[i];
             group[s] = Integer.numberOfTrailingZeros(groupBit);
             holder.bind(s, group[s]);
+            if (rootTurn(en.channel[i])) holder.markWrapped(s); // PROVISIONAL(dodge-roll-v1): the root's rotations wrap at 360, their differences take the short way
             touched[s] = true;
         }
 
@@ -56,6 +63,10 @@ final class AnimInertiaHook {
                 double mix = RigPoseMath.readResolved(e, axis[s], side[s], part[s], channel[s], hinge[s]);
                 double off = holder.step(s, mix, now, len[group[s]]);
                 if (off == 0) continue;
+                if (rootTurn(channel[s])) { // a free axis: the sum reduced to -180..180, so the next frame, the lift and the next clip see an ordinary angle
+                    e.channel(part[s], channel[s], hinge[s], axis[s].toChannel(side[s], RigRootTurn.wrap(mix + off)));
+                    continue;
+                }
                 if (e.headIsOffset(part[s], channel[s])) e.channel(part[s], channel[s], hinge[s], axis[s].toChannel(side[s], mix + off)); // the head offset is not clamped
                 else RigPoseMath.applyResolved(e, axis[s], side[s], part[s], channel[s], hinge[s], off, true);
             }

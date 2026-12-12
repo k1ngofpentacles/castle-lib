@@ -295,6 +295,28 @@ public final class AnimClipDef {
         }
     }
 
+    /**
+     * PROVISIONAL(dodge-roll-v1): as {@link #chestNeck(float[])}, but each neck row takes on the root AS WRITTEN this frame ({@code yaw}, {@code pitch},
+     * {@code roll}, degrees in -180..180, in the clip's sample space), not the raw sample: the head offset and the drawn body then agree, and a root that
+     * has turned right over never carries a 360 into the offset. No allocation.
+     */
+    public void chestNeck(float[] samples, double yaw, double pitch, double roll) {
+        if (neckAdd == null) return;
+        for (int c = 0; c < n; c++) {
+            if (neckAdd[c] == null) continue;
+            samples[c] += (float) switch (axis[c]) {
+                case "rotation_right" -> yaw;
+                case "flexion" -> pitch;
+                default -> roll;
+            };
+        }
+    }
+
+    /** True for a CHEST clip that has a neck row taking on the root (the clip's neck sum needs the written root). */
+    public boolean chestNeckActive() {
+        return neckAdd != null;
+    }
+
     /** Compiles {@link #neckAdd} for a CHEST clip: neck rotation_right takes root yaw, flexion root pitch, lateral_flexion_right root roll (when the mask takes the root). */
     private void compileChest() {
         neckAdd = null;

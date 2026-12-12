@@ -157,6 +157,7 @@ public final class RigPoseMath {
 
     /** The value clamped to the axis range. */
     public static double clampSet(RigJoints.Axis axis, double value) {
+        if (axis.free()) return value; // PROVISIONAL(dodge-roll-v1): a free axis (the root's rotations) has no range
         return Math.max(axis.min(), Math.min(axis.max(), value));
     }
 
@@ -165,6 +166,7 @@ public final class RigPoseMath {
      * {@link SoftLimit#KNEE_DEG} degrees instead of stopping dead.
      */
     public static double clampAdd(RigJoints.Axis axis, double current, double delta) {
+        if (axis.free()) return current + delta; // PROVISIONAL(dodge-roll-v1): exempt from the soft limit
         return SoftLimit.add(current, delta, axis.min(), axis.max(), SoftLimit.KNEE_DEG);
     }
 }

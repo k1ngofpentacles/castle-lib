@@ -52,7 +52,7 @@ public abstract class CameraEyeMixin {
             castlelib$orientationEase(entity, partial);
             return;
         }
-        RigEyeCamera.cameraOffset(entity, partial, p.x, p.y, p.z, d);
+        RigEyeCamera.cameraOffset(entity, partial, p.x, p.y, p.z, d, rotation); // rotation: still the look's here; the roll's orientation is previewed from it
         setPosition(p.x + d[0], p.y + d[1], p.z + d[2]);
         // PROVISIONAL(own-view-follows-head-orientation): a clip with "view_follows_head" (the rolls) turns the camera with the drawn head. The camera's own
         // rotation quaternion is set (the one Camera.rotation() hands to the view matrix and the frustum, as Camera.setRotation does with a roll), then the

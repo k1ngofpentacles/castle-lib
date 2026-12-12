@@ -4,7 +4,9 @@ import dev.movingcastle.castlelib.client.anim.AnimClientConfig;
 import dev.movingcastle.castlelib.rig.RigEye;
 import dev.movingcastle.castlelib.rig.RigEyeWall;
 import dev.movingcastle.castlelib.rig.anim.AnimBodyView;
+import dev.movingcastle.castlelib.rig.RigEyeFloor;
 import net.minecraft.client.Minecraft;
+import org.joml.Quaternionf;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,6 +58,9 @@ public final class RigEyeCamera {
     /** The camera left the eye-on-the-neck path (third person, a pose that does not apply): the posed-head source starts clean next time. */
     public static void notApplied() {
         pullAt = Double.NaN;
+        floorHeld = false;
+        floorAt = Double.NaN;
+        FLOOR_PREV[0] = FLOOR_PREV[1] = FLOOR_PREV[2] = 0.0;
         RigHeadEyeRecord.reset();
     }
 
@@ -65,6 +70,15 @@ public final class RigEyeCamera {
      * neck chain, exactly as before: {@code today} never reaches the record). A change of source is inertialized.
      */
     public static void cameraOffset(Entity entity, float partial, double bx, double by, double bz, double[] d) {
+        cameraOffset(entity, partial, bx, by, bz, d, null);
+    }
+
+    /**
+     * As above; {@code lookRotation} is the camera's rotation quaternion before the roll's orientation is applied (null: none). With a flagged clip driving
+     * the view, the wall pull-back casts along the camera's own forward and the eye is cleared of floors and ceilings ({@link RigEyeFloor}, step B 0.9.6.5);
+     * without one nothing of that runs and the numbers are the ones of 0.9.6.4.
+     */
+    public static void cameraOffset(Entity entity, float partial, double bx, double by, double bz, double[] d, Quaternionf lookRotation) {
         worldOffset(entity, partial, d);
         double now = ((LivingEntity) entity).tickCount + partial;
         if (!(entity instanceof net.minecraft.world.entity.player.Player) || AnimBodyView.ownView() != AnimBodyView.OwnView.C80 || !AnimClientConfig.ownBody()) {
@@ -104,8 +118,11 @@ public final class RigEyeCamera {
             }
         }
         RigHeadEyeRecord.inertialize(TARGET, source, now, d);
-        if (source != 0) wallPull(living, partial, now, bx, by, bz, d);
+        // a flagged roll drives the view (source 1, the posed head): the camera's forward, up and left of this frame, for the wall cast and the near plane
+        boolean roll = source == 1 && lookRotation != null && RollView.cameraActive() && RigHeadEyeRecord.drivesView() && rollAxes(lookRotation);
+        if (source != 0) wallPull(living, partial, now, bx, by, bz, d, roll);
         else pullAt = Double.NaN;
+        if (roll || floorHeld) floorClear(living, now, bx + d[0], by + d[1], bz + d[2], roll, d);
         RigHeadEyeRecord.noteCamera(bx + d[0], by + d[1], bz + d[2], source);
     }
 
@@ -129,21 +146,101 @@ public final class RigEyeCamera {
      * eye the eye pulls back along the look toward the head's axis ({@link RigEyeWall}), so the near plane never passes the wall. {@code d} is the offset from
      * {@code (bx, by, bz)} to the eye; it gets the pull taken off. The release is eased, the pull-in immediate.
      */
-    private static void wallPull(LivingEntity living, float partial, double now, double bx, double by, double bz, double[] d) {
+    private static void wallPull(LivingEntity living, float partial, double now, double bx, double by, double bz, double[] d, boolean roll) {
         net.minecraft.world.level.Level level = living.level();
         double maxLen = dev.movingcastle.castlelib.rig.RigHeadEye.EYE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
-        net.minecraft.world.phys.Vec3 look = living.getViewVector(partial);
+        double lx, ly, lz;
+        if (roll) { // the camera's real forward (the drawn head's, step B)
+            lx = AXES[0];
+            ly = AXES[1];
+            lz = AXES[2];
+        } else {
+            net.minecraft.world.phys.Vec3 look = living.getViewVector(partial);
+            lx = look.x;
+            ly = look.y;
+            lz = look.z;
+        }
         double ex = bx + d[0], ey = by + d[1], ez = bz + d[2];
-        double reach = RigEyeWall.reach(level, living, ex - look.x * maxLen, ey - look.y * maxLen, ez - look.z * maxLen, look.x, look.y, look.z, maxLen);
-        double target = maxLen - reach;
+        double target = RigEyeFloor.wallTarget(level, living, ex, ey, ez, lx, ly, lz, maxLen);
         double dt = Double.isNaN(pullAt) || now < pullAt ? 99 : now - pullAt;
         double pull = Double.isNaN(pullAt) ? target : RigEyeWall.smooth(pullPrev, target, dt, maxLen);
         pullPrev = pull;
         pullAt = now;
         if (pull <= 0) return;
-        d[0] -= look.x * pull;
-        d[1] -= look.y * pull;
-        d[2] -= look.z * pull;
+        d[0] -= lx * pull;
+        d[1] -= ly * pull;
+        d[2] -= lz * pull;
+    }
+
+    // ---- step B (0.9.6.5-prov, PROVISIONAL(eye-floor-clear)): the near plane out of floors and ceilings in a flagged roll ----
+
+    private static final double[] AXES = new double[9]; // the camera's forward (0-2), up (3-5), left (6-8) this frame
+    private static final double[] FLOOR_TARGET = new double[3];
+    private static final double[] FLOOR_PREV = new double[3];
+    private static final org.joml.Quaternionf ROLL_Q = new org.joml.Quaternionf();
+    private static final org.joml.Vector3f ROLL_V = new org.joml.Vector3f();
+    private static double floorAt = Double.NaN;
+    private static boolean floorHeld;
+    /** The largest displacement the clearance applied since the last {@link #resetFloorMax}, blocks (for the probe and the tests). */
+    private static double floorMax;
+
+    /** The camera's axes of this frame's roll orientation into {@link #AXES}; false when the head does not drive the camera. */
+    private static boolean rollAxes(Quaternionf lookRotation) {
+        if (!RollView.previewBlend(lookRotation, ROLL_Q)) return false;
+        ROLL_V.set(0F, 0F, -1F);
+        ROLL_Q.transform(ROLL_V);
+        AXES[0] = ROLL_V.x;
+        AXES[1] = ROLL_V.y;
+        AXES[2] = ROLL_V.z;
+        ROLL_V.set(0F, 1F, 0F);
+        ROLL_Q.transform(ROLL_V);
+        AXES[3] = ROLL_V.x;
+        AXES[4] = ROLL_V.y;
+        AXES[5] = ROLL_V.z;
+        ROLL_V.set(-1F, 0F, 0F);
+        ROLL_Q.transform(ROLL_V);
+        AXES[6] = ROLL_V.x;
+        AXES[7] = ROLL_V.y;
+        AXES[8] = ROLL_V.z;
+        return true;
+    }
+
+    /**
+     * Pulls the eye out of the floor, ceiling or wall the near plane would enter: the wanted displacement ({@link RigEyeFloor#clear}) when {@code roll}, else
+     * zero; each axis pushes at once and eases out ({@link RigEyeFloor#smooth}). {@code (ex, ey, ez)} is the eye after the wall pull; {@code d} gets the
+     * displacement added. Runs only while a flagged clip drives the view, and until the held push has eased to nothing.
+     */
+    private static void floorClear(LivingEntity living, double now, double ex, double ey, double ez, boolean roll, double[] d) {
+        if (roll) {
+            Minecraft mc = Minecraft.getInstance();
+            double halfH = RigEyeFloor.halfHeight(mc.options.fov().get());
+            double aspect = (double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
+            RigEyeFloor.clear(living.level(), ex, ey, ez, AXES, halfH * aspect, halfH, FLOOR_TARGET);
+        } else {
+            FLOOR_TARGET[0] = FLOOR_TARGET[1] = FLOOR_TARGET[2] = 0.0;
+        }
+        double dt = Double.isNaN(floorAt) || now < floorAt ? 99 : now - floorAt;
+        boolean any = false;
+        double len2 = 0.0;
+        for (int i = 0; i < 3; i++) {
+            double v = RigEyeFloor.smooth(FLOOR_PREV[i], FLOOR_TARGET[i], dt);
+            FLOOR_PREV[i] = v;
+            d[i] += v;
+            len2 += v * v;
+            if (v != 0.0) any = true;
+        }
+        floorAt = now;
+        floorHeld = any;
+        if (len2 > floorMax * floorMax) floorMax = Math.sqrt(len2);
+    }
+
+    /** The largest displacement applied since the last reset, blocks. */
+    public static double floorMax() {
+        return floorMax;
+    }
+
+    public static void resetFloorMax() {
+        floorMax = 0.0;
     }
 
     /** The world-space eye offset of {@code entity}'s look into {@code d} (3: x, y, z, blocks). Call only when {@link #applies}. */

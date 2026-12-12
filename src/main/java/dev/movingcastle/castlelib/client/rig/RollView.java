@@ -154,6 +154,17 @@ public final class RollView {
         return true;
     }
 
+    /**
+     * The camera orientation {@link #applyToCamera} will set, without setting it: {@code lookRotation} (the look's) slerped to the head's by this frame's
+     * weight, into {@code out}. Returns false when the head does not drive this frame ({@code out} untouched). Step B: the near plane's clearance reads it
+     * before the camera's own rotation is written.
+     */
+    public static boolean previewBlend(Quaternionf lookRotation, Quaternionf out) {
+        if (!cameraActive()) return false;
+        out.set(lookRotation).slerp(HEAD_Q, (float) camWeight);
+        return true;
+    }
+
     // ---- the ease out: the head's orientation stops applying (death, dying, a stale record, the eye path ending) ----
 
     private static final Quaternionf LAST = new Quaternionf();

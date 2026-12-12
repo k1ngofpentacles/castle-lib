@@ -11,7 +11,7 @@
   "blend_out": 3,
   "root_pivot": "hip",
   "group": "combat",
-  "view": "third",
+  "view": "both",
   "neck_rows": "chest",
   "markers": [{"t": 23, "id": "castlelib:roll_recovery"}],
   "keys": [

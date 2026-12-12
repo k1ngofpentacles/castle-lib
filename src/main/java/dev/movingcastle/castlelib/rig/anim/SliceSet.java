@@ -41,6 +41,8 @@ public final class SliceSet {
     private final Map<String, String> postures;
     private final Map<String, String> contacts;
     private final Map<String, String> ends;
+    /** The file's "mirror_centre" (castle-lib 0.9.6.8-prov): written into every clip header, so a left-hander's centre rows (root yaw, roll, shift_x, waist) are mirrored. */
+    private final boolean mirrorCentre;
 
     /** The ease per joint group (0 arm, 1 body, 2 legs), each [to_contact, to_end]; the active set (the file's "ease"). */
     private final String[][] easeGroups;
@@ -49,8 +51,9 @@ public final class SliceSet {
     private final String[][] easeProposed;
 
     private SliceSet(String kind, int[] lag, String[][] ease, @Nullable String[][] proposed, String[] masks, Map<String, Pose> poses, Map<String, String> postures,
-                     Map<String, String> contacts, Map<String, String> ends) {
+                     Map<String, String> contacts, Map<String, String> ends, boolean mirrorCentre) {
         this.ends = ends;
+        this.mirrorCentre = mirrorCentre;
         this.easeGroups = ease;
         this.easeProposed = proposed;
         this.maskPostureIdle = masks[2];
@@ -89,7 +92,8 @@ public final class SliceSet {
                 ease, proposed,
                 new String[]{masks.get("posture").getAsString(), masks.get("blow").getAsString(),
                         masks.has("posture_idle") ? masks.get("posture_idle").getAsString() : masks.get("posture").getAsString()},
-                poses, postures, contacts, o.has("ends") ? strings(o.getAsJsonObject("ends")) : Map.of());
+                poses, postures, contacts, o.has("ends") ? strings(o.getAsJsonObject("ends")) : Map.of(),
+                o.has("mirror_centre") && o.get("mirror_centre").getAsBoolean());
     }
 
     private static final String[] GROUP_NAMES = {"arm", "body", "legs"};
@@ -333,6 +337,7 @@ public final class SliceSet {
         // DECIDED(slice-neck-offset-zero), USER 2026-12-11 (USER card 2026-12-11, "Head always follows the look"): the pose files' neck rows were authored against the chest;
         // the head now follows the look, so the loader ignores them (the face stays on the look) until the chief's pose files drop them
         o.addProperty("neck_rows", "ignore");
+        if (mirrorCentre) o.addProperty("mirror_centre", true);
         return o;
     }
 

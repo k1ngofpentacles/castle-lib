@@ -1,6 +1,6 @@
 {
-  "_note": "PROVISIONAL(dodge-roll-v1): the dodge's numbers, moved here from Dodge.java (GUESS, card C-1; values unchanged). cooldown and iframes are base ticks (the physiology and skill scales multiply them); push_scale multiplies the roll's travel table (assets/castlelib/rig/travel/dodge_roll.json). Loaded by the server, sent to every client at login and /reload.",
+  "_note": "PROVISIONAL(dodge-roll-v1): the dodge's numbers, moved here from Dodge.java (GUESS, card C-1; values unchanged; iframes 6 -> 7: USER 2026-12-11 'I want to speed up the roll slightly and increase the i frames to 7 ticks'). cooldown and iframes are base ticks (the physiology and skill scales multiply them); push_scale multiplies the roll's travel table (assets/castlelib/rig/travel/dodge_roll.json). Loaded by the server, sent to every client at login and /reload.",
   "cooldown": 20,
-  "iframes": 6,
+  "iframes": 7,
   "push_scale": 1.0
 }

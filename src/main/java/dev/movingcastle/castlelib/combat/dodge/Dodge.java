@@ -38,7 +38,7 @@ public final class Dodge {
     /** Fallback base cooldown in ticks, x {@link CombatHooks#cooldownScale} (GUESS, card C-1; the data file's {@code cooldown} replaces it). */
     public static final int DODGE_COOLDOWN = 20;
     /** Fallback base i-frame ticks, x {@link CombatHooks#iframeScale} (GUESS, card C-1; the data file's {@code iframes} replaces it). */
-    public static final int IFRAME_TICKS = 6;
+    public static final int IFRAME_TICKS = 7; // USER 2026-12-11 "I want to speed up the roll slightly and increase the i frames to 7 ticks"
     /**
      * PROVISIONAL(roll-water-depth): the water depth above the feet past which a dodge is refused (USER "No roll in water (Recommended)", 2026-12-11).
      * 0.75 blocks = the model's leg (12 px), "leg-deep": a roll in a puddle or a wade stands, one in water above the leg does not.

@@ -8,6 +8,7 @@ import dev.movingcastle.castlelib.combat.posture.PostureBlows;
 import dev.movingcastle.castlelib.client.rig.RigJointsReloader;
 import dev.movingcastle.castlelib.rig.anim.AnimClipDef;
 import dev.movingcastle.castlelib.rig.anim.SliceSet;
+import dev.movingcastle.castlelib.rig.anim.SliceSwap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.resources.FileToIdConverter;
@@ -16,6 +17,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,6 +79,7 @@ public final class SliceDraw {
         ResourceLocation clip;
         boolean started;
         int still = STILL_TICKS;
+        boolean left; // the hand the clip was started for (PROVISIONAL(posture-swap-arm-rows))
 
         Active(LivingEntity entity) {
             this.entity = entity;
@@ -325,6 +328,9 @@ public final class SliceDraw {
         if (want == null) {
             if (cur != null) {
                 if (cur.started) AnimPlayer.stop(e, cur.clip);
+                // PROVISIONAL(posture-swap-arm-rows): the steer is dropped; inside a running 4-tick set switch the still-fading old playback then steps the blend
+                // with its own set again, so the switch runs back toward the old set while both fade (continuous, inertialized)
+                SliceLive.noteSwap(e, null, null);
                 ACTIVE.remove(e.getId());
             }
             return;
@@ -334,12 +340,24 @@ public final class SliceDraw {
             ACTIVE.put(e.getId(), cur);
         }
         if (want.equals(cur.clip)) {
-            if (cur.started && AnimPlayer.reclaimable(e, want) != 0) cur.started = AnimPlayer.start(e, want, 0, false, false, true);
+            if (cur.started && AnimPlayer.reclaimable(e, want) != 0) {
+                cur.left = e.getMainArm() == HumanoidArm.LEFT;
+                cur.started = AnimPlayer.start(e, want, 0, false, false, true);
+            }
             return;
         }
+        // PROVISIONAL(posture-swap-arm-rows), until the user sees a walking start on film: only a stand/move swap of one held pose, for one hand, steers the
+        // blend by the new set from this frame; and the new one's key rows continue the old one's un-stopped blend-in (its curve, taken before the stop; none
+        // when a blow cut the old one: then the engine's own handover)
+        boolean left = e.getMainArm() == HumanoidArm.LEFT;
+        SliceLive.Binding oldB = cur.clip != null && cur.started ? SliceLive.bindingOf(cur.clip) : null, newB = SliceLive.bindingOf(want);
+        boolean swap = oldB != null && newB != null && SliceSwap.isStandMoveSwap(true, true, oldB.blow(), newB.blow(), oldB.poseKey(), newB.poseKey(), cur.left, left);
+        SliceLive.noteSwap(e, swap ? newB : null, swap ? AnimPlayer.keyCurve(e, cur.clip) : null);
         if (cur.clip != null && cur.started) AnimPlayer.stop(e, cur.clip);
         cur.clip = want;
+        cur.left = left;
         cur.started = AnimPlayer.start(e, want, 0, false, false, true);
+        if (!cur.started) SliceLive.noteSwap(e, null, null);
     }
 
     private static void stopAll() {

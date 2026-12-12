@@ -2,10 +2,12 @@ package dev.movingcastle.castlelib.client.anim;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.movingcastle.castlelib.rig.anim.AnimStack;
 import dev.movingcastle.castlelib.rig.anim.AnimClipDef;
 import dev.movingcastle.castlelib.rig.anim.HeadKeys;
 import dev.movingcastle.castlelib.rig.anim.LiveHeadBlend;
 import dev.movingcastle.castlelib.rig.anim.SliceLiveMath;
+import dev.movingcastle.castlelib.rig.anim.SliceSwap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
@@ -69,6 +71,8 @@ public final class SliceLive {
         String poseKey = "";
         @Nullable
         Binding blowFor;
+        /** PROVISIONAL(posture-swap-arm-rows), until the user sees a walking start on film: the last stand/move swap (its successor's set steers the blend from the swap's frame; a one-shot key-row curve for the playback it starts). */
+        final dev.movingcastle.castlelib.rig.anim.SliceSwap.Ticket<Binding> swap = new dev.movingcastle.castlelib.rig.anim.SliceSwap.Ticket<>();
     }
 
     // ---- data ----
@@ -110,6 +114,32 @@ public final class SliceLive {
 
     static void clearBindings() {
         BINDINGS.clear();
+    }
+
+    /**
+     * PROVISIONAL(posture-swap-arm-rows), until the user sees a walking start on film: {@link SliceDraw} swaps a stopped posture playback for {@code next}
+     * (null: not a stand/move swap, or the posture ends). The old playback keeps stepping the live blend for a few ticks, so it steps it with {@code next}'s
+     * set (the set switch runs from the swap's frame); {@code curve} (the old playback's un-stopped blend-in, {@link AnimStack#keyCurve}; null: none to
+     * continue): the playback that starts for {@code next} next takes it once ({@link #takeCurve}) and writes its eight key rows on it
+     * ({@link SliceSwap#keyRowWeight}), the old one's doubled fade (stop x cut) would otherwise sag the arm. When the posture ends or lowers inside the 4-tick
+     * set switch ({@code next} null) the steer is dropped: the still-fading old playback steps the blend with its own set again, so the switch runs back
+     * toward the old set while both fade (continuous, the live blend inertializes it).
+     */
+    static void noteSwap(LivingEntity e, @Nullable Binding next, @Nullable AnimStack.KeyCurve curve) {
+        State s = STATES.get(e.getId());
+        if (s == null) {
+            if (next == null) return;
+            STATES.put(e.getId(), s = new State());
+        }
+        s.swap.note(next, curve);
+    }
+
+    /** Called by {@link AnimPlayer#start} for the new playback of bound {@code b}: the swap's key-row curve once, for the playback the swap started; else null. */
+    @Nullable
+    static AnimStack.KeyCurve takeCurve(LivingEntity e, Binding b) {
+        if (STATES.isEmpty()) return null;
+        State s = STATES.get(e.getId());
+        return s == null ? null : s.swap.take(b);
     }
 
     static void forget(int entityId) {
@@ -164,7 +194,8 @@ public final class SliceLive {
     }
 
     private static void step(LivingEntity e, Binding b, State s, HeadKeys k, float partial, double now, boolean leftHanded) {
-        HeadKeys.KeySet set = k.set(b.poseKey(), setName(b.high(), b.standing(), helmet(e)));
+        Binding sb = dev.movingcastle.castlelib.rig.anim.SliceSwap.steer(b.blow() ? null : s.swap.succ(), b); // PROVISIONAL(posture-swap-arm-rows): after a swap the new set steers from the swap's frame, not when the old playback expires
+        HeadKeys.KeySet set = k.set(sb.poseKey(), setName(sb.high(), sb.standing(), helmet(e)));
         if (set == null) {
             s.live.clear();
             return;
@@ -173,7 +204,7 @@ public final class SliceLive {
         float lookYaw = Mth.wrapDegrees(Mth.rotLerp(partial, e.yHeadRotO, e.yHeadRot) - Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot));
         float lookPitch = Mth.lerp(partial, e.xRotO, e.getXRot());
         s.live.step(set, leftHanded, lookYaw, lookPitch, now);
-        s.poseKey = b.poseKey();
+        s.poseKey = sb.poseKey();
     }
 
     // ---- a blow from a held pose ----

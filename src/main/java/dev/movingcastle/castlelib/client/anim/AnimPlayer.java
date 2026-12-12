@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.annotation.Nullable;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
@@ -70,6 +71,13 @@ public final class AnimPlayer {
         net.minecraft.world.item.Item hidMain, hidOff;
         /** The slice's live-row binding of this clip (the head keys, {@link SliceLive}), or null: the great majority of clips. */
         SliceLive.Binding live;
+        /** PROVISIONAL(posture-swap-arm-rows): the head-key row (0..{@code HeadKeys.N}) of each clip channel, -1 for none; made on first need (a swap's successor plays in the clip's layer). */
+        int[] keyRowOf;
+
+        int[] keyRowOf(AnimClipDef def) {
+            if (keyRowOf == null) keyRowOf = live != null ? live.rowOf() : dev.movingcastle.castlelib.rig.anim.SliceLiveMath.rowMap(def);
+            return keyRowOf;
+        }
 
         Data(ResolvedClip resolved, ResourceLocation state) {
             this.resolved = resolved;
@@ -82,6 +90,22 @@ public final class AnimPlayer {
     private static final Set<ResourceLocation> WARNED_FAIL = new HashSet<>();
     private static final float[] SCRATCH = new float[AnimClipDef.MAX_CHANNELS];
     private static final double[] WEIGHT = new double[6];
+    /**
+     * PROVISIONAL(posture-swap-arm-rows): the swap chains of the current layer (the distinct {@link AnimStack.Playback#keyCurve} objects of its playbacks,
+     * {@link #chains} of them; a chain is the playbacks whose keyCurve or {@link AnimStack.Playback#ownCurve} is that object) and, per chain and head-key row,
+     * the share {@code prod(1 - w)} of what the row held before the layer that the chain's set-mode writes so far have kept. The layer's other writers (a carry
+     * still fading after a raise, a blow) are not counted: their kept share cancels out of the successor's weight ({@link dev.movingcastle.castlelib.rig.anim.SliceSwap#keyRowWeight}).
+     * Tracked only for a layer in which a swap's successor plays; a fifth chain in one layer (never seen) keeps the engine's own handover.
+     */
+    private static final AnimStack.KeyCurve[] CHAIN = new AnimStack.KeyCurve[4];
+    private static final double[][] KEEP = new double[CHAIN.length][dev.movingcastle.castlelib.rig.anim.HeadKeys.N];
+    private static int chains;
+
+    /** The chain slot of {@code p} in the current layer ({@link #CHAIN}), or -1: not a writer of a swap chain. */
+    private static int chainOf(AnimStack.Playback p) {
+        for (int j = 0; j < chains; j++) if (CHAIN[j] == p.keyCurve || CHAIN[j] == p.ownCurve) return j;
+        return -1;
+    }
     private static final AnimMarkerEvent MARKER_EVENT = new AnimMarkerEvent();
     private static LivingEntity markerEntity;
     private static final AnimStack.MarkerSink SINK = AnimPlayer::fireMarker;
@@ -131,6 +155,7 @@ public final class AnimPlayer {
         Data data = new Data(AnimClips.resolved(def), def.phase().kind() == AnimClipDef.PhaseKind.STATE ? ResourceLocation.tryParse(def.phase().stateId()) : null);
         data.live = SliceLive.bindingOf(id);
         p.client = data;
+        if (data.live != null) p.keyCurve = SliceLive.takeCurve(entity, data.live); // PROVISIONAL(posture-swap-arm-rows): only the playback a stand/move swap started
         if (wasEmpty) RigPose.activate(SOURCE);
         if (def.suppressSwing()) suppressSeen = true;
         if (def.hideItem() != 0 || def.suppressEquip()) {
@@ -323,6 +348,13 @@ public final class AnimPlayer {
         return h == null ? claimed : h.stack.reclaimable(id, def.layer(), claimed, entity.tickCount);
     }
 
+    /** PROVISIONAL(posture-swap-arm-rows), until the user sees a walking start on film: the key-row curve a swap's successor continues from clip {@code id} on {@code entity} now ({@link AnimStack#keyCurve}), or null. */
+    @Nullable
+    public static AnimStack.KeyCurve keyCurve(LivingEntity entity, ResourceLocation id) {
+        Held h = PLAYING.get(entity.getId());
+        return h == null ? null : h.stack.keyCurve(id, entity.tickCount);
+    }
+
     /**
      * PROVISIONAL(roll-wall-stop): jumps the clip {@code id} that is playing on {@code entity} to {@code clipTick}: a fresh playback of the same clip
      * starts there (a signal playback, as the roll's own was), and the stack cuts the old one over the new one's blend in
@@ -409,6 +441,17 @@ public final class AnimPlayer {
         try {
         for (AnimClipDef.Layer layer : ORDER) {
             int count = h.stack.count(layer);
+            chains = 0; // PROVISIONAL(posture-swap-arm-rows): the swap chains' kept share of the key rows, only in a layer where a swap's successor plays
+            for (int i = 0; i < count; i++) {
+                AnimStack.KeyCurve c = h.stack.get(layer, i).keyCurve;
+                if (c == null || chains == CHAIN.length) continue;
+                boolean known = false;
+                for (int j = 0; j < chains && !known; j++) known = CHAIN[j] == c;
+                if (!known) {
+                    CHAIN[chains] = c;
+                    java.util.Arrays.fill(KEEP[chains++], 1.0);
+                }
+            }
             for (int i = 0; i < count; i++) {
                 AnimStack.Playback p = h.stack.get(layer, i);
                 AnimClipDef def = p.def;
@@ -427,6 +470,8 @@ public final class AnimPlayer {
         }
         inertia = null;
         turnHeld = null;
+        chains = 0;
+        java.util.Arrays.fill(CHAIN, null); // no curve kept alive past the frame
         if (ist != null) ist.finish(e, now);
         } finally {
             e.headAsOffset(false);
@@ -563,6 +608,13 @@ public final class AnimPlayer {
         // counts only for the rest of the pose (RigGroundFlag, drawn pass: the own first-person arms have no leg contact)
         if (!fp && def.rootCarriesGround()) dev.movingcastle.castlelib.client.rig.RigGroundFlag.note(WEIGHT[Integer.numberOfTrailingZeros(AnimMask.G_ROOT)]);
         ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);
+        // PROVISIONAL(posture-swap-arm-rows), until the user sees a walking start on film: in a layer where a stand/move swap's successor plays, every set-mode
+        // write of a head-key row by a writer of the swap chain is counted into its chain's KEEP (this layer's playbacks are written oldest first, the successor
+        // last), and the successor writes its key rows with the weight that keeps the chain's writers on the predecessor's un-stopped blend-in; the layer's
+        // other writers keep their own share (SliceSwap.keyRowWeight says why that sums to what the layer drew without the swap)
+        final int chain = chains > 0 ? chainOf(p) : -1;
+        final int[] keyOf = chain >= 0 ? data.keyRowOf(def) : null;
+        final AnimStack.KeyCurve curve = keyOf != null ? p.keyCurve : null;
         boolean offset = p.layer == AnimClipDef.Layer.OFFSET;
         boolean add = dev.movingcastle.castlelib.rig.anim.AnimMix.adds(offset, def.mode(), false);
         double rootW = 0;
@@ -586,6 +638,8 @@ public final class AnimPlayer {
             if (inertia != null && p.layer != AnimClipDef.Layer.TELL) inertia.touch(en, i, group);
             double w =WEIGHT[Integer.numberOfTrailingZeros(group)];
             if (w <= 0) continue;
+            final int kr = keyOf != null && en.chan[i] < keyOf.length ? keyOf[en.chan[i]] : -1;
+            if (curve != null && kr >= 0) w = dev.movingcastle.castlelib.rig.anim.SliceSwap.keyRowWeight(curve.at(group, now), KEEP[chain][kr], p.weightAtOnce(group, now));
             if (group == AnimMask.G_ROOT && w > rootW) rootW = w;
             if (rootPre && AnimInertiaHook.rootTurn(en.channel[i])) continue; // written above, as one rotation
             double v = en.flip[i] ? -SCRATCH[en.chan[i]] : SCRATCH[en.chan[i]]; // a left-handed player's mirrored centre row (mirror_centre)
@@ -596,6 +650,7 @@ public final class AnimPlayer {
             } else {
                 double cur = RigPoseMath.readResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);
                 delta = RigPoseTimeline.setDelta(cur, w, v);
+                if (kr >= 0) KEEP[chain][kr] *= 1 - w; // the share of the row before the layer this chain's lerp keeps
             }
             if (!carried && e.headIsOffset(en.part[i], en.channel[i])) { // the head offset is not clamped: a roll's chest turn rides in it; the draw keeps the neck in range
                 double now0 = RigPoseMath.readResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);

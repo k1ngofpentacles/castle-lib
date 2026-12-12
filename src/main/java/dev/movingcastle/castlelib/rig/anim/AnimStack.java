@@ -2,6 +2,7 @@ package dev.movingcastle.castlelib.rig.anim;
 
 import net.minecraft.resources.ResourceLocation;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -100,6 +101,16 @@ public final class AnimStack {
         double lastClipTime;
         /** Client data (the resolved clip, phase bookkeeping): the stack never reads it. */
         public Object client;
+        /** PROVISIONAL(posture-swap-arm-rows): set by the client when this playback is the successor of a stand/move swap: the predecessor's un-stopped blend-in its key rows continue ({@link SliceSwap#keyRowWeight}); null for every other playback. */
+        @Nullable
+        public KeyCurve keyCurve;
+        /**
+         * PROVISIONAL(posture-swap-arm-rows): the curve {@link AnimStack#keyCurve} made from this playback's own blend-in when a swap took it as the first
+         * predecessor of a chain; null for every other playback. With {@link #keyCurve} it says which playbacks of a layer belong to one swap chain (the client's
+         * kept share per chain, {@link SliceSwap#keyRowWeight}); the curve holds no reference back, so nothing older is kept alive.
+         */
+        @Nullable
+        public KeyCurve ownCurve;
         public double distancePx, lastX, lastZ;
         public boolean positionKnown;
 
@@ -158,6 +169,18 @@ public final class AnimStack {
 
         /** Weight 0..1 of one group (a single {@code G_*} bit) at {@code now}: blends, stop, cut. 0 for a group not claimed. */
         public double weight(int g, double now) {
+            return weight(g, now, true);
+        }
+
+        /**
+         * PROVISIONAL(posture-swap-arm-rows), until the user sees a walking start on film: the weight of {@link #weight} without the blend in (1 from the
+         * first moment after the start), still under the stop, end and cut fades. For the key rows of a posture swap's successor.
+         */
+        public double weightAtOnce(int g, double now) {
+            return weight(g, now, false);
+        }
+
+        private double weight(int g, double now, boolean blendIn) {
             if ((claimed & g) == 0 || (lost & g) != 0) return 0;
             int s = slot(g);
             double t = now;
@@ -169,7 +192,7 @@ public final class AnimStack {
             }
             double dt = t - start;
             if (dt <= 0) return 0;
-            double in = blendInLen(g);
+            double in = blendIn ? blendInLen(g) : 0;
             double w = dt >= in ? 1 : smooth(dt / in);
             double end = endAt(t);
             if (!Double.isNaN(end) && t > end) {
@@ -380,6 +403,59 @@ public final class AnimStack {
             else busy |= p.holding();
         }
         return claimed & ~held & ~busy;
+    }
+
+    /**
+     * PROVISIONAL(posture-swap-arm-rows), until the user sees a walking start on film: the key-row curve a stand/move swap's successor continues, the
+     * predecessor's blend-in as if it had not been stopped: the newest playback of the clip id that is not stopped; for a successor itself, the curve it
+     * continues (one immutable curve per chain, the first playback's, so nothing older is kept alive). Null when there is none to continue: no such playback, or
+     * one that lost a group, has a cut begun or an end of its own (a blow cut it: the successor then keeps the engine's own handover). A held playback's curve is
+     * already 1 (the drawn-whole case). Allocates one curve per qualifying swap, never per frame. A curve made from a playback's own blend-in is kept on it
+     * ({@link Playback#ownCurve}, the same object on a second ask), so the client can tell the chain's writers (that playback and every successor carrying the
+     * curve) from the layer's other writers.
+     */
+    @Nullable
+    public KeyCurve keyCurve(ResourceLocation id, double now) {
+        Playback found = null;
+        for (ArrayList<Playback> l : layers) {
+            for (int i = l.size() - 1; i >= 0 && found == null; i--) {
+                Playback p = l.get(i);
+                if (p.id.equals(id) && !p.stopped() && !p.expired(now)) found = p;
+            }
+            if (found != null) break;
+        }
+        if (found == null || (found.claimed & found.lost) != 0 || !Double.isNaN(found.endAt(now))) return null;
+        for (int g = 1; g <= AnimMask.G_ROOT; g <<= 1) {
+            if ((found.claimed & g) != 0 && !Double.isNaN(found.cutAt[slot(g)])) return null;
+        }
+        if (found.keyCurve != null) return found.keyCurve;
+        if (found.ownCurve != null) return found.ownCurve;
+        double[] in = new double[6];
+        for (int g = 1; g <= AnimMask.G_ROOT; g <<= 1) in[slot(g)] = found.blendInLen(g);
+        return found.ownCurve = new KeyCurve(found.start, in);
+    }
+
+    /**
+     * PROVISIONAL(posture-swap-arm-rows), until the user sees a walking start on film: the blend-in of the first playback of a chain of stand/move swaps, as
+     * if it had never been stopped: the share of the key rows the chain's writers (that playback and its successors) draw together through the swaps; the
+     * layer's other writers (a carry still fading after a raise) keep their own share on top ({@link SliceSwap#keyRowWeight}).
+     */
+    public static final class KeyCurve {
+        private final double start;
+        private final double[] in;
+
+        KeyCurve(double start, double[] in) {
+            this.start = start;
+            this.in = in;
+        }
+
+        /** The curve 0..1 of group {@code g} (a single {@code G_*} bit) at {@code now}: the un-stopped blend-in, 1 once it is complete. */
+        public double at(int g, double now) {
+            double dt = now - start;
+            if (dt <= 0) return 0;
+            double len = in[slot(g)];
+            return dt >= len ? 1 : smooth(dt / len);
+        }
     }
 
     /** True while a playback of the clip id plays or fades out. */

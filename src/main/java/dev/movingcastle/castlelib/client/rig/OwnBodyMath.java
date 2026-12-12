@@ -34,6 +34,20 @@ public final class OwnBodyMath {
         return out;
     }
 
+    /**
+     * PROVISIONAL(own-armour-grow-cap), USER 2026-12-11 "Thinner on your own body (Recommended)" (docs/agents/notes/castle-lib-own-armour-account.md,
+     * proposal E): the most a torso cube of the OWN body grows (px). The chestplate's outer model grows 1.0, which puts the eye behind its front plane
+     * at a look 45 down and steeper, and the eye then sees that face from inside, cut by the near plane (the bar). Capped at 0.6 the front plane lies
+     * 0.23 px ahead of the eye (0.21 at 45) and 0.1 px ahead of the leggings' belt (grow 0.5), so the two do not fight. Skin (0), the jacket (0.25)
+     * and the leggings (0.5) are unchanged; others see the armour at its own grow.
+     */
+    public static final float OWN_VIEW_GROW_CAP = 0.6F;
+
+    /** A torso twin's grow for the own-body draw: {@code grow} capped at {@link #OWN_VIEW_GROW_CAP}. */
+    public static float ownViewGrow(float grow) {
+        return Math.min(grow, OWN_VIEW_GROW_CAP);
+    }
+
     /** The parts whose faces the own-body draw filters. */
     public static boolean isTorsoPart(String zonePart) {
         return "body".equals(zonePart) || "jacket".equals(zonePart);

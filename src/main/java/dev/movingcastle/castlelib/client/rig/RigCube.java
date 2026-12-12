@@ -220,7 +220,9 @@ public final class RigCube extends ModelPart.Cube {
         if (OwnBodyDraw.drawing() && !isOwnViewTwin && OwnBodyMath.isTorsoPart(zonePart)) {
             RigCube t = ownViewTwin;
             if (t == null) {
-                t = new RigCube(owner, chain, texU, texV, originX, originY, originZ, dimX, dimY, dimZ, growX, growY, growZ, mirror,
+                // PROVISIONAL(own-armour-grow-cap), USER 2026-12-11 "Thinner on your own body (Recommended)": the twin's armour grow capped
+                t = new RigCube(owner, chain, texU, texV, originX, originY, originZ, dimX, dimY, dimZ, OwnBodyMath.ownViewGrow(growX),
+                        OwnBodyMath.ownViewGrow(growY), OwnBodyMath.ownViewGrow(growZ), mirror,
                         texWidth, texHeight, OwnBodyMath.facesFor(faces, true, zonePart), cacheCapacity, zonePart);
                 t.isOwnViewTwin = true;
                 ownViewTwin = t;

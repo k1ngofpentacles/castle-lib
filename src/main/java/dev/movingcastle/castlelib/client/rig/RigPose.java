@@ -184,6 +184,7 @@ public final class RigPose {
 
     private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
         RollView.begin(); // PROVISIONAL(roll-look-solve-aside): a flagged clip (the rolls) notes its weights while this pass poses
+        RigGroundFlag.begin(); // PROVISIONAL(roll-root-carries-ground), PROVISIONAL(cycle-root-carries-ground): clips that carry their own height note their weights
         if (model instanceof PlayerModel<?> leaner) RigLookLean.apply(leaner, entity, partialTick, stack); // lq-440 E, PROVISIONAL(look-down-lean): before the poses, so they work in the trunk's frame
         // canon T4 part A: the lean's Blender source was solved with its own spine split; it holds for this entity's whole draw (to endDraw), the table's 5:4:3 for every other
         if (RigLookLean.leaning(entity.getId())) {
@@ -221,6 +222,12 @@ public final class RigPose {
         LOOK_VANILLA[2] = hm.head.zRot;
         postLegs = false;
         boolean posed = fire && post(hm, entity, partialTick, false);
+        // PROVISIONAL(roll-look-solve-aside): the head's bow (the pivot the look drives) is worth the look solve's share, the way the solve is: a recorded head
+        // does not ride a bowed pivot mid-roll. Idle: one field read (the weight is 1 when no flagged clip plays).
+        if (posed && player) {
+            double lw = RollView.lookWeight();
+            if (lw < 1.0) RigEyeHead.scaleBow((PlayerModel<?>) hm, entity, lw);
+        }
         float yaw = 0F;
         if (fire) {
             // lq-197 part 2: a cast pose's body turn about the feet = vanilla's body rotation (YP in the flipped frame adds to yBodyRot)
@@ -260,6 +267,9 @@ public final class RigPose {
             }
             // canon T4 part A: the same for the canon lean, whose root shift and ankle rows keep the feet planted (the knee's 1 degree and the thigh tilt are in the solve)
             if (!Float.isNaN(ground) && ground != 0F && RigLookLean.leaning(entity.getId())) ground = 0F;
+            // PROVISIONAL(roll-root-carries-ground), PROVISIONAL(cycle-root-carries-ground) (0.9.6.6): a clip with "root_carries_ground" (the rolls, the sprint
+            // cycles) solved its root.shift_y with no leg contact, so the contact counts only for the share of the pose that is not such a clip
+            if (!Float.isNaN(ground) && ground != 0F) ground = RigGroundFlag.scale(ground, RigGroundFlag.share());
             if (!Float.isNaN(ground) && ground != 0F) stack.translate(0.0, ground / 16.0, 0.0);
         }
         lastGroundId = entity.getId();

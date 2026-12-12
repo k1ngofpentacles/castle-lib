@@ -80,6 +80,13 @@ public final class AnimCommandTree {
         return 1;
     }
 
+    private static int groundFlag(CommandContext<CommandSourceStack> c, boolean on) {
+        dev.movingcastle.castlelib.client.rig.RigGroundFlag.enabled(on);
+        c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("clips that carry their own height (rolls, sprint): the leg ground contact is "
+                + (on ? "scaled by 1 - their weight (flag honoured)" : "whole (flag ignored)")), false);
+        return 1;
+    }
+
     private static int rollWall(CommandContext<CommandSourceStack> c, boolean recovery) {
         dev.movingcastle.castlelib.combat.dodge.RollTravel.wallRecovery(recovery);
         c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("dodge roll at a wall: " + (recovery ? "the push stops and the roll goes to its recovery" : "the push stops and the roll plays on in place")), false);
@@ -110,6 +117,9 @@ public final class AnimCommandTree {
                 .then(Commands.literal("rollwall") // PROVISIONAL(roll-wall-stop): at a wall the roll goes to its recovery (default) or plays on in place, for the comparison film
                         .then(Commands.literal("recovery").executes(c -> rollWall(c, true)))
                         .then(Commands.literal("inplace").executes(c -> rollWall(c, false))))
+                .then(Commands.literal("groundflag") // PROVISIONAL(roll-root-carries-ground), PROVISIONAL(cycle-root-carries-ground): the clips' root_carries_ground flag honoured (default) or ignored, for the comparison film
+                        .then(Commands.literal("on").executes(c -> groundFlag(c, true)))
+                        .then(Commands.literal("off").executes(c -> groundFlag(c, false))))
                 .then(Commands.literal("rollhead") // PROVISIONAL(rollhead-switch): the dodge rolls' head on the look (default) or carried by the body, for a film comparison
                         .then(Commands.literal("look").executes(c -> rollHead(c, false)))
                         .then(Commands.literal("body").executes(c -> rollHead(c, true))))

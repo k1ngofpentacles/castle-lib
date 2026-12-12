@@ -289,6 +289,14 @@ public final class AnimClipDef {
     private boolean viewFollowsHead; // set once by the parser
 
     /**
+     * PROVISIONAL(roll-root-carries-ground), PROVISIONAL(cycle-root-carries-ground): {@code "root_carries_ground": true}. The clip's {@code root.shift_y} row
+     * already stands the figure on the ground (its keys were solved with no leg contact), so while it plays the leg ground contact is scaled by
+     * {@code 1 - the summed weight of such playbacks} ({@code RigGroundFlag}). Default false: the contact is whole.
+     */
+    public boolean rootCarriesGround() { return rootCarriesGround; }
+    private boolean rootCarriesGround; // set once by the parser
+
+    /**
      * {@link NeckRows#CHEST} clips: adds to each neck channel's sample (in {@code samples}, after {@link #sample}) the samples of the body channels the
      * neck was authored against (root yaw, pitch, roll), so the neck row becomes the offset on the look that draws what the row drew. Nothing for any
      * other clip. No allocation.
@@ -718,6 +726,11 @@ public final class AnimClipDef {
                 JsonElement vf = o.get("view_follows_head");
                 if (!vf.isJsonPrimitive() || !vf.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field view_follows_head: not a boolean " + vf);
                 def.viewFollowsHead = vf.getAsBoolean();
+            }
+            if (o.has("root_carries_ground")) {
+                JsonElement rg = o.get("root_carries_ground");
+                if (!rg.isJsonPrimitive() || !rg.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field root_carries_ground: not a boolean " + rg);
+                def.rootCarriesGround = rg.getAsBoolean();
             }
             def.compileChest();
             return def;

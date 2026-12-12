@@ -13,6 +13,7 @@
   "blend_out": 4,
   "view": "both",
   "root_pivot": "hip",
+  "root_carries_ground": true,
   "keys": [
     {"t": 0.0, "ease": "smooth", "rows": [
       {"joint": "hip", "axis": "flexion", "side": "right", "deg": 34.706},

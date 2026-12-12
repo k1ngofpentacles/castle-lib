@@ -15,7 +15,7 @@ public final class RollTravel {
     }
 
     /** The table: {@code forward} and {@code sideways} per tick, the clip tick where the recovery begins, and how many ticks each direction is driven. */
-    public record Table(double[] forward, double[] sideways, int recoveryTick, int front, int left, int right, int back) {
+    public record Table(double[] forward, double[] sideways, double recoveryTick, int front, int left, int right, int back) {
         /** The ticks driven for a direction code (0 front, 1 back, 2 left, 3 right: {@code AnimSignalMath}); never past the table. */
         public int ticksFor(int code) {
             int n = switch (code & 3) {
@@ -115,7 +115,7 @@ public final class RollTravel {
             throw new IllegalArgumentException("travel: forward and sideways must be the same length, at least 2");
         }
         JsonObject t = o.getAsJsonObject("ticks");
-        return new Table(f, s, o.get("recovery_tick").getAsInt(), t.get("front").getAsInt(), t.get("left").getAsInt(), t.get("right").getAsInt(),
+        return new Table(f, s, o.get("recovery_tick").getAsDouble(), t.get("front").getAsInt(), t.get("left").getAsInt(), t.get("right").getAsInt(),
                 t.get("back").getAsInt());
     }
 

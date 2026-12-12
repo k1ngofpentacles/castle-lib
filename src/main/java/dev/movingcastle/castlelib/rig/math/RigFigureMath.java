@@ -45,12 +45,30 @@ public final class RigFigureMath {
      */
     public static double lowest(RigJoints joints, Map<String, Double> rows, boolean hip, double yawDeg, double pitchDeg, double rollDeg,
                                 double liftPx) {
+        return lowest(joints, rows, hip, yawDeg, pitchDeg, rollDeg, liftPx, Part.ALL);
+    }
+
+    /** Which boxes {@link #lowest(RigJoints, Map, boolean, double, double, double, double, Part)} looks at. */
+    public enum Part {
+        /** Every box (the figure). */
+        ALL,
+        /** The head cube alone ({@code -4,-8,-4 .. 4,0,4} in the head frame: the face box, not its hair or eyes). */
+        HEAD,
+        /** The two foot boxes (the soles). */
+        FEET
+    }
+
+    /** {@link #lowest(RigJoints, Map, boolean, double, double, double, double)} over the boxes of {@code part} only (PROVISIONAL(roll-root-carries-ground) tests: the head box and the soles). */
+    public static double lowest(RigJoints joints, Map<String, Double> rows, boolean hip, double yawDeg, double pitchDeg, double rollDeg,
+                                double liftPx, Part part) {
         Chan ch = new Chan(joints, rows);
         double py = hip ? RigRootMath.HIP_Y_PX : RigRootMath.FEET_Y_PX;
         double[] rootM = chain(trans(0, -liftPx, 0), trans(0, py, 0), rotY(Math.toRadians(yawDeg)), rotX(Math.toRadians(pitchDeg)),
                 rotZ(Math.toRadians(-rollDeg)), trans(0, -py, 0));
         double[] best = {Double.NEGATIVE_INFINITY};
         Sink sink = (m, lo, hi) -> {
+            if (part == Part.HEAD && !(lo[0] == -4 && lo[1] == -8 && lo[2] == -4 && hi[1] == 0)) return;
+            if (part == Part.FEET && lo[0] != -2.05) return;
             double[] t = mul(rootM, m);
             for (int xi = 0; xi < 2; xi++) {
                 for (int yi = 0; yi < 2; yi++) {

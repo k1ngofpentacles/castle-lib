@@ -192,7 +192,7 @@ public final class AnimLint {
     }
 
     /** The clip's non-root channels at one sample as figure rows (sides: main and lead = right, off and trail = left, both = both). */
-    private static Map<String, Double> rows(AnimClipDef clip, RigJoints joints, float[] v) {
+    public static Map<String, Double> rows(AnimClipDef clip, RigJoints joints, float[] v) {
         Map<String, Double> rows = new HashMap<>();
         for (int c = 0; c < clip.channelCount(); c++) {
             if ("root".equals(clip.joint(c))) continue;

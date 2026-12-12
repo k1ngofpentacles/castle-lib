@@ -12,10 +12,10 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "src", "main", "resources", "data", "castlelib", "castlelib", "anim_signals"))
 
-TELLS = {"stagger", "hitstun", "perfect_block", "guard_broken", "dodge", "perfect_dodge", "fizzle", "cast_telegraph", "panic_press"}
+TELLS = {"stagger", "hitstun", "perfect_block", "guard_broken", "dodge", "fizzle", "cast_telegraph", "panic_press"}
 HOLDS = {"stagger", "braced", "guard_broken"}
 NAMES = ["strike", "hitstun", "braced", "stagger", "stagger_end", "block_hit", "perfect_block", "guard_broken", "dodge",
-         "perfect_dodge", "fizzle", "cast_telegraph", "strike_land", "release", "panic_press", "knockback", "staggered_action"]
+         "fizzle", "cast_telegraph", "strike_land", "release", "panic_press", "knockback", "staggered_action"]
 NOTES = {
     "dodge": "arg = direction | noDirection << 2 (lq-375): arg & 3 is the direction (0 front, 1 back, 2 left, 3 right); bit 2 (value 4) "
              "is set when no direction was held (a backstep: 5); the own client delivers it locally at the press",

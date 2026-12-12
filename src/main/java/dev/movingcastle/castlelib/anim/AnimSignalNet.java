@@ -183,6 +183,23 @@ public final class AnimSignalNet {
         return true;
     }
 
+    /**
+     * As {@link #cancel} but to the entity's trackers only, never the entity itself (the backstep's yield: the owner stopped the clip on its own client and must not see a signal
+     * for it). One entry of duration 0 with {@code arg}. False when refused (a client entity, an unknown id).
+     */
+    public static boolean cancelToTrackers(Entity entity, ResourceLocation id, int arg) {
+        if (entity == null || entity.level().isClientSide()) {
+            return false;
+        }
+        int index = AnimSignalRegistry.index(id);
+        if (index < 0) {
+            if (WARNED.add(id)) LOG.warn("Castle Lib: anim signal {} is not registered; cancel ignored", id);
+            return false;
+        }
+        sink.toTrackersOnly(entity, new SignalPayload(entity.getId(), List.of(new Entry(index, entity.level().getGameTime(), 0, arg & 0xFF))));
+        return true;
+    }
+
     /** One payload to one player (the strike refusal). */
     public static void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
         sink.toPlayer(player, payload);

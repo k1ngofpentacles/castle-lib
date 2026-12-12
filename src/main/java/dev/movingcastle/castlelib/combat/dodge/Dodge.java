@@ -45,6 +45,11 @@ public final class Dodge {
      */
     public static final int IFRAME_DELAY_TICKS = 5;
     /**
+     * PROVISIONAL(backstep-v1) (USER 2026-12-12 "A third of it, like the roll", the dodge's 24 ticks divided by three, rounded): the backward dodge's own window, the FALLBACK of
+     * dodge.json's {@code back} object: open on accept+3 .. accept+10 (docs/design/backstep-v1.json timing.iframes_delay 3, iframes 8). No perfect-dodge reward.
+     */
+    public static final int BACKSTEP_IFRAME_TICKS = 8, BACKSTEP_IFRAME_DELAY_TICKS = 3;
+    /**
      * PROVISIONAL(roll-water-depth): the water depth above the feet past which a dodge is refused (USER "No roll in water (Recommended)", 2026-12-11).
      * 0.75 blocks = the model's leg (12 px), "leg-deep": a roll in a puddle or a wade stands, one in water above the leg does not.
      */
@@ -79,6 +84,11 @@ public final class Dodge {
         return Math.max(1, (int) Math.round(DodgeData.forSide(entity.level().isClientSide).iframes() * CombatHooks.iframeScale(entity)));
     }
 
+    /** PROVISIONAL(backstep-v1): as {@link #iframeTicks(LivingEntity)} for the dodge of direction code {@code dirCode} (the backward dodge has its own base length). */
+    public static int iframeTicks(LivingEntity entity, int dirCode) {
+        return Math.max(1, (int) Math.round(DodgeData.forSide(entity.level().isClientSide).iframesFor(dirCode) * CombatHooks.iframeScale(entity)));
+    }
+
     /**
      * PROVISIONAL(roll-water-depth): true when {@code entity} is swimming, under water, or has more than {@link #WATER_REFUSE_DEPTH} of water above its feet.
      * The test is the fluid depth above the feet ({@code Entity.getFluidHeight}, updated every tick on both sides) and not {@code isInWater()}: that is true
@@ -93,6 +103,11 @@ public final class Dodge {
     /** The data file's i-frame delay (this side's copy), never scaled. */
     public static int iframeDelayTicks(LivingEntity entity) {
         return DodgeData.forSide(entity.level().isClientSide).iframesDelay();
+    }
+
+    /** PROVISIONAL(backstep-v1): the i-frame delay of the dodge of direction code {@code dirCode} (this side's copy), never scaled. */
+    public static int iframeDelayTicks(LivingEntity entity, int dirCode) {
+        return DodgeData.forSide(entity.level().isClientSide).delayFor(dirCode);
     }
 
     /** Whether {@code player} is on dodge cooldown now (an entry that ran out is dropped here). */
@@ -140,12 +155,13 @@ public final class Dodge {
         // stopUsingItem, never releaseUsingItem: no arrow, no cast, no food eaten (StaggerGates.dropUse). A refusal above leaves the use running.
         dev.movingcastle.castlelib.combat.stagger.StaggerGates.dropUse(player);
         Vec3 dir = direction(player, dx, dz);
-        int ticks = iframeTicks(player);
+        // PROVISIONAL(backstep-v1): the direction is known before the window opens: the backward dodge (the backstep) has its own length and delay
         int dirCode = signalArg(player, dx, dz) & 3;
+        int ticks = iframeTicks(player, dirCode);
         int cooldown = cooldownFor(player, dirCode);
         // PROVISIONAL(dodge-iframes-late): the window opens iframes_delay ticks after this accept and lasts the scaled i-frames (already scaled by
         // iframeScale; openExactDelayed skips windowScale). The delay is not scaled. A hit that lands before it is taken as on any other tick.
-        CombatWindows.openExactDelayed(player, CombatWindows.DODGE, iframeDelayTicks(player), ticks);
+        CombatWindows.openExactDelayed(player, CombatWindows.DODGE, iframeDelayTicks(player, dirCode), ticks);
         long now = player.level().getGameTime();
         if (cooldown > 0) {
             COOLDOWN.put(player.getUUID(), now + cooldown); // only a dodge clip without a recovery marker (roll_back); the others: T alone
@@ -158,6 +174,18 @@ public final class Dodge {
             PacketDistributor.sendToPlayer(sp, new DodgeSync.AcceptPayload(cooldown, rollUntil));
         }
         return true;
+    }
+
+    /**
+     * PROVISIONAL(backstep-v1): the server half of the backstep's yield. The owner's client yielded (movement or a blow after the feet-down marker) and stopped its own clip; when
+     * the player's backstep is running and past the marker ({@link RollGate#takeYield}) the trackers get a release of the {@code dodge} signal with the backstep's argument, which
+     * stops the clip on their clients. Returns true when sent. Anything else is ignored.
+     */
+    public static boolean backstepYield(Player player) {
+        if (player == null || player.level().isClientSide || !player.isAlive() || !RollGate.takeYield(player, player.level().getGameTime())) {
+            return false;
+        }
+        return dev.movingcastle.castlelib.anim.AnimSignalNet.cancelToTrackers(player, dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, 1);
     }
 
     /** lq-375: whether a request names no direction (the client held none): the backstep. Same epsilon as {@link #direction}. */

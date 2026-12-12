@@ -294,7 +294,20 @@ public final class AnimClipDef {
      * {@code 1 - the summed weight of such playbacks} ({@code RigGroundFlag}). Default false: the contact is whole.
      */
     public boolean rootCarriesGround() { return rootCarriesGround; }
+    /**
+     * PROVISIONAL(backstep-v1): a TELL clip that keeps its own {@code blend_in} (the backstep: 4 ticks, the lead-in) instead of the tell layer's 1-tick snap ({@code "tell_blend_in": true}).
+     * Every other tell clip snaps in within 1 tick whatever its blend_in says (CastleLibAnimTests.castlelib_anim_stack_tell_rules).
+     */
+    public boolean tellBlendIn() { return tellBlendIn; }
+    private boolean tellBlendIn; // set once by the parser
     private boolean rootCarriesGround; // set once by the parser
+
+    /**
+     * PROVISIONAL(backstep-v1): the joints whose rows are ADDED onto the pose in a clip that is otherwise in {@code set} mode ({@code "add_joints": ["waist"]}): the backstep's three waist
+     * rows are deltas from standing and must sit on the posture's own waist rows, while its leg and root rows replace the posture's. Empty for every other clip.
+     */
+    public boolean addsJoint(String joint) { return addJoints.contains(joint); }
+    private java.util.Set<String> addJoints = java.util.Set.of(); // set once by the parser
 
     /**
      * {@link NeckRows#CHEST} clips: adds to each neck channel's sample (in {@code samples}, after {@link #sample}) the samples of the body channels the
@@ -731,6 +744,22 @@ public final class AnimClipDef {
                 JsonElement rg = o.get("root_carries_ground");
                 if (!rg.isJsonPrimitive() || !rg.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field root_carries_ground: not a boolean " + rg);
                 def.rootCarriesGround = rg.getAsBoolean();
+            }
+            if (o.has("tell_blend_in")) { // PROVISIONAL(backstep-v1): only a JSON boolean
+                JsonElement tb = o.get("tell_blend_in");
+                if (!tb.isJsonPrimitive() || !tb.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field tell_blend_in: not a boolean " + tb);
+                def.tellBlendIn = tb.getAsBoolean();
+            }
+            if (o.has("add_joints")) { // PROVISIONAL(backstep-v1): a list of joint ids written in add mode inside a set-mode clip
+                JsonElement aj = o.get("add_joints");
+                if (!aj.isJsonArray()) throw new IllegalArgumentException("field add_joints: not a list " + aj);
+                java.util.Set<String> adds = new java.util.HashSet<>();
+                for (JsonElement je : aj.getAsJsonArray()) {
+                    String jid = je.isJsonPrimitive() && je.getAsJsonPrimitive().isString() ? je.getAsString() : "";
+                    if (joints.joint(jid) == null) throw new IllegalArgumentException("field add_joints: unknown joint " + je);
+                    adds.add(jid);
+                }
+                def.addJoints = java.util.Set.copyOf(adds);
             }
             def.compileChest();
             return def;

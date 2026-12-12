@@ -4,7 +4,9 @@ import com.google.gson.JsonParser;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.client.anim.AnimClips;
 import dev.movingcastle.castlelib.client.anim.AnimPlayer;
+import dev.movingcastle.castlelib.combat.dodge.BackstepYield;
 import dev.movingcastle.castlelib.combat.dodge.Dodge;
+import dev.movingcastle.castlelib.combat.dodge.DodgeYieldRequest;
 import dev.movingcastle.castlelib.combat.dodge.DodgeData;
 import dev.movingcastle.castlelib.combat.dodge.RollGate;
 import dev.movingcastle.castlelib.combat.dodge.RollTravel;
@@ -22,6 +24,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,6 +61,18 @@ public final class RollDrive {
     private static int sideSign = 1;
     private static int k;
     private static int ticks;
+    /**
+     * PROVISIONAL(backstep-v1): the first driven tick from which movement input or a blow ends the drive and stops the clip: the backstep's feet-down marker rounded up (the gate's T),
+     * {@link Integer#MAX_VALUE} for a roll (it never yields).
+     */
+    private static int yieldFrom = Integer.MAX_VALUE;
+    /**
+     * PROVISIONAL(backstep-v1): the yield WATCH. A backstep whose drive ended early (a wall, a ledge) keeps playing its clip; the watch then still counts ticks ({@code k}) and asks
+     * {@link BackstepYield} each tick, so movement or a blow at or after the marker stops the clip as if the drive ran on, with no travel applied. Set by {@link #endKeepingWatch}.
+     */
+    private static boolean watching;
+    /** The yield rule's state for the drive being run (keys held since the press); fed every tick by {@link Events#onInput}. */
+    private static BackstepYield.Tracker tracker = new BackstepYield.Tracker(Integer.MAX_VALUE);
     /** {@link RollGate#clientFlinchSeq} when the drive began: a later number means a hit's flinch or stagger ended the roll (PROVISIONAL(roll-ends-on-flinch)). */
     private static int flinchSeq;
     private static double lastX, lastZ;
@@ -96,6 +111,9 @@ public final class RollDrive {
         dirZ = dz / len;
         code = dirCode & 3;
         ticks = t.ticksFor(code);
+        yieldFrom = RollGate.yields(code) ? RollGate.recoveryTicks(code) : Integer.MAX_VALUE;
+        tracker = new BackstepYield.Tracker(yieldFrom);
+        watching = false;
         k = 0;
         lastX = 0;
         lastZ = 0;
@@ -111,20 +129,57 @@ public final class RollDrive {
     /** The press was refused or the clip was cut: no more push. */
     public static void cancel() {
         active = false;
+        watching = false;
         clip = null;
     }
 
     private static void end() {
         active = false;
+        watching = false;
         clip = null;
     }
 
-    /** The clip tick where the recovery begins: the clip's {@code castlelib:roll_recovery} marker, else the table's. */
+    /**
+     * PROVISIONAL(backstep-v1): the drive ends (a wall, a ledge) but a backstep's clip plays on, so the yield rule keeps watching the clip: the drive stops, the watch starts. A roll,
+     * or a drive with no clip, has nothing to watch.
+     */
+    private static void endKeepingWatch() {
+        active = false;
+        // the watch's input side needs no clip (animations off, a failed local start): the rule still asks and the server is still told; only the local stop needs the clip
+        watching = yieldFrom != Integer.MAX_VALUE;
+        if (!watching) {
+            clip = null;
+        }
+    }
+
+    /**
+     * PROVISIONAL(backstep-v1): the backstep yields: the drive (or the watch) ends and the clip stops (the engine's 4-tick blend on the legs and the root), and the server is told so
+     * it stops the clip on the trackers' clients ({@link DodgeYieldRequest}). Called on the first tick at or after the feet-down marker that {@link BackstepYield} lets through, and
+     * by {@code RollHandsClient} for a blow after the gate has opened.
+     */
+    private static void yieldNow(LocalPlayer p) {
+        ResourceLocation id = clip;
+        end();
+        if (id != null) {
+            AnimPlayer.stop(p, id);
+        }
+        // whatever the local clip: with animations off or a failed local start the trackers would still play all 24 ticks
+        PacketDistributor.sendToServer(DodgeYieldRequest.INSTANCE);
+    }
+
+    /** PROVISIONAL(backstep-v1): the local player clicked an attack while a backstep is driven or watched (the gate is open): the blow stops the clip. A roll never yields. */
+    public static void yieldToBlow(LocalPlayer p) {
+        if (BackstepYield.blowYields(active || watching, k, yieldFrom)) {
+            yieldNow(p);
+        }
+    }
+
+    /** The clip tick where the recovery begins: the clip's {@code castlelib:roll_recovery} (or the backstep's {@code castlelib:dodge_feet_down}) marker, else the table's. */
     private static double recoveryTick(RollTravel.Table t, ResourceLocation id) {
         AnimClipDef def = AnimClips.get(id);
         if (def != null) {
             for (AnimClipDef.Marker m : def.markers()) {
-                if ("castlelib:roll_recovery".equals(m.id())) {
+                if (RollGate.isGateMarker(m.id())) {
                     return m.t();
                 }
             }
@@ -139,8 +194,8 @@ public final class RollDrive {
 
         @SubscribeEvent
         public static void onInput(MovementInputUpdateEvent event) {
-            if (!active) {
-                return; // one boolean read per tick while no roll runs
+            if (!active && !watching) {
+                return; // two boolean reads per tick while no roll runs
             }
             LocalPlayer p = Minecraft.getInstance().player;
             // a flinch (hitstun/stagger payload) ended the roll: the velocity is vanilla's now; sneak is not an end condition
@@ -148,10 +203,29 @@ public final class RollDrive {
                 end();
                 return;
             }
+            // PROVISIONAL(backstep-v1): the raw input of this tick (read before the drive zeroes it), as the yield rule's bits
+            int input = BackstepYield.mask(event.getInput().forwardImpulse, event.getInput().leftImpulse, event.getInput().jumping);
+            if (watching) {
+                // the drive ended (wall, ledge) and the backstep's clip plays on: no travel, no zeroing; the same yield rule as the drive's. Without a local clip the watch
+                // lasts the backstep's length (the tracked ticks), then ends.
+                k++;
+                if (clip != null ? !AnimPlayer.isPlaying(p, clip) : k > ticks) {
+                    end();
+                } else if (tracker.step(k, input)) {
+                    yieldNow(p);
+                }
+                return;
+            }
             RollTravel.Table t = table;
             k++;
             if (t == null || k > ticks) { // steps 1..ticks: the move into each clip tick
                 end();
+                return;
+            }
+            // PROVISIONAL(backstep-v1): from the feet-down marker the backstep yields to the player: BackstepYield decides (DECIDED(backstep-yield-fresh-input): a jump, or a key not held since the press) and then the drive ends
+            // and the clip stops (the input is then vanilla's); with none the drive's small tail runs on. Until the marker the input is zeroed below, as the roll's.
+            if (tracker.step(k, input)) {
+                yieldNow(p);
                 return;
             }
             // PROVISIONAL(roll-wall-stop): a wall met at or after the recovery marker changes nothing (the get-up plays on, no rewind)
@@ -162,13 +236,13 @@ public final class RollDrive {
                     // took the step down to 0.546 of it); the table stops, vanilla's air physics take it
                     Vec3 v = p.getDeltaMovement();
                     p.setDeltaMovement(lastX, v.y, lastZ);
-                    end();
+                    endKeepingWatch(); // the clip plays on: a backstep stays yieldable (the watch)
                     return;
                 }
                 case WALL -> {
                     // PROVISIONAL(roll-wall-stop): the push stops; the clip goes to its recovery, or plays on in place (the switch)
                     ResourceLocation id = clip;
-                    end();
+                    endKeepingWatch(); // the clip plays on (from the marker, or in place): a backstep stays yieldable (the watch)
                     if (RollTravel.wallRecovery() && id != null) {
                         AnimPlayer.restartAt(p, id, recoveryTick(t, id));
                     }
@@ -181,7 +255,7 @@ public final class RollDrive {
             event.getInput().leftImpulse = 0F;
             event.getInput().forwardImpulse = 0F;
             event.getInput().jumping = false;
-            RollTravel.step(t, k, dirX, dirZ, DodgeData.client().pushScale(), armed, sideSign, STEP);
+            RollTravel.step(t, code, k, dirX, dirZ, DodgeData.client().pushScale(), armed, sideSign, STEP);
             lastX = STEP[0];
             lastZ = STEP[1];
             Vec3 v = p.getDeltaMovement();

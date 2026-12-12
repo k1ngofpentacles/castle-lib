@@ -266,6 +266,12 @@ public final class DodgeClient {
         float cos = Mth.cos(yaw);
         float dx = left * cos - forward * sin;
         float dz = forward * cos + left * sin;
+        // PROVISIONAL(backstep-v1): the backward dodge (code 1, the backstep) goes straight back against the facing at the press, even for a back-left or back-right press
+        // (the direction code is the nearer of the four, AnimSignalMath.direction): the drive and the request carry the straight-back vector
+        if ((Dodge.signalArg(player, dx, dz) & 3) == 1) {
+            dx = sin;
+            dz = -cos;
+        }
         // PROVISIONAL(dodge-roll-v1): no impulse and no hop any more: RollDrive moves the player by the roll's travel table, tick by tick, from the next tick
         // PROVISIONAL(roll-next-at-feet-down): a roll with a recovery marker has no cooldown (0): the rolling gate below decides; roll_back keeps it
         readyAt = now + Dodge.cooldownFor(player, Dodge.signalArg(player, dx, dz) & 3);
@@ -285,7 +291,7 @@ public final class DodgeClient {
         // a pack that sets it shows a clip of the unscaled length until the server's entry (which does not restart it) arrives.
         int arg = backstep ? Dodge.signalArg(player, 0, 0) : Dodge.signalArg(player, dx, dz);
         ResourceLocation clip = dev.movingcastle.castlelib.client.anim.AnimSignalClient.deliverLocal(player,
-                dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, Dodge.iframeTicks(player), arg);
+                dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, Dodge.iframeTicks(player, arg & 3), arg);   // PROVISIONAL(backstep-v1): the backstep's own length
         if (clip != null) {
             predicted(clip, now);
         }

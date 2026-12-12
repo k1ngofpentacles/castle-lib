@@ -31,11 +31,30 @@ public final class DodgeData {
      * The four numbers. {@code pushScale} multiplies the travel table (1.0 = the table as recorded). {@code iframesDelay} (PROVISIONAL(dodge-iframes-late)):
      * ticks from the server's accept to the first i-frame tick; the window is open on accept + delay .. accept + delay + iframes - 1.
      */
-    public record Values(int cooldown, int iframes, int iframesDelay, double pushScale) {
+    public record Values(int cooldown, int iframes, int iframesDelay, double pushScale, int backIframes, int backIframesDelay) {
         public Values {
-            if (cooldown < 1 || iframes < 1 || iframesDelay < 0 || iframesDelay > MAX_DELAY || !(pushScale >= 0.0) || !Double.isFinite(pushScale)) {
-                throw new IllegalArgumentException("dodge data out of range: " + cooldown + ", " + iframes + ", " + iframesDelay + ", " + pushScale);
+            if (cooldown < 1 || iframes < 1 || iframesDelay < 0 || iframesDelay > MAX_DELAY || !(pushScale >= 0.0) || !Double.isFinite(pushScale)
+                    || backIframes < 1 || backIframesDelay < 0 || backIframesDelay > MAX_DELAY) {
+                throw new IllegalArgumentException("dodge data out of range: " + cooldown + ", " + iframes + ", " + iframesDelay + ", " + pushScale + ", back " + backIframes + "/" + backIframesDelay);
             }
+        }
+
+        /** The four global numbers; the backward dodge (the backstep) takes the same window as every other direction. */
+        public Values(int cooldown, int iframes, int iframesDelay, double pushScale) {
+            this(cooldown, iframes, iframesDelay, pushScale, iframes, iframesDelay);
+        }
+
+        /**
+         * PROVISIONAL(backstep-v1): the i-frame length of the dodge of direction code {@code dirCode} ({@code AnimSignalMath}: 0 front, 1 back, 2 left, 3 right): the file's
+         * {@code back.iframes} for the backward dodge (the backstep), {@code iframes} for the others.
+         */
+        public int iframesFor(int dirCode) {
+            return (dirCode & 3) == 1 ? backIframes : iframes;
+        }
+
+        /** The i-frame delay of the dodge of direction code {@code dirCode}: {@code back.iframes_delay} for the backward dodge, {@code iframes_delay} for the others. */
+        public int delayFor(int dirCode) {
+            return (dirCode & 3) == 1 ? backIframesDelay : iframesDelay;
         }
     }
 
@@ -43,7 +62,7 @@ public final class DodgeData {
     public static final int MAX_DELAY = 40;
 
     /** What the file says when it is missing or bad: the numbers the constants held (cooldown 20, i-frames 7 after a delay of 5, push 1.0). */
-    public static final Values DEFAULT = new Values(Dodge.DODGE_COOLDOWN, Dodge.IFRAME_TICKS, Dodge.IFRAME_DELAY_TICKS, 1.0);
+    public static final Values DEFAULT = new Values(Dodge.DODGE_COOLDOWN, Dodge.IFRAME_TICKS, Dodge.IFRAME_DELAY_TICKS, 1.0, Dodge.BACKSTEP_IFRAME_TICKS, Dodge.BACKSTEP_IFRAME_DELAY_TICKS);
 
     private static volatile Values server = DEFAULT;
     private static volatile Values client = DEFAULT;
@@ -110,7 +129,15 @@ public final class DodgeData {
         int iframes = o.has("iframes") ? o.get("iframes").getAsInt() : DEFAULT.iframes();
         int delay = o.has("iframes_delay") ? o.get("iframes_delay").getAsInt() : DEFAULT.iframesDelay();
         double push = o.has("push_scale") ? o.get("push_scale").getAsDouble() : DEFAULT.pushScale();
-        return new Values(cooldown, iframes, delay, push);
+        // PROVISIONAL(backstep-v1): "back": {"iframes": 8, "iframes_delay": 3}, the backward dodge's own window. A missing "back" block, or a missing key in it, takes DEFAULT's
+        // backward window (8 / 3), NOT this file's global iframes / iframes_delay, as every other key here keeps the default's value. (Ask the executive if the global value is wanted instead.)
+        int backIframes = DEFAULT.backIframes(), backDelay = DEFAULT.backIframesDelay();
+        if (o.has("back")) {
+            JsonObject b = o.getAsJsonObject("back");
+            backIframes = b.has("iframes") ? b.get("iframes").getAsInt() : backIframes;
+            backDelay = b.has("iframes_delay") ? b.get("iframes_delay").getAsInt() : backDelay;
+        }
+        return new Values(cooldown, iframes, delay, push, backIframes, backDelay);
     }
 
     /** Tests: sets the server copy. */

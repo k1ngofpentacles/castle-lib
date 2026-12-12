@@ -28,6 +28,8 @@ public final class RollHandsClient {
         if (player != null && RollGate.isRolling(player)) {
             event.setCanceled(true);
             event.setSwingHand(false);
+        } else if (player != null && event.isAttack()) {
+            RollDrive.yieldToBlow(player); // PROVISIONAL(backstep-v1): the gate is open (the feet are down): a blow ends a backstep's drive and stops its clip (a roll never yields)
         }
     }
 }

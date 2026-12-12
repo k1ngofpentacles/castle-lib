@@ -564,7 +564,7 @@ public final class AnimPlayer {
         if (!fp && def.rootCarriesGround()) dev.movingcastle.castlelib.client.rig.RigGroundFlag.note(WEIGHT[Integer.numberOfTrailingZeros(AnimMask.G_ROOT)]);
         ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);
         boolean offset = p.layer == AnimClipDef.Layer.OFFSET;
-        boolean add = offset || def.mode() == RigPoseDef.Mode.ADD;
+        boolean add = dev.movingcastle.castlelib.rig.anim.AnimMix.adds(offset, def.mode(), false);
         double rootW = 0;
         // combat meshes stage A (user card 2026-12-11): while a slice posture or blow plays on the main arm, the own view takes its root and trunk rows too
         // (the arm is then drawn on the body's whole pose, RigPose.applyFirstPersonBody); every other clip keeps the arms only
@@ -590,7 +590,7 @@ public final class AnimPlayer {
             if (rootPre && AnimInertiaHook.rootTurn(en.channel[i])) continue; // written above, as one rotation
             double v = en.flip[i] ? -SCRATCH[en.chan[i]] : SCRATCH[en.chan[i]]; // a left-handed player's mirrored centre row (mirror_centre)
             double delta;
-            if (add) {
+            if (dev.movingcastle.castlelib.rig.anim.AnimMix.adds(offset, def.mode(), en.add[i])) { // the one rule (AnimMix.adds); en.add: PROVISIONAL(backstep-v1) add_joints, a joint added onto the pose inside a set-mode clip
                 delta = RigPoseTimeline.blendAdd(w, v);
                 if (offset && en.angle[i]) delta = AnimStack.capOffset((float) delta, (tell & group) != 0);
             } else {

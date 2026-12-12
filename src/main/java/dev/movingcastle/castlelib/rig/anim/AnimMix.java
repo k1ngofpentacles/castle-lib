@@ -7,7 +7,7 @@ import dev.movingcastle.castlelib.rig.RigPoseTimeline;
  * Canon motions M1: the headless twin of {@code AnimPlayer}'s mixing step for one channel (pure, so tests and benches build
  * channel traces without a client), plus the snap measure. It follows {@code AnimPlayer.play}: playbacks bottom to top
  * (locomotion, gesture, action, tell, offset), a {@code set} clip blends toward its sample from what is below
- * ({@link RigPoseTimeline#setDelta}), an {@code add} clip or the offset layer adds weight x value; the offset-layer cap on tell-held
+ * ({@link RigPoseTimeline#setDelta}), an {@code add} clip, the offset layer or a set-mode clip's {@code add_joints} joint adds weight x value; the offset-layer cap on tell-held
  * groups is left out (it only clamps a delta). The real player stays the source of truth; this mirror serves the measurements.
  */
 public final class AnimMix {
@@ -15,6 +15,14 @@ public final class AnimMix {
             AnimClipDef.Layer.TELL, AnimClipDef.Layer.OFFSET};
 
     private AnimMix() {
+    }
+
+    /**
+     * THE rule for whether a row ADDS onto what is below (one copy; the engine's {@code AnimPlayer.play} and {@link #value} both call it): a clip on the offset layer, a clip in
+     * add mode, or a row of a joint the clip lists in {@code add_joints} (PROVISIONAL(backstep-v1)) adds; every other row sets. Pure.
+     */
+    public static boolean adds(boolean offsetLayer, RigPoseDef.Mode mode, boolean addsJoint) {
+        return offsetLayer || mode == RigPoseDef.Mode.ADD || addsJoint;
     }
 
     /**
@@ -39,7 +47,8 @@ public final class AnimMix {
                 }
                 if (c < 0) continue;
                 double v = def.sampleChannel(c, p.clipTime(now));
-                boolean add = layer == AnimClipDef.Layer.OFFSET || def.mode() == RigPoseDef.Mode.ADD;
+                // as AnimPlayer.play: a set-mode clip's add_joints rows (PROVISIONAL(backstep-v1)) add onto what is below, per entry
+                boolean add = adds(layer == AnimClipDef.Layer.OFFSET, def.mode(), def.addsJoint(joint));
                 cur += add ? RigPoseTimeline.blendAdd(w, v) : RigPoseTimeline.setDelta(cur, w, v);
             }
         }

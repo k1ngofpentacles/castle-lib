@@ -93,6 +93,8 @@ public final class AnimStack {
         double stopAt = Double.NaN;
         double scrub = Double.NaN;
         final double[] cutAt = new double[6], cutLen = new double[6];
+        /** True when this playback started over an older tell playback (playing, or stopped and still fading) that held a group of it: it then snaps in within {@link #TELL_BLEND_IN} whatever {@code tell_blend_in} says. */
+        boolean overTell;
         final ResourceLocation groupId;
         double phase; // elapsed-equivalent, set by the client for distance and state clips
         double lastClipTime;
@@ -132,7 +134,9 @@ public final class AnimStack {
         }
 
         private double blendInLen(int g) {
-            return layer == AnimClipDef.Layer.TELL ? TELL_BLEND_IN : Math.max(def.blendIn(), floor(g));
+            // PROVISIONAL(backstep-v1): a tell clip that says "tell_blend_in" keeps its own blend_in (the backstep's 4-tick lead-in) only for the blend from the stance (no older tell
+            // playback held a group of it when it started); a tell cutting a tell (another dodge, the wall rule's restart) and every other tell snap in within 1 tick
+            return layer == AnimClipDef.Layer.TELL ? (def.tellBlendIn() && !overTell ? Math.max(TELL_BLEND_IN, def.blendIn()) : TELL_BLEND_IN) : Math.max(def.blendIn(), floor(g));
         }
 
         private double blendOutLen(int g) {
@@ -284,6 +288,15 @@ public final class AnimStack {
         Playback n = new Playback(id, def, leftHanded, now, startOffset, bySignal, predicted, hold);
         if (n.groupId != null && !gate.test(n.groupId)) return null;
         ArrayList<Playback> l = layers[def.layer().ordinal()];
+        if (def.layer() == AnimClipDef.Layer.TELL && def.tellBlendIn()) {
+            for (int i = 0; i < l.size(); i++) {
+                Playback p = l.get(i);
+                if (!p.expired(now) && (n.claimed & p.live(now)) != 0) { // an older tell still drawn counts, a stopped one still fading included
+                    n.overTell = true;
+                    break;
+                }
+            }
+        }
         for (int i = 0; i < l.size(); i++) {
             Playback p = l.get(i);
             if (p.expired(now)) continue;

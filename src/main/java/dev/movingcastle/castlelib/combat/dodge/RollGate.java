@@ -54,8 +54,21 @@ public final class RollGate {
     /** The clip names by direction code ({@code AnimSignalMath}: 0 front, 1 back, 2 left, 3 right) the shipped binding resolves the dodge signal to. */
     // PROVISIONAL(dodge-roll-armed-v1.1): the armed rolls (roll_{front,left,right}_armed_{sword,mace}) have the same length and the same castlelib:roll_recovery marker as
     // the bare roll of their direction (gen_dodge_roll.py raises if they differ; CastleLibCombatRollArmedTests pins it), so the gate, the cooldown rule and the drive read the bare clip of the direction for both.
-    private static final String[] CLIP = {"roll_front", "roll_back", "roll_left", "roll_right"};
+    // PROVISIONAL(backstep-v1): the backward dodge is the backstep clip (NOT roll_back, and not named roll_*: RollHeadSwitch would carry the head); its feet-down marker is its own id
+    private static final String[] CLIP = {"roll_front", "backstep", "roll_left", "roll_right"};
     private static final String MARKER = "castlelib:roll_recovery";
+    /** PROVISIONAL(backstep-v1): the backstep's feet-down marker: it ends the gate like {@link #MARKER}, and from it movement or a blow ends the drive and stops the clip ({@code RollDrive}). */
+    public static final String FEET_DOWN = "castlelib:dodge_feet_down";
+
+    /** The clip file name (no folder, no extension) the gate, the cooldown rule and the drive read for direction code {@code dirCode}: {@code roll_front}, {@code backstep}, ... (tests). */
+    public static String clipName(int dirCode) {
+        return CLIP[dirCode & 3];
+    }
+
+    /** Whether {@code id} ends the roll's gate: the recovery marker of a roll or the feet-down marker of the backstep. */
+    public static boolean isGateMarker(String id) {
+        return MARKER.equals(id) || FEET_DOWN.equals(id);
+    }
 
     /** Server: player UUID -> the first game tick the player is no longer rolling. */
     private static final Map<UUID, Long> UNTIL = new HashMap<>();
@@ -99,7 +112,7 @@ public final class RollGate {
             JsonArray ms = clip.getAsJsonArray("markers");
             for (JsonElement m : ms) {
                 JsonObject mo = m.getAsJsonObject();
-                if (mo.has("id") && MARKER.equals(mo.get("id").getAsString())) {
+                if (mo.has("id") && isGateMarker(mo.get("id").getAsString())) {
                     t = mo.get("t").getAsDouble();
                     break;
                 }
@@ -113,7 +126,7 @@ public final class RollGate {
         if (clip.has("markers") && clip.get("markers").isJsonArray()) {
             for (JsonElement m : clip.getAsJsonArray("markers")) {
                 JsonObject mo = m.getAsJsonObject();
-                if (mo.has("id") && MARKER.equals(mo.get("id").getAsString())) {
+                if (mo.has("id") && isGateMarker(mo.get("id").getAsString())) {
                     return true;
                 }
             }
@@ -136,6 +149,36 @@ public final class RollGate {
         });
     }
 
+    private static final Map<Integer, Boolean> YIELDS = new ConcurrentHashMap<>();
+
+    /** Whether a parsed clip file carries {@link #FEET_DOWN}. Pure; tests call it. */
+    public static boolean yieldsIn(JsonObject clip) {
+        if (clip.has("markers") && clip.get("markers").isJsonArray()) {
+            for (JsonElement m : clip.getAsJsonArray("markers")) {
+                JsonObject mo = m.getAsJsonObject();
+                if (mo.has("id") && FEET_DOWN.equals(mo.get("id").getAsString())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * PROVISIONAL(backstep-v1): whether the dodge of direction {@code dirCode} YIELDS after its feet-down marker: from the marker's whole tick ({@link #recoveryTicks}) movement
+     * input or a blow ends the drive and stops the clip ({@code RollDrive}). True for a clip that carries {@link #FEET_DOWN} (the backstep), false for the rolls.
+     * Read once from the shipped clip and cached.
+     */
+    public static boolean yields(int dirCode) {
+        return YIELDS.computeIfAbsent(dirCode & 3, c -> {
+            try (InputStream in = RollGate.class.getResourceAsStream(CLIP_DIR + CLIP[c] + ".json")) {
+                return in != null && yieldsIn(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+            } catch (Exception e) {
+                return false;
+            }
+        });
+    }
+
     // ---- server ----
 
     /** Server: {@code entity} accepted a dodge of direction {@code dirCode} at game tick {@code now}; returns the tick the roll ends (sent to the owner). */
@@ -143,8 +186,62 @@ public final class RollGate {
         long until = now + recoveryTicks(dirCode);
         if (!entity.level().isClientSide) {
             UNTIL.put(entity.getUUID(), until);
+            if (yields(dirCode)) {
+                BACKSTEP.put(entity.getUUID(), now); // PROVISIONAL(backstep-v1): this player's backstep began at this tick (the yield request is checked against it)
+            } else {
+                BACKSTEP.remove(entity.getUUID());
+            }
         }
         return until;
+    }
+
+    /** Server: player UUID -> the accept tick of the backstep that may still be yielded (removed by the yield, a later dodge, logout). */
+    private static final Map<UUID, Long> BACKSTEP = new HashMap<>();
+    /** PROVISIONAL(backstep-v1): the server takes a yield request this many ticks before the marker's tick (the owner's press precedes the accept by the latency, jitter is a tick). */
+    public static final int YIELD_SLACK = 2;
+    private static final Map<Integer, Integer> LENGTHS = new ConcurrentHashMap<>();
+
+    /** The backstep clip's length in whole ticks (rounded up), read once from the shipped clip; 0 when unreadable. */
+    public static int backstepTicks() {
+        return LENGTHS.computeIfAbsent(1, c -> {
+            try (InputStream in = RollGate.class.getResourceAsStream(CLIP_DIR + CLIP[c] + ".json")) {
+                if (in == null) return 0;
+                JsonObject o = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+                return (int) Math.ceil(o.get("length").getAsDouble() - 1.0E-9);
+            } catch (Exception e) {
+                return 0;
+            }
+        });
+    }
+
+    /**
+     * Server: whether {@code entity} may yield its backstep now: one began (a later dodge of another direction, a logout or an earlier yield clears it), the marker's whole tick
+     * (less {@link #YIELD_SLACK}) has been reached and the clip has not ended. Consumes the entry when true: one yield per backstep. The caller then tells the trackers.
+     */
+    public static boolean takeYield(LivingEntity entity, long now) {
+        if (entity.level().isClientSide || BACKSTEP.isEmpty()) {
+            return false;
+        }
+        Long accepted = BACKSTEP.get(entity.getUUID());
+        if (accepted == null) {
+            return false;
+        }
+        long age = now - accepted;
+        if (age >= backstepTicks()) {
+            BACKSTEP.remove(entity.getUUID());
+            return false;
+        }
+        if (age < recoveryTicks(1) - YIELD_SLACK) {
+            return false;
+        }
+        BACKSTEP.remove(entity.getUUID());
+        return true;
+    }
+
+    /** Tests: the accept tick of {@code entity}'s backstep that may still be yielded, or {@link Long#MIN_VALUE}. */
+    public static long backstepAcceptedAt(LivingEntity entity) {
+        Long t = BACKSTEP.get(entity.getUUID());
+        return t == null ? Long.MIN_VALUE : t;
     }
 
     // ---- client ----
@@ -213,10 +310,14 @@ public final class RollGate {
         if (!UNTIL.isEmpty()) {
             UNTIL.remove(entity.getUUID());
         }
+        if (!BACKSTEP.isEmpty()) {
+            BACKSTEP.remove(entity.getUUID());
+        }
     }
 
     public static void clearAll() {
         UNTIL.clear();
+        BACKSTEP.clear();
     }
 
     // ---- the refusals (both sides: the client reads its own number) ----
@@ -334,5 +435,6 @@ public final class RollGate {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         UNTIL.clear();
+        BACKSTEP.clear();
     }
 }

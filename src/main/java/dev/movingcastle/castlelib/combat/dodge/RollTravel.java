@@ -16,13 +16,18 @@ public final class RollTravel {
 
     /** The table: {@code forward} and {@code sideways} per tick, the clip tick where the recovery begins, and how many ticks each direction is driven. */
     public record Table(double[] forward, double[] sideways, double recoveryTick, int front, int left, int right, int back,
-                        @javax.annotation.Nullable double[] armedSideways) {
+                        @javax.annotation.Nullable double[] armedSideways,
+                        @javax.annotation.Nullable double[] backForward, @javax.annotation.Nullable double[] backSideways) {
         /** A table without an armed sideways array: an armed roll uses {@code sideways} then. */
         public Table(double[] forward, double[] sideways, double recoveryTick, int front, int left, int right, int back) {
-            this(forward, sideways, recoveryTick, front, left, right, back, null);
+            this(forward, sideways, recoveryTick, front, left, right, back, null, null, null);
         }
 
-        /** The ticks driven for a direction code (0 front, 1 back, 2 left, 3 right: {@code AnimSignalMath}); never past the table. */
+        public Table(double[] forward, double[] sideways, double recoveryTick, int front, int left, int right, int back, @javax.annotation.Nullable double[] armedSideways) {
+            this(forward, sideways, recoveryTick, front, left, right, back, armedSideways, null, null);
+        }
+
+        /** The ticks driven for a direction code (0 front, 1 back, 2 left, 3 right: {@code AnimSignalMath}); never past the table (the backward dodge's own arrays when it has them). */
         public int ticksFor(int code) {
             int n = switch (code & 3) {
                 case 1 -> back;
@@ -30,8 +35,28 @@ public final class RollTravel {
                 case 3 -> right;
                 default -> front;
             };
-            return Math.min(n, forward.length - 1);
+            return Math.min(n, ((code & 3) == 1 && backForward != null ? backForward.length : forward.length) - 1);
         }
+    }
+
+    /**
+     * PROVISIONAL(backstep-v1): as {@link #step(Table, int, double, double, double, boolean, int, double[])} for the dodge of direction code {@code code}: the backward dodge (code 1)
+     * reads the table's own {@code back_forward_per_tick} / {@code back_sideways_per_tick} when it has them (the backstep: straight back along ({@code dx}, {@code dz}), sideways zero),
+     * every other direction the shared arrays.
+     */
+    public static void step(Table t, int code, int k, double dx, double dz, double scale, boolean armed, int sideSign, double[] out) {
+        if ((code & 3) == 1 && t.backForward != null && t.backSideways != null) {
+            if (k < 0 || k >= t.backForward.length) {
+                out[0] = 0;
+                out[1] = 0;
+                return;
+            }
+            double f = t.backForward[k] * scale, s = t.backSideways[k] * scale;
+            out[0] = dx * f - dz * s;
+            out[1] = dz * f + dx * s;
+            return;
+        }
+        step(t, k, dx, dz, scale, armed, sideSign, out);
     }
 
     private static volatile boolean wallRecovery = true;
@@ -185,8 +210,13 @@ public final class RollTravel {
         if (armed != null && armed.length != f.length) {
             throw new IllegalArgumentException("travel: armed_sideways_per_tick must be as long as forward_per_tick");
         }
+        double[] bf = o.has("back_forward_per_tick") ? numbers(o.getAsJsonArray("back_forward_per_tick")) : null;
+        double[] bs = o.has("back_sideways_per_tick") ? numbers(o.getAsJsonArray("back_sideways_per_tick")) : null;
+        if ((bf == null) != (bs == null) || (bf != null && (bf.length < 2 || bf.length != bs.length))) {
+            throw new IllegalArgumentException("travel: back_forward_per_tick and back_sideways_per_tick must come together, the same length, at least 2");
+        }
         return new Table(f, s, o.get("recovery_tick").getAsDouble(), t.get("front").getAsInt(), t.get("left").getAsInt(), t.get("right").getAsInt(),
-                t.get("back").getAsInt(), armed);
+                t.get("back").getAsInt(), armed, bf, bs);
     }
 
     private static double[] numbers(JsonArray a) {

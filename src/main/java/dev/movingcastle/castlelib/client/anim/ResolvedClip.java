@@ -29,6 +29,8 @@ public final class ResolvedClip {
         public final boolean[] angle;
         /** True for a centre row of a {@code mirror_centre} clip on a lateral axis, for a left-handed player: the sampled value is negated. */
         public final boolean[] flip;
+        /** PROVISIONAL(backstep-v1): true for a row of a joint the clip lists in {@code add_joints}: it is added onto the pose even though the clip is in set mode. */
+        public final boolean[] add;
 
         Entries(int n) {
             this.n = n;
@@ -41,6 +43,7 @@ public final class ResolvedClip {
             side = new String[n];
             angle = new boolean[n];
             flip = new boolean[n];
+            add = new boolean[n];
         }
     }
 
@@ -127,6 +130,7 @@ public final class ResolvedClip {
                 tmp.side[n] = side;
                 tmp.angle[n] = !axis.px();
                 tmp.flip[n] = leftHanded && def.mirrorCentre() && bit == AnimGroups.SIDE_CENTER && isLateral(def.joint(c), def.axis(c));
+                tmp.add[n] = def.addsJoint(def.joint(c));
                 n++;
             }
         }
@@ -140,6 +144,7 @@ public final class ResolvedClip {
         System.arraycopy(tmp.side, 0, out.side, 0, n);
         System.arraycopy(tmp.angle, 0, out.angle, 0, n);
         System.arraycopy(tmp.flip, 0, out.flip, 0, n);
+        System.arraycopy(tmp.add, 0, out.add, 0, n);
         return out;
     }
 }

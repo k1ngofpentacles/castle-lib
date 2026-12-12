@@ -134,7 +134,7 @@ public final class AnimStack {
         }
 
         private double blendInLen(int g) {
-            // PROVISIONAL(backstep-v1): a tell clip that says "tell_blend_in" keeps its own blend_in (the backstep's 4-tick lead-in) only for the blend from the stance (no older tell
+            // DECIDED(backstep-blend-in, USER 2026-12-12 "It passes"): a tell clip that says "tell_blend_in" keeps its own blend_in (the backstep's 4-tick lead-in) only for the blend from the stance (no older tell
             // playback held a group of it when it started); a tell cutting a tell (another dodge, the wall rule's restart) and every other tell snap in within 1 tick
             return layer == AnimClipDef.Layer.TELL ? (def.tellBlendIn() && !overTell ? Math.max(TELL_BLEND_IN, def.blendIn()) : TELL_BLEND_IN) : Math.max(def.blendIn(), floor(g));
         }

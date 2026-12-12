@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "_provisional": "PROVISIONAL(head-keys-v6): version 6, solved against the drawn head (the user chose to build it and film it, card 2026-12-11); the keys are blended at the actual drawn look, DECIDED(look-follows-at-once, USER 2026-12-12, Follow the head at once)",
+  "_provisional": "DECIDED(head-keys-v6-helmet): USER 2026-12-12 \"It passes\" (four cards: sword raised guard, sword carry, mace raised guard, mace carry; own view, from outside, walking, with a helmet): the four guards with a helmet, and the arm following the head at once (no spring) as filmed, DECIDED(look-follows-at-once, USER 2026-12-12, Follow the head at once). Not chosen: \"Arm moves too much\" (a limit on how far neighbouring poses differ). PROVISIONAL(head-keys-v6-bare): the bare-headed sets on version 6 were not shown on version 6 (the bare guards passed on version 5). Version 6: solved against the drawn head (the user chose to build it and film it, card 2026-12-11); the keys are blended at the actual drawn look",
   "_source": "docs/design/combat-slice-head-keys.json (combat executive, commit 742fcaa3), written by tools/rig/gen_combat_slice_head_keys.py",
   "rows": ["shoulder.flexion", "shoulder.abduction", "shoulder.internal_rotation", "elbow.flexion", "forearm.pronation", "wrist.flexion", "wrist.radial_deviation", "hand.grip"],
   "poses": {

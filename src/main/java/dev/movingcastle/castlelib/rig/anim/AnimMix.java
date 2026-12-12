@@ -19,7 +19,7 @@ public final class AnimMix {
 
     /**
      * THE rule for whether a row ADDS onto what is below (one copy; the engine's {@code AnimPlayer.play} and {@link #value} both call it): a clip on the offset layer, a clip in
-     * add mode, or a row of a joint the clip lists in {@code add_joints} (PROVISIONAL(backstep-v1)) adds; every other row sets. Pure.
+     * add mode, or a row of a joint the clip lists in {@code add_joints} (DECIDED(backstep-look, USER 2026-12-12 "It passes")) adds; every other row sets. Pure.
      */
     public static boolean adds(boolean offsetLayer, RigPoseDef.Mode mode, boolean addsJoint) {
         return offsetLayer || mode == RigPoseDef.Mode.ADD || addsJoint;
@@ -47,7 +47,7 @@ public final class AnimMix {
                 }
                 if (c < 0) continue;
                 double v = def.sampleChannel(c, p.clipTime(now));
-                // as AnimPlayer.play: a set-mode clip's add_joints rows (PROVISIONAL(backstep-v1)) add onto what is below, per entry
+                // as AnimPlayer.play: a set-mode clip's add_joints rows (DECIDED(backstep-look, USER 2026-12-12 "It passes")) add onto what is below, per entry
                 boolean add = adds(layer == AnimClipDef.Layer.OFFSET, def.mode(), def.addsJoint(joint));
                 cur += add ? RigPoseTimeline.blendAdd(w, v) : RigPoseTimeline.setDelta(cur, w, v);
             }

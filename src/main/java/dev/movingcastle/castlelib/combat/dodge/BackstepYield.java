@@ -17,7 +17,7 @@ public final class BackstepYield {
     public static final int UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, JUMP = 16, MOVE = 15;
     /**
      * The impulse beyond which a movement axis counts as pressed: the threshold the dodge direction itself uses ({@code DodgeClient.tryDodge}: a direction whose length is under
-     * 1.0E-4 is "none held", the backstep with no key). A stick's own dead zone is the controller layer's (it delivers 0 inside it); there is no second dead zone here.
+     * 1.0E-4 is "none held", the backstep with no key). A stick's own dead zone is the controller layer's (it delivers 0 inside it); there is no second dead zone here. PROVISIONAL(backstep-yield-controller): the yield with a controller stick (a drifting stick, a stick held since the press) is not tested.
      */
     public static final float IMPULSE_EPS = 1.0E-4F;
 

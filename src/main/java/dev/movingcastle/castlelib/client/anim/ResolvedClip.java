@@ -29,7 +29,7 @@ public final class ResolvedClip {
         public final boolean[] angle;
         /** True for a centre row of a {@code mirror_centre} clip on a lateral axis, for a left-handed player: the sampled value is negated. */
         public final boolean[] flip;
-        /** PROVISIONAL(backstep-v1): true for a row of a joint the clip lists in {@code add_joints}: it is added onto the pose even though the clip is in set mode. */
+        /** DECIDED(backstep-look, USER 2026-12-12 "It passes"): true for a row of a joint the clip lists in {@code add_joints}: it is added onto the pose even though the clip is in set mode. */
         public final boolean[] add;
 
         Entries(int n) {

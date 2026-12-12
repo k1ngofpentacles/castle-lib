@@ -222,7 +222,7 @@ public final class RollDrive {
                 end();
                 return;
             }
-            // PROVISIONAL(backstep-v1): from the feet-down marker the backstep yields to the player: BackstepYield decides (DECIDED(backstep-yield-fresh-input): a jump, or a key not held since the press) and then the drive ends
+            // PROVISIONAL(backstep-v1): from the feet-down marker the backstep yields to the player: BackstepYield decides (DECIDED(backstep-yield-fresh-input): a jump, or a key not held since the press; PROVISIONAL(backstep-yield-controller): how this reads with a controller stick is not tested) and then the drive ends
             // and the clip stops (the input is then vanilla's); with none the drive's small tail runs on. Until the marker the input is zeroed below, as the roll's.
             if (tracker.step(k, input)) {
                 yieldNow(p);

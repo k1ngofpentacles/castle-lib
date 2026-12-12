@@ -1,8 +1,7 @@
 {
   "format": 1,
-  "_provisional": "PROVISIONAL(head-keys-v4): version 4, solved against the drawn head (the user chose to build it and film it, card 2026-12-11); the look spring's half-life is PROVISIONAL(look-spring-half-life)",
+  "_provisional": "PROVISIONAL(head-keys-v5): version 5, solved against the drawn head (the user chose to build it and film it, card 2026-12-11); the keys are blended at the actual drawn look, DECIDED(look-follows-at-once, USER 2026-12-12, Follow the head at once)",
   "_source": "docs/design/combat-slice-head-keys.json (combat executive, commit 179da033), written by tools/rig/gen_combat_slice_head_keys.py",
-  "look_spring_half_life_ticks": 3.0,
   "rows": ["shoulder.flexion", "shoulder.abduction", "shoulder.internal_rotation", "elbow.flexion", "forearm.pronation", "wrist.flexion", "wrist.radial_deviation", "hand.grip"],
   "poses": {
     "sword_high": {

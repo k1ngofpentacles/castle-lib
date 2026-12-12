@@ -55,26 +55,7 @@ public final class RigFigureMath {
         /** The head cube alone ({@code -4,-8,-4 .. 4,0,4} in the head frame: the face box, not its hair or eyes). */
         HEAD,
         /** The two foot boxes (the soles). */
-        FEET,
-        /**
-         * PROVISIONAL(dodge-roll-v2.1) (castle-lib 0.9.7.0): the BASE cubes, the body cubes without the layers: every box except the head's hair box and the two eye boxes
-         * (the hat, sleeve, trouser and armour layers are no boxes of this figure; the hair and eyes are its only layer-like boxes). The set the roll's height rule clears.
-         */
-        BASE,
-        /** {@link #BASE} without the right arm's three boxes (the weapon arm of the armed roll: it never sets the lift). */
-        BASE_NO_RIGHT_ARM,
-        /** The right arm's three boxes (upper arm, forearm, hand). */
-        RIGHT_ARM
-    }
-
-    /** True for the head's hair box ({@code -4.2,-8.2,-1.5}) and the eye boxes (y {@code -4.6}, z {@code -4.25}): the boxes that are no BASE cube. */
-    static boolean isLayerLike(double[] lo) {
-        return lo[0] == -4.2 || (lo[1] == -4.6 && lo[2] == -4.25);
-    }
-
-    /** True for the right arm's boxes: the arm cube is {@code -3..1} in x (the left's is {@code -1..3}, the trunk's {@code -4..4}). */
-    static boolean isRightArm(double[] lo, double[] hi) {
-        return (lo[0] == -3.0 || lo[0] == -2.0) && hi[0] == 1.0;
+        FEET
     }
 
     /** {@link #lowest(RigJoints, Map, boolean, double, double, double, double)} over the boxes of {@code part} only (DECIDED(roll-root-carries-ground, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)) tests: the head box and the soles). */
@@ -85,9 +66,10 @@ public final class RigFigureMath {
 
     /**
      * PROVISIONAL(roll-ground-parity) (castle-lib 0.9.7.0, tests): how the figure is built. {@link #GROUND} is what the ground math sees (foot box -2.05..2.05, the wide arm); the
-     * DRAWN sets are what the game draws: the leg cube's foot (-2..2), and for {@link #DRAWN_SLIM} the slim right arm (cube -2..1, centre -0.5, the hand moved by the slim shift).
+     * DRAWN sets are what the game draws: the leg cube's foot (-2..2), and for {@link #DRAWN_SLIM} both slim arms (right cube -2..1, left -1..2; the hand box is the plain cube: the
+     * game's 0.5 px slim shift belongs to the held item's frame only, see {@link #slimItemShiftPx}).
      */
-    public record Draw(boolean drawnFoot, boolean slimRight) {
+    public record Draw(boolean drawnFoot, boolean slim) {
         public static final Draw GROUND = new Draw(false, false);
         public static final Draw DRAWN_WIDE = new Draw(true, false);
         public static final Draw DRAWN_SLIM = new Draw(true, true);
@@ -101,12 +83,11 @@ public final class RigFigureMath {
         double[] rootM = chain(trans(0, -liftPx, 0), trans(0, py, 0), rotY(Math.toRadians(yawDeg)), rotX(Math.toRadians(pitchDeg)),
                 rotZ(Math.toRadians(-rollDeg)), trans(0, -py, 0));
         double[] best = {Double.NEGATIVE_INFINITY};
+        double fg = draw.drawnFoot() ? 2.0 : 2.05;
         Sink sink = (m, lo, hi) -> {
             if (part == Part.HEAD && !(lo[0] == -4 && lo[1] == -8 && lo[2] == -4 && hi[1] == 0)) return;
-            if (part == Part.FEET && lo[0] != -2.05) return;
-            if (part == Part.BASE && isLayerLike(lo)) return;
-            if (part == Part.BASE_NO_RIGHT_ARM && (isLayerLike(lo) || isRightArm(lo, hi))) return;
-            if (part == Part.RIGHT_ARM && !isRightArm(lo, hi)) return;
+            // a foot box: the sole at y 12, the drawn foot -2..2 or the ground math's -2.05..2.05 (the slim right arm's cube is also -2.., but ends at y 10)
+            if (part == Part.FEET && !(lo[0] == -fg && hi[0] == fg && hi[1] == 12.0)) return;
             double[] t = mul(rootM, m);
             for (int xi = 0; xi < 2; xi++) {
                 for (int yi = 0; yi < 2; yi++) {
@@ -119,7 +100,31 @@ public final class RigFigureMath {
             }
         };
         figure(joints, ch, sink, null, draw);
+        if (part != Part.ALL && best[0] == Double.NEGATIVE_INFINITY) throw new IllegalStateException("RigFigureMath.lowest: no box matched part " + part + " (draw " + draw + ")");
         return best[0];
+    }
+
+    /**
+     * The held item's slim shift in the hand's own frame (px), for {@code side} (right or left): the game's item frame is {@code hand x grip x T(g)}
+     * ({@code RigHandFrame.composeSegment} conjugates the hand frame by the slim shift; {@code PlayerModel.translateToHand} moves the part's pivot by +0.5 right,
+     * -0.5 left in the parent frame, so in the part frame the shift is {@code R^-1 (+-0.5, 0, 0)}, {@code R} the part's own angles with the roll written into them
+     * ({@code RigRoll}: {@code Rz Ry Rx Ry(roll)})). Apply it only to the item carrier; the drawn hand box has no shift.
+     */
+    public static double[] slimItemShiftPx(RigJoints joints, Map<String, Double> rows, String side) {
+        Chan c = new Chan(joints, rows);
+        // the game's part angles carry the back's upper-half rotation (RigPose.followWaist), so R is the whole arm frame's rotation: upper x part x rotY(roll),
+        // which is the figure's own arm frame; take it from the walk (the arm boxes are the only ones with lo y -2 and a non-trunk x)
+        int want = RigJoints.RIGHT.equals(side) ? 0 : 1;
+        double[][] got = {null, null};
+        int[] n = {0};
+        Sink sink = (m, lo, hi) -> {
+            if (lo[1] == -2 && lo[0] != -4 && n[0] < 2) got[n[0]++] = m.clone();
+        };
+        figure(joints, c, sink, null, Draw.GROUND);
+        double[] r = got[want];
+        if (r == null) throw new IllegalStateException("RigFigureMath.slimItemShiftPx: no arm frame for " + side);
+        double s = RigJoints.RIGHT.equals(side) ? 0.5 : -0.5;
+        return new double[] {s * r[0], s * r[1], s * r[2]}; // R^-1 e_x is R's first row
     }
 
     /**
@@ -149,35 +154,6 @@ public final class RigFigureMath {
         };
         figure(joints, ch, sink, null, draw);
         return out;
-    }
-
-    /**
-     * The lowest model-space y (px, y down, larger = lower) of each of the right arm's three boxes, {@code {upper arm, forearm, hand}}, in the root of {@link #lowest}
-     * (castle-lib 0.9.7.0: the armed roll's arm rules are tested per box). A box the walk does not reach stays {@code -Infinity}.
-     */
-    public static double[] rightArmLowest(RigJoints joints, Map<String, Double> rows, boolean hip, double yawDeg, double pitchDeg, double rollDeg, double liftPx) {
-        Chan ch = new Chan(joints, rows);
-        double py = hip ? RigRootMath.HIP_Y_PX : RigRootMath.FEET_Y_PX;
-        double[] rootM = chain(trans(0, -liftPx, 0), trans(0, py, 0), rotY(Math.toRadians(yawDeg)), rotX(Math.toRadians(pitchDeg)),
-                rotZ(Math.toRadians(-rollDeg)), trans(0, -py, 0));
-        double[] best = {Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
-        int[] n = {0};
-        Sink sink = (m, lo, hi) -> {
-            if (!isRightArm(lo, hi) || n[0] > 2) return;
-            double[] t = mul(rootM, m);
-            for (int xi = 0; xi < 2; xi++) {
-                for (int yi = 0; yi < 2; yi++) {
-                    for (int zi = 0; zi < 2; zi++) {
-                        double x = xi == 0 ? lo[0] : hi[0], y = yi == 0 ? lo[1] : hi[1], z = zi == 0 ? lo[2] : hi[2];
-                        double qy = t[4] * x + t[5] * y + t[6] * z + t[7];
-                        if (qy > best[n[0]]) best[n[0]] = qy;
-                    }
-                }
-            }
-            n[0]++;
-        };
-        figure(joints, ch, sink, null, Draw.GROUND);
-        return best;
     }
 
     /**
@@ -319,8 +295,8 @@ public final class RigFigureMath {
         for (String side : new String[] {RigJoints.RIGHT, RigJoints.LEFT}) {
             boolean right = RigJoints.RIGHT.equals(side);
             double sx = right ? -1.0 : 1.0;
-            boolean slim = right && draw.slimRight();
-            double x0 = right ? (slim ? -2.0 : -3.0) : -1.0, x1 = right ? 1.0 : 3.0, cx = (x0 + x1) / 2;
+            boolean slim = draw.slim(); // a slim skin has both arms 3 px: right -2..1, left -1..2
+            double x0 = right ? (slim ? -2.0 : -3.0) : -1.0, x1 = right ? 1.0 : (slim ? 2.0 : 3.0), cx = (x0 + x1) / 2;
             double sy = c.get("shoulder", side, "shift_y"), sz = c.get("shoulder", side, "shift_z");
             double[] arm = mul(upper, part(5.0 * sx - sx * RigShoulderGlide.inwardPx(-sz, -sy), 2.0 + sy, sz,
                     c.get("shoulder", side, "xRot"), c.get("shoulder", side, "yRot"), c.get("shoulder", side, "zRot")));
@@ -330,7 +306,6 @@ public final class RigFigureMath {
             capSplit(joints, side + "_arm", eb, hb);
             double[] fore = mul(arm, hinge(cx, elbow, 0, eb[0], eb[1], eb[2], seamElbow));
             double[] hand = mul(fore, hinge(cx, wrist, 0, hb[0], hb[1], hb[2], seamWrist));
-            if (slim) hand = mul(hand, trans(0.5 * arm[0], 0.5 * arm[1], 0.5 * arm[2])); // RigHandFrame.composeSegment: the slim shift, undone in the part frame (R^-1 shift)
             out.box(arm, new double[] {x0, -2, -2}, new double[] {x1, elbow, 2});
             out.box(fore, new double[] {x0, elbow, -2}, new double[] {x1, wrist, 2});
             out.box(hand, new double[] {x0, wrist, -2}, new double[] {x1, 10, 2});

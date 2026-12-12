@@ -42,20 +42,15 @@ public final class HeadKeys {
         }
     }
 
-    /** The ticks the look spring needs to halve its error (DATA, PROVISIONAL(look-spring-half-life)). */
-    public final double lookSpringHalfLifeTicks;
     private final Map<String, Map<String, KeySet>> poses;
 
-    private HeadKeys(double halfLife, Map<String, Map<String, KeySet>> poses) {
-        this.lookSpringHalfLifeTicks = halfLife;
+    private HeadKeys(Map<String, Map<String, KeySet>> poses) {
         this.poses = poses;
     }
 
     /** Strict: any missing field, wrong shape or non-finite number throws {@link IllegalArgumentException}. */
     public static HeadKeys parse(JsonObject o) {
         if (o.get("format") == null || o.get("format").getAsInt() != FORMAT) throw new IllegalArgumentException("head keys: format " + FORMAT + " expected");
-        double half = o.get("look_spring_half_life_ticks").getAsDouble();
-        if (!(half > 0) || Double.isInfinite(half)) throw new IllegalArgumentException("head keys: look_spring_half_life_ticks must be > 0");
         JsonArray rows = o.getAsJsonArray("rows");
         if (rows.size() != N) throw new IllegalArgumentException("head keys: " + N + " rows expected");
         for (int i = 0; i < N; i++) {
@@ -71,7 +66,7 @@ public final class HeadKeys {
             poses.put(pe.getKey(), sets);
         }
         if (poses.isEmpty()) throw new IllegalArgumentException("head keys: no pose");
-        return new HeadKeys(half, poses);
+        return new HeadKeys(poses);
     }
 
     private static float[] axis(String where, JsonArray a) {

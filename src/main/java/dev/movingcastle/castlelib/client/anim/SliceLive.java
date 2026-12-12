@@ -3,9 +3,8 @@ package dev.movingcastle.castlelib.client.anim;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.movingcastle.castlelib.rig.anim.AnimClipDef;
-import dev.movingcastle.castlelib.rig.anim.AnimInertia;
 import dev.movingcastle.castlelib.rig.anim.HeadKeys;
-import dev.movingcastle.castlelib.rig.anim.LookSpring;
+import dev.movingcastle.castlelib.rig.anim.LiveHeadBlend;
 import dev.movingcastle.castlelib.rig.anim.SliceLiveMath;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.resources.ResourceLocation;
@@ -30,14 +29,15 @@ import java.util.Optional;
  * The held poses' head keys at draw time (combat slice; PROVISIONAL(head-keys-v3); canon motions 3.1), client. How the keys enter the posture clip: a
  * <b>live-row override of the clip</b>. The posture clip (and the blow clips that start from a held pose) carries the eight weapon-arm rows as ordinary
  * channels ({@link dev.movingcastle.castlelib.rig.anim.SliceSet#postureClip(String, boolean, boolean)}, stored values), and {@link AnimPlayer#play} hands the
- * freshly sampled row array to {@link #apply} before it writes it to the pose: the eight channels are replaced by the blend of the key set at the sprung
+ * freshly sampled row array to {@link #apply} before it writes it to the pose: the eight channels are replaced by the blend of the key set at the drawn
  * look; every other row, the layering, the masks, the handover between clips and the anti-clipping guard are the engine's, untouched.
  * <ul>
  *   <li>Posture clip: the look's yaw against the body (head yaw minus body yaw; a left-handed player's mirrored: yaw + is toward the weapon side) and pitch
- *   (+ down) go through one {@link LookSpring} each (half-life from the data file, stepped on render time), the key set is picked by the state (a helmet
- *   worn, as the guard's head-growth test; for High, standing or moving, as the posture's mask is), and {@link HeadKeys.Blender} gives the rows.</li>
- *   <li>A set switch (helmet on or off, standing to moving) is inertialized: the difference of the old output and the new set's rows decays with the
- *   quintic of {@link AnimInertia} from the old output's velocity, over {@link #SWITCH_TICKS}.</li>
+ *   (+ down) are the DRAWN ones, with no smoothing (DECIDED(look-follows-at-once, USER 2026-12-12, Follow the head at once)); the key set is picked by the
+ *   state (a helmet worn, as the guard's head-growth test; for High, standing or moving, as the posture's mask is), and {@link HeadKeys.Blender} gives the
+ *   rows. The arithmetic is {@link LiveHeadBlend}.</li>
+ *   <li>A switch (helmet on or off, standing to moving, the left-hander toggle) is inertialized: the difference of the old output and the new rows decays
+ *   with the quintic of {@code AnimInertia} over {@link #SWITCH_TICKS}, from the offset's own velocity.</li>
  *   <li>A blow from a held pose: at the click ({@link #captureBlowStart}) the live output is kept; the blow clip's arm rows then start from it, not from the
  *   stored pose ({@link SliceLiveMath#blowRow}: the clip's own ease from the stored start to the contact, so the contact is reached exactly).</li>
  * </ul>
@@ -48,8 +48,8 @@ public final class SliceLive {
     static final ResourceLocation KEYS_FILE = ResourceLocation.fromNamespaceAndPath("castlelib", "rig/slice_keys/head_keys.json");
 
     /** PROVISIONAL(head-keys-switch-length): the ticks a set switch (helmet, standing to moving) takes to settle; the posture clips' own blend is 4. */
-    public static final double SWITCH_TICKS = 4.0;
-    /** A state not updated for this many ticks is stale: its springs restart at their goal, no switch offset, no blow start from it. */
+    public static final double SWITCH_TICKS = LiveHeadBlend.SWITCH_TICKS;
+    /** A state not updated for this many ticks is stale: it restarts at the blend, no switch offset, no blow start from it. */
     static final double STALE_TICKS = 10.0;
 
     private static volatile HeadKeys keys;
@@ -64,16 +64,9 @@ public final class SliceLive {
     }
 
     private static final class State {
-        final LookSpring yaw = new LookSpring(), pitch = new LookSpring();
-        final HeadKeys.Blender blender = new HeadKeys.Blender();
-        final float[] raw = new float[HeadKeys.N], out = new float[HeadKeys.N], last = new float[HeadKeys.N];
+        final LiveHeadBlend live = new LiveHeadBlend();
         final float[] blowStart = new float[HeadKeys.N];
-        final double[] x0 = new double[HeadKeys.N], v0 = new double[HeadKeys.N], vel = new double[HeadKeys.N];
-        HeadKeys.KeySet set;
         String poseKey = "";
-        double now = Double.NEGATIVE_INFINITY, lastNow;
-        boolean hasOut, decaying;
-        double switchAt;
         @Nullable
         Binding blowFor;
     }
@@ -157,57 +150,30 @@ public final class SliceLive {
         if (k == null) return;
         State s = STATES.get(e.getId());
         if (s == null) STATES.put(e.getId(), s = new State());
-        if (now < s.now - 1.0E-9 || (s.hasOut && now - s.now > STALE_TICKS)) { // time went backwards (a new world), or a gap: start again at the goal
-            s.yaw.clear();
-            s.pitch.clear();
-            s.hasOut = false;
-            s.decaying = false;
+        if (now < s.live.now() - 1.0E-9 || (s.live.hasOut() && now - s.live.now() > STALE_TICKS)) { // time went backwards (a new world), or a gap: start again at the blend
+            s.live.clear();
             s.blowFor = null;
-            s.now = Double.NEGATIVE_INFINITY;
         }
-        if (now > s.now + 1.0E-9) step(e, b, s, k, partial, now, leftHanded);
-        if (!s.hasOut) return;
+        if (now > s.live.now() + 1.0E-9) step(e, b, s, k, partial, now, leftHanded);
+        if (!s.live.hasOut()) return;
+        float[] out = s.live.out();
         for (int c = 0; c < b.rowOf().length; c++) {
             int r = b.rowOf()[c];
-            if (r >= 0) scratch[c] = s.out[r];
+            if (r >= 0) scratch[c] = out[r];
         }
     }
 
     private static void step(LivingEntity e, Binding b, State s, HeadKeys k, float partial, double now, boolean leftHanded) {
         HeadKeys.KeySet set = k.set(b.poseKey(), setName(b.high(), b.standing(), helmet(e)));
         if (set == null) {
-            s.hasOut = false;
+            s.live.clear();
             return;
         }
+        // the DRAWN look: the arm follows the head at once (DECIDED(look-follows-at-once, USER 2026-12-12, Follow the head at once))
         float lookYaw = Mth.wrapDegrees(Mth.rotLerp(partial, e.yHeadRotO, e.yHeadRot) - Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot));
         float lookPitch = Mth.lerp(partial, e.xRotO, e.getXRot());
-        double dt = s.yaw.live() ? now - s.now : 0;
-        double yaw = s.yaw.step(HeadKeys.gridYaw(lookYaw, leftHanded), dt, k.lookSpringHalfLifeTicks);
-        double pitch = s.pitch.step(lookPitch, dt, k.lookSpringHalfLifeTicks);
-        s.blender.blend(set, yaw, pitch, s.raw);
-        boolean switched = s.hasOut && s.set != set;
-        double d = now - s.now;
-        if (s.hasOut) System.arraycopy(s.out, 0, s.last, 0, HeadKeys.N); // the previous frame's output
-        if (switched) { // inertialized handover: the old output, with its velocity, decays into the new set's rows
-            for (int i = 0; i < HeadKeys.N; i++) {
-                s.x0[i] = s.last[i] - s.raw[i];
-                s.v0[i] = s.vel[i];
-            }
-            s.decaying = true;
-            s.switchAt = now;
-        }
-        s.set = set;
+        s.live.step(set, leftHanded, lookYaw, lookPitch, now);
         s.poseKey = b.poseKey();
-        double u = now - s.switchAt;
-        if (s.decaying && u >= SWITCH_TICKS) s.decaying = false;
-        for (int i = 0; i < HeadKeys.N; i++) {
-            double off = s.decaying ? AnimInertia.offset(s.x0[i], s.v0[i], 0, SWITCH_TICKS, u) : 0;
-            s.out[i] = (float) (s.raw[i] + off);
-            if (s.hasOut && d > 1.0E-6) s.vel[i] = (s.out[i] - s.last[i]) / d;
-        }
-        s.lastNow = s.now;
-        s.now = now;
-        s.hasOut = true;
     }
 
     // ---- a blow from a held pose ----
@@ -220,11 +186,11 @@ public final class SliceLive {
         State s = STATES.get(e.getId());
         Binding b = bindingOf(clip);
         if (s == null) return;
-        if (b == null || !s.hasOut || !s.poseKey.equals(kind + "_" + fromPosture) || Math.abs(e.tickCount - s.now) > STALE_TICKS) {
+        if (b == null || !s.live.hasOut() || !s.poseKey.equals(kind + "_" + fromPosture) || Math.abs(e.tickCount - s.live.now()) > STALE_TICKS) {
             s.blowFor = null;
             return;
         }
-        System.arraycopy(s.out, 0, s.blowStart, 0, HeadKeys.N);
+        System.arraycopy(s.live.out(), 0, s.blowStart, 0, HeadKeys.N);
         s.blowFor = b;
     }
 

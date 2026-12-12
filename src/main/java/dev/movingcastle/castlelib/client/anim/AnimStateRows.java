@@ -113,7 +113,7 @@ public final class AnimStateRows {
         BodyView body = AnimBindings.bodyOf(e);
         Rec rec = RECS.get(id);
         SliceDraw.watch(e, kind); // combat slice part 2: the posture layer of a posture weapon (nothing for any other)
-        SprintDraw.watch(e, kind); // the sprint cycle (PROVISIONAL(sprint-cycle-v1)): the whole body while sprinting
+        SprintDraw.watch(e, kind); // the sprint cycle (DECIDED(sprint-cycle-v1), USER 2026-12-11 "It passes (Recommended)"): the whole body while sprinting
         for (int i = 0; i < n; i++) {
             BindingTable.Row win = null;
             if (PoseStates.value(t.stateId(i), e, partial) > 0F) win = BindingTable.pick(t.stateRowsAt(i), pose, view, kind, body);

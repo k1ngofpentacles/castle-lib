@@ -11,33 +11,31 @@ import javax.annotation.Nullable;
  * The sprint cycle as a canon motion, client (USER 2026-12-11: "Sprinting should use the held carry, modified for our own sprinting animation ..."):
  * while a player sprints on foot, upright, one looping clip of {@code rig/clips/locomotion/} drives the body, phased by the distance travelled
  * (the clip's {@code phase: distance}, one cycle per 2.64 blocks, so the feet stay planted at any speed). Written by tools/rig/gen_sprint_canon.py from
- * {@code docs/design/sprint-cycle-v1.json}. PROVISIONAL(sprint-cycle-v1).
+ * {@code docs/design/sprint-cycle-v1.json}. DECIDED(sprint-cycle-v1), USER 2026-12-11 "It passes (Recommended)".
  * <ul>
  *   <li>nothing posed in the main hand (no slice weapon): {@code sprint_unarmed}, the whole body;</li>
  *   <li>a slice weapon (sword, mace) with the guard down: its own clip ({@code sprint_sword}, {@code sprint_mace}), the whole body, the weapon arm = the
  *   stored carry plus a scaled swing; the slice's one-pose carry does not also hold ({@link #ownsCarry});</li>
  *   <li>a raised guard (high, low, point) while sprinting: {@code sprint_lower}, legs and root only, so the guard keeps the upper body
- *   (the builder's choice, PROVISIONAL(sprint-cycle-v1)).</li>
+ *   (the builder's choice, DECIDED(sprint-cycle-v1), USER 2026-12-11 "It passes (Recommended)").</li>
  * </ul>
  * Started and stopped through the animation engine like the slice's posture layer ({@link SliceDraw#watch}), so the handovers to and from standing,
  * walking, the carry and the raised guard go through the engine's inertialized handover. Client thread only; an idle pack pays one
  * {@code isSprinting} read per watched body.
  */
 public final class SprintDraw {
-    private static boolean headOffsetOn = true;
-
-    /** PROVISIONAL(sprint-head-offset): the sprint clips' head offset on the look (the bob) on or off; default on. {@code /castlelib anim sprinthead off|on}. */
-    public static void headOffset(boolean on) {
-        headOffsetOn = on;
-    }
-
+    /**
+     * DECIDED(sprint-head-offset), USER 2026-12-11 "As filmed (Recommended)": the sprint clips' measured head offset on the look (our own view bob)
+     * plays at full size; vanilla's View Bobbing option switches it off (the face then stays on the look).
+     */
     public static boolean headOffset() {
-        return headOffsetOn;
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return mc == null || mc.options == null || mc.options.bobView().get();
     }
 
-    /** True for a sprint clip's playback whose head offset is switched off: its head rows are skipped (the face stays on the look). */
+    /** True for a sprint clip's playback whose head offset is off (View Bobbing off): its head rows are skipped (the face stays on the look). */
     static boolean headOff(ResourceLocation id) {
-        return !headOffsetOn && id != null && "castlelib".equals(id.getNamespace()) && id.getPath().startsWith("locomotion/sprint_");
+        return id != null && "castlelib".equals(id.getNamespace()) && id.getPath().startsWith("locomotion/sprint_") && !headOffset();
     }
 
     /** Which clip a player gets (pure choice, tested). */

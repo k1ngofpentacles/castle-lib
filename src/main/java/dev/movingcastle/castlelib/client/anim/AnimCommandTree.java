@@ -74,12 +74,6 @@ public final class AnimCommandTree {
     private AnimCommandTree() {
     }
 
-    private static int sprintHead(CommandContext<CommandSourceStack> c, boolean on) {
-        SprintDraw.headOffset(on);
-        c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("sprint head offset " + (on ? "on" : "off")), false);
-        return 1;
-    }
-
     private static int rollHead(CommandContext<CommandSourceStack> c, boolean body) {
         RollHeadSwitch.body(body);
         c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("dodge roll head " + (body ? "body (carried by the body)" : "look (held on the look)")), false);
@@ -107,9 +101,6 @@ public final class AnimCommandTree {
                         .executes(c -> a.lint(c, null))
                         .then(clipArg(clips).executes(c -> a.lint(c, ResourceLocationArgument.getId(c, "clip")))))
                 .then(Commands.literal("signals").executes(a::signals))
-                .then(Commands.literal("sprinthead") // PROVISIONAL(sprint-head-offset): the sprint clips' head bob on or off, default on
-                        .then(Commands.literal("on").executes(c -> sprintHead(c, true)))
-                        .then(Commands.literal("off").executes(c -> sprintHead(c, false))))
                 .then(Commands.literal("rollhead") // PROVISIONAL(rollhead-switch): the dodge rolls' head on the look (default) or carried by the body, for a film comparison
                         .then(Commands.literal("look").executes(c -> rollHead(c, false)))
                         .then(Commands.literal("body").executes(c -> rollHead(c, true))))

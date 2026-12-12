@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "_provisional": "PROVISIONAL(sprint-cycle-v1)",
+  "_provisional": "DECIDED(sprint-cycle-v1)",
   "generated_from": "tools/rig/gen_sprint_canon.py from docs/design/sprint-cycle-v1.json",
   "layer": "action",
   "mask": "lower",

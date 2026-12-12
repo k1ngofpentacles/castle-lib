@@ -464,7 +464,7 @@ public final class AnimPlayer {
         for (int i = 0; i < en.n; i++) {
             int group = en.group[i];
             if (fp && !wholeBody && (group & ARMS) == 0) continue;
-            if (group == AnimMask.G_HEAD && SprintDraw.headOff(p.id)) continue; // PROVISIONAL(sprint-head-offset): the film comparison switch
+            if (group == AnimMask.G_HEAD && SprintDraw.headOff(p.id)) continue; // DECIDED(sprint-head-offset): off with vanilla's View Bobbing option
             if (inertia != null && p.layer != AnimClipDef.Layer.TELL) inertia.touch(en, i, group);
             double w =WEIGHT[Integer.numberOfTrailingZeros(group)];
             if (w <= 0) continue;

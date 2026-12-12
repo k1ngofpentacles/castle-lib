@@ -4,7 +4,9 @@ package dev.movingcastle.castlelib.rig;
  * Own-view chestplate collar fill (brief castle-lib-own-armour-collar, DECIDED(own-armour-collar-fill), USER 2026-12-11 "close the notch").
  * Vanilla's iron and leather armour textures are transparent in the top rows of the body front, so looking down shows the shirt through the collar.
  * On the own view's copy of the texture, the transparent texels of those rows take the colour of the nearest opaque texel of the same face.
- * Pure (no client classes); works in place on NativeImage's ABGR ints.
+ * Pure (no client classes); works in place on NativeImage's ABGR ints. Passed: USER 2026-12-11 "Passes (Recommended)".
+ * NOT VERIFIED: a modded chestplate whose texture does not follow vanilla's armour layout (body front at u 20..27, v 20..31 of 64x32); the rule
+ * assumes that layout, so such a texture is filled where its own texels happen to lie there, or not at all.
  */
 public final class OwnArmourCollarMath {
     private OwnArmourCollarMath() {}

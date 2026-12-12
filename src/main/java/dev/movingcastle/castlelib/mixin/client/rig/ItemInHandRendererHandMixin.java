@@ -140,7 +140,8 @@ public abstract class ItemInHandRendererHandMixin {
         if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(player, true, partialTick);
         // one-pass own body (brief castle-lib-one-pass part 1 item 2, PROVISIONAL(one-pass-own-body)): while the body is drawn in the world pass the hand
         // pass draws no own arm and no held item (part 2 adds the map, food and spyglass exceptions and the takeovers); nothing else of the hand pass changes
-        if (player == net.minecraft.client.Minecraft.getInstance().player && dev.movingcastle.castlelib.client.rig.OwnBodyDraw.wanted(player)) {
+        // THE one gate: only when this frame's world pass really drew the body (not merely "wanted": F1, a cancelled or replaced render, a culled draw)
+        if (dev.movingcastle.castlelib.client.rig.OwnBodyDraw.worldDrew() && player == net.minecraft.client.Minecraft.getInstance().player) {
             ci.cancel();
             return;
         }

@@ -23,6 +23,7 @@
     "BeamAnchorCastTipMixin",
     "CameraEyeMixin",
     "LevelRendererOwnBodyMixin",
+    "HumanoidArmorLayerOwnBodyMixin",
     "GameRendererPickEyeMixin"
   ],
   "injectors": {

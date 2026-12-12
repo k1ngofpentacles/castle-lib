@@ -22,7 +22,10 @@ public final class RigEyeCamera {
 
     /** True when this entity's view takes the eye offset: the local player, standing or crouching (the body upright under the head). */
     public static boolean applies(Entity entity) {
-        if (!AnimClientConfig.eyeOnNeck()) return false;
+        // PROVISIONAL(eye-at-the-face), chief's rule: under c80 with own_body on the camera is ALWAYS the face eye, whatever eye_on_neck says (the body is
+        // drawn from where it is, so a camera on the head axis would sit 4 px behind its own face); eye_on_neck only governs today and squeeze
+        boolean face = AnimBodyView.ownView() == AnimBodyView.OwnView.C80 && AnimClientConfig.ownBody();
+        if (!AnimClientConfig.eyeOnNeck() && !face) return false;
         if (!(entity instanceof LivingEntity living) || entity != Minecraft.getInstance().player) return false;
         if (living.isSleeping() || living.isFallFlying() || living.isVisuallySwimming() || living.isAutoSpinAttack()) return false;
         Pose pose = living.getPose();
@@ -41,6 +44,7 @@ public final class RigEyeCamera {
      */
     public static void beforeSetup(Entity entity, boolean detached, float partial) {
         RigHeadEyeRecord.drivesView(false);
+        OwnBodyDraw.beginFrame(); // the one gate of the frame starts shut
         if (detached || !(entity instanceof net.minecraft.client.player.LocalPlayer player) || entity != Minecraft.getInstance().player) return;
         if (!applies(entity) || AnimBodyView.ownView() != AnimBodyView.OwnView.C80 || !AnimClientConfig.ownBody()) return;
         RigHeadEyeRecord.nextCameraFrame();
@@ -76,7 +80,20 @@ public final class RigEyeCamera {
             // view bobbing OFF (USER card 2026-12-11, "On: full motion; off: steadied head"): the stride's rise and dip of the root is filtered out of the eye
             if (!Minecraft.getInstance().options.bobView().get()) TARGET[1] -= RigHeadEyeRecord.steadyDrop(now);
             else RigHeadEyeRecord.forgetSteady();
-        } else System.arraycopy(d, 0, TARGET, 0, 3);
+        } else {
+            System.arraycopy(d, 0, TARGET, 0, 3);
+            // PROVISIONAL(eye-at-the-face): the fallback (F1, invisible, a cancelled render, no record) is the face eye too: RigEye's axis eye plus the face
+            // point's 4 px forward along the look, so a fallback never slides the camera 0.234 block back. eye_on_neck = false: vanilla's eye plus the same
+            // (the rule below). Not for a corpse or a swimmer (their draw does not exist; RigEye's offset as before).
+            if (!living.isDeadOrDying() && living.getSwimAmount(partial) < 0.01F) {
+                if (!AnimClientConfig.eyeOnNeck()) TARGET[0] = TARGET[1] = TARGET[2] = 0.0;
+                net.minecraft.world.phys.Vec3 look = living.getViewVector(partial);
+                double face = dev.movingcastle.castlelib.rig.RigHeadEye.FACE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
+                TARGET[0] += look.x * face;
+                TARGET[1] += look.y * face;
+                TARGET[2] += look.z * face;
+            }
+        }
         RigHeadEyeRecord.inertialize(TARGET, posed ? 1 : 0, now, d);
         RigHeadEyeRecord.noteCamera(bx + d[0], by + d[1], bz + d[2], posed ? 1 : 0);
     }

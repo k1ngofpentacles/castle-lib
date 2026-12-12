@@ -89,6 +89,7 @@ public final class RigHeadEyeRecord {
         RigHeadEye.partEye(hm.head.x, hm.head.y, hm.head.z, hm.head.xRot, hm.head.yRot, hm.head.zRot, P);
         V.set(P.x, P.y, P.z, 1F);
         stack.last().pose().transform(V);
+        if (m == 2) OwnBodyDraw.markDrew();
         if (m == 2) { // the world draw: the stack is relative to the camera, the camera's position is where it was set this frame
             net.minecraft.world.phys.Vec3 cp = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             PROBE[3] = cp.x + V.x;
@@ -112,6 +113,29 @@ public final class RigHeadEyeRecord {
 
     static void drivesView(boolean on) {
         drivesView = on;
+    }
+
+    private static double bobWeight = 1.0, bobAt = Double.NaN;
+
+    /** True while vanilla's walk bob is not simply on: the posed head drives the camera, or the bob is still easing back. One read and a compare. */
+    public static boolean bobActive() {
+        return drivesView || bobWeight < 1.0;
+    }
+
+    /**
+     * The share of vanilla's walk bob that applies this frame: 1 when the posed head does not drive the camera, 0 when it does, easing over the same
+     * {@link #SWITCH_TICKS} as the eye's own handover so a source switch never jumps the bob. Advances by the game time since the last call (the world
+     * and the hand pass ask in one frame: no time passes between them). Render thread.
+     */
+    public static double bobScale(double nowTicks) {
+        double target = drivesView ? 0.0 : 1.0;
+        if (Double.isNaN(bobAt) || nowTicks < bobAt - 1.0E-6 || nowTicks - bobAt > 20.0) bobWeight = target;
+        else {
+            double step = (nowTicks - bobAt) / SWITCH_TICKS;
+            bobWeight = bobWeight < target ? Math.min(target, bobWeight + step) : Math.max(target, bobWeight - step);
+        }
+        bobAt = nowTicks;
+        return bobWeight;
     }
 
     /**

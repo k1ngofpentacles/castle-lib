@@ -24,8 +24,32 @@ public abstract class GameRendererViewCueMixin {
      */
     @Inject(method = "bobView(Lcom/mojang/blaze3d/vertex/PoseStack;F)V", at = @At("HEAD"), cancellable = true)
     private void castlelib$noWalkBob(PoseStack pose, float partialTick, CallbackInfo ci) {
-        if (dev.movingcastle.castlelib.client.rig.RigHeadEyeRecord.drivesView()) ci.cancel();
+        if (castlelib$inBob || !dev.movingcastle.castlelib.client.rig.RigHeadEyeRecord.bobActive()) return;
+        ci.cancel();
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        double w = dev.movingcastle.castlelib.client.rig.RigHeadEyeRecord.bobScale(p == null ? 0.0 : p.tickCount + partialTick);
+        if (w <= 1.0E-4) return;
+        // the bob eases between full and none over the eye's own handover (a source switch never jumps): the vanilla bob into a scratch stack, then its
+        // translation and rotation taken by the share w
+        PoseStack tmp = new PoseStack();
+        castlelib$inBob = true;
+        try {
+            bobView(tmp, partialTick);
+        } finally {
+            castlelib$inBob = false;
+        }
+        org.joml.Matrix4f m = tmp.last().pose();
+        org.joml.Vector3f t = m.getTranslation(new org.joml.Vector3f());
+        org.joml.Quaternionf q = m.getUnnormalizedRotation(new org.joml.Quaternionf()).normalize();
+        pose.translate(t.x * (float) w, t.y * (float) w, t.z * (float) w);
+        pose.mulPose(new org.joml.Quaternionf().slerp(q, (float) w));
     }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean castlelib$inBob;
+
+    @org.spongepowered.asm.mixin.Shadow
+    protected abstract void bobView(PoseStack pose, float partialTick);
 
     @Inject(method = "bobHurt(Lcom/mojang/blaze3d/vertex/PoseStack;F)V", at = @At("RETURN"))
     private void castlelib$viewCue(PoseStack pose, float partialTick, CallbackInfo ci) {

@@ -94,10 +94,39 @@ public final class OwnBodyDraw {
         return p != null && wanted(p);
     }
 
-    /** The level renderer's wrap: true (and the flags up) when {@code entity} is the local player and the own body is wanted; pair with {@link #endWorld}. */
+    /**
+     * THE one gate, computed once per frame at the head of {@code Camera.setup} ({@link #beginFrame}, {@link #prePose}): true when the own body is wanted
+     * AND this frame's pose for the camera reached the model's {@code setupAnim} (so no {@code RenderPlayerEvent.Pre} / {@code RenderLivingEvent.Pre}
+     * handler cancelled or replaced the render, as Witchery's transformation does). The world-pass lift asks it; the hand pass asks {@link #worldDrew}.
+     */
+    private static boolean bodyFrame;
+    /** True once the world draw of this frame reached {@code setupAnim}: the hand pass is cancelled only then (the player is never left with no arm). */
+    private static boolean worldDrew;
+
+    /** The frame's start ({@code Camera.setup} head): the gate is closed until {@link #prePose} opens it. */
+    public static void beginFrame() {
+        bodyFrame = false;
+        worldDrew = false;
+    }
+
+    /** The level renderer's lift: the gate of this frame. */
+    public static boolean bodyFrame() {
+        return bodyFrame;
+    }
+
+    /** The hand pass's gate: true only when the body was really drawn in this frame's world pass. */
+    public static boolean worldDrew() {
+        return worldDrew;
+    }
+
+    /** From {@link RigHeadEyeRecord#capture}: the world draw posed the model, so it is on the screen. */
+    static void markDrew() {
+        worldDrew = true;
+    }
+
+    /** The level renderer's inject at the head of {@code renderEntity}: true (and the flags up) when {@code entity} is the local player and the gate is open; pair with {@link #endWorld}. */
     public static boolean beginWorld(Entity entity) {
-        Minecraft mc = Minecraft.getInstance();
-        if (entity != mc.player || !wantedNow()) return false;
+        if (!bodyFrame || entity != Minecraft.getInstance().player) return false;
         drawing = true;
         world = true;
         RigHeadEyeRecord.beginWorld();
@@ -105,9 +134,43 @@ public final class OwnBodyDraw {
     }
 
     public static void endWorld() {
+        if (!world) return;
         drawing = false;
         world = false;
         RigHeadEyeRecord.end();
+    }
+
+    /**
+     * Which layers the own body draws: everything as for another player except what hangs at the head (it would fill the camera): the head-item layer, the
+     * helmet (filtered by slot in {@code HumanoidArmorLayerOwnBodyMixin}) and a Curios layer while a head or hat curio is worn. The pose for the camera
+     * draws no layer. Called per layer only while {@link #drawing()}.
+     */
+    public static boolean layerShown(net.minecraft.client.renderer.entity.layers.RenderLayer<?, ?> layer, LivingEntity entity) {
+        if (poseOnly) return false;
+        if (layer instanceof net.minecraft.client.renderer.entity.layers.CustomHeadLayer) return false;
+        if (layer.getClass().getName().equals("top.theillusivec4.curios.client.render.CuriosLayer")) return !headCurio(entity);
+        return true;
+    }
+
+    private static java.lang.reflect.Method curiosInventory, findCurios;
+    private static boolean curiosBroken;
+
+    /** True when a Curios head or hat slot holds an item (reflection: no compile dependency on Curios); true on any failure (the layer is then hidden, the safe side). */
+    private static boolean headCurio(LivingEntity entity) {
+        if (curiosBroken) return true;
+        try {
+            if (curiosInventory == null) {
+                Class<?> api = Class.forName("top.theillusivec4.curios.api.CuriosApi");
+                curiosInventory = api.getMethod("getCuriosInventory", LivingEntity.class);
+                findCurios = Class.forName("top.theillusivec4.curios.api.type.capability.ICuriosItemHandler").getMethod("findCurios", String[].class);
+            }
+            java.util.Optional<?> inv = (java.util.Optional<?>) curiosInventory.invoke(null, entity);
+            if (inv.isEmpty()) return false;
+            return !((java.util.List<?>) findCurios.invoke(inv.get(), (Object) new String[] {"head", "hat"})).isEmpty();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            curiosBroken = true;
+            return true;
+        }
     }
 
     /**
@@ -126,9 +189,15 @@ public final class OwnBodyDraw {
      * {@code RigLookLean.apply}: a set add; the clip engines sample by time).
      */
     public static void prePose(LocalPlayer player, float partial) {
+        bodyFrame = false;
         if (!wanted(player)) return;
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
+        // The renderer's tail (the name tag path) reads the dispatcher's camera and level, which LevelRenderer.renderLevel sets only after this frame's
+        // Camera.setup, and which are null on the first frame after launch and after every rejoin (EntityRenderDispatcher.setLevel(null)): set them as
+        // renderLevel will (the same camera object, its position of the last frame; the camera entity's name tag is not drawn anyway)
+        net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
+        if (dispatcher.camera == null && mc.level != null) dispatcher.prepare(mc.level, mc.gameRenderer.getMainCamera(), mc.crosshairPickEntity);
         Vec3 off = renderer.getRenderOffset(player, partial); // the dispatcher adds the renderer's own offset (a crouching player is drawn 2/16 lower)
         RigHeadEyeRecord.beginPre(off);
         drawing = true;
@@ -140,6 +209,8 @@ public final class OwnBodyDraw {
             poseOnly = false;
             RigHeadEyeRecord.end();
         }
+        // a Pre-event handler that cancelled or replaced the render (Witchery's stand-in, a rolling armour) never reached setupAnim: no record, gate shut
+        bodyFrame = RigHeadEyeRecord.fresh(player);
     }
 
     /** A buffer source that takes nothing: the pose-only draw has every part and layer hidden, but the renderer still asks for its buffer once. */

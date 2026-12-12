@@ -5,6 +5,10 @@ import dev.movingcastle.castlelib.client.rig.OwnBodyDraw;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,5 +39,16 @@ public abstract class HumanoidArmorLayerOwnBodyMixin {
     private void castlelib$ownBodyHiddenArms(PoseStack pose, MultiBufferSource buffers, LivingEntity entity, EquipmentSlot slot, int light, HumanoidModel<?> model,
                                              float a, float b, float c, float d, float e, float f, CallbackInfo ci) {
         if (slot == EquipmentSlot.CHEST && OwnBodyDraw.worldDrawing()) dev.movingcastle.castlelib.client.rig.OwnBodyHands.hideArms(model);
+    }
+
+    /**
+     * PROVISIONAL(own-armour-collar-fill): on the own body only, the chest piece's base layer (layer 0; leather's overlay is drawn over the dye) uses the
+     * texture copy whose collar notch is filled. Vanilla HumanoidArmorLayer.java:86 (the ClientHooks.getArmorTexture call). Idle: one static boolean read.
+     */
+    @ModifyExpressionValue(method = "renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;FFFFFF)V",
+            at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;getArmorTexture(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ArmorMaterial$Layer;ZLnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/resources/ResourceLocation;"))
+    private ResourceLocation castlelib$ownCollarTexture(ResourceLocation texture, @Local ArmorMaterial material, @Local ArmorMaterial.Layer layer, @Local(argsOnly = true) EquipmentSlot slot) {
+        if (slot != EquipmentSlot.CHEST || !OwnBodyDraw.drawing() || material.layers().get(0) != layer) return texture;
+        return dev.movingcastle.castlelib.client.rig.OwnArmourCollar.forOwnView(texture);
     }
 }

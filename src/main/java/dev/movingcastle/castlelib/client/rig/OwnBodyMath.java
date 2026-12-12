@@ -35,7 +35,7 @@ public final class OwnBodyMath {
     }
 
     /**
-     * PROVISIONAL(own-armour-grow-cap), USER 2026-12-11 "Thinner on your own body (Recommended)" (docs/agents/notes/castle-lib-own-armour-account.md,
+     * DECIDED(own-armour-grow-cap), USER 2026-12-11 "Thinner on your own body (Recommended)", passed "Passes, and close the notch" (docs/agents/notes/castle-lib-own-armour-account.md,
      * proposal E): the most a torso cube of the OWN body grows (px). The chestplate's outer model grows 1.0, which puts the eye behind its front plane
      * at a look 45 down and steeper, and the eye then sees that face from inside, cut by the near plane (the bar). Capped at 0.6 the front plane lies
      * 0.23 px ahead of the eye (0.21 at 45) and 0.1 px ahead of the leggings' belt (grow 0.5), so the two do not fight. Skin (0), the jacket (0.25)

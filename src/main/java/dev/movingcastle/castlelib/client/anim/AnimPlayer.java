@@ -64,6 +64,8 @@ public final class AnimPlayer {
         final ResourceLocation state;
         /** lq-344 S3t: the items a {@code hide_item} clip hid, as held at its start (null: that hand is not hidden). */
         net.minecraft.world.item.Item hidMain, hidOff;
+        /** The slice's live-row binding of this clip (the head keys, {@link SliceLive}), or null: the great majority of clips. */
+        SliceLive.Binding live;
 
         Data(ResolvedClip resolved, ResourceLocation state) {
             this.resolved = resolved;
@@ -122,7 +124,9 @@ public final class AnimPlayer {
             if (h.stack.isEmpty()) drop(entity.getId());
             return false;
         }
-        p.client = new Data(AnimClips.resolved(def), def.phase().kind() == AnimClipDef.PhaseKind.STATE ? ResourceLocation.tryParse(def.phase().stateId()) : null);
+        Data data = new Data(AnimClips.resolved(def), def.phase().kind() == AnimClipDef.PhaseKind.STATE ? ResourceLocation.tryParse(def.phase().stateId()) : null);
+        data.live = SliceLive.bindingOf(id);
+        p.client = data;
         if (wasEmpty) RigPose.activate(SOURCE);
         if (def.suppressSwing()) suppressSeen = true;
         if (def.hideItem() != 0 || def.suppressEquip()) {
@@ -442,6 +446,7 @@ public final class AnimPlayer {
             if (d != 0F) RigPoses.addBodyYaw(d);
         }
         def.sample(ct, SCRATCH);
+        if (data.live != null) SliceLive.apply(entity, data.live, SCRATCH, partial, now, ct, p.leftHanded); // the head keys: the weapon arm's rows by the look (PROVISIONAL(head-keys-v3))
         // PROVISIONAL(rollhead-switch): a roll in "body" mode carries the head with the body: the neck rows stay the chest-relative angles they were authored
         // as (no chest conversion), write the head part (clamped) and the widened face rule is skipped for the frame
         final boolean carried = !fp && RollHeadSwitch.carried(p.id);

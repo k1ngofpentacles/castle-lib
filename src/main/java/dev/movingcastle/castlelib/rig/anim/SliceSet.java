@@ -190,6 +190,14 @@ public final class SliceSet {
         return moves;
     }
 
+    /** The eight head-key rows of a pose ({@link HeadKeys#ROWS} order), 0 where the pose names none: the stored key. */
+    public float[] liveRows(String poseName) {
+        Pose p = poses.get(poseName);
+        float[] out = new float[HeadKeys.N];
+        for (int i = 0; i < out.length; i++) out[i] = p == null ? 0F : p.value(HeadKeys.channelOf(i));
+        return out;
+    }
+
     /** The pose of a posture name ({@code carry}, {@code high}, {@code low}, {@code point}), or null when this kind has none. */
     @Nullable
     public String poseOfPosture(String posture) {
@@ -231,9 +239,18 @@ public final class SliceSet {
      * stance; USER decisions.md:1087); else the upper-body clip the walk keeps its legs under.
      */
     public JsonObject postureClip(String pose, boolean standing) {
+        return postureClip(pose, standing, false);
+    }
+
+    /**
+     * {@link #postureClip(String, boolean)}; {@code live} adds the eight head-key rows ({@link HeadKeys#ROWS}, main side) the pose does not name, at 0, so the live
+     * blend ({@code client/anim/SliceLive}) has a channel to write each of them into. The stored values stay as the clip's own.
+     */
+    public JsonObject postureClip(String pose, boolean standing, boolean live) {
         Pose p = poses.get(pose);
         JsonObject o = header("action", standing ? maskPostureIdle : maskPosture, "loop", POSTURE_LENGTH, 4, 4);
         List<String> channels = new ArrayList<>(p.values().keySet());
+        if (live) for (int i = 0; i < HeadKeys.N; i++) if (!channels.contains(HeadKeys.channelOf(i))) channels.add(HeadKeys.channelOf(i));
         JsonArray keys = new JsonArray();
         for (double t : new double[]{0.0, POSTURE_LENGTH}) {
             keys.add(key(t, "linear", rowsAt(channels, new Pose[]{p}, new int[]{0}, p)));
@@ -258,11 +275,17 @@ public final class SliceSet {
      * row carries one and the clip is the one it always was. {@code proposed}: the file's proposed set (a debug switch), else the active.
      */
     public JsonObject blowClip(String start, String contact, String end, int w, int recover, boolean proposed) {
+        return blowClip(start, contact, end, w, recover, proposed, false);
+    }
+
+    /** As above; {@code live} adds the eight head-key rows the three poses do not name, at 0 (the arm's start key is then replaced live, {@link SliceLiveMath#blowRow}). */
+    public JsonObject blowClip(String start, String contact, String end, int w, int recover, boolean proposed, boolean live) {
         Pose a = poses.get(start), c = poses.get(contact), e = poses.get(end);
         Pose[] seq = {a, c, e};
         // the union of the channels the three poses name (a pose that does not name one is at 0 there)
         Map<String, Boolean> channels = new LinkedHashMap<>();
         for (Pose p : seq) channels.putAll(p.px());
+        if (live) for (int i = 0; i < HeadKeys.N; i++) channels.putIfAbsent(HeadKeys.channelOf(i), false);
         int maxLag = Math.max(lagArm, Math.max(lagBody, lagLegs));
         double length = w + recover + maxLag;
         TreeMap<Double, JsonObject> keys = new TreeMap<>();
@@ -333,7 +356,7 @@ public final class SliceSet {
 
     private JsonArray rowsAt(List<String> channels, Pose[] unused, int[] unusedIdx, Pose p) {
         JsonArray rows = new JsonArray();
-        for (String ch : channels) rows.add(row(ch, p.px().get(ch), p.value(ch)));
+        for (String ch : channels) rows.add(row(ch, Boolean.TRUE.equals(p.px().get(ch)), p.value(ch)));
         return rows;
     }
 

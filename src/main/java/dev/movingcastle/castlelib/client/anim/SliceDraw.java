@@ -189,8 +189,14 @@ public final class SliceDraw {
     /** Test hook: installs the sets as a reload would. */
     public static void install(Map<String, SliceSet> next) {
         sets = Map.copyOf(next);
+        refresh();
+    }
+
+    /** The clips are rebuilt (new generation): the slice poses or the head keys changed. */
+    static void refresh() {
         generation++;
         CLIPS.clear();
+        SliceLive.clearBindings();
         stopAll();
     }
 
@@ -247,8 +253,14 @@ public final class SliceDraw {
         if (start == null || contact == null || end == null) return null;
         int recover = table.recoverAfter();
         boolean smooth = proposedEase && set.hasProposedEase();
-        String key = set.kind + "/blow/" + blow + "/" + start + "_" + contact + "_" + end + "/" + duration + "_" + recover + (smooth ? "/proposed" : "");
-        ResourceLocation id = clip(key, () -> set.blowClip(start, contact, end, duration, recover, smooth));
+        // the head keys (PROVISIONAL(head-keys-v3)): a blow from a held pose (high, carry) with keys starts from the live blended arm at the click
+        boolean live = (from == Posture.HIGH || from == Posture.CARRY) && SliceLive.available(set.kind, from.id());
+        String key = set.kind + "/blow/" + blow + "/" + start + "_" + contact + "_" + end + "/" + duration + "_" + recover + (smooth ? "/proposed" : "") + (live ? "/live" : "");
+        ResourceLocation id = live
+                ? clip(key, () -> set.blowClip(start, contact, end, duration, recover, smooth, true), def -> SliceLive.blowBinding(def, set.kind, from.id(),
+                        set.liveRows(start), duration + set.lagArm, AnimClipDef.Ease.valueOf(set.easeOf(0, 0, smooth).toUpperCase(java.util.Locale.ROOT))))
+                : clip(key, () -> set.blowClip(start, contact, end, duration, recover, smooth));
+        if (id != null && live) SliceLive.captureBlowStart(entity, set.kind, from.id(), id);
         if (id != null) BLOW_END.put(entity.getId(), entity.level().getGameTime() + duration + recover + Math.max(set.lagLegs, Math.max(set.lagBody, set.lagArm)) + 1);
         return id;
     }
@@ -259,6 +271,12 @@ public final class SliceDraw {
 
     @Nullable
     private static ResourceLocation clip(String key, Make make) {
+        return clip(key, make, null);
+    }
+
+    /** As above; {@code binder} makes the clip's live-row binding ({@link SliceLive}) from the parsed clip. */
+    @Nullable
+    private static ResourceLocation clip(String key, Make make, @Nullable java.util.function.Function<AnimClipDef, SliceLive.Binding> binder) {
         ResourceLocation id = CLIPS.get(key);
         if (id != null) return id;
         ResourceLocation made = ResourceLocation.fromNamespaceAndPath("castlelib", "slice/g" + generation + "/" + key);
@@ -267,6 +285,7 @@ public final class SliceDraw {
             AnimClipDef def = AnimClipDef.parse(make.make(), RigJointsReloader.current(), made.toString(), false, warnings);
             if (def == null) return null;
             AnimClips.register(made, def);
+            if (binder != null) SliceLive.bind(made, binder.apply(def));
         } catch (RuntimeException e) {
             LOGGER.warn("[castlelib] slice clip {} cannot be built ({})", made, e.toString());
             return null;
@@ -296,7 +315,11 @@ public final class SliceDraw {
                 // idle: the whole passed pose; once movement starts the upper-body clip, the swap hands over smoothly (the engine's inertia)
                 if (cur != null) cur.still = isStill(e.getX() - e.xo, e.getZ() - e.zo) ? Math.min(cur.still + 1, STILL_TICKS) : 0;
                 boolean standing = cur == null ? isStill(e.getX() - e.xo, e.getZ() - e.zo) : cur.still >= STILL_TICKS;
-                want = clip(set.kind + "/posture/" + pose + (standing ? "/stand" : "/move"), () -> set.postureClip(pose, standing));
+                // the head keys (PROVISIONAL(head-keys-v3)): the held high and carry take their arm rows from the key grid by the look, live
+                boolean live = (p == Posture.HIGH || p == Posture.CARRY) && SliceLive.available(set.kind, p.id());
+                String base = set.kind + "/posture/" + pose + (standing ? "/stand" : "/move");
+                want = live ? clip(base + "/live", () -> set.postureClip(pose, standing, true), def -> SliceLive.postureBinding(def, set.kind, p.id(), standing))
+                        : clip(base, () -> set.postureClip(pose, standing));
             }
         }
         if (want == null) {
@@ -330,11 +353,13 @@ public final class SliceDraw {
     static void forget(int entityId) {
         POSTURE.remove(entityId);
         BLOW_END.remove(entityId);
+        SliceLive.forget(entityId);
         Active a = ACTIVE.remove(entityId);
         if (a != null && a.started && a.clip != null) AnimPlayer.stop(a.entity, a.clip);
     }
 
     static void clear() {
+        SliceLive.clear();
         POSTURE.clear();
         BLOW_END.clear();
         stopAll();

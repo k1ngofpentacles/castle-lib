@@ -178,8 +178,10 @@ public final class OwnBodyDraw {
         if (poseOnly) return false;
         // an ALLOW-list (a deny-list leaks every layer that follows the head: stuck arrows and stingers, Witchery's demon head, any mod's hat):
         // the armour layer (its head slot is skipped in HumanoidArmorLayerOwnBodyMixin), the elytra, the cape, the item in hand, the parrot on the
-        // shoulder. Everything else is hidden, Curios' layer included (it cannot tell a cosmetic head slot reliably).
-        return layer instanceof net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer<?, ?, ?>
+        // shoulder, and the pack's known body layers (DECIDED(own-body-layers), USER 2026-12-11: OwnBodyLayers; Curios' layer only for the torso and arm
+        // slots, CuriosLayerOwnBodyMixin). Everything else is hidden: a head-following layer never goes on the list.
+        return OwnBodyLayers.isBodyLayer(layer.getClass()) || layer instanceof OwnBodyLayers.CuriosSlotFilter
+                || layer instanceof net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer<?, ?, ?>
                 || layer instanceof net.minecraft.client.renderer.entity.layers.ElytraLayer<?, ?>
                 || layer instanceof net.minecraft.client.renderer.entity.layers.CapeLayer
                 || layer instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer<?, ?>

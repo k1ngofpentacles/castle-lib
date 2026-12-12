@@ -17,7 +17,7 @@ import org.joml.Vector4f;
  * still isnt following the head"; rule docs/design/castle-lib-animation-api.md:391-398). One-pass own body (brief castle-lib-one-pass part 1): at the
  * start of each frame, before {@code Camera.setup} moves the camera, {@link OwnBodyDraw#prePose} poses the model once; at the end of its
  * {@code setupAnim} hooks ({@code RigPose.afterSetupAnim}) this class reads where the posed head part's FACE eye is
- * ({@link RigHeadEye#partEye}: on the face plane, PROVISIONAL(eye-at-the-face)), in the body frame (right, up, forward, blocks from the feet), by
+ * ({@link RigHeadEye#partEye}: 2 px forward of the axis, DECIDED(eye-halfway-back), USER 2026-12-11), in the body frame (right, up, forward, blocks from the feet), by
  * transforming the part's eye through the pose stack (so the stance yaw, the ground offset, the root, the sneak drop and every other stack move are in
  * it). {@code Camera.setup} (the same frame) puts the camera there; with no fresh record the camera keeps {@link RigEye}'s offset. The world draw
  * ({@link OwnBodyDraw#beginWorld}) reads the same eye again, in world space, only for the probe: the camera and the drawn head's eye must agree. A change

@@ -375,6 +375,7 @@
       {"joint": "root", "axis": "roll", "deg": 2.538}
     ]}
   ],
+  "mirror_centre": true,
   "grip": [
     {"t": 0.0, "ease": "linear", "side": "main", "rot_deg": [2.4132, 0.0, 0.0]},
     {"t": 1.175, "ease": "linear", "side": "main", "rot_deg": [2.4132, 0.0, 0.0]},

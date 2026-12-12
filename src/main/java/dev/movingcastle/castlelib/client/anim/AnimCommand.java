@@ -80,19 +80,19 @@ public final class AnimCommand {
                     say(c, "anim inertia is off for this session");
                     return 1;
                 })))));
-        // lq-379: /castlelib anim bodyview [today|c80|squeeze], merged into the anim literal above; a session switch of own_body_view
+        // lq-379: /castlelib anim bodyview [today|c80], merged into the anim literal above; a session switch of own_body_view
         event.getDispatcher().register(Commands.literal("castlelib").then(Commands.literal("anim").then(Commands.literal("bodyview")
                 .executes(c -> {
-                    say(c, "own_body_view is " + AnimBodyView.ownView().name().toLowerCase(Locale.ROOT) + " (today | c80 | squeeze)");
+                    say(c, "own_body_view is " + AnimBodyView.ownView().name().toLowerCase(Locale.ROOT) + " (today | c80)");
                     return 1;
                 })
                 .then(Commands.argument("view", com.mojang.brigadier.arguments.StringArgumentType.word())
-                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("today", "c80", "squeeze"), b))
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("today", "c80"), b))
                         .executes(c -> {
                             String v = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "view");
                             AnimBodyView.OwnView view = AnimBodyView.OwnView.parse(v);
                             if (!view.name().equalsIgnoreCase(v.trim())) {
-                                fail(c, "no own body view " + v + " (today | c80 | squeeze)");
+                                fail(c, "no own body view " + v + " (today | c80)");
                                 return 0;
                             }
                             RigPose.setOwnBodyView(view);

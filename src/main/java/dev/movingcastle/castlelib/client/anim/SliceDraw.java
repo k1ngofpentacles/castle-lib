@@ -102,16 +102,16 @@ public final class SliceDraw {
     }
 
     /**
-     * Whether posture {@code p} is drawn now (pure). The carry: where {@link #carryHeld} allows, and not while a swing at a block plays (mining or
-     * hitting a block shows vanilla's swing, then the carry returns); sprinting keeps it (USER 2026-12-11: "Sprinting should use the held carry"). A raised posture (high, low, point): everywhere
-     * except not upright on foot, sleeping, gliding or swimming; riding keeps it. PROVISIONAL(combat-slice-gates): decided by the combat chief
-     * by the real-world rule (2026-12-11), until the user says otherwise.
+     * Whether posture {@code p} is drawn now (pure). The carry: where {@link #carryHeld} allows; it does NOT give way to vanilla's swing at a block
+     * (USER 2026-12-11: "B [hold the carry] ... Swords and maces dont mine blocks at all to begin with"; tools get their own animations later);
+     * sprinting keeps it (USER 2026-12-11: "Sprinting should use the held carry"). A raised posture (high, low, point): everywhere
+     * except not upright on foot, sleeping, gliding or swimming; riding keeps it. DECIDED(combat-slice-gates), USER 2026-12-11 (relayed by the combat chief).
      */
     public static boolean shown(Posture p, boolean player, boolean onFootUpright, boolean riding, boolean sleeping, boolean gliding, boolean swimming,
-                                boolean spinning, boolean usingMainHand, boolean swingingAtBlock) {
+                                boolean spinning, boolean usingMainHand) {
         if (!player) return false;
         if (p == Posture.CARRY) {
-            return carryHeld(true, onFootUpright, riding, sleeping, gliding, swimming, spinning, usingMainHand) && !swingingAtBlock;
+            return carryHeld(true, onFootUpright, riding, sleeping, gliding, swimming, spinning, usingMainHand);
         }
         return onFootUpright && !sleeping && !gliding && !swimming;
     }
@@ -122,19 +122,7 @@ public final class SliceDraw {
         return shown(p, e instanceof net.minecraft.world.entity.player.Player,
                 pose == net.minecraft.world.entity.Pose.STANDING || pose == net.minecraft.world.entity.Pose.CROUCHING,
                 e.isPassenger(), e.isSleeping(), e.isFallFlying(), e.isVisuallySwimming(), e.isAutoSpinAttack(),
-                e.isUsingItem() && e.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND,
-                p == Posture.CARRY && swingingAtBlock(e));
-    }
-
-    /**
-     * A swing that is not a slice blow: the local player's swing while the crosshair is on a block; another player's swing with no posture blow
-     * running (the server sends the swing and the strike signal together for a blow). PROVISIONAL(combat-slice-gates).
-     */
-    static boolean swingingAtBlock(LivingEntity e) {
-        if (!e.swinging) return false;
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (e == mc.player) return mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
-        return BLOW_END.get(e.getId()) <= e.level().getGameTime();
+                e.isUsingItem() && e.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
     /**
@@ -303,7 +291,7 @@ public final class SliceDraw {
             // the carry is held too (USER card 2026-12-11, "Hold the dropped-elbow carry"), where carryHeld allows; PROVISIONAL(combat-slice-carry)
             // sprinting with the guard down: the sprint clip holds the whole body with the carry in it, the one-pose carry must not also play (PROVISIONAL(sprint-cycle-v1))
             boolean sprintHolds = p == Posture.CARRY && SprintDraw.ownsCarry(e, kind);
-            String pose = shown(e, p) && !sprintHolds ? set.poseOfPosture(p.id()) : null; // PROVISIONAL(combat-slice-carry, combat-slice-gates)
+            String pose = shown(e, p) && !sprintHolds ? set.poseOfPosture(p.id()) : null; // PROVISIONAL(combat-slice-carry), DECIDED(combat-slice-gates)
             if (pose != null) {
                 // idle: the whole passed pose; once movement starts the upper-body clip, the swap hands over smoothly (the engine's inertia)
                 if (cur != null) cur.still = isStill(e.getX() - e.xo, e.getZ() - e.zo) ? Math.min(cur.still + 1, STILL_TICKS) : 0;

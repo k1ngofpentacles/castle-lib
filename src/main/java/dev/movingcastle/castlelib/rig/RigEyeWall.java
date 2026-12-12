@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
- * One-pass own body, part 3 item 1 (USER card 2026-12-11, "Pull the eye back near a block (Recommended)"): the face eye sits 4 px (0.234 block) ahead of the
+ * One-pass own body, part 3 item 1 (USER card 2026-12-11, "Pull the eye back near a block (Recommended)"): the eye sits 2 px (0.117 block) ahead of the
  * head's axis, so near a wall the camera's near plane can pass through it and the eye sees into the block. Within {@link #MARGIN} (0.1 block) of a solid
  * block in front of the face eye, the eye pulls back along the look toward the head's axis, so the near plane ({@link #NEAR}) never passes the wall.
  *

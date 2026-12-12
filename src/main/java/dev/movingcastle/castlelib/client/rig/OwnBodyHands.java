@@ -27,11 +27,17 @@ import net.neoforged.neoforge.client.event.RenderHandEvent;
  * the arm ({@link #hideArms}, also on the armour's arm) and the held item ({@code ItemInHandLayerRigMixin}); the hand pass is NOT cancelled for it
  * ({@code ItemInHandRendererHandMixin}), so vanilla's screen hand or the mod's own renderer draws it.
  *
- * <p>Takeover detection (the report's answer): a LOWEST-priority, {@code receiveCanceled} listener on {@code RenderHandEvent} sees the final state
- * ({@code isCanceled}) whatever the mod's priority, for every mod alike, with no list to keep; it is keyed by the item in the hand so a switch of item
- * is right at once. The one frame it costs: a takeover is seen in the hand pass, after the world pass drew the body, so the first frame of a NEW item's
- * takeover shows both arms. A hand pass call that reaches vanilla (nobody cancelled) always draws the hand for a hand the memory still holds, so there is
- * never a frame with no arm. Idle cost: two set lookups per frame, two hash adds per hand pass.
+ * <p>Takeover detection, part 4 item 7 (the one-frame double arm): the takeover is DECIDED BEFORE the body draws, from the held item and the takeover mods' own
+ * conditions ({@link OwnHandSplit.Kind}: Thaumaturge's wand (any {@code ItemWand}, Thaumic Bases' casting bracelet included) and thaumometer, Concilium's
+ * Astral Monitor and drum), each with the hands it draws ({@link OwnHandSplit#takeover}): the wand draws its own hand only, the thaumometer, the monitor
+ * and the drum both arms from the main hand's event with the off hand empty. This was chosen over drawing the hand pass first (the world pass must come
+ * first: depth, fog, Iris) and over posting a trial {@code RenderHandEvent} (the mods draw and advance their state in the handler): it reads item classes
+ * and two live stacks, changes no draw order and posts no event. The memory stays as the fallback for every other mod and for takeovers that depend on
+ * the mod's own state (a mill grinding, a bracelet's cast): a LOWEST-priority, {@code receiveCanceled} listener on {@code RenderHandEvent} sees the final state
+ * ({@code isCanceled}) whatever the mod's priority; keyed by the item in the hand so a switch of item is right at once; an unknown mod is assumed
+ * one-handed. The one frame left: the first frame of an UNKNOWN or state-dependent takeover still shows both arms. A hand pass call that reaches vanilla
+ * (nobody cancelled) always draws the hand for a hand the memory still holds, so there is never a frame with no arm. Idle cost: two class lookups
+ * (cached per item class) and two set lookups per frame, two hash adds per hand pass.
  */
 @EventBusSubscriber(modid = CastleLib.MODID, value = Dist.CLIENT)
 public final class OwnBodyHands {
@@ -62,8 +68,15 @@ public final class OwnBodyHands {
         in.using = using;
         in.eatsOrDrinks = anim == UseAnim.EAT || anim == UseAnim.DRINK;
         in.scoping = using >= 0 && player.isScoping();
-        in.takenMain = TAKEN.taken(0, main.getItem());
-        in.takenOff = TAKEN.taken(1, off.getItem());
+        // part 4 item 7: what each hand's takeover draws THIS frame, before the body draws (known items), else last frame's event (the memory, one-handed)
+        ItemStack liveMain = player.getMainHandItem(), liveOff = player.getOffhandItem();
+        OwnHandSplit.Kind kMain = kindOf(main.getItem()), kOff = kindOf(off.getItem());
+        boolean stance = kOff == OwnHandSplit.Kind.DRUM && (liveMain.isEmpty() || isBracelet(liveMain.getItem())); // Concilium's off-hand drum stance
+        boolean playingOff = player.isUsingItem() && player.getUsedItemHand() == InteractionHand.OFF_HAND;
+        in.takeMain = kMain != OwnHandSplit.Kind.NONE ? OwnHandSplit.takeover(kMain, true, liveOff.isEmpty(), false, false)
+                : OwnHandSplit.fromMemory(TAKEN.taken(0, main.getItem()));
+        in.takeOff = kOff != OwnHandSplit.Kind.NONE ? OwnHandSplit.takeover(kOff, false, liveMain.isEmpty(), stance, playingOff || liveMain.isEmpty())
+                : OwnHandSplit.fromMemory(TAKEN.taken(1, off.getItem()));
         // item 3: vanilla's own selection of the hands it calls (the live stacks, as vanilla's evaluateWhichHandsToRender reads them)
         ItemStack lm = player.getMainHandItem(), lo = player.getOffhandItem();
         boolean bowish = lm.is(Items.BOW) || lo.is(Items.BOW) || lm.is(Items.CROSSBOW) || lo.is(Items.CROSSBOW);
@@ -72,6 +85,14 @@ public final class OwnBodyHands {
         in.rendersMain = (sel & 1) != 0;
         in.rendersOff = (sel & 2) != 0;
         OwnHandSplit.decide(VANILLA, in);
+    }
+
+    static OwnHandSplit.Kind kindOf(Item item) {
+        return OwnHandSplit.kindOfClass(item.getClass());
+    }
+
+    static boolean isBracelet(Item item) {
+        return OwnHandSplit.isBraceletClass(item.getClass());
     }
 
     private static final OwnHandSplit.In IN = new OwnHandSplit.In();

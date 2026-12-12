@@ -176,7 +176,7 @@ public final class CastTip {
             float swayX = (player.getViewXRot(partialTick) - Mth.lerp(partialTick, player.xBobO, player.xBob)) * 0.1F;
             float swayY = (player.getViewYRot(partialTick) - Mth.lerp(partialTick, player.yBobO, player.yBob)) * 0.1F;
             Matrix4f bob = fpBob.set(r).mul(fpFrame0).rotateY(-swayY * Mth.DEG_TO_RAD).rotateX(-swayX * Mth.DEG_TO_RAD);
-            AnimBodyView.toWorld(POINT, r, bob, bodyFov, worldFov, AnimBodyView.ownView() == AnimBodyView.OwnView.SQUEEZE, POINT); // lq-379b: squeezed where drawn
+            AnimBodyView.toWorld(POINT, r, bob, bodyFov, worldFov, POINT);
             Vec3 pos = cam.getPosition();
             if (!POINT.isFinite()) return;
             Sample s = fpDrawn[hand == InteractionHand.MAIN_HAND ? 0 : 1];
@@ -205,7 +205,7 @@ public final class CastTip {
         float swayY = (player.getViewYRot(partialTick) - Mth.lerp(partialTick, player.yBobO, player.yBob)) * 0.1F;
         Matrix4f bob = fpBob.set(r).mul(frame0).rotateY(-swayY * Mth.DEG_TO_RAD).rotateX(-swayX * Mth.DEG_TO_RAD);
         for (Vector3f p : points) {
-            AnimBodyView.toWorld(p, r, bob, bodyFov, worldFov, AnimBodyView.ownView() == AnimBodyView.OwnView.SQUEEZE, p);
+            AnimBodyView.toWorld(p, r, bob, bodyFov, worldFov, p);
             if (!p.isFinite()) return false;
         }
         return true;

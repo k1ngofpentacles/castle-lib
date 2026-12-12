@@ -7,19 +7,20 @@ import org.joml.Vector3f;
 /**
  * Where the head part's eye is, as the figure is drawn (the own camera in {@code own_body_view = c80} sits there). Pure maths, no client classes.
  * Model space: px, x to the player's left, y down, z back, the neck pivot at the origin (the head part's pivot at rest); the figure is drawn at
- * {@link RigEye#FIGURE_SCALE} with its soles {@link RigEye#GROUND_BELOW_NECK_PX} below the pivot. The eye is {@code (0, -EYE_UP_PX, -FACE_FORWARD_PX)} in
- * the head part's frame ({@link RigEye#EYE_UP_PX} above the part's pivot, on the face plane), so with no pose it is vanilla's eye height (24 + 3.65) x
- * 0.9375 / 16 = 1.620 blocks, {@link #FACE_FORWARD_PX} x 0.9375 / 16 = 0.234 block forward of vanilla's.
+ * {@link RigEye#FIGURE_SCALE} with its soles {@link RigEye#GROUND_BELOW_NECK_PX} below the pivot. The eye is {@code (0, -EYE_UP_PX, -EYE_FORWARD_PX)} in
+ * the head part's frame ({@link RigEye#EYE_UP_PX} above the part's pivot, 2 px forward of the axis), so with no pose it is vanilla's eye height (24 + 3.65) x
+ * 0.9375 / 16 = 1.620 blocks, {@link #EYE_FORWARD_PX} x 0.9375 / 16 = 0.117 block forward of vanilla's.
  *
  * <p>Body frame of the result: blocks from the feet, x to the player's right, y up, z forward (the frame {@link RigEye#offset} uses).
  */
 public final class RigHeadEye {
     /**
-     * PROVISIONAL(eye-at-the-face) (brief castle-lib-one-pass, part 1 item 3): how far in front of the head's axis the camera sits, px, on the head cube's
-     * face plane (the cube is 8 px deep, the axis in its middle). The eye is at (0, -EYE_UP_PX, -FACE_FORWARD_PX) px in the head part's frame (z back is
-     * positive, so forward is negative). No set-back of the drawn body applies with it.
+     * DECIDED(eye-halfway-back), USER 2026-12-11 ("Eye halfway back"): how far in front of the head's axis the camera sits, px: halfway between the axis and
+     * the head cube's face plane (the cube is 8 px deep, the axis in its middle, the face 4 px forward). The eye is at (0, -EYE_UP_PX, -EYE_FORWARD_PX) px
+     * in the head part's frame (z back is positive, so forward is negative): 2 px inside the head cube, which is never drawn into the own view (see
+     * {@code OwnBodyEyeProof}). No set-back of the drawn body applies with it.
      */
-    public static final float FACE_FORWARD_PX = 4F;
+    public static final float EYE_FORWARD_PX = 2F;
     /** PROVISIONAL(bob-off-filter): time constant, ticks, of the low-pass that takes the root's rise and dip out of the camera with view bobbing off. */
     public static final double STEADY_TICKS = 6.0;
 
@@ -38,7 +39,7 @@ public final class RigHeadEye {
      * yRot, xRot)}), into {@code out}. Call on the client thread only (one scratch).
      */
     public static Vector3f partEye(float x, float y, float z, float xRot, float yRot, float zRot, Vector3f out) {
-        out.set(0F, -RigEye.EYE_UP_PX / 16F, -FACE_FORWARD_PX / 16F);
+        out.set(0F, -RigEye.EYE_UP_PX / 16F, -EYE_FORWARD_PX / 16F);
         PART.identity().translate(x / 16F, y / 16F, z / 16F).rotateZYX(zRot, yRot, xRot).transformPosition(out);
         return out;
     }
@@ -72,14 +73,14 @@ public final class RigHeadEye {
 
     /**
      * The face eye with no RigEye chain (eye_on_neck off), as an offset from vanilla's eye into {@code d} (blocks, world): the head turned by the look about
-     * the neck pivot, {@link RigEye#EYE_UP_PX} below the eye: {@code R(pitch, yaw) * (0, EYE_UP_PX, FACE_FORWARD_PX) * BLOCKS_PER_PX - (0, EYE_UP_PX * BLOCKS_PER_PX, 0)}.
+     * the neck pivot, {@link RigEye#EYE_UP_PX} below the eye: {@code R(pitch, yaw) * (0, EYE_UP_PX, EYE_FORWARD_PX) * BLOCKS_PER_PX - (0, EYE_UP_PX * BLOCKS_PER_PX, 0)}.
      * With the look {@code L = (-sin y cos p, -sin p, cos y cos p)} and the head's up {@code U = (-sin y sin p, cos p, cos y sin p)} (degrees, pitch down
      * positive): {@code d = U * up + L * forward - (0, up, 0)}.
      */
     public static void faceOffsetFromVanilla(float pitchDeg, float yawDeg, double[] d) {
         double p = Math.toRadians(pitchDeg), y = Math.toRadians(yawDeg);
         double sp = Math.sin(p), cp = Math.cos(p), sy = Math.sin(y), cy = Math.cos(y);
-        double up = RigEye.EYE_UP_PX * RigEye.BLOCKS_PER_PX, fwd = FACE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
+        double up = RigEye.EYE_UP_PX * RigEye.BLOCKS_PER_PX, fwd = EYE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
         d[0] = -sy * sp * up - sy * cp * fwd;
         d[1] = cp * up - sp * fwd - up;
         d[2] = cy * sp * up + cy * cp * fwd;

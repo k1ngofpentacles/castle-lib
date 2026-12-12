@@ -23,8 +23,8 @@ public final class RigEyeCamera {
 
     /** True when this entity's view takes the eye offset: the local player, standing or crouching (the body upright under the head). */
     public static boolean applies(Entity entity) {
-        // PROVISIONAL(eye-at-the-face), chief's rule: under c80 with own_body on the camera is ALWAYS the face eye, whatever eye_on_neck says (the body is
-        // drawn from where it is, so a camera on the head axis would sit 4 px behind its own face); eye_on_neck only governs today and squeeze
+        // DECIDED(eye-halfway-back), USER 2026-12-11, chief's rule: under c80 with own_body on the camera is ALWAYS the face eye, whatever eye_on_neck says (the body is
+        // drawn from where it is, so a camera on the head axis would sit 2 px behind its own eye point); eye_on_neck only governs today
         boolean face = AnimBodyView.ownView() == AnimBodyView.OwnView.C80 && AnimClientConfig.ownBody();
         if (!AnimClientConfig.eyeOnNeck() && !face) return false;
         if (!(entity instanceof LivingEntity living) || entity != Minecraft.getInstance().player) return false;
@@ -61,7 +61,7 @@ public final class RigEyeCamera {
     /**
      * The camera's offset from vanilla's position {@code (bx, by, bz)} into {@code d}: with {@code own_body_view = c80}, {@code own_body} on and a
      * fresh record of the drawn head ({@link RigHeadEyeRecord}), the posed head's eye; otherwise {@link #worldOffset(Entity, float, double[])} (RigEye's
-     * neck chain, exactly as before: {@code today} and {@code squeeze} never reach the record). A change of source is inertialized.
+     * neck chain, exactly as before: {@code today} never reaches the record). A change of source is inertialized.
      */
     public static void cameraOffset(Entity entity, float partial, double bx, double by, double bz, double[] d) {
         worldOffset(entity, partial, d);
@@ -85,15 +85,15 @@ public final class RigEyeCamera {
             else RigHeadEyeRecord.forgetSteady();
         } else {
             System.arraycopy(d, 0, TARGET, 0, 3);
-            // PROVISIONAL(eye-at-the-face): the fallback (F1, invisible, a cancelled render, no record) is the face eye too, so a fallback never slides the
-            // camera 0.234 block back. Not for a corpse or a swimmer (their draw does not exist; RigEye's offset as before).
+            // DECIDED(eye-halfway-back), USER 2026-12-11: the fallback (F1, invisible, a cancelled render, no record) is the face eye too, so a fallback never slides the
+            // camera 0.117 block back. Not for a corpse or a swimmer (their draw does not exist; RigEye's offset as before).
             if (!living.isDeadOrDying() && living.getSwimAmount(partial) < 0.01F) {
                 source = 2; // its own source: the face term never switches on or off inside one source (a swim amount crossing 0.01 is an inertialized handover)
                 float pitch = living.getViewXRot(partial), yaw = living.getViewYRot(partial);
                 if (AnimClientConfig.eyeOnNeckEffective()) { // always true under c80 with the own body on (the head bows on the neck chain then)
-                    // RigEye's chain, plus the face point 4 px forward along the look
+                    // RigEye's chain, plus the eye point 2 px forward along the look
                     net.minecraft.world.phys.Vec3 look = living.getViewVector(partial);
-                    double face = dev.movingcastle.castlelib.rig.RigHeadEye.FACE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
+                    double face = dev.movingcastle.castlelib.rig.RigHeadEye.EYE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
                     TARGET[0] += look.x * face;
                     TARGET[1] += look.y * face;
                     TARGET[2] += look.z * face;
@@ -130,7 +130,7 @@ public final class RigEyeCamera {
      */
     private static void wallPull(LivingEntity living, float partial, double now, double bx, double by, double bz, double[] d) {
         net.minecraft.world.level.Level level = living.level();
-        double maxLen = dev.movingcastle.castlelib.rig.RigHeadEye.FACE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
+        double maxLen = dev.movingcastle.castlelib.rig.RigHeadEye.EYE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
         net.minecraft.world.phys.Vec3 look = living.getViewVector(partial);
         double ex = bx + d[0], ey = by + d[1], ez = bz + d[2];
         double reach = RigEyeWall.reach(level, living, ex - look.x * maxLen, ey - look.y * maxLen, ez - look.z * maxLen, look.x, look.y, look.z, maxLen);

@@ -128,7 +128,7 @@ public final class RigLook {
     }
 
     /**
-     * PROVISIONAL(body-turns-before-neck-limit) (USER card 2026-12-11, "Head always follows the look"): the neck turn, against the chest, that the drawn
+     * DECIDED(body-turns-before-neck-limit) (USER card 2026-12-11, "Head always follows the look"): the neck turn, against the chest, that the drawn
      * body follows the look at: past it the body turns on (the stance) until the neck needs no more than this, so the neck never meets its range (80).
      * Vanilla's own body follow starts at 50 against the HEAD (LivingEntity.tickHeadTurn); this is against the chest, which a clip may have turned.
      */

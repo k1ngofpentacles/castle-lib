@@ -145,6 +145,7 @@ public final class AnimClipDef {
     private boolean rootHip; // set once by the parser
     private boolean bodyYawLook; // set once by the parser
     private boolean suppressSwing; // set once by the parser (lq-344 S3b)
+    private boolean mirrorCentre; // set once by the parser (one-pass part 4 item 4)
     private int hideItem; // set once by the parser (lq-344 S3t): HIDE_MAIN | HIDE_OFF bits, 0 none
     private boolean suppressEquip; // set once by the parser (lq-344 S3t)
     private NeckRows neckRows = NeckRows.OFFSET; // set once by the parser
@@ -153,7 +154,7 @@ public final class AnimClipDef {
     /**
      * What a clip's neck rows mean (PROVISIONAL(head-follows-look), USER card 2026-12-11 "Head always follows the look"): the drawn face is the
      * player's look plus an offset, never a fixed angle. {@code OFFSET} (the default, JSON {@code "neck_rows": "offset"}): the rows are that offset
-     * (yaw, pitch, roll about the look). {@code IGNORE}: the rows are dropped at parse, the face stays on the look (PROVISIONAL(slice-neck-offset-zero):
+     * (yaw, pitch, roll about the look). {@code IGNORE}: the rows are dropped at parse, the face stays on the look (DECIDED(slice-neck-offset-zero), USER 2026-12-11:
      * the slice's and the sprint's rows were authored against the chest). {@code CHEST}: the rows were authored against the chest, and the engine now
      * takes the body's turn out of the head, so they are converted at parse to what they did as drawn: neck row plus the root's yaw, pitch and roll.
      */
@@ -259,6 +260,13 @@ public final class AnimClipDef {
      * attack-strength dip held at full). A swing with no such clip playing keeps vanilla's motion.
      */
     public boolean suppressSwing() { return suppressSwing; }
+    /**
+     * True when the clip says {@code "mirror_centre": true} (one-pass own body part 4 item 4, USER 2026-12-11: "With the next sprint build"): a clip whose sided rows
+     * are written main / off follows the player's handedness, and its CENTRE rows on lateral axes (the trunk's twist and lateral bend, the root's yaw,
+     * roll and sideways shift, the head offset's yaw and roll: {@code ResolvedClip#isLateral}) are written for a right-handed player; for a left-handed one
+     * they are negated, so the whole clip is the right-handed one mirrored.
+     */
+    public boolean mirrorCentre() { return mirrorCentre; }
     /**
      * lq-344 S3t (DECIDED(release-signal)): {@code "hide_item": "main" | "off" | "both"} as {@link #HIDE_MAIN} / {@link #HIDE_OFF}
      * bits, 0 when absent. While the clip plays that hand's item is drawn as empty in both views (a thrown item has left the hand).
@@ -535,6 +543,12 @@ public final class AnimClipDef {
                     default -> throw new IllegalArgumentException("field hide_item: unknown " + hi + " (\"main\", \"off\" or \"both\")");
                 }
             }
+            boolean mirrorCentre = false; // part 4 item 4: absent = false; only a JSON boolean is accepted
+            if (o.has("mirror_centre")) {
+                JsonElement mc = o.get("mirror_centre");
+                if (!mc.isJsonPrimitive() || !mc.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field mirror_centre: not a boolean " + mc);
+                mirrorCentre = mc.getAsBoolean();
+            }
             boolean suppressEquip = false; // LANE (lq-344 S3t): absent = false; only a JSON boolean is accepted
             if (o.has("suppress_equip")) {
                 JsonElement se = o.get("suppress_equip");
@@ -628,7 +642,7 @@ public final class AnimClipDef {
             }
             if (channels.isEmpty()) throw new IllegalArgumentException("no usable row");
             if (ignoredNeck > 0) {
-                LOGGER.info("[castlelib] rig clip {}: {} neck row(s) ignored (neck_rows \"ignore\", PROVISIONAL(slice-neck-offset-zero)): the head follows the look, "
+                LOGGER.info("[castlelib] rig clip {}: {} neck row(s) ignored (neck_rows \"ignore\", DECIDED(slice-neck-offset-zero), USER 2026-12-11): the head follows the look, "
                         + "so the face stays on it until the pose files drop these rows", source, ignoredNeck);
             }
 
@@ -667,6 +681,7 @@ public final class AnimClipDef {
             def.rootHip = rootHip;
             def.bodyYawLook = bodyYawLook;
             def.suppressSwing = suppressSwing;
+            def.mirrorCentre = mirrorCentre;
             def.hideItem = hideItem;
             def.suppressEquip = suppressEquip;
             def.neckRows = neckRows;

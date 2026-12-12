@@ -464,7 +464,7 @@ public final class AnimPlayer {
             double w =WEIGHT[Integer.numberOfTrailingZeros(group)];
             if (w <= 0) continue;
             if (group == AnimMask.G_ROOT && w > rootW) rootW = w;
-            double v = SCRATCH[en.chan[i]];
+            double v = en.flip[i] ? -SCRATCH[en.chan[i]] : SCRATCH[en.chan[i]]; // a left-handed player's mirrored centre row (mirror_centre)
             double delta;
             if (add) {
                 delta = RigPoseTimeline.blendAdd(w, v);

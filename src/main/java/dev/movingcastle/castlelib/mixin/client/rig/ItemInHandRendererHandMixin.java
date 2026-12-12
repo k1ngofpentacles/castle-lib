@@ -102,17 +102,6 @@ public abstract class ItemInHandRendererHandMixin {
     }
 
     /**
-     * lq-379 part b, PROVISIONAL(fp-body-fov): with {@code own_body_view = squeeze} every vertex this hand draws (arm, held item, ward
-     * flash) goes through {@link dev.movingcastle.castlelib.client.rig.OwnBodySqueeze}, the sheet-0 "A" squeeze. The buffer source is
-     * the method's only MultiBufferSource argument. today / c80: one volatile read, no wrapper.
-     */
-    @ModifyVariable(method = RENDER_ARM, at = @At("HEAD"), argsOnly = true, ordinal = 0)
-    private MultiBufferSource castlelib$squeezeBuffers(MultiBufferSource buffers) {
-        if (dev.movingcastle.castlelib.rig.anim.AnimBodyView.ownView() != dev.movingcastle.castlelib.rig.anim.AnimBodyView.OwnView.SQUEEZE) return buffers;
-        return dev.movingcastle.castlelib.client.rig.OwnBodySqueeze.wrap(buffers);
-    }
-
-    /**
      * PROVISIONAL(c80-hand-frame) (lq-406 G3b, display only): a forearm-held item (the strapped shield) is drawn from its base model in a
      * third-person-hand context, so {@code shield_blocking.json}'s own display does not move the plate off the forearm. Both views draw through
      * {@code renderItem}; {@link dev.movingcastle.castlelib.client.rig.RigHoldModel} carries the flag to {@code ItemRendererBaseModelMixin}.
@@ -170,7 +159,7 @@ public abstract class ItemInHandRendererHandMixin {
                                      PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original,
                                      @Local(argsOnly = true) InteractionHand hand, @Local(argsOnly = true, ordinal = 0) float partialTick) {
         // one-pass own body: under c80 the body draws the item in the world pass and this hand's call is cancelled at its head (castlelib$hideHand), so
-        // this wrap only runs for today, squeeze and the fallbacks where the body is not drawn (swimming, gliding, invisible, F1 ...): vanilla's draw
+        // this wrap only runs for today and the fallbacks where the body is not drawn (swimming, gliding, invisible, F1 ...): vanilla's draw
         if (entity instanceof net.minecraft.client.player.LocalPlayer own) {
             dev.movingcastle.castlelib.client.cast.CastTip.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-214 P2c: the drawn tip, in the world
             dev.movingcastle.castlelib.client.combat.ShieldFace.recordFirstPerson(own, hand, stack, pose, partialTick); // lq-378: the blocking shield's face

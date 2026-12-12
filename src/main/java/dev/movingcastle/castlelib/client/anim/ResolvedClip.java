@@ -27,6 +27,8 @@ public final class ResolvedClip {
         public final RigJoints.Axis[] axis;
         public final String[] side;
         public final boolean[] angle;
+        /** True for a centre row of a {@code mirror_centre} clip on a lateral axis, for a left-handed player: the sampled value is negated. */
+        public final boolean[] flip;
 
         Entries(int n) {
             this.n = n;
@@ -38,7 +40,20 @@ public final class ResolvedClip {
             axis = new RigJoints.Axis[n];
             side = new String[n];
             angle = new boolean[n];
+            flip = new boolean[n];
         }
+    }
+
+    /**
+     * The centre axes whose sign flips with the player's handedness (lateral ones: the trunk's twist and lateral bend, the root's yaw, roll and sideways
+     * shift, the neck's turn and tilt, which carries the sprint's head offset). Pure.
+     */
+    public static boolean isLateral(String joint, String axis) {
+        return switch (joint) {
+            case "waist", "neck" -> axis.equals("rotation_right") || axis.equals("lateral_flexion_right");
+            case "root" -> axis.equals("yaw") || axis.equals("roll") || axis.equals("shift_x");
+            default -> false;
+        };
     }
 
     public final AnimClipDef def;
@@ -111,6 +126,7 @@ public final class ResolvedClip {
                 tmp.axis[n] = axis;
                 tmp.side[n] = side;
                 tmp.angle[n] = !axis.px();
+                tmp.flip[n] = leftHanded && def.mirrorCentre() && bit == AnimGroups.SIDE_CENTER && isLateral(def.joint(c), def.axis(c));
                 n++;
             }
         }
@@ -123,6 +139,7 @@ public final class ResolvedClip {
         System.arraycopy(tmp.axis, 0, out.axis, 0, n);
         System.arraycopy(tmp.side, 0, out.side, 0, n);
         System.arraycopy(tmp.angle, 0, out.angle, 0, n);
+        System.arraycopy(tmp.flip, 0, out.flip, 0, n);
         return out;
     }
 }

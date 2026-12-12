@@ -230,13 +230,15 @@ public final class RigPose {
         // twist chain A2: a Castle Lib trunk turn replaces vanilla's attack swing turn (the trunk must not turn twice)
         if (posed && hm.attackTime > 0F && trunk(hm, yaw)) undoSwing(hm, guard);
         if (dbg) posed |= RigDebug.onRender(hm, entity, player, slim);
-        if (posed && guard) clampSelfCollision(hm, entity, slim);
-        if (dbg) RigDebug.afterPose(hm, entity, player, slim);
         lookActive = false;
         // twist chain A2 (4.2), widened (PROVISIONAL(head-follows-look)): the head is the look plus the clips' neck offset whenever the body's turn (stance, waist,
         // root) or an offset is in the pose, whatever the clip, so the face, the camera and what others see agree
         boolean faceRule = posed && (trunk(hm, yaw) || (fire && !postHeadCarried && (postHeadAny || (stack != null && rootTurns()))));
         if (faceRule) yaw = keepLook(hm, yaw, entity, stack != null);
+        // PROVISIONAL(guard-tests-drawn-head): the guard runs AFTER the look solve, so it tests the head as drawn (LOOK_HEAD, carried by the waist follow), not the
+        // head as posed before the look; the debug overrides (onRender, above) still apply before it, afterPose (the dump line) after it
+        if (posed && guard && clampSelfCollision(hm, entity, slim) && faceRule) yaw = keepLook(hm, yaw, entity, stack != null); // stage 3 changed the body keepLook read
+        if (dbg) RigDebug.afterPose(hm, entity, player, slim);
         if (yaw != 0F && stack != null) {
             stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
             // harness read (lq-197 part 4): the turn and where the model's front points in the world afterwards
@@ -528,9 +530,23 @@ public final class RigPose {
         }
     }
 
-    /** After the pose sources and the debug overrides, before the waist follow: blends back what would collide. */
-    private static void clampSelfCollision(HumanoidModel<?> m, LivingEntity entity, boolean slim) {
+    private static final float[] HEAD_ROT_POSED = new float[3];
+
+    /**
+     * After the pose sources, the debug overrides and the look solve, before the waist follow: blends back what would collide. Returns true when the
+     * result was the whole blend (stage 3: the body changed, so the caller solves the look again). When the look rule is on ({@code lookActive}) the head
+     * is tested as drawn: its pre-follow angles are {@code LOOK_HEAD} (what {@link #followWaist} puts through the waist follow), not the posed ones.
+     */
+    private static boolean clampSelfCollision(HumanoidModel<?> m, LivingEntity entity, boolean slim) {
         snapshot(m, POSED);
+        int ho = RigSelfCollision.HEAD * RigSelfCollision.PART + 3;
+        boolean drawnHead = lookActive;
+        if (drawnHead) {
+            for (int i = 0; i < 3; i++) {
+                HEAD_ROT_POSED[i] = POSED[ho + i];
+                POSED[ho + i] = LOOK_HEAD[i];
+            }
+        }
         RigSelfCollision.Shape sh = SHAPE;
         sh.clear();
         int extra = System.identityHashCode(m);
@@ -580,11 +596,19 @@ public final class RigPose {
             OVER_ID = entity.getId();
             OVER = SELF.debugOver(sh, POSED); // the pairs over their allowed depth at the full pose (d = depth px, a = allowed, b = depth in vanilla)
         }
-        if (!SELF.lastClamped()) return; // not s >= 1: stage 2 at scale 1 reports 1 but still moves the hinges (bone3 triage 1)
+        if (!SELF.lastClamped()) return false; // not s >= 1: stage 2 at scale 1 reports 1 but still moves the hinges (bone3 triage 1)
+        boolean whole = SELF.lastStage(entity.getId()).equals("whole");
+        if (drawnHead) {
+            // the head's own angles stay the pose's (the look solve owns the drawn ones: followWaist and the re-solve read LOOK_HEAD / these as the neck rows):
+            // only the whole blend moves them, toward vanilla by the same scale the solve found
+            float k = whole ? s : 1F;
+            for (int i = 0; i < 3; i++) BLEND[ho + i] = VANILLA[ho + i] + k * (HEAD_ROT_POSED[i] - VANILLA[ho + i]);
+        }
         write(m.head, BLEND, RigSelfCollision.HEAD);
         write(m.body, BLEND, RigSelfCollision.BODY);
         write(m.rightArm, BLEND, RigSelfCollision.RIGHT);
         write(m.leftArm, BLEND, RigSelfCollision.LEFT);
+        return whole;
     }
 
     private static boolean armour(LivingEntity e, net.minecraft.world.entity.EquipmentSlot slot) {

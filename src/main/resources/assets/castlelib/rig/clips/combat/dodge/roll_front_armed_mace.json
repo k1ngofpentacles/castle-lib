@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "_provisional": "PROVISIONAL(dodge-roll-armed-v1.1) (the card 'Over the free shoulder', USER 2026-12-11; the arm rows are constructed, see the file's status)",
+  "_provisional": "DECIDED(roll-armed-forward-look): USER \"It passes\" 2026-12-12, sword and mace, from outside and own view (the sideways armed rolls and the left-hander side swap stay PROVISIONAL(dodge-roll-armed-v1.1))",
   "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-armed-v1.1.json",
   "_note": "The front roll with a mace of the slice in the main hand: the roll mirrored over the free shoulder (the body rows shared with the bare roll's mirror), the main arm's rows and the height solved for this weapon (docs/design/dodge-roll-armed-v1.1.json weapons.mace); timing, markers, neck rows and head law as roll_front. mirror_centre: a left-hander plays the mirror of it (main and off rows swap, the lateral centre rows are negated). The backward dodge has no armed clip.",
   "layer": "tell",

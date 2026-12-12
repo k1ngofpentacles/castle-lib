@@ -1,9 +1,11 @@
 {
-  "_provisional": "DECIDED(dodge-roll-v2, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW))",
-  "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-v2.json",
+  "_provisional": "PROVISIONAL(dodge-roll-v2.1) (dodge-roll-v2 is DECIDED, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW))",
+  "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-v2.1.json",
   "_note": "Per client tick after the press, blocks: step k is the move into clip tick k (entry 0 is not used). forward is along the dodge direction fixed at the press, sideways is + to the right of it. Applied to the local player's horizontal velocity before vanilla's travel (RollDrive). The push scale (D/dodge.json) multiplies it.",
   "recovery_tick": 18.741,
   "ticks": {"front": 22, "left": 22, "right": 22, "back": 12},
-  "forward_per_tick": [0.0, 0.045, 0.091, 0.136, 0.153, 0.157, 0.155, 0.155, 0.154, 0.154, 0.156, 0.122, 0.105, 0.069, 0.058, 0.065, 0.075, 0.083, 0.073, 0.066, 0.049, 0.033, 0.016],
-  "sideways_per_tick": [0.0, -0.002, -0.0051, -0.0071, -0.0061, -0.0112, -0.0122, -0.0081, -0.0102, -0.0193, -0.0173, -0.001, -0.0132, -0.002, 0.0049, -0.001, 0.002, 0.0, -0.0122, -0.0213, -0.0163, -0.0102, -0.0051]
+  "forward_per_tick": [0.0, 0.0454, 0.0907, 0.1362, 0.1535, 0.1571, 0.1546, 0.1549, 0.1536, 0.1544, 0.1563, 0.1217, 0.1049, 0.0689, 0.0583, 0.0648, 0.0746, 0.0829, 0.0729, 0.0656, 0.0493, 0.0329, 0.0164],
+  "sideways_per_tick": [0.0, -0.0023, -0.0046, -0.0073, -0.0062, -0.011, -0.0121, -0.0083, -0.0102, -0.0194, -0.0169, -0.0008, -0.0133, -0.0024, 0.0046, -0.0011, 0.0022, -0.0002, -0.0124, -0.0211, -0.0156, -0.0104, -0.0052],
+  "_note_armed": "PROVISIONAL(dodge-roll-armed-v1.1): armed_sideways_per_tick is the sideways travel of the armed forward roll (roll_front_armed_*), the bare roll's mirrored over the free shoulder (the sign flipped). RollDrive uses it for an armed clip, negated for a left-hander (the clip is mirrored for one: mirror_centre).",
+  "armed_sideways_per_tick": [0.0, 0.0023, 0.0046, 0.0073, 0.0062, 0.011, 0.0121, 0.0083, 0.0102, 0.0194, 0.0169, 0.0008, 0.0133, 0.0024, -0.0046, 0.0011, -0.0022, 0.0002, 0.0124, 0.0211, 0.0156, 0.0104, 0.0052]
 }

@@ -52,6 +52,8 @@ public final class RollGate {
     private static final Logger LOG = LoggerFactory.getLogger("castlelib/dodge");
     private static final String CLIP_DIR = "/assets/castlelib/rig/clips/combat/dodge/";
     /** The clip names by direction code ({@code AnimSignalMath}: 0 front, 1 back, 2 left, 3 right) the shipped binding resolves the dodge signal to. */
+    // PROVISIONAL(dodge-roll-armed-v1.1): the armed rolls (roll_{front,left,right}_armed_{sword,mace}) have the same length and the same castlelib:roll_recovery marker as
+    // the bare roll of their direction (gen_dodge_roll.py raises if they differ; CastleLibCombatRollArmedTests pins it), so the gate, the cooldown rule and the drive read the bare clip of the direction for both.
     private static final String[] CLIP = {"roll_front", "roll_back", "roll_left", "roll_right"};
     private static final String MARKER = "castlelib:roll_recovery";
 

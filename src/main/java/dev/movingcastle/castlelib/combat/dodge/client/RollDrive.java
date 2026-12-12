@@ -53,6 +53,9 @@ public final class RollDrive {
     private static boolean active;
     private static double dirX, dirZ;
     private static int code;
+    /** PROVISIONAL(dodge-roll-armed-v1.1): the roll being driven is an armed forward roll; {@code sideSign} is -1 for a left-hander (the clip is mirrored for one). */
+    private static boolean armed;
+    private static int sideSign = 1;
     private static int k;
     private static int ticks;
     /** {@link RollGate#clientFlinchSeq} when the drive began: a later number means a hit's flinch or stagger ended the roll (PROVISIONAL(roll-ends-on-flinch)). */
@@ -97,6 +100,10 @@ public final class RollDrive {
         lastX = 0;
         lastZ = 0;
         clip = rollClip;
+        // decided from what the player holds (RollArmed, the binding's rule), not from the clip (null when animations are off or the start failed)
+        net.minecraft.client.player.LocalPlayer lp = Minecraft.getInstance().player;
+        armed = RollArmed.armed(lp, dirCode);
+        sideSign = RollTravel.sideSign(armed, lp != null && lp.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT);
         flinchSeq = RollGate.clientFlinchSeq();
         active = true;
     }
@@ -174,7 +181,7 @@ public final class RollDrive {
             event.getInput().leftImpulse = 0F;
             event.getInput().forwardImpulse = 0F;
             event.getInput().jumping = false;
-            RollTravel.step(t, k, dirX, dirZ, DodgeData.client().pushScale(), STEP);
+            RollTravel.step(t, k, dirX, dirZ, DodgeData.client().pushScale(), armed, sideSign, STEP);
             lastX = STEP[0];
             lastZ = STEP[1];
             Vec3 v = p.getDeltaMovement();

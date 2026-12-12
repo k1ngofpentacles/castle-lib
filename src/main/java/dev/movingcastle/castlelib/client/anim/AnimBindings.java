@@ -3,6 +3,7 @@ package dev.movingcastle.castlelib.client.anim;
 import com.google.gson.JsonParser;
 import dev.movingcastle.castlelib.anim.AnimSignalDef;
 import dev.movingcastle.castlelib.anim.BindingTable;
+import dev.movingcastle.castlelib.combat.dodge.RollTravel;
 import dev.movingcastle.castlelib.anim.BodyView;
 import dev.movingcastle.castlelib.anim.TellBindingCheck;
 import dev.movingcastle.castlelib.client.rig.PoseStates;
@@ -137,8 +138,10 @@ public final class AnimBindings {
      * held items, item use and held item's moveset kind are read here; no allocation.
      */
     public static BindingTable.Row resolve(int signalIndex, int arg, LivingEntity entity, boolean firstPerson) {
-        return table.resolve(signalIndex, arg, poseOf(entity), firstPerson ? BindingTable.VIEW_FIRST : BindingTable.VIEW_THIRD,
-                MovesetKinds.kindOf(entity.getMainHandItem()), BODY.set(entity));
+        int view = firstPerson ? BindingTable.VIEW_FIRST : BindingTable.VIEW_THIRD;
+        String kind = MovesetKinds.kindOf(entity.getMainHandItem());
+        return RollTravel.resolveHanded(table, signalIndex, arg, poseOf(entity), view, kind, BODY.set(entity),
+                entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT, SliceDraw.set(kind) != null);
     }
 
     /** riding, swimming, crouching, airborne, else standing. */

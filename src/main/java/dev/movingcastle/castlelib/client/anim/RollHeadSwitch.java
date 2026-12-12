@@ -19,12 +19,13 @@ import javax.annotation.Nullable;
  */
 public final class RollHeadSwitch {
     private static final String PREFIX = "combat/dodge/roll_";
-    private static boolean body;
+    // PROVISIONAL(roll-head-recorded): the default is the recorded head, carried by the body (combat executive 2026-12-11, on the USER's "Tumble with the head")
+    private static boolean body = true;
 
     private RollHeadSwitch() {
     }
 
-    /** Sets the mode: {@code true} = {@code body}, {@code false} = {@code look} (the default). */
+    /** Sets the mode: {@code true} = {@code body} (the default), {@code false} = {@code look}. */
     public static void body(boolean on) {
         body = on;
     }

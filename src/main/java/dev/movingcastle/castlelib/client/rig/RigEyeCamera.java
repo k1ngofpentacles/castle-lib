@@ -45,6 +45,7 @@ public final class RigEyeCamera {
      */
     public static void beforeSetup(Entity entity, boolean detached, float partial) {
         RigHeadEyeRecord.drivesView(false);
+        RollView.frameStart();
         OwnBodyDraw.beginFrame(); // the one gate of the frame starts shut
         if (detached || !(entity instanceof net.minecraft.client.player.LocalPlayer player) || entity != Minecraft.getInstance().player) return;
         if (!applies(entity) || AnimBodyView.ownView() != AnimBodyView.OwnView.C80 || !AnimClientConfig.ownBody()) return;

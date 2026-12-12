@@ -13,7 +13,8 @@
   "group": "combat",
   "view": "both",
   "neck_rows": "chest",
-  "markers": [{"t": 23, "id": "castlelib:roll_recovery"}],
+  "view_follows_head": true,
+  "markers": [{"t": 3, "id": "castlelib:roll_takeoff"}, {"t": 23, "id": "castlelib:roll_recovery"}],
   "keys": [
     {"t": 0, "ease": "linear", "rows": [
       {"joint": "neck", "axis": "flexion", "deg": 0.0},

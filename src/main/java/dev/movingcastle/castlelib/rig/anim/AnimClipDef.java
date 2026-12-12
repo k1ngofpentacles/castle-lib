@@ -280,6 +280,13 @@ public final class AnimClipDef {
     public boolean suppressEquip() { return suppressEquip; }
     /** How the neck rows read ({@link NeckRows}). */
     public NeckRows neckRows() { return neckRows; }
+    /**
+     * PROVISIONAL(own-view-follows-head-orientation): {@code "view_follows_head": true}. While this clip plays on the local player in the one-pass own view
+     * ({@code own_body_view = c80}), the camera's ORIENTATION is the drawn head's (it tumbles with the head), blended by the clip's head weight; the
+     * look solve stands aside by the clip's own ramp ({@code RollView}). Default false: the camera keeps the look.
+     */
+    public boolean viewFollowsHead() { return viewFollowsHead; }
+    private boolean viewFollowsHead; // set once by the parser
 
     /**
      * {@link NeckRows#CHEST} clips: adds to each neck channel's sample (in {@code samples}, after {@link #sample}) the samples of the body channels the
@@ -707,6 +714,11 @@ public final class AnimClipDef {
             def.hideItem = hideItem;
             def.suppressEquip = suppressEquip;
             def.neckRows = neckRows;
+            if (o.has("view_follows_head")) {
+                JsonElement vf = o.get("view_follows_head");
+                if (!vf.isJsonPrimitive() || !vf.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field view_follows_head: not a boolean " + vf);
+                def.viewFollowsHead = vf.getAsBoolean();
+            }
             def.compileChest();
             return def;
         }

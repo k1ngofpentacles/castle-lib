@@ -555,6 +555,10 @@ public final class AnimPlayer {
         // as (no chest conversion), write the head part (clamped) and the widened face rule is skipped for the frame
         final boolean carried = !fp && RollHeadSwitch.carried(p.id);
         if (carried) e.headCarried(true);
+        if (!fp && def.viewFollowsHead()) { // PROVISIONAL(own-view-follows-head-orientation), PROVISIONAL(roll-look-solve-aside): the camera follows the head; the look solve stands aside by the clip's ramp
+            double hw = WEIGHT[Integer.numberOfTrailingZeros(AnimMask.G_HEAD)];
+            dev.movingcastle.castlelib.client.rig.RollView.note(hw, carried ? dev.movingcastle.castlelib.client.rig.RollView.lookWeight(def, ct, hw) : 1.0);
+        }
         ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);
         boolean offset = p.layer == AnimClipDef.Layer.OFFSET;
         boolean add = offset || def.mode() == RigPoseDef.Mode.ADD;

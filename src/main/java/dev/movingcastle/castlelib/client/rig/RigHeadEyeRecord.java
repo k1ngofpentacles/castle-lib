@@ -97,6 +97,7 @@ public final class RigHeadEyeRecord {
             PROBE[5] = cp.z + V.z;
             return;
         }
+        RollView.captureHead(stack.last().pose(), hm.head.xRot, hm.head.yRot, hm.head.zRot); // a flagged clip (the rolls): the camera also turns with the head
         V.add(OFF.x, OFF.y, OFF.z, 0F); // the pose stood the body at the feet; the dispatcher adds the renderer's offset
         float bodyYaw = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
         RigHeadEye.worldToBody(V.x, V.y, V.z, bodyYaw, REC);

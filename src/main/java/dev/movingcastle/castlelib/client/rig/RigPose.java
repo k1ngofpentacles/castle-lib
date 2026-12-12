@@ -183,6 +183,7 @@ public final class RigPose {
     private static boolean spineOverridden;
 
     private static void afterSetupAnimBody(EntityModel<?> model, LivingEntity entity, float partialTick, com.mojang.blaze3d.vertex.PoseStack stack) {
+        RollView.begin(); // PROVISIONAL(roll-look-solve-aside): a flagged clip (the rolls) notes its weights while this pass poses
         if (model instanceof PlayerModel<?> leaner) RigLookLean.apply(leaner, entity, partialTick, stack); // lq-440 E, PROVISIONAL(look-down-lean): before the poses, so they work in the trunk's frame
         // canon T4 part A: the lean's Blender source was solved with its own spine split; it holds for this entity's whole draw (to endDraw), the table's 5:4:3 for every other
         if (RigLookLean.leaning(entity.getId())) {
@@ -234,6 +235,8 @@ public final class RigPose {
         // twist chain A2 (4.2), widened (PROVISIONAL(head-follows-look)): the head is the look plus the clips' neck offset whenever the body's turn (stance, waist,
         // root) or an offset is in the pose, whatever the clip, so the face, the camera and what others see agree
         boolean faceRule = posed && (trunk(hm, yaw) || (fire && !postHeadCarried && (postHeadAny || (stack != null && rootTurns()))));
+        if (faceRule && RollView.lookWeight() <= 0.0) faceRule = false; // PROVISIONAL(roll-look-solve-aside): mid-roll the look solve stands aside, the head is the body's
+        lookPreSet = false;
         if (faceRule) yaw = keepLook(hm, yaw, entity, stack != null);
         // PROVISIONAL(guard-tests-drawn-head): the guard runs AFTER the look solve, so it tests the head as drawn (LOOK_HEAD, carried by the waist follow), not the
         // head as posed before the look; the debug overrides (onRender, above) still apply before it, afterPose (the dump line) after it
@@ -707,6 +710,9 @@ public final class RigPose {
     private static final float[] LOOK_VANILLA = new float[3], LOOK_POSED = new float[3], LOOK_HEAD = new float[3], LOOK_HINGES = new float[6], LOOK_BODY = new float[6];
     private static final double[] LOOK_STANCE = new double[1];
     private static boolean lookActive;
+    /** The yaw and back hinge from before this pass's first look solve (the weight is applied against them once; see keepLook). */
+    private static boolean lookPreSet;
+    private static float lookPreYaw, lookPreHinge2;
 
     private static boolean waistBent(HumanoidModel<?> m) {
         float[] h = ((RigPart) (Object) m.body).castlelib$hinges();
@@ -784,6 +790,23 @@ public final class RigPose {
         boolean cut = RigLook.solve(FOLLOW, bent ? chainOf(b) : null, LOOK_HINGES, LOOK_BODY, LOOK_VANILLA, LOOK_POSED,
                 RigLook.limits(RigJointsReloader.current()), LOOK_STANCE, LOOK_HEAD, rootRot, offset, firing ? Math.toRadians(RigLook.NECK_FOLLOW_DEG) : RigLook.limits(RigJointsReloader.current()).yLim(), lever);
         lookActive = true;
+        // PROVISIONAL(roll-look-solve-aside): in the roll's lead-in and recovery the solve is weighted in (1 outside a flagged clip): the stance turn, the head's
+        // angles against the chest and the back's twist cut each move from what the pose had to what the solve gave, so nothing steps
+        // The weight is applied ONCE: the guard's re-run (stage 3) starts from the first call's already blended yaw and hinge, so it blends against the values
+        // from before the FIRST solve (kept in lookPre*), not against its own inputs (that would be 2w - w^2). The head blends against LOOK_POSED, which the
+        // first call leaves as the pose's, so it is single either way.
+        if (!lookPreSet) {
+            lookPreSet = true;
+            lookPreYaw = yaw;
+            lookPreHinge2 = h[2];
+        }
+        double w = RollView.lookWeight();
+        if (w < 1.0) {
+            float fw = (float) w;
+            for (int i = 0; i < 3; i++) LOOK_HEAD[i] = LOOK_POSED[i] + (LOOK_HEAD[i] - LOOK_POSED[i]) * fw;
+            LOOK_HINGES[2] = lookPreHinge2 + (LOOK_HINGES[2] - lookPreHinge2) * fw;
+            LOOK_STANCE[0] = lookPreYaw + (LOOK_STANCE[0] - lookPreYaw) * w;
+        }
         if (cut && bent && LOOK_HINGES[2] != h[2]) rp.castlelib$setHinge(0, h[0], h[1], LOOK_HINGES[2]);
         return (float) LOOK_STANCE[0];
     }

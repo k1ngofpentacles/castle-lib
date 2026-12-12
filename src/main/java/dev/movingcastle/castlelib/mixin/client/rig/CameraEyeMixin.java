@@ -1,6 +1,11 @@
 package dev.movingcastle.castlelib.mixin.client.rig;
 
 import dev.movingcastle.castlelib.client.rig.RigEyeCamera;
+import dev.movingcastle.castlelib.client.rig.RigHeadEyeRecord;
+import dev.movingcastle.castlelib.client.rig.RollView;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.spongepowered.asm.mixin.Final;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -39,13 +44,51 @@ public abstract class CameraEyeMixin {
         Vec3 p = ((Camera) (Object) this).getPosition();
         if (detached) {
             RigEyeCamera.notApplied();
+            RollView.easeOutReset();
             return;
         }
         if (!RigEyeCamera.applies(entity)) {
             if (RigEyeCamera.exitOffset(entity, partial, d)) setPosition(p.x + d[0], p.y + d[1], p.z + d[2]); // ease out of the posed eye, no snap
+            castlelib$orientationEase(entity, partial);
             return;
         }
         RigEyeCamera.cameraOffset(entity, partial, p.x, p.y, p.z, d);
         setPosition(p.x + d[0], p.y + d[1], p.z + d[2]);
+        // PROVISIONAL(own-view-follows-head-orientation): a clip with "view_follows_head" (the rolls) turns the camera with the drawn head. The camera's own
+        // rotation quaternion is set (the one Camera.rotation() hands to the view matrix and the frustum, as Camera.setRotation does with a roll), then the
+        // look vectors are recomputed from it. Nothing else of vanilla's is touched: xRot/yRot stay the look's (what reads them keeps the look).
+        if (RollView.cameraActive() && RigHeadEyeRecord.drivesView() && RollView.applyToCamera(rotation)) {
+            castlelib$FORWARDS.rotate(rotation, forwards);
+            castlelib$UP.rotate(rotation, up);
+            castlelib$LEFT.rotate(rotation, left);
+        } else {
+            castlelib$orientationEase(entity, partial); // the head's orientation stopped applying (death, a stale record): ease back to the look, no snap
+        }
     }
+
+    private void castlelib$orientationEase(Entity entity, float partial) {
+        double now = entity instanceof net.minecraft.world.entity.LivingEntity living ? living.tickCount + (double) partial : 0.0;
+        if (RollView.easeOut(rotation, now)) {
+            castlelib$FORWARDS.rotate(rotation, forwards);
+            castlelib$UP.rotate(rotation, up);
+            castlelib$LEFT.rotate(rotation, left);
+        }
+    }
+
+    @Shadow
+    @Final
+    private Quaternionf rotation;
+    @Shadow
+    @Final
+    private Vector3f forwards;
+    @Shadow
+    @Final
+    private Vector3f up;
+    @Shadow
+    @Final
+    private Vector3f left;
+    // vanilla Camera's own constants (Camera.java:26-28)
+    private static final Vector3f castlelib$FORWARDS = new Vector3f(0F, 0F, -1F);
+    private static final Vector3f castlelib$UP = new Vector3f(0F, 1F, 0F);
+    private static final Vector3f castlelib$LEFT = new Vector3f(-1F, 0F, 0F);
 }

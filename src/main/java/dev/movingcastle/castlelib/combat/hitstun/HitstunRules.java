@@ -32,7 +32,7 @@ import com.leclowndu93150.thaumaturge.api.spell.CastStyle;
  * @param spellChanneled          tier of a channel pulse (tick)
  * @param dodgeStunSlack          the server accepts a dodge this many ticks before the stun ends (GUESS 2, latency)
  * @param perfectDodgeTicks       a hit negated in the first this many i-frame ticks is a perfect dodge (3)
- * @param perfectDodgeSlack       server slack added to that (GUESS 2, latency)
+ * @param perfectDodgeSlack       server slack added to that (0, as shipped and as the fallback; it was GUESS 2, latency)
  * @param perfectDodgeCooldown    the dodge cooldown after a perfect dodge, ticks from the negated hit (8)
  */
 public record HitstunRules(boolean enabled, Map<HitTier, Integer> base, Map<HitTier, Double> share,
@@ -50,7 +50,7 @@ public record HitstunRules(boolean enabled, Map<HitTier, Integer> base, Map<HitT
             SHARE_RELATIVE_TO_MOVESET, 0.6, 3, 30, 1, false, 40,
             5.0, 9.0, 15.0,
             HitTier.MEDIUM, HitTier.HEAVY, HitTier.TICK,
-            2, 3, 2, 8);
+            2, 3, 0, 8); // perfect_dodge_slack 0: equal to the shipped poise/rules.json (this fallback said 2; part 5b)
 
     public HitstunRules {
         base = Map.copyOf(base);

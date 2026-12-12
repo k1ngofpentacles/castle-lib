@@ -323,6 +323,19 @@ public final class AnimPlayer {
         return h == null ? claimed : h.stack.reclaimable(id, def.layer(), claimed, entity.tickCount);
     }
 
+    /**
+     * PROVISIONAL(roll-wall-stop): jumps the clip {@code id} that is playing on {@code entity} to {@code clipTick}: a fresh playback of the same clip
+     * starts there (a signal playback, as the roll's own was), and the stack cuts the old one over the new one's blend in
+     * ({@link AnimStack#start}: the playbacks of one layer that share a group give way over the newer one's blend). That is the engine's own handover
+     * for a tell clip: the inertialization ({@code AnimInertia}) skips the tell layer by design, so a snap from mid-roll to the recovery pose would
+     * otherwise show. False when the clip is not playing.
+     */
+    public static boolean restartAt(LivingEntity entity, ResourceLocation id, double clipTick) {
+        Held h = PLAYING.get(entity.getId());
+        if (h == null || !h.stack.isPlaying(id, entity.tickCount)) return false;
+        return start(entity, id, clipTick, true, false, false);
+    }
+
     public static void scrub(LivingEntity entity, ResourceLocation id, double clipTick) {
         Held h = PLAYING.get(entity.getId());
         if (h != null) h.stack.scrub(id, clipTick);

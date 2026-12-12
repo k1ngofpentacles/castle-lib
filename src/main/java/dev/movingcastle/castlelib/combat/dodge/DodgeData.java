@@ -1,0 +1,125 @@
+package dev.movingcastle.castlelib.combat.dodge;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.movingcastle.castlelib.CastleLib;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * PROVISIONAL(dodge-roll-v1) (combat executive order 2026-12-11, part 5b): the dodge's numbers as data,
+ * {@code data/castlelib/castlelib/dodge.json}: {@code cooldown} (ticks, base), {@code iframes} (ticks, base) and {@code push_scale} (a multiplier of
+ * the roll's travel table, 1.0). They were constants of {@link Dodge} (GUESS, card C-1). The server reads the file on every data reload and sends the
+ * three values to every player at login and on {@code /reload} ({@link DodgeSync}); the client keeps its own copy, so the two sides' cooldown and the
+ * client's push come from the same file. A bad file keeps the defaults (one WARN). The two copies are separate fields: an integrated server shares the
+ * JVM with its client.
+ */
+@EventBusSubscriber(modid = CastleLib.MODID)
+public final class DodgeData {
+    private static final Logger LOG = LoggerFactory.getLogger("castlelib/dodge");
+    /** Where the numbers live: {@code data/castlelib/castlelib/dodge.json}. */
+    public static final ResourceLocation FILE = ResourceLocation.fromNamespaceAndPath(CastleLib.MODID, "castlelib/dodge.json");
+
+    /** The three numbers. {@code pushScale} multiplies the travel table (1.0 = the table as recorded). */
+    public record Values(int cooldown, int iframes, double pushScale) {
+        public Values {
+            if (cooldown < 1 || iframes < 1 || !(pushScale >= 0.0) || !Double.isFinite(pushScale)) {
+                throw new IllegalArgumentException("dodge data out of range: " + cooldown + ", " + iframes + ", " + pushScale);
+            }
+        }
+    }
+
+    /** What the file says when it is missing or bad: the numbers the constants held (cooldown 20, i-frames 6, push 1.0). */
+    public static final Values DEFAULT = new Values(Dodge.DODGE_COOLDOWN, Dodge.IFRAME_TICKS, 1.0);
+
+    private static volatile Values server = DEFAULT;
+    private static volatile Values client = DEFAULT;
+    /** Client: the scaled cooldown the server accepted the last dodge with, and a counter that changes with every accept ({@link DodgeSync}). */
+    private static volatile int acceptedCooldown;
+    private static volatile int acceptSeq;
+
+    private DodgeData() {
+    }
+
+    /** The values the server runs on (server thread). */
+    public static Values server() {
+        return server;
+    }
+
+    /** The values the server last sent this client (client thread). */
+    public static Values client() {
+        return client;
+    }
+
+    /** The values for {@code entity}'s side. */
+    public static Values forSide(boolean clientSide) {
+        return clientSide ? client : server;
+    }
+
+    public static void setClient(Values v) {
+        client = v;
+    }
+
+    /** The server accepted a dodge of this client's player with this (physiology scaled) cooldown, in ticks. */
+    public static void accepted(int cooldownTicks) {
+        acceptedCooldown = cooldownTicks;
+        acceptSeq++;
+    }
+
+    /** Client: a number that changes whenever an accept arrives. */
+    public static int acceptSeq() {
+        return acceptSeq;
+    }
+
+    /** Client: the cooldown of the last accept. */
+    public static int acceptedCooldown() {
+        return acceptedCooldown;
+    }
+
+    /** Parses the file's JSON; a missing key keeps the default's value. Throws on a bad value. */
+    public static Values parse(JsonElement json) {
+        JsonObject o = json.getAsJsonObject();
+        int cooldown = o.has("cooldown") ? o.get("cooldown").getAsInt() : DEFAULT.cooldown();
+        int iframes = o.has("iframes") ? o.get("iframes").getAsInt() : DEFAULT.iframes();
+        double push = o.has("push_scale") ? o.get("push_scale").getAsDouble() : DEFAULT.pushScale();
+        return new Values(cooldown, iframes, push);
+    }
+
+    /** Tests: sets the server copy. */
+    public static void setServerForTest(Values v) {
+        server = v;
+    }
+
+    /** Tests: sets the client copy. */
+    public static void setClientForTest(Values v) {
+        client = v;
+    }
+
+    @SubscribeEvent
+    public static void onAddListeners(AddReloadListenerEvent event) {
+        event.addListener((ResourceManagerReloadListener) DodgeData::reload);
+    }
+
+    private static void reload(ResourceManager rm) {
+        Values v = DEFAULT;
+        try {
+            var res = rm.getResource(FILE);
+            if (res.isPresent()) {
+                try (var reader = res.get().openAsReader()) {
+                    v = parse(JsonParser.parseReader(reader));
+                }
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            LOG.warn("Castle Lib: dodge.json ignored, the defaults stand: {}", e.getMessage());
+            v = DEFAULT;
+        }
+        server = v;
+    }
+}

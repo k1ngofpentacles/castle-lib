@@ -33,14 +33,17 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
  */
 @EventBusSubscriber(modid = CastleLib.MODID)
 public final class Dodge {
-    /** Horizontal impulse, blocks/tick (GUESS, card C-1). Applied by the client only. */
-    public static final double DODGE_SPEED = 0.6;
-    /** Small vertical hop, blocks/tick (GUESS, card C-1). Applied by the client only. */
-    public static final double DODGE_HOP = 0.1;
-    /** Base cooldown in ticks, x {@link CombatHooks#cooldownScale} (GUESS, card C-1). */
+    // PROVISIONAL(dodge-roll-v1): the impulse (DODGE_SPEED 0.6) and the hop (DODGE_HOP 0.1) are gone: the roll's travel table moves the player (RollDrive).
+    // The two numbers below are the FALLBACK of data/castlelib/castlelib/dodge.json (DodgeData): the file's values are the ones in use.
+    /** Fallback base cooldown in ticks, x {@link CombatHooks#cooldownScale} (GUESS, card C-1; the data file's {@code cooldown} replaces it). */
     public static final int DODGE_COOLDOWN = 20;
-    /** Base i-frame ticks, x {@link CombatHooks#iframeScale} (GUESS, card C-1). */
+    /** Fallback base i-frame ticks, x {@link CombatHooks#iframeScale} (GUESS, card C-1; the data file's {@code iframes} replaces it). */
     public static final int IFRAME_TICKS = 6;
+    /**
+     * PROVISIONAL(roll-water-depth): the water depth above the feet past which a dodge is refused (USER "No roll in water (Recommended)", 2026-12-11).
+     * 0.75 blocks = the model's leg (12 px), "leg-deep": a roll in a puddle or a wade stands, one in water above the leg does not.
+     */
+    public static final double WATER_REFUSE_DEPTH = 0.75;
 
     /** Player UUID -> the first game tick the next dodge is allowed. */
     private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
@@ -54,14 +57,25 @@ public final class Dodge {
     private Dodge() {
     }
 
-    /** {@link #DODGE_COOLDOWN} x cooldownScale, rounded, at least 1. */
+    /** The data file's base cooldown (this side's copy) x cooldownScale, rounded, at least 1. */
     public static int cooldownTicks(LivingEntity entity) {
-        return Math.max(1, (int) Math.round(DODGE_COOLDOWN * CombatHooks.cooldownScale(entity)));
+        return Math.max(1, (int) Math.round(DodgeData.forSide(entity.level().isClientSide).cooldown() * CombatHooks.cooldownScale(entity)));
     }
 
-    /** {@link #IFRAME_TICKS} x iframeScale, rounded, at least 1 (the same rounding as {@code CombatWindows.scaledLength}). */
+    /** The data file's base i-frames (this side's copy) x iframeScale, rounded, at least 1 (the same rounding as {@code CombatWindows.scaledLength}). */
     public static int iframeTicks(LivingEntity entity) {
-        return Math.max(1, (int) Math.round(IFRAME_TICKS * CombatHooks.iframeScale(entity)));
+        return Math.max(1, (int) Math.round(DodgeData.forSide(entity.level().isClientSide).iframes() * CombatHooks.iframeScale(entity)));
+    }
+
+    /**
+     * PROVISIONAL(roll-water-depth): true when {@code entity} is swimming, under water, or has more than {@link #WATER_REFUSE_DEPTH} of water above its feet.
+     * The test is the fluid depth above the feet ({@code Entity.getFluidHeight}, updated every tick on both sides) and not {@code isInWater()}: that is true
+     * for any wet foot, a puddle or a one-eighth layer, and a roll there is fine. Lava is not tested (the user's card named water). The server's test of
+     * {@link #handle} and the client's key use this one.
+     */
+    @SuppressWarnings("deprecation")
+    public static boolean waterRefuses(LivingEntity entity) {
+        return entity.isSwimming() || entity.isUnderWater() || entity.getFluidHeight(net.minecraft.tags.FluidTags.WATER) > WATER_REFUSE_DEPTH;
     }
 
     /** Whether {@code player} is on dodge cooldown now (an entry that ran out is dropped here). */
@@ -102,12 +116,20 @@ public final class Dodge {
         if (!Double.isFinite(dx) || !Double.isFinite(dz)) {
             return false;
         }
+        if (waterRefuses(player)) {
+            return false; // PROVISIONAL(roll-water-depth): no roll in water; a refusal costs no cooldown, no window and no effort (the event is not posted)
+        }
         Vec3 dir = direction(player, dx, dz);
         int ticks = iframeTicks(player);
+        int cooldown = cooldownTicks(player);
         // Already scaled by iframeScale; openExact skips windowScale.
         CombatWindows.openExact(player, CombatWindows.DODGE, ticks);
-        COOLDOWN.put(player.getUUID(), player.level().getGameTime() + cooldownTicks(player));
+        COOLDOWN.put(player.getUUID(), player.level().getGameTime() + cooldown);
         NeoForge.EVENT_BUS.post(new DodgeEvent(player, dir, ticks, noDirection(dx, dz)));
+        if (player instanceof ServerPlayer sp && sp.connection != null) {
+            // PROVISIONAL(dodge-roll-v1): the owner's client takes the server's scaled cooldown (physiology: today server-only)
+            PacketDistributor.sendToPlayer(sp, new DodgeSync.AcceptPayload(cooldown));
+        }
         return true;
     }
 

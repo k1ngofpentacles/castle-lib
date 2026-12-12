@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.movingcastle.castlelib.CastleLib;
 import dev.movingcastle.castlelib.client.anim.AnimPlayer;
 import dev.movingcastle.castlelib.combat.dodge.Dodge;
+import dev.movingcastle.castlelib.combat.dodge.DodgeData;
 import dev.movingcastle.castlelib.combat.dodge.DodgeRefusal;
 import dev.movingcastle.castlelib.combat.dodge.DodgeRequest;
 import dev.movingcastle.castlelib.combat.dodge.PanicPressRequest;
@@ -43,6 +44,9 @@ public final class DodgeClient {
 
     /** Client copy of the cooldown: the first client game tick the next dodge may start. */
     private static long readyAt = Long.MIN_VALUE;
+    /** PROVISIONAL(dodge-roll-v1): the game tick of the last press, and the last accept counter seen ({@link DodgeData#acceptSeq}). */
+    private static long pressedAt = Long.MIN_VALUE;
+    private static int seenAccept = DodgeData.acceptSeq();
     /**
      * A dodge pressed during hitstun (the panic roll, USER H-3): local (left, forward) input, fired on the tick the synced
      * stun ends; null when none is buffered. No tech out of hitstun: it never fires early.
@@ -83,6 +87,7 @@ public final class DodgeClient {
     private static void cutRefused(LocalPlayer player) {
         ResourceLocation clip = predictedClip;
         predictedClip = null;
+        RollDrive.cancel(); // the server refused: no clip and no push
         if (clip != null) {
             AnimPlayer.stop(player, clip);
         }
@@ -125,6 +130,11 @@ public final class DodgeClient {
                 }
             }
             float[] tap = DodgeClientConfig.doubleTap() ? pollTaps(mc, player.tickCount) : null;
+            int accept = DodgeData.acceptSeq();
+            if (accept != seenAccept) { // the server accepted the last dodge: its scaled cooldown (physiology) is the client's too
+                seenAccept = accept;
+                readyAt = pressedAt + DodgeData.acceptedCooldown();
+            }
             long cut = StaggerGates.takeClientDodgeReadyAt();
             if (cut != Long.MIN_VALUE && cut < readyAt) {
                 readyAt = cut; // a perfect dodge cut the cooldown on the server
@@ -194,7 +204,8 @@ public final class DodgeClient {
     }
 
     private static void tryDodge(LocalPlayer player, float left, float forward) {
-        if (player.isSpectator() || player.isPassenger() || !(player.onGround() || player.isInWater())) {
+        // PROVISIONAL(roll-water-depth) (USER "No roll in water", 2026-12-11): a swimmer, or one in water above the leg, does nothing: no cooldown, no request
+        if (player.isSpectator() || player.isPassenger() || !player.onGround() || Dodge.waterRefuses(player)) {
             return;
         }
         if (player.isUsingItem() && player.getUseItem().getUseAnimation() == UseAnim.BLOCK) {
@@ -219,18 +230,21 @@ public final class DodgeClient {
         float cos = Mth.cos(yaw);
         float dx = left * cos - forward * sin;
         float dz = forward * cos + left * sin;
-        Vec3 v = player.getDeltaMovement();
-        player.setDeltaMovement(v.x + dx * Dodge.DODGE_SPEED, Math.max(v.y, 0.0) + Dodge.DODGE_HOP, v.z + dz * Dodge.DODGE_SPEED);
+        // PROVISIONAL(dodge-roll-v1): no impulse and no hop any more: RollDrive moves the player by the roll's travel table, tick by tick, from the next tick
         readyAt = now + Dodge.cooldownTicks(player);
+        pressedAt = now;   // the server's accept (DodgeSync.AcceptPayload) re-stamps readyAt from here with the server's scaled cooldown
         // lq-375: a backstep sends (0, 0): the server reads zero as backwards from the facing and signals it as a backstep
         PacketDistributor.sendToServer(backstep ? new DodgeRequest(0F, 0F) : new DodgeRequest(dx, dz));
         // lq-344 S4 fix 3: the own screen starts at once (design API 16 row 5): the signal the server will send for this request, delivered locally
         // with the server's own duration and argument (Dodge.iframeTicks, Dodge.signalArg). The server's iframe scale hook is not on the client:
         // a pack that sets it shows a clip of the unscaled length until the server's entry (which does not restart it) arrives.
+        int arg = backstep ? Dodge.signalArg(player, 0, 0) : Dodge.signalArg(player, dx, dz);
         ResourceLocation clip = dev.movingcastle.castlelib.client.anim.AnimSignalClient.deliverLocal(player,
-                dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, Dodge.iframeTicks(player), backstep ? Dodge.signalArg(player, 0, 0) : Dodge.signalArg(player, dx, dz));
+                dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, Dodge.iframeTicks(player), arg);
         if (clip != null) {
             predicted(clip, now);
         }
+        // the roll's push: along (dx, dz), the table row of the direction code (arg & 3); it runs whether or not a clip plays (animation switched off)
+        RollDrive.begin(dx, dz, arg & 3, clip);
     }
 }

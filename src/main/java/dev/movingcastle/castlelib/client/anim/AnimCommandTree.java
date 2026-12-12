@@ -80,6 +80,12 @@ public final class AnimCommandTree {
         return 1;
     }
 
+    private static int rollWall(CommandContext<CommandSourceStack> c, boolean recovery) {
+        dev.movingcastle.castlelib.combat.dodge.RollTravel.wallRecovery(recovery);
+        c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("dodge roll at a wall: " + (recovery ? "the push stops and the roll goes to its recovery" : "the push stops and the roll plays on in place")), false);
+        return 1;
+    }
+
     public static LiteralArgumentBuilder<CommandSourceStack> build(Actions a, SuggestionProvider<CommandSourceStack> clips,
                                                                     SuggestionProvider<CommandSourceStack> joints, SuggestionProvider<CommandSourceStack> axes) {
         return Commands.literal("anim")
@@ -101,6 +107,9 @@ public final class AnimCommandTree {
                         .executes(c -> a.lint(c, null))
                         .then(clipArg(clips).executes(c -> a.lint(c, ResourceLocationArgument.getId(c, "clip")))))
                 .then(Commands.literal("signals").executes(a::signals))
+                .then(Commands.literal("rollwall") // PROVISIONAL(roll-wall-stop): at a wall the roll goes to its recovery (default) or plays on in place, for the comparison film
+                        .then(Commands.literal("recovery").executes(c -> rollWall(c, true)))
+                        .then(Commands.literal("inplace").executes(c -> rollWall(c, false))))
                 .then(Commands.literal("rollhead") // PROVISIONAL(rollhead-switch): the dodge rolls' head on the look (default) or carried by the body, for a film comparison
                         .then(Commands.literal("look").executes(c -> rollHead(c, false)))
                         .then(Commands.literal("body").executes(c -> rollHead(c, true))))

@@ -4,6 +4,7 @@
   "_provisional": "PROVISIONAL(combat-clips-vanilla)",
   "layer": "tell",
   "mask": "all",
+  "_note": "NOT rebuilt in PROVISIONAL(dodge-roll-v1) draft 1: this is the old 12-tick backward roll (make_dodge.py); front, left and right are tools/rig/gen_dodge_roll.py's",
   "loop": "none",
   "length": 12,
   "blend_in": 1,

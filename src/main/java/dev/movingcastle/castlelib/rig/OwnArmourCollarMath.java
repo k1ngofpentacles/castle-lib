@@ -1,7 +1,7 @@
 package dev.movingcastle.castlelib.rig;
 
 /**
- * Own-view chestplate collar fill (brief castle-lib-own-armour-collar, PROVISIONAL(own-armour-collar-fill), USER 2026-12-11 "close the notch").
+ * Own-view chestplate collar fill (brief castle-lib-own-armour-collar, DECIDED(own-armour-collar-fill), USER 2026-12-11 "close the notch").
  * Vanilla's iron and leather armour textures are transparent in the top rows of the body front, so looking down shows the shirt through the collar.
  * On the own view's copy of the texture, the transparent texels of those rows take the colour of the nearest opaque texel of the same face.
  * Pure (no client classes); works in place on NativeImage's ABGR ints.
@@ -9,11 +9,11 @@ package dev.movingcastle.castlelib.rig;
 public final class OwnArmourCollarMath {
     private OwnArmourCollarMath() {}
 
-    /** PROVISIONAL(own-armour-collar-fill): the body front's rectangle at 64x32 (u 20..27, v 20..31); scaled by width/64 for larger textures. */
+    /** DECIDED(own-armour-collar-fill): the body front's rectangle at 64x32 (u 20..27, v 20..31); scaled by width/64 for larger textures. */
     public static final int FACE_U = 20, FACE_V = 20, FACE_W = 8, FACE_H = 12;
-    /** PROVISIONAL(own-armour-collar-fill): the filled rows are the top third of the face (v 20..23 at 64x32). */
+    /** DECIDED(own-armour-collar-fill): the filled rows are the top third of the face (v 20..23 at 64x32). */
     public static final int TOP_DIVISOR = 3;
-    /** PROVISIONAL(own-armour-collar-fill): a texel with alpha below this is filled. */
+    /** DECIDED(own-armour-collar-fill): a texel with alpha below this is filled. */
     public static final int ALPHA_BELOW = 128;
 
     private static int alpha(int abgr) {

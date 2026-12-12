@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Own-view chestplate collar (brief castle-lib-own-armour-collar, PROVISIONAL(own-armour-collar-fill)): a copy of an armour texture with the body front's
+ * Own-view chestplate collar (brief castle-lib-own-armour-collar, DECIDED(own-armour-collar-fill)): a copy of an armour texture with the body front's
  * transparent top rows filled ({@link OwnArmourCollarMath}), made once per texture on first use and cached. Reached only from the armour layer's draw
  * while the own body is drawn; idle cost none, per frame one map lookup per chest layer. Cleared and released on a client resource reload.
  */

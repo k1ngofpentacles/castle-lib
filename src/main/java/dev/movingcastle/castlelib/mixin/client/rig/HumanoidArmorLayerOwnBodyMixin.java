@@ -42,7 +42,7 @@ public abstract class HumanoidArmorLayerOwnBodyMixin {
     }
 
     /**
-     * PROVISIONAL(own-armour-collar-fill): on the own body only, the chest piece's base layer (layer 0; leather's overlay is drawn over the dye) uses the
+     * DECIDED(own-armour-collar-fill): on the own body only, the chest piece's base layer (layer 0; leather's overlay is drawn over the dye) uses the
      * texture copy whose collar notch is filled. Vanilla HumanoidArmorLayer.java:86 (the ClientHooks.getArmorTexture call). Idle: one static boolean read.
      */
     @ModifyExpressionValue(method = "renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;FFFFFF)V",

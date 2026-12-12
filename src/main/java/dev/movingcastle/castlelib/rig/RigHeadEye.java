@@ -69,4 +69,19 @@ public final class RigHeadEye {
         out[1] = (float) dy;
         out[2] = (float) (-dx * s + dz * c);
     }
+
+    /**
+     * The face eye with no RigEye chain (eye_on_neck off), as an offset from vanilla's eye into {@code d} (blocks, world): the head turned by the look about
+     * the neck pivot, {@link RigEye#EYE_UP_PX} below the eye: {@code R(pitch, yaw) * (0, EYE_UP_PX, FACE_FORWARD_PX) * BLOCKS_PER_PX - (0, EYE_UP_PX * BLOCKS_PER_PX, 0)}.
+     * With the look {@code L = (-sin y cos p, -sin p, cos y cos p)} and the head's up {@code U = (-sin y sin p, cos p, cos y sin p)} (degrees, pitch down
+     * positive): {@code d = U * up + L * forward - (0, up, 0)}.
+     */
+    public static void faceOffsetFromVanilla(float pitchDeg, float yawDeg, double[] d) {
+        double p = Math.toRadians(pitchDeg), y = Math.toRadians(yawDeg);
+        double sp = Math.sin(p), cp = Math.cos(p), sy = Math.sin(y), cy = Math.cos(y);
+        double up = RigEye.EYE_UP_PX * RigEye.BLOCKS_PER_PX, fwd = FACE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
+        d[0] = -sy * sp * up - sy * cp * fwd;
+        d[1] = cp * up - sp * fwd - up;
+        d[2] = cy * sp * up + cy * cp * fwd;
+    }
 }

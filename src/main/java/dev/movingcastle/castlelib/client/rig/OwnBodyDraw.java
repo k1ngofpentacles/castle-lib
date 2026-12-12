@@ -72,6 +72,8 @@ public final class OwnBodyDraw {
             m.rightSleeve.visible = false;
             m.leftArm.visible = false;
             m.leftSleeve.visible = false;
+        } else {
+            OwnBodyHands.hideArms(m); // part 2: the arm of a hand the hand pass keeps (map, food, spyglass, a mod's takeover) is not drawn twice
         }
     }
 
@@ -147,30 +149,14 @@ public final class OwnBodyDraw {
      */
     public static boolean layerShown(net.minecraft.client.renderer.entity.layers.RenderLayer<?, ?> layer, LivingEntity entity) {
         if (poseOnly) return false;
-        if (layer instanceof net.minecraft.client.renderer.entity.layers.CustomHeadLayer) return false;
-        if (layer.getClass().getName().equals("top.theillusivec4.curios.client.render.CuriosLayer")) return !headCurio(entity);
-        return true;
-    }
-
-    private static java.lang.reflect.Method curiosInventory, findCurios;
-    private static boolean curiosBroken;
-
-    /** True when a Curios head or hat slot holds an item (reflection: no compile dependency on Curios); true on any failure (the layer is then hidden, the safe side). */
-    private static boolean headCurio(LivingEntity entity) {
-        if (curiosBroken) return true;
-        try {
-            if (curiosInventory == null) {
-                Class<?> api = Class.forName("top.theillusivec4.curios.api.CuriosApi");
-                curiosInventory = api.getMethod("getCuriosInventory", LivingEntity.class);
-                findCurios = Class.forName("top.theillusivec4.curios.api.type.capability.ICuriosItemHandler").getMethod("findCurios", String[].class);
-            }
-            java.util.Optional<?> inv = (java.util.Optional<?>) curiosInventory.invoke(null, entity);
-            if (inv.isEmpty()) return false;
-            return !((java.util.List<?>) findCurios.invoke(inv.get(), (Object) new String[] {"head", "hat"})).isEmpty();
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            curiosBroken = true;
-            return true;
-        }
+        // an ALLOW-list (a deny-list leaks every layer that follows the head: stuck arrows and stingers, Witchery's demon head, any mod's hat):
+        // the armour layer (its head slot is skipped in HumanoidArmorLayerOwnBodyMixin), the elytra, the cape, the item in hand, the parrot on the
+        // shoulder. Everything else is hidden, Curios' layer included (it cannot tell a cosmetic head slot reliably).
+        return layer instanceof net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer<?, ?, ?>
+                || layer instanceof net.minecraft.client.renderer.entity.layers.ElytraLayer<?, ?>
+                || layer instanceof net.minecraft.client.renderer.entity.layers.CapeLayer
+                || layer instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer<?, ?>
+                || layer instanceof net.minecraft.client.renderer.entity.layers.ParrotOnShoulderLayer<?>;
     }
 
     /**
@@ -191,6 +177,7 @@ public final class OwnBodyDraw {
     public static void prePose(LocalPlayer player, float partial) {
         bodyFrame = false;
         if (!wanted(player)) return;
+        OwnBodyHands.compute(player); // part 2: which hands the hand pass keeps, decided once for the world draw and the hand pass of this frame
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
         // The renderer's tail (the name tag path) reads the dispatcher's camera and level, which LevelRenderer.renderLevel sets only after this frame's

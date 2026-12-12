@@ -74,6 +74,7 @@ public final class RigEyeCamera {
         RigHeadEyeRecord.noteRigEye(bx + d[0], by + d[1], bz + d[2]);
         // dead (the corpse's roll), swimming or crawling (the decaying swim tilt): RigEye's offset, as the own body is not drawn then either
         boolean posed = !living.isDeadOrDying() && living.getSwimAmount(partial) < 0.01F && RigHeadEyeRecord.fresh(living);
+        int source = posed ? 1 : 0; // 0 RigEye's offset, 1 the posed head, 2 the fallback face eye
         if (posed) {
             RigHeadEyeRecord.posedOffset(living, partial, bx, by, bz, TARGET);
             RigHeadEyeRecord.drivesView(true); // the posed head's movement replaces vanilla's walk bob (GameRendererViewCueMixin)
@@ -82,20 +83,25 @@ public final class RigEyeCamera {
             else RigHeadEyeRecord.forgetSteady();
         } else {
             System.arraycopy(d, 0, TARGET, 0, 3);
-            // PROVISIONAL(eye-at-the-face): the fallback (F1, invisible, a cancelled render, no record) is the face eye too: RigEye's axis eye plus the face
-            // point's 4 px forward along the look, so a fallback never slides the camera 0.234 block back. eye_on_neck = false: vanilla's eye plus the same
-            // (the rule below). Not for a corpse or a swimmer (their draw does not exist; RigEye's offset as before).
+            // PROVISIONAL(eye-at-the-face): the fallback (F1, invisible, a cancelled render, no record) is the face eye too, so a fallback never slides the
+            // camera 0.234 block back. Not for a corpse or a swimmer (their draw does not exist; RigEye's offset as before).
             if (!living.isDeadOrDying() && living.getSwimAmount(partial) < 0.01F) {
-                if (!AnimClientConfig.eyeOnNeck()) TARGET[0] = TARGET[1] = TARGET[2] = 0.0;
-                net.minecraft.world.phys.Vec3 look = living.getViewVector(partial);
-                double face = dev.movingcastle.castlelib.rig.RigHeadEye.FACE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
-                TARGET[0] += look.x * face;
-                TARGET[1] += look.y * face;
-                TARGET[2] += look.z * face;
+                source = 2; // its own source: the face term never switches on or off inside one source (a swim amount crossing 0.01 is an inertialized handover)
+                float pitch = living.getViewXRot(partial), yaw = living.getViewYRot(partial);
+                if (AnimClientConfig.eyeOnNeckEffective()) { // always true under c80 with the own body on (the head bows on the neck chain then)
+                    // RigEye's chain, plus the face point 4 px forward along the look
+                    net.minecraft.world.phys.Vec3 look = living.getViewVector(partial);
+                    double face = dev.movingcastle.castlelib.rig.RigHeadEye.FACE_FORWARD_PX * RigEye.BLOCKS_PER_PX;
+                    TARGET[0] += look.x * face;
+                    TARGET[1] += look.y * face;
+                    TARGET[2] += look.z * face;
+                } else {
+                    dev.movingcastle.castlelib.rig.RigHeadEye.faceOffsetFromVanilla(pitch, yaw, TARGET); // eye_on_neck off: RigEye's chain is not in d
+                }
             }
         }
-        RigHeadEyeRecord.inertialize(TARGET, posed ? 1 : 0, now, d);
-        RigHeadEyeRecord.noteCamera(bx + d[0], by + d[1], bz + d[2], posed ? 1 : 0);
+        RigHeadEyeRecord.inertialize(TARGET, source, now, d);
+        RigHeadEyeRecord.noteCamera(bx + d[0], by + d[1], bz + d[2], source);
     }
 
     /**

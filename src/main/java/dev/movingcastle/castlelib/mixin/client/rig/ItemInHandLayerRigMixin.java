@@ -45,6 +45,9 @@ public abstract class ItemInHandLayerRigMixin {
         // one-pass own body: the world draw shows every held item; the pose for the camera draws nothing
         if (dev.movingcastle.castlelib.client.rig.OwnBodyDraw.poseOnly()) return ItemStack.EMPTY;
         net.minecraft.world.InteractionHand hand = arm == entity.getMainArm() ? net.minecraft.world.InteractionHand.MAIN_HAND : net.minecraft.world.InteractionHand.OFF_HAND;
+        // part 2: a hand the hand pass keeps (map, food, spyglass, a mod's takeover) draws its item there, not on the body
+        if (dev.movingcastle.castlelib.client.rig.OwnBodyDraw.worldDrawing() && dev.movingcastle.castlelib.client.rig.OwnBodyHands.vanillaHand(hand)
+                && entity == net.minecraft.client.Minecraft.getInstance().player) return ItemStack.EMPTY;
         if (dev.movingcastle.castlelib.client.anim.AnimPlayer.itemHidden(entity, hand, stack,
                 net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))) return ItemStack.EMPTY;
         return stack;

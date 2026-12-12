@@ -24,4 +24,16 @@ public abstract class HumanoidArmorLayerOwnBodyMixin {
                                            float a, float b, float c, float d, float e, float f, CallbackInfo ci) {
         if (slot == EquipmentSlot.HEAD && OwnBodyDraw.drawing()) ci.cancel();
     }
+
+    /**
+     * Part 2: the chest piece has arm parts of its own (set visible by {@code setPartVisibility}, not copied from the player model). The arm of a hand the
+     * hand pass keeps is hidden on it as well, or a sleeve would hang in the world beside vanilla's screen hand. Idle: one static boolean read.
+     */
+    @Inject(method = "renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;FFFFFF)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;setPartVisibility(Lnet/minecraft/client/model/HumanoidModel;Lnet/minecraft/world/entity/EquipmentSlot;)V",
+                    shift = At.Shift.AFTER))
+    private void castlelib$ownBodyHiddenArms(PoseStack pose, MultiBufferSource buffers, LivingEntity entity, EquipmentSlot slot, int light, HumanoidModel<?> model,
+                                             float a, float b, float c, float d, float e, float f, CallbackInfo ci) {
+        if (slot == EquipmentSlot.CHEST && OwnBodyDraw.worldDrawing()) dev.movingcastle.castlelib.client.rig.OwnBodyHands.hideArms(model);
+    }
 }

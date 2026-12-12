@@ -75,11 +75,20 @@ public final class AnimClientConfig {
                 | (TRAVEL.get() ? AnimSwitches.B_TRAVEL : 0) | (HANDS.get() ? AnimSwitches.B_HANDS : 0)
                 | (COMBAT.get() ? AnimSwitches.B_COMBAT : 0) | (CASTS.get() ? AnimSwitches.B_CASTS : 0)
                 | (VIEW_CUE.get() ? AnimSwitches.B_VIEW_CUE : 0);
+        boolean was = eyeOnNeckEffective();
         dev.movingcastle.castlelib.client.rig.RigPose.setOwnBodyView(OWN_BODY_VIEW.get());
-        boolean was = eyeOnNeck;
         eyeOnNeck = EYE_ON_NECK.get();
         ownBody = OWN_BODY.get();
-        if (was != eyeOnNeck) dev.movingcastle.castlelib.client.rig.RigEyeSwitchSync.push();
+        if (was != eyeOnNeckEffective()) dev.movingcastle.castlelib.client.rig.RigEyeSwitchSync.push();
+    }
+
+    /**
+     * The eye on the neck as the head, the camera, the pick and the server see it: the option, or on whatever the option says while the own body is drawn
+     * from the face (c80, own_body on: the camera is then always the face eye of a head on the neck chain, so the crosshair pick and the server's reach
+     * start from the same eye; one-pass own body part 2 review, C3). Two volatile reads.
+     */
+    public static boolean eyeOnNeckEffective() {
+        return eyeOnNeck || (ownBody && AnimBodyView.ownView() == AnimBodyView.OwnView.C80);
     }
 
     /** True while the eye on the neck is on (one volatile read; lq-440 part A). */

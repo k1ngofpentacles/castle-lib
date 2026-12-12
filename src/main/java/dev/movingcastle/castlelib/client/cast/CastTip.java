@@ -86,7 +86,9 @@ public final class CastTip {
         CastState st = CastPoseDriver.state(entity);
         if (st == null || st.hand() != hand) return null;
         Minecraft mc = Minecraft.getInstance();
-        if (entity == mc.player && mc.options.getCameraType().isFirstPerson()) {
+        // one-pass own body part 2 (item 4): when the body drew this hand in the world pass, the tip is read off the drawn body as for any holder (the
+        // sample CastItemAim recorded), not the hand pass's conversion; a hand the hand pass kept (a mod's takeover) still answers from the first-person path
+        if (entity == mc.player && mc.options.getCameraType().isFirstPerson() && !dev.movingcastle.castlelib.client.rig.OwnBodyHands.bodyDrewHand(hand)) {
             return firstPerson((LocalPlayer) entity, hand, partialTick, mc);
         }
         Sample[] pair = SAMPLES.get(entity);
@@ -207,6 +209,37 @@ public final class CastTip {
             if (!p.isFinite()) return false;
         }
         return true;
+    }
+
+    private static final Vector3f FEED_EYE = new Vector3f(), FEED_POINT = new Vector3f();
+    private static final Matrix4f FEED = new Matrix4f();
+    private static final org.joml.Quaternionf FEED_Q = new org.joml.Quaternionf();
+    private static final PoseStack FEED_STACK = new PoseStack();
+    private static boolean feedBroken;
+
+    /**
+     * One-pass own body part 2 (item 3): the own body drew a wand in the world pass, so Thaumaturge's first-person wand tip
+     * ({@code WandTipTracker.WandSource.tip()}, the start of its own tip effects) is fed from the DRAWN tip. The host's {@code capture} projects a point
+     * through the render system's projection and model-view matrices and a pose; its {@code tip()} un-projects it with the world projection and the camera
+     * rotation. So the pose given is {@code inverse(modelView) * translate(eye-space tip)}, tip model y 0: the host's own product then reads
+     * {@code projection * eye-space tip}. {@code pose} and {@code display} are {@link CastItemAim}'s (the hand frame, the third-person display
+     * transform). Compile-time use of the host's public signature only; nothing of its code is copied. No effect while the host's own hand renderer
+     * takes the hand (it captures its own tip then).
+     */
+    static void feedHost(LocalPlayer player, InteractionHand hand, ItemStack stack, PoseStack pose, Matrix4f display, float tipY) {
+        if (feedBroken || hostChanged) return;
+        try {
+            RigTip.drawnTip(pose.last().pose(), display, tipY, FEED_POINT); // camera-relative, world axes
+            if (!FEED_POINT.isFinite()) return;
+            Camera cam = Minecraft.getInstance().gameRenderer.getMainCamera();
+            cam.rotation().conjugate(FEED_Q).transform(FEED_POINT, FEED_EYE); // eye space: the camera rotation undone
+            FEED.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).invert().translate(FEED_EYE);
+            FEED_STACK.setIdentity();
+            FEED_STACK.last().pose().set(FEED);
+            WandTipTracker.capture(player, hand, stack, FEED_STACK, 0F);
+        } catch (LinkageError changed) {
+            feedBroken = true;
+        }
     }
 
     /**

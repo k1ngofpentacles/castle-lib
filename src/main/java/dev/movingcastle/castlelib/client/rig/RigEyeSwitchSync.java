@@ -25,7 +25,7 @@ public final class RigEyeSwitchSync {
     }
 
     private static void send(Minecraft mc, java.util.UUID id) {
-        boolean on = AnimClientConfig.eyeOnNeck();
+        boolean on = AnimClientConfig.eyeOnNeckEffective(); // one-pass own body: under c80 with the own body on, the pick and the server's reach start from the face eye's axis too
         RigEyeSwitch.set(id, on);
         if (mc.getConnection() != null && mc.getConnection().hasChannel(EyeSwitchPayload.TYPE)) {
             PacketDistributor.sendToServer(new EyeSwitchPayload(on));

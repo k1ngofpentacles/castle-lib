@@ -8,8 +8,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 /**
  * One-pass own body (brief castle-lib-one-pass part 1, PROVISIONAL(one-pass-own-body)): with {@code own_body_view = c80} the local player's posed
@@ -31,13 +31,23 @@ public abstract class LevelRendererOwnBodyMixin {
         return detached || OwnBodyDraw.bodyFrame();
     }
 
-    @Inject(method = RENDER_ENTITY, at = @At("HEAD"))
-    private void castlelib$ownBodyBegin(Entity entity, double camX, double camY, double camZ, float partial, PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
-        if (OwnBodyDraw.bodyFrame()) OwnBodyDraw.beginWorld(entity);
-    }
-
-    @Inject(method = RENDER_ENTITY, at = @At("RETURN"))
-    private void castlelib$ownBodyEnd(Entity entity, double camX, double camY, double camZ, float partial, PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
-        if (OwnBodyDraw.worldDrawing()) OwnBodyDraw.endWorld();
+    /**
+     * The flags for the own draw are raised around the call site in {@code renderLevel}'s own entity loop, the MAIN pass only (not on
+     * {@code renderEntity}'s head and return: Iris draws every entity of its shadow pass, the camera entity included, through
+     * {@code LevelRendererAccessor.invokeRenderEntity}, which must see a plain player: no head cut, no front-only torso, no worldDrew). A static boolean
+     * read and one reference compare per entity.
+     */
+    @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;" + RENDER_ENTITY))
+    private void castlelib$ownBodyWrap(LevelRenderer self, Entity entity, double camX, double camY, double camZ, float partial, PoseStack pose,
+                                       MultiBufferSource buffers, Operation<Void> original) {
+        if (!OwnBodyDraw.bodyFrame() || !OwnBodyDraw.beginWorld(entity)) {
+            original.call(self, entity, camX, camY, camZ, partial, pose, buffers);
+            return;
+        }
+        try {
+            original.call(self, entity, camX, camY, camZ, partial, pose, buffers);
+        } finally {
+            OwnBodyDraw.endWorld();
+        }
     }
 }

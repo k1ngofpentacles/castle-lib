@@ -48,13 +48,15 @@ public final class CastItemAim {
         if (entity.isBlocking()) dev.movingcastle.castlelib.client.combat.ShieldFace.recordThirdPerson(entity, stack, arm, pose);
         if (broken || !(stack.getItem() instanceof ItemWand)) return;
         dev.movingcastle.castlelib.cast.CastState st = CastPoseDriver.state(entity);
-        if (st == null) return; // not casting: one map lookup
+        // one-pass own body part 2 (item 3): the own body's wand, drawn in the world pass, feeds the host's first-person tip whether or not a cast pose plays
+        boolean feed = entity instanceof net.minecraft.client.player.LocalPlayer && dev.movingcastle.castlelib.client.rig.OwnBodyDraw.worldDrawing();
+        if (st == null && !feed) return; // not casting: one map lookup
         net.minecraft.world.InteractionHand hand = arm == entity.getMainArm()
                 ? net.minecraft.world.InteractionHand.MAIN_HAND : net.minecraft.world.InteractionHand.OFF_HAND;
         float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-        float w = hand == net.minecraft.world.InteractionHand.MAIN_HAND ? RigPoses.aimWeight(entity, pt) : 0F;
-        boolean sample = st.hand() == hand; // lq-197 part 3: the tip of the wand in the casting hand
-        if (w <= 0F && !sample) return;
+        float w = st != null && hand == net.minecraft.world.InteractionHand.MAIN_HAND ? RigPoses.aimWeight(entity, pt) : 0F;
+        boolean sample = st != null && st.hand() == hand; // lq-197 part 3: the tip of the wand in the casting hand
+        if (w <= 0F && !sample && !feed) return;
         try {
             boolean left = arm == HumanoidArm.LEFT;
             float tipY = WandItemSpecialRenderer.tipModelY(WandItemSpecialRenderer.extract(stack));
@@ -83,6 +85,7 @@ public final class CastItemAim {
                 aimCalls++;
             }
             if (sample) CastTip.record(entity, hand, pose, display, tipY);
+            if (feed) CastTip.feedHost((net.minecraft.client.player.LocalPlayer) entity, hand, stack, pose, display, tipY);
         } catch (LinkageError changed) {
             broken = true; // the host changed under us: draw as vanilla
         }

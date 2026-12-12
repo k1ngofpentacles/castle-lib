@@ -24,7 +24,7 @@ public final class RigEyeHead {
     public static void bow(PlayerModel<?> model, LivingEntity entity, float netHeadYaw, float headPitch) {
         if (!(entity instanceof Player)) return;
         Pose pose = entity.getPose();
-        if (!AnimClientConfig.eyeOnNeck() || entity.isSleeping() || entity.isFallFlying() || entity.isVisuallySwimming() || entity.isAutoSpinAttack()
+        if (!AnimClientConfig.eyeOnNeckEffective() || entity.isSleeping() || entity.isFallFlying() || entity.isVisuallySwimming() || entity.isAutoSpinAttack()
                 || (pose != Pose.STANDING && pose != Pose.CROUCHING)) {
             // vanilla never resets head x and z, so take back what this wrote last (and only that)
             if (model.head.x == lastX && model.head.z == lastZ && (lastX != 0F || lastZ != 0F)) {

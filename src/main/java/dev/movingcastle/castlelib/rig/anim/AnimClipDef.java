@@ -281,7 +281,7 @@ public final class AnimClipDef {
     /** How the neck rows read ({@link NeckRows}). */
     public NeckRows neckRows() { return neckRows; }
     /**
-     * PROVISIONAL(own-view-follows-head-orientation): {@code "view_follows_head": true}. While this clip plays on the local player in the one-pass own view
+     * DECIDED(own-view-follows-head-orientation, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)): {@code "view_follows_head": true}. While this clip plays on the local player in the one-pass own view
      * ({@code own_body_view = c80}), the camera's ORIENTATION is the drawn head's (it tumbles with the head), blended by the clip's head weight; the
      * look solve stands aside by the clip's own ramp ({@code RollView}). Default false: the camera keeps the look.
      */
@@ -289,7 +289,7 @@ public final class AnimClipDef {
     private boolean viewFollowsHead; // set once by the parser
 
     /**
-     * PROVISIONAL(roll-root-carries-ground), DECIDED(cycle-root-carries-ground, USER 2026-12-12 "It passes"): {@code "root_carries_ground": true}. The clip's {@code root.shift_y} row
+     * DECIDED(roll-root-carries-ground, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)), DECIDED(cycle-root-carries-ground, USER 2026-12-12, It passes): {@code "root_carries_ground": true}. The clip's {@code root.shift_y} row
      * already stands the figure on the ground (its keys were solved with no leg contact), so while it plays the leg ground contact is scaled by
      * {@code 1 - the summed weight of such playbacks} ({@code RigGroundFlag}). Default false: the contact is whole.
      */

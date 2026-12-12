@@ -1,5 +1,5 @@
 {
-  "_provisional": "PROVISIONAL(dodge-roll-v2)",
+  "_provisional": "DECIDED(dodge-roll-v2, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW))",
   "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-v2.json",
   "_note": "Per client tick after the press, blocks: step k is the move into clip tick k (entry 0 is not used). forward is along the dodge direction fixed at the press, sideways is + to the right of it. Applied to the local player's horizontal velocity before vanilla's travel (RollDrive). The push scale (D/dodge.json) multiplies it.",
   "recovery_tick": 18.741,

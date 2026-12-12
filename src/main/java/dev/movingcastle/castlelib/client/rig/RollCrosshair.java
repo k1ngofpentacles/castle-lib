@@ -10,6 +10,7 @@ import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 /**
+ * DECIDED(roll-crosshair-fade, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)).
  * The vanilla crosshair hides while the own view tumbles (USER card 2026-12-11, "Hide it while tumbling"): its alpha is {@link RollView#crosshairAlpha()}, 1
  * outside a roll, 0 between the clip's markers, a ramp over the lead-in and the recovery. Route: NeoForge's {@code RenderGuiLayerEvent} for
  * {@code VanillaGuiLayers.CROSSHAIR}: alpha 0 cancels the layer (the vanilla draw does not run), a part alpha sets the shader colour's alpha around the

@@ -555,11 +555,11 @@ public final class AnimPlayer {
         // as (no chest conversion), write the head part (clamped) and the widened face rule is skipped for the frame
         final boolean carried = !fp && RollHeadSwitch.carried(p.id);
         if (carried) e.headCarried(true);
-        if (!fp && def.viewFollowsHead()) { // PROVISIONAL(own-view-follows-head-orientation), PROVISIONAL(roll-look-solve-aside): the camera follows the head; the look solve stands aside by the clip's ramp
+        if (!fp && def.viewFollowsHead()) { // DECIDED(own-view-follows-head-orientation, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)), DECIDED(roll-look-solve-aside, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)): the camera follows the head; the look solve stands aside by the clip's ramp
             double hw = WEIGHT[Integer.numberOfTrailingZeros(AnimMask.G_HEAD)];
             dev.movingcastle.castlelib.client.rig.RollView.note(hw, carried ? dev.movingcastle.castlelib.client.rig.RollView.lookWeight(def, ct, hw) : 1.0);
         }
-        // PROVISIONAL(roll-root-carries-ground), DECIDED(cycle-root-carries-ground, USER 2026-12-12 "It passes"): the clip's root height row stands the figure on the ground; the leg contact
+        // DECIDED(roll-root-carries-ground, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)), DECIDED(cycle-root-carries-ground, USER 2026-12-12, It passes): the clip's root height row stands the figure on the ground; the leg contact
         // counts only for the rest of the pose (RigGroundFlag, drawn pass: the own first-person arms have no leg contact)
         if (!fp && def.rootCarriesGround()) dev.movingcastle.castlelib.client.rig.RigGroundFlag.note(WEIGHT[Integer.numberOfTrailingZeros(AnimMask.G_ROOT)]);
         ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);

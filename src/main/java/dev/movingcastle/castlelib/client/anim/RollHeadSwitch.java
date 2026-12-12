@@ -19,7 +19,7 @@ import javax.annotation.Nullable;
  */
 public final class RollHeadSwitch {
     private static final String PREFIX = "combat/dodge/roll_";
-    // PROVISIONAL(roll-head-recorded): the default is the recorded head, carried by the body (combat executive 2026-12-11, on the USER's "Tumble with the head")
+    // DECIDED(roll-head-recorded, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)): the default is the recorded head, carried by the body (combat executive 2026-12-11, on the USER's "Tumble with the head")
     private static boolean body = true;
 
     private RollHeadSwitch() {

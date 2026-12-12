@@ -55,7 +55,7 @@ public abstract class CameraEyeMixin {
         }
         RigEyeCamera.cameraOffset(entity, partial, p.x, p.y, p.z, d, rotation); // rotation: still the look's here; the roll's orientation is previewed from it
         setPosition(p.x + d[0], p.y + d[1], p.z + d[2]);
-        // PROVISIONAL(own-view-follows-head-orientation): scope DECIDED by the USER 2026-12-11, whole-body tumbles only (rolls now; knockdowns, falls, getting up when
+        // DECIDED(own-view-follows-head-orientation, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)): scope DECIDED by the USER 2026-12-11, whole-body tumbles only (rolls now; knockdowns, falls, getting up when
         // they exist); sprint, walk, flinches and attacks never turn the view. The client option keep_view_level (off by default) keeps the orientation on the look.
         // A clip with "view_follows_head" (the rolls) turns the camera with the drawn head. The camera's own
         // rotation quaternion is set (the one Camera.rotation() hands to the view matrix and the frustum, as Camera.setRotation does with a roll), then the

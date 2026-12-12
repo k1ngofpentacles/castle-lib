@@ -6,8 +6,8 @@ import org.joml.Quaternionf;
 
 /**
  * The own view turns with the head in a roll (castle-lib 0.9.6.3, combat executive order 2026-12-11 on the USER's answer "Tumble with the head").
- * PROVISIONAL(own-view-follows-head-orientation): scope DECIDED by the USER 2026-12-11, whole-body tumbles only (flagged clips: the rolls now; knockdowns,
- * falls and getting up when they exist); sprint, walk, flinches and attacks never turn the view. PROVISIONAL(roll-look-solve-aside).
+ * DECIDED(own-view-follows-head-orientation, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)): scope DECIDED by the USER 2026-12-11, whole-body tumbles only (flagged clips: the rolls now; knockdowns,
+ * falls and getting up when they exist); sprint, walk, flinches and attacks never turn the view. DECIDED(roll-look-solve-aside, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)).
  *
  * <p>Two jobs, both for a clip that carries {@code "view_follows_head": true} (the dodge rolls) and both only while it plays:
  * <ol>
@@ -39,7 +39,7 @@ public final class RollView {
     // ---- the look weight (pure) ----
 
     /**
-     * PROVISIONAL(roll-look-solve-aside): the share of the look solve left at {@code clipTick}: 1 at tick 0 and from {@code length} on, falling linearly to 0 at
+     * DECIDED(roll-look-solve-aside, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)): the share of the look solve left at {@code clipTick}: 1 at tick 0 and from {@code length} on, falling linearly to 0 at
      * {@code leadEnd} (the end of the lead-in), 0 until {@code recStart} (the start of the recovery), rising linearly to 1 at {@code length}. The three
      * times come from the clip (markers and length), fractions allowed. A NaN time (a clip without the markers): the solve is whole.
      */

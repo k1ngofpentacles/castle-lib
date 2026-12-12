@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "_provisional": "PROVISIONAL(dodge-roll-v2)",
+  "_provisional": "DECIDED(dodge-roll-v2, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW))",
   "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-v2.json",
   "_note": "PROVISIONAL(roll-arms-with-weapon): every row of the recording is written, both arms included (with a weapon in the hand the arm rows still play: the weapon rides in the hand); the head offset is the recorded one (neck rows, chest-relative); left and right turn the root yaw +90 degrees (ramped with the lead-in and recovery); backward (roll_back) is NOT rebuilt in this draft",
   "layer": "tell",

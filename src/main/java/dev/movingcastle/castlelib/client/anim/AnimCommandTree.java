@@ -117,7 +117,7 @@ public final class AnimCommandTree {
                 .then(Commands.literal("rollwall") // PROVISIONAL(roll-wall-stop): at a wall the roll goes to its recovery (default) or plays on in place, for the comparison film
                         .then(Commands.literal("recovery").executes(c -> rollWall(c, true)))
                         .then(Commands.literal("inplace").executes(c -> rollWall(c, false))))
-                .then(Commands.literal("groundflag") // PROVISIONAL(roll-root-carries-ground), DECIDED(cycle-root-carries-ground, USER 2026-12-12 "It passes"): the clips' root_carries_ground flag honoured (default) or ignored, for the comparison film
+                .then(Commands.literal("groundflag") // DECIDED(roll-root-carries-ground, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)), DECIDED(cycle-root-carries-ground, USER 2026-12-12, It passes): the clips' root_carries_ground flag honoured (default) or ignored, for the comparison film
                         .then(Commands.literal("on").executes(c -> groundFlag(c, true)))
                         .then(Commands.literal("off").executes(c -> groundFlag(c, false))))
                 .then(Commands.literal("rollhead") // PROVISIONAL(rollhead-switch): the dodge rolls' head on the look (default) or carried by the body, for a film comparison

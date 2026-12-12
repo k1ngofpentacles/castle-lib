@@ -58,7 +58,7 @@ public final class RigFigureMath {
         FEET
     }
 
-    /** {@link #lowest(RigJoints, Map, boolean, double, double, double, double)} over the boxes of {@code part} only (PROVISIONAL(roll-root-carries-ground) tests: the head box and the soles). */
+    /** {@link #lowest(RigJoints, Map, boolean, double, double, double, double)} over the boxes of {@code part} only (DECIDED(roll-root-carries-ground, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)) tests: the head box and the soles). */
     public static double lowest(RigJoints joints, Map<String, Double> rows, boolean hip, double yawDeg, double pitchDeg, double rollDeg,
                                 double liftPx, Part part) {
         Chan ch = new Chan(joints, rows);

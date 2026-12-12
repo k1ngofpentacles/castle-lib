@@ -58,7 +58,7 @@ public final class RigEyeHead {
     private static float bowDx, bowDy, bowDz;
 
     /**
-     * PROVISIONAL(roll-look-solve-aside) (castle-lib 0.9.6.6): scales the bow written for {@code entity} this pass to {@code weight} (0..1) of itself, by taking
+     * DECIDED(roll-look-solve-aside, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)) (castle-lib 0.9.6.6): scales the bow written for {@code entity} this pass to {@code weight} (0..1) of itself, by taking
      * back {@code (1 - weight)} of the pivot offsets ({@code RollView.lookWeight}: full at a roll's start and end, none between its markers). The bow follows
      * the player's look; a roll's recorded head is the body's, and it rode a bowed pivot (it sank 1.2-1.6 px with the look down or aside). Does nothing when no
      * bow was written for this model and entity this pass. Called once per pass from {@code RigPose.afterSetupAnimBody}, after the clips posed.

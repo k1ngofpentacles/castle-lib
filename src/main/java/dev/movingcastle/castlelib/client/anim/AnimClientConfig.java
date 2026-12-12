@@ -76,7 +76,7 @@ public final class AnimClientConfig {
                 | (COMBAT.get() ? AnimSwitches.B_COMBAT : 0) | (CASTS.get() ? AnimSwitches.B_CASTS : 0)
                 | (VIEW_CUE.get() ? AnimSwitches.B_VIEW_CUE : 0);
         boolean was = eyeOnNeckEffective();
-        dev.movingcastle.castlelib.client.rig.RigPose.setOwnBodyView(OWN_BODY_VIEW.get());
+        dev.movingcastle.castlelib.client.rig.RigPose.setOwnBodyView(OWN_BODY_VIEW.get(), false); // no in-between push: the final value is sent once below
         eyeOnNeck = EYE_ON_NECK.get();
         ownBody = OWN_BODY.get();
         if (was != eyeOnNeckEffective()) dev.movingcastle.castlelib.client.rig.RigEyeSwitchSync.push();

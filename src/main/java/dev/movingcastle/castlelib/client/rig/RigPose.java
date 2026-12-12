@@ -988,10 +988,15 @@ public final class RigPose {
      * option and the {@code /castlelib anim bodyview} command call it. Client thread.
      */
     public static void setOwnBodyView(dev.movingcastle.castlelib.rig.anim.AnimBodyView.OwnView view) {
+        setOwnBodyView(view, true);
+    }
+
+    /** {@code push} false: the caller (the config load) applies the other options next and sends the final effective eye switch once itself (part 2b item 5). */
+    public static void setOwnBodyView(dev.movingcastle.castlelib.rig.anim.AnimBodyView.OwnView view, boolean push) {
         boolean eyeWas = dev.movingcastle.castlelib.client.anim.AnimClientConfig.eyeOnNeckEffective();
         dev.movingcastle.castlelib.rig.anim.AnimBodyView.setOwnView(view);
         RigHandFovEvents.ownViewChanged();
-        if (eyeWas != dev.movingcastle.castlelib.client.anim.AnimClientConfig.eyeOnNeckEffective()) RigEyeSwitchSync.push(); // the pick and the server follow c80
+        if (push && eyeWas != dev.movingcastle.castlelib.client.anim.AnimClientConfig.eyeOnNeckEffective()) RigEyeSwitchSync.push(); // the pick and the server follow c80
     }
 
     /** lq-379, c80: the casting hand's screen placement ({@code c_place}) for a cast kind id such as {@code castlelib:point}, or null. */

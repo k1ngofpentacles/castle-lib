@@ -223,8 +223,10 @@ public final class CastTip {
      * through the render system's projection and model-view matrices and a pose; its {@code tip()} un-projects it with the world projection and the camera
      * rotation. So the pose given is {@code inverse(modelView) * translate(eye-space tip)}, tip model y 0: the host's own product then reads
      * {@code projection * eye-space tip}. {@code pose} and {@code display} are {@link CastItemAim}'s (the hand frame, the third-person display
-     * transform). Compile-time use of the host's public signature only; nothing of its code is copied. No effect while the host's own hand renderer
-     * takes the hand (it captures its own tip then).
+     * transform). Compile-time use of the host's public signature only; nothing of its code is copied.
+     * PROVISIONAL(wand-on-body-phase-2), part 2b item 4: today this runs only when the body draws a wand, which is the first frame of a swap (the host's
+     * WandHandRenderer cancels the hand event for every wand, so the hand is a takeover from the next frame). In that frame the host's own capture comes
+     * later in the same frame (hand pass after world pass) and replaces this one (the host stores the last capture per hand), so the two cannot fight.
      */
     static void feedHost(LocalPlayer player, InteractionHand hand, ItemStack stack, PoseStack pose, Matrix4f display, float tipY) {
         if (feedBroken || hostChanged) return;

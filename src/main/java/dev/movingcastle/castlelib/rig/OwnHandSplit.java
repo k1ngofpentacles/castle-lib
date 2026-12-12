@@ -18,23 +18,65 @@ public final class OwnHandSplit {
     }
 
     /**
-     * Fills {@code {@code vanilla[0]} (main) and {@code vanilla[1]} (off).
-     *
-     * @param mainMap     the main hand holds a map
-     * @param offMap      the off hand holds a map
-     * @param offEmpty    the off hand is empty (a main-hand map is then held in two hands)
-     * @param usingHand   the hand in use, 0 or 1, or -1 when no item is in use
-     * @param eatsOrDrinks the item in use has the eat or drink animation
-     * @param scoping     the item in use is a spyglass being looked through
-     * @param takenMain   a mod took the main hand over the last time it was drawn
-     * @param takenOff    the same for the off hand
+     * What {@link #decide} reads (part 2b: the item facts are those of {@code ItemInHandRenderer}'s CACHED stacks, the ones the hand pass, vanilla and the
+     * takeover mods draw, which lag the player's real hands by about 3 ticks on a swap; {@code using}, {@code eatsOrDrinks} and {@code scoping} are the
+     * player's). Defaults: nothing held, both hands rendered by vanilla.
      */
-    public static void decide(boolean[] vanilla, boolean mainMap, boolean offMap, boolean offEmpty, int usingHand, boolean eatsOrDrinks, boolean scoping,
-                              boolean takenMain, boolean takenOff) {
-        boolean twoHandedMap = mainMap && offEmpty;
-        vanilla[0] = takenMain || mainMap || twoHandedMap;
-        vanilla[1] = takenOff || offMap || twoHandedMap;
-        if (usingHand >= 0 && usingHand <= 1 && (eatsOrDrinks || scoping)) vanilla[usingHand] = true;
+    public static final class In {
+        public boolean mainMap, offMap, mainEmpty, offEmpty;
+        /** The hand in use, 0 or 1, or -1 when no item is in use. */
+        public int using = -1;
+        public boolean eatsOrDrinks, scoping;
+        /** A mod took the main / off hand over the last time that hand and item were drawn. */
+        public boolean takenMain, takenOff;
+        /** Vanilla's {@code evaluateWhichHandsToRender}: does the hand pass call that hand at all this frame (see {@link #handsRendered}). */
+        public boolean rendersMain = true, rendersOff = true;
+    }
+
+    /**
+     * Fills {@code vanilla[0]} (main) and {@code vanilla[1]} (off): true = the hand pass draws that hand, so the body hides its arm and item.
+     *
+     * <p>Part 2b item 1: a takeover of one hand while the OTHER hand is empty marks both hands (the takeover draws both arms from its one event, as vanilla's
+     * two-handed map does: Thaumaturge's thaumometer, Concilium's monitor and drum; the off-hand drum with an empty main hand the other way round).
+     * Item 3: a hand is never left vanilla when vanilla will not draw it this frame: vanilla draws an EMPTY hand only for the main hand, and skips a hand the
+     * selection leaves out (a bow drawn, a charged crossbow); such a hand is drawn by the body unless the other hand's two-handed draw covers it.
+     * The spyglass in use is the one exception (vanilla's scope overlay is the picture; the arm stays hidden on the body).
+     */
+    public static void decide(boolean[] vanilla, In in) {
+        boolean mainTwo = in.offEmpty && (in.mainMap || in.takenMain); // the main event draws both arms
+        boolean offTwo = in.mainEmpty && in.takenOff; // the off event draws both arms (the off-hand drum, empty main hand)
+        boolean main = in.takenMain || in.mainMap || mainTwo || offTwo;
+        boolean off = in.takenOff || in.offMap || mainTwo || offTwo;
+        boolean mainDrawn = in.rendersMain || (offTwo && in.rendersOff);
+        boolean offDrawn = (in.rendersOff && !in.offEmpty) || (mainTwo && in.rendersMain);
+        boolean usingVanilla = in.using >= 0 && in.using <= 1 && (in.eatsOrDrinks || in.scoping);
+        vanilla[0] = (main || (usingVanilla && in.using == 0)) && (mainDrawn || (in.scoping && in.using == 0));
+        vanilla[1] = (off || (usingVanilla && in.using == 1)) && (offDrawn || (in.scoping && in.using == 1));
+    }
+
+    /**
+     * Vanilla's {@code ItemInHandRenderer.evaluateWhichHandsToRender} (:352-378) as a pure function: bit 0 = the main hand is drawn, bit 1 = the off hand.
+     *
+     * @param bowOrCrossbowHeld any of the two hands holds a bow or a crossbow
+     * @param using             the player is using an item
+     * @param useItemBowLike    the item in use is a bow or a crossbow
+     * @param usedHand          the hand in use, 0 or 1
+     * @param mainCharged       the main hand holds a charged crossbow
+     * @param offCharged        the off hand holds a charged crossbow
+     */
+    public static int handsRendered(boolean bowOrCrossbowHeld, boolean using, boolean useItemBowLike, int usedHand, boolean mainCharged, boolean offCharged) {
+        if (!bowOrCrossbowHeld) return 3;
+        if (using) {
+            if (!useItemBowLike) return usedHand == 0 && offCharged ? 1 : 3;
+            return usedHand == 0 ? 1 : 2;
+        }
+        return mainCharged ? 1 : 3;
+    }
+
+    /** The two arm flags of a humanoid model from the split: {@code out[0]} right, {@code out[1]} left (the main arm is the right one for a right-hander). */
+    public static void armsHidden(boolean[] vanilla, boolean rightIsMain, boolean[] out) {
+        out[0] = vanilla[rightIsMain ? 0 : 1];
+        out[1] = vanilla[rightIsMain ? 1 : 0];
     }
 
     /** The hand pass's gate for one hand: cancelled (the body draws it) only when the world pass drew the body this frame and the hand is not a vanilla one. */

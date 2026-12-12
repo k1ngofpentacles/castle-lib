@@ -125,6 +125,14 @@ public final class RigEye {
         return pose == net.minecraft.world.entity.Pose.STANDING ? 1F : CROUCHED_LEAN_AMOUNT;
     }
 
+    /**
+     * Part 2b item 6: whether a player model's head bows on the neck chain on this client. The c80 force ({@code effective}: the own body drawn from the
+     * face) applies to the local player's own FIRST-PERSON view only; third person and every other player follow the user's {@code eye_on_neck} option.
+     */
+    public static boolean headBowOn(boolean ownFirstPerson, boolean option, boolean effective) {
+        return ownFirstPerson ? effective : option;
+    }
+
     /** True when this player's steep looks are a lean: the eye is on the neck and the player takes some of it ({@link #leanScale}). */
     public static boolean leans(net.minecraft.world.entity.player.Player player) {
         return leanScale(player) > 0F;

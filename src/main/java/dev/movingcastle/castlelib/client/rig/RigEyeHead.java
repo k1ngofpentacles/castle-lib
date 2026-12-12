@@ -24,7 +24,7 @@ public final class RigEyeHead {
     public static void bow(PlayerModel<?> model, LivingEntity entity, float netHeadYaw, float headPitch) {
         if (!(entity instanceof Player)) return;
         Pose pose = entity.getPose();
-        if (!AnimClientConfig.eyeOnNeckEffective() || entity.isSleeping() || entity.isFallFlying() || entity.isVisuallySwimming() || entity.isAutoSpinAttack()
+        if (!bowOn(entity) || entity.isSleeping() || entity.isFallFlying() || entity.isVisuallySwimming() || entity.isAutoSpinAttack()
                 || (pose != Pose.STANDING && pose != Pose.CROUCHING)) {
             // vanilla never resets head x and z, so take back what this wrote last (and only that)
             if (model.head.x == lastX && model.head.z == lastZ && (lastX != 0F || lastZ != 0F)) {
@@ -47,4 +47,14 @@ public final class RigEyeHead {
     }
 
     private static float lastX, lastZ;
+
+    /**
+     * Part 2b item 6: the c80 force (the own body drawn from the face) applies to the LOCAL player's own view only; every other entity's head bow, and the
+     * local player's own in third person, follows the user's {@code eye_on_neck} option as before.
+     */
+    private static boolean bowOn(LivingEntity entity) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        boolean ownFirstPerson = entity == mc.player && mc.options.getCameraType().isFirstPerson();
+        return RigEye.headBowOn(ownFirstPerson, AnimClientConfig.eyeOnNeck(), AnimClientConfig.eyeOnNeckEffective());
+    }
 }

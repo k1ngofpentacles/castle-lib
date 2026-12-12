@@ -7,8 +7,11 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import dev.movingcastle.castlelib.mixin.client.rig.ItemInHandRendererAccessor;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.UseAnim;
 import net.neoforged.api.distmarker.Dist;
@@ -46,13 +49,33 @@ public final class OwnBodyHands {
 
     /** Called once per frame by {@link OwnBodyDraw#prePose} when the own body is wanted. */
     static void compute(LocalPlayer player) {
-        ItemStack main = player.getMainHandItem(), off = player.getOffhandItem();
+        // part 2b item 2: the renderer's CACHED stacks (what the hand pass, RenderHandEvent and the takeover mods draw; they lag a swap by about 3 ticks)
+        ItemInHandRendererAccessor cache = (ItemInHandRendererAccessor) Minecraft.getInstance().gameRenderer.itemInHandRenderer;
+        ItemStack main = cache.castlelib$mainHandItem(), off = cache.castlelib$offHandItem();
         int using = player.isUsingItem() ? (player.getUsedItemHand() == InteractionHand.MAIN_HAND ? 0 : 1) : -1;
         UseAnim anim = using >= 0 ? player.getUseItem().getUseAnimation() : UseAnim.NONE;
-        OwnHandSplit.decide(VANILLA, main.getItem() instanceof MapItem, off.getItem() instanceof MapItem, off.isEmpty(), using,
-                anim == UseAnim.EAT || anim == UseAnim.DRINK, using >= 0 && player.isScoping(),
-                TAKEN.taken(0, main.getItem()), TAKEN.taken(1, off.getItem()));
+        OwnHandSplit.In in = IN;
+        in.mainMap = main.getItem() instanceof MapItem;
+        in.offMap = off.getItem() instanceof MapItem;
+        in.mainEmpty = main.isEmpty();
+        in.offEmpty = off.isEmpty();
+        in.using = using;
+        in.eatsOrDrinks = anim == UseAnim.EAT || anim == UseAnim.DRINK;
+        in.scoping = using >= 0 && player.isScoping();
+        in.takenMain = TAKEN.taken(0, main.getItem());
+        in.takenOff = TAKEN.taken(1, off.getItem());
+        // item 3: vanilla's own selection of the hands it calls (the live stacks, as vanilla's evaluateWhichHandsToRender reads them)
+        ItemStack lm = player.getMainHandItem(), lo = player.getOffhandItem();
+        boolean bowish = lm.is(Items.BOW) || lo.is(Items.BOW) || lm.is(Items.CROSSBOW) || lo.is(Items.CROSSBOW);
+        int sel = OwnHandSplit.handsRendered(bowish, player.isUsingItem(), player.isUsingItem() && (player.getUseItem().is(Items.BOW) || player.getUseItem().is(Items.CROSSBOW)),
+                using, lm.is(Items.CROSSBOW) && CrossbowItem.isCharged(lm), lo.is(Items.CROSSBOW) && CrossbowItem.isCharged(lo));
+        in.rendersMain = (sel & 1) != 0;
+        in.rendersOff = (sel & 2) != 0;
+        OwnHandSplit.decide(VANILLA, in);
     }
+
+    private static final OwnHandSplit.In IN = new OwnHandSplit.In();
+    private static final boolean[] ARMS = new boolean[2];
 
     /** This frame's decision for {@code hand}: true = the hand pass draws it (the body hides that arm and item). */
     public static boolean vanillaHand(InteractionHand hand) {
@@ -76,8 +99,8 @@ public final class OwnBodyHands {
     public static void hideArms(HumanoidModel<?> m) {
         LocalPlayer p = Minecraft.getInstance().player;
         if (p == null) return;
-        boolean rightIsMain = p.getMainArm() == HumanoidArm.RIGHT;
-        boolean right = VANILLA[rightIsMain ? 0 : 1], left = VANILLA[rightIsMain ? 1 : 0];
+        OwnHandSplit.armsHidden(VANILLA, p.getMainArm() == HumanoidArm.RIGHT, ARMS); // left-handers: the main hand is the left arm
+        boolean right = ARMS[0], left = ARMS[1];
         if (right) m.rightArm.visible = false;
         if (left) m.leftArm.visible = false;
         if (m instanceof net.minecraft.client.model.PlayerModel<?> pm) {

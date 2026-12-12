@@ -31,6 +31,8 @@ public final class CastItemAim {
     private static final Quaternionf IDENTITY = new Quaternionf();
     private static final Matrix4f DISPLAY = new Matrix4f();
     private static final Vector3f AXIS = new Vector3f();
+    /** PROVISIONAL(wand-on-body-phase-2): feeds the host's first-person wand tip from the body's drawn wand; phase 2 moves the wand to the body and makes this the rule. */
+    private static final boolean FEED_HOST_FROM_BODY = true;
     private static boolean broken;
     private static float lastAimErrorDeg = -1F, lastAimWeight;
     private static int aimCalls;
@@ -48,8 +50,11 @@ public final class CastItemAim {
         if (entity.isBlocking()) dev.movingcastle.castlelib.client.combat.ShieldFace.recordThirdPerson(entity, stack, arm, pose);
         if (broken || !(stack.getItem() instanceof ItemWand)) return;
         dev.movingcastle.castlelib.cast.CastState st = CastPoseDriver.state(entity);
-        // one-pass own body part 2 (item 3): the own body's wand, drawn in the world pass, feeds the host's first-person tip whether or not a cast pose plays
-        boolean feed = entity instanceof net.minecraft.client.player.LocalPlayer && dev.movingcastle.castlelib.client.rig.OwnBodyDraw.worldDrawing();
+        // one-pass own body part 2 (item 3), part 2b item 4: the feed runs only when the BODY draws the wand in the world pass. Today Thaumaturge's
+        // WandHandRenderer cancels the hand event for every wand, so the wand hand is a takeover and the body draws it only on the first frame of a swap
+        // (before the takeover is learned); this is then the only frame the feed and the cast poses' body wand run. In that frame the host's own capture runs
+        // LATER (the hand pass follows the world pass) and its WandTipTracker.capture is last-write-wins per hand, so the two never fight: the host's wins.
+        boolean feed = FEED_HOST_FROM_BODY && entity instanceof net.minecraft.client.player.LocalPlayer && dev.movingcastle.castlelib.client.rig.OwnBodyDraw.worldDrawing();
         if (st == null && !feed) return; // not casting: one map lookup
         net.minecraft.world.InteractionHand hand = arm == entity.getMainArm()
                 ? net.minecraft.world.InteractionHand.MAIN_HAND : net.minecraft.world.InteractionHand.OFF_HAND;

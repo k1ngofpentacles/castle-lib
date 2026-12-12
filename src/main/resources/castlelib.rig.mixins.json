@@ -19,6 +19,7 @@
     "ItemInHandLayerRigMixin",
     "GameRendererViewCueMixin",
     "ItemInHandRendererHandMixin",
+    "ItemInHandRendererAccessor",
     "ItemRendererBaseModelMixin",
     "BeamAnchorCastTipMixin",
     "CameraEyeMixin",

@@ -40,4 +40,5 @@
     - subject 127, trial 127_24: the dodge rolls (bare and armed body rows) and the roll travel (`rig/clips/combat/dodge/roll_front*.json`, `roll_left*.json`, `roll_right*.json`, `rig/travel/dodge_roll.json`).
   - Fukuchi, Fukuchi & Duarte (2017), PeerJ (https://pmc.ncbi.nlm.nih.gov/articles/PMC5426356): the sprint clips' leg peak values (published summary values of its running dataset, carried on to the game's sprint speed).
   - 100STYLE dataset (Mason, Starke, Komura; https://www.ianxmason.com/100style/, Zenodo record 8127870, https://zenodo.org/records/8127870), raw BVH: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/) per the project page and the Zenodo record; the Zenodo page also shows an MIT label. Clips derived from it are adapted (retargeted to the Castle Lib rig, keys reduced, joint limits applied).
+  - The 100STYLE Dataset - Ian Mason: used for the standing idle (`rig/clips/locomotion/stand_idle.json`; altered: ramped to close the loop, retargeted to the Castle Lib rig).
 - All other code, models, textures and sounds in this mod are original work, MIT.

@@ -61,6 +61,7 @@ public final class AnimStateRows {
                 RECS.remove(id);
                 SliceDraw.forget(id);
                 SprintDraw.forget(id);
+                IdleDraw.forget(id);
             }
         });
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> {
@@ -68,6 +69,7 @@ public final class AnimStateRows {
             RECS.clear();
             SliceDraw.clear();
             SprintDraw.clear();
+            IdleDraw.clear();
         });
     }
 
@@ -114,6 +116,7 @@ public final class AnimStateRows {
         Rec rec = RECS.get(id);
         SliceDraw.watch(e, kind); // combat slice part 2: the posture layer of a posture weapon (nothing for any other)
         SprintDraw.watch(e, kind); // the sprint cycle (DECIDED(sprint-cycle-v1), USER 2026-12-11 "It passes (Recommended)"): the whole body while sprinting
+        IdleDraw.watch(e); // the standing idle (PROVISIONAL(stand-idle-v1)): the locomotion layer, under any posture clip
         for (int i = 0; i < n; i++) {
             BindingTable.Row win = null;
             if (PoseStates.value(t.stateId(i), e, partial) > 0F) win = BindingTable.pick(t.stateRowsAt(i), pose, view, kind, body);

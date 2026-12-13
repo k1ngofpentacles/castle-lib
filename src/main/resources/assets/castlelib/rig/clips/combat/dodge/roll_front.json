@@ -2,12 +2,12 @@
   "format": 1,
   "_provisional": "PROVISIONAL(dodge-roll-v2.1) (dodge-roll-v2 is DECIDED, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW))",
   "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-v2.1.json",
-  "_note": "PROVISIONAL(roll-arms-with-weapon): every row of the recording is written, both arms included (with a weapon in the hand the arm rows still play: the weapon rides in the hand); the head offset is the recorded one (neck rows, chest-relative); left and right turn the root yaw 0 degrees (ramped with the lead-in and recovery); backward (roll_back) is NOT rebuilt in this draft",
+  "_note": "PROVISIONAL(roll-arms-with-weapon): every row of the recording is written, both arms included (with a weapon in the hand the arm rows still play: the weapon rides in the hand); the head offset is the recorded one (neck rows, chest-relative); left and right turn the root yaw 0 degrees (ramped with the lead-in and recovery); backward (roll_back) is NOT rebuilt in this draft. PROVISIONAL(roll-blend-in-from-stance) (USER card 'Roll start' 2026-12-12, 'Blend in like the backstep'): tell_blend_in, blend_in = the lead-in (the take-off marker's tick): from a stance the legs, root and every other row blend in over the lead-in; a dodge cutting a running dodge still cuts in 1 tick.",
   "layer": "tell",
   "mask": "all",
   "loop": "none",
   "length": 22,
-  "blend_in": 1,
+  "blend_in": 2.444,
   "blend_out": 3,
   "root_pivot": "hip",
   "group": "combat",
@@ -15,6 +15,7 @@
   "neck_rows": "chest",
   "view_follows_head": true,
   "root_carries_ground": true,
+  "tell_blend_in": true,
   "markers": [{"t": 2.444, "id": "castlelib:roll_takeoff"}, {"t": 18.741, "id": "castlelib:roll_recovery"}],
   "keys": [
     {"t": 0, "ease": "linear", "rows": [

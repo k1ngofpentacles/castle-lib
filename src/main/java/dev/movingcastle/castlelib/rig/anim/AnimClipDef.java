@@ -33,6 +33,7 @@ import java.util.regex.Pattern;
  * or bad length / key, or a cap exceeded refuses the file (one WARN naming the source and the field; {@link #parse}
  * returns null). An unknown joint, axis or side, a bad value or a repeated channel in one key drops that row (one WARN);
  * a file left with no usable row is refused. With {@code -Dcastlelib.anim.strict=true} a dropped row refuses the file.
+ * A bad {@code entry} or {@code planted} field refuses the whole file in strict and lenient mode alike; unknown keys inside a planted span are ignored.
  */
 public final class AnimClipDef {
     private static final Logger LOGGER = LoggerFactory.getLogger("castlelib");
@@ -318,7 +319,13 @@ public final class AnimClipDef {
     public record PlantedSpan(double from, double to, float spotX, float spotZ, Corner corner) {
     }
 
-    /** {@code "planted"}: the spans per foot, in file order (empty list when that foot has none). */
+    /**
+     * {@code "planted"}: the spans per foot, in file order (empty list when that foot has none; at least one foot has a span).
+     * Two spans of one foot that touch end to start ({@code a.to == b.from}, across the loop seam included) are a re-plant, and the
+     * LATER span (the one whose {@code from} is the shared tick) owns the shared tick.
+     * A clip mirrored for a left-handed player ({@code mirror_centre}, flipped at resolve time in {@code ResolvedClip}) is NOT mirrored here:
+     * whoever uses the field must swap left and right and negate the spot's x (nothing does today; engine step 9 must).
+     */
     public record Planted(List<PlantedSpan> left, List<PlantedSpan> right) {
     }
 
@@ -797,12 +804,18 @@ public final class AnimClipDef {
         /** {@code entry} (engine step 5): "cycle" or {from, to}; refused on a blow clip. Null when absent. */
         Entry entry(JsonObject o, double length, Loop loop, List<Marker> markers) {
             if (!o.has("entry")) return null;
-            for (Marker m : markers) {
-                if (BLOW_MARKER_IDS.contains(m.id())) throw new IllegalArgumentException("field entry: a blow clip (marker " + m.id() + ") is never entered at a later pose");
+            // the markers as written in the file, before markers() drops bad ones
+            if (o.has("markers") && o.get("markers").isJsonArray()) {
+                for (JsonElement me : o.getAsJsonArray("markers")) {
+                    if (!me.isJsonObject()) continue;
+                    JsonElement idE = me.getAsJsonObject().get("id");
+                    if (idE != null && idE.isJsonPrimitive() && idE.getAsJsonPrimitive().isString() && BLOW_MARKER_IDS.contains(idE.getAsString()))
+                        throw new IllegalArgumentException("field entry: a blow clip (marker " + idE.getAsString() + ") is never entered at a later pose");
+                }
             }
             JsonElement e = o.get("entry");
             if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() && "cycle".equals(e.getAsString())) {
-                if (loop == Loop.NONE) throw new IllegalArgumentException("field entry: \"cycle\" needs a looping clip (loop is none)");
+                if (loop != Loop.LOOP) throw new IllegalArgumentException("field entry: \"cycle\" needs a looping clip (loop is " + loop.id + ")");
                 return new Entry(0, length, true);
             }
             if (!e.isJsonObject()) throw new IllegalArgumentException("field entry: must be \"cycle\" or {\"from\", \"to\"}: " + e);
@@ -827,7 +840,9 @@ public final class AnimClipDef {
             for (String k : po.keySet()) {
                 if (!"left".equals(k) && !"right".equals(k)) throw new IllegalArgumentException("field planted: unknown key " + k + " (only left and right)");
             }
-            return new Planted(plantedSide(po, "left", length, loop), plantedSide(po, "right", length, loop));
+            List<PlantedSpan> l = plantedSide(po, "left", length, loop), r = plantedSide(po, "right", length, loop);
+            if (l.isEmpty() && r.isEmpty()) throw new IllegalArgumentException("field planted: has no spans");
+            return new Planted(l, r);
         }
 
         private List<PlantedSpan> plantedSide(JsonObject po, String foot, double length, Loop loop) {
@@ -847,7 +862,8 @@ public final class AnimClipDef {
                 }
                 if (a < 0 || a > length || b < 0 || b > length) throw new IllegalArgumentException(where + ": from / to must lie within 0 and " + length);
                 if (a == b) throw new IllegalArgumentException(where + ": from equals to");
-                if (a > b && loop == Loop.NONE) throw new IllegalArgumentException(where + ": a span that wraps needs a looping clip (loop is none)");
+                if (a > b && loop != Loop.LOOP) throw new IllegalArgumentException(where + ": a span that wraps needs a looping clip (loop is " + loop.id + ")");
+                if (a > b && (a == length || b == 0)) throw new IllegalArgumentException(where + ": a span with from at the clip length or to at 0 is a plain span written the long way: write it as a plain span");
                 if (!s.has("spot_px") || !s.get("spot_px").isJsonArray() || s.getAsJsonArray("spot_px").size() != 2) throw new IllegalArgumentException(where + ": spot_px must be a list of two numbers");
                 float[] sp = new float[2];
                 for (int i = 0; i < 2; i++) {

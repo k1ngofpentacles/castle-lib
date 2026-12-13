@@ -2,13 +2,33 @@
 
   python -I tools/gen_sneak_scenes.py [OUT.json]
 
-Default output: C:/Users/wease/moving-castle-dev/tools/render-harness/scenes/castle_lib_sneak_walk.json. Each walking scene restarts at the same
+Default output: <workspace>/tools/render-harness/scenes/castle_lib_sneak_walk.json, where <workspace> is $MC_WORKSPACE if set, else the
+first folder at or above the current directory (then above this script) that holds tools/render-harness. Each walking scene restarts at the same
 spot, sneaks forward from tick 2 and logs `/castlelib anim layers` one tick before the still, so the clip tick of the still is read from the log.
 """
 import json
+import os
 import sys
 
-OUT = "C:/Users/wease/moving-castle-dev/tools/render-harness/scenes/castle_lib_sneak_walk.json"
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCENE = "castle_lib_sneak_walk.json"
+
+
+def workspace():
+    """$MC_WORKSPACE, else the first folder at or above the current directory (then above this script) that holds tools/render-harness."""
+    env = os.environ.get("MC_WORKSPACE")
+    if env:
+        return env
+    for start in (os.getcwd(), HERE):
+        d = os.path.abspath(start)
+        while True:
+            if os.path.isdir(os.path.join(d, "tools", "render-harness")):
+                return d
+            parent = os.path.dirname(d)
+            if parent == d:
+                break
+            d = parent
+    sys.exit("workspace not found: run from the workspace, set MC_WORKSPACE, or pass OUT.json")
 
 
 def actions(walk, wait, pitch=0):
@@ -36,7 +56,7 @@ def own(name, walk, wait):
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else OUT
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(workspace(), "tools", "render-harness", "scenes", SCENE)
     scenes = [side("side_still", False, 40)]
     for i, w in enumerate((26, 30, 33, 37)):
         scenes.append(side("side_walk_%d" % i, True, w))

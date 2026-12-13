@@ -2,6 +2,9 @@
 
   python -I tools/gen_canon_sneak.py [--rig-blender <dir with clips/ and t5e-sneak-walk.json>]
 
+Without --rig-blender the export is read from <workspace>/logs/rig-blender, where <workspace> is $MC_WORKSPACE if set, else the
+first folder at or above the current directory (then above this script) that holds tools/render-harness.
+
 Writes, from the Blender export and its numbers file, with nothing retyped:
   sneak_walk.json  the export as it came (keys, rows and the canon source line, byte for byte as parsed and dumped);
   sneak_base.json  the base pose the walk fades to at a stop: one key, the same rows. Legs, root and waist are the "base" block
@@ -16,13 +19,30 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "src", "main", "resources", "assets", "castlelib", "rig", "canon")
-DEFAULT_SRC = "C:/Users/wease/moving-castle-dev/logs/rig-blender"
+
+
+def workspace():
+    """$MC_WORKSPACE, else the first folder at or above the current directory (then above this script) that holds tools/render-harness."""
+    env = os.environ.get("MC_WORKSPACE")
+    if env:
+        return env
+    for start in (os.getcwd(), HERE):
+        d = os.path.abspath(start)
+        while True:
+            if os.path.isdir(os.path.join(d, "tools", "render-harness")):
+                return d
+            parent = os.path.dirname(d)
+            if parent == d:
+                break
+            d = parent
+    sys.exit("workspace not found: run from the workspace, set MC_WORKSPACE, or pass --rig-blender <dir>")
 
 
 def main():
-    src = DEFAULT_SRC
     if "--rig-blender" in sys.argv:
         src = sys.argv[sys.argv.index("--rig-blender") + 1]
+    else:
+        src = os.path.join(workspace(), "logs", "rig-blender")
     clip = json.load(open(os.path.join(src, "clips", "sneak_walk.json"), encoding="utf8"))
     nums = json.load(open(os.path.join(src, "t5e-sneak-walk.json"), encoding="utf8"))
     base = nums["base"]

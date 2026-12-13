@@ -42,6 +42,7 @@ jar {
     from('LICENSE') { rename { "LICENSE_${mod_id}" } }
     from('CREDITS.md') { rename { "CREDITS_${mod_id}.md" } }
     from('NOTICE') { rename { "NOTICE_${mod_id}" } }
+    from('licenses') { into "META-INF/licenses/${mod_id}" }
     manifest {
         attributes([
                 'Implementation-Title'  : 'Castle Lib',

@@ -1,6 +1,6 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
-license = "MIT"
+license = "MIT AND LGPL-3.0-or-later"
 issueTrackerURL = "https://github.com/k1ngofpentacles/castle-lib/issues"
 
 [[mods]]

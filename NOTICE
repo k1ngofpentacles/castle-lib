@@ -22,3 +22,43 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+
+Bendable Cuboids by KosmX and contributors, MIT
+===============================================
+
+Copyright (c) 2022 KosmX. Licensed under the MIT License; the full licence text
+is in META-INF/licenses/castlelib/bendable-cuboids.txt in the jar
+(licenses/bendable-cuboids.txt in the source).
+
+Files adapted from it (changed by k1ngofpentacles; each file's header says
+what changed):
+  dev/movingcastle/castlelib/rig/math/RigMath.java
+      (from BendUtil.applyBendToMatrix and BendableCuboid.applyBend)
+  dev/movingcastle/castlelib/rig/math/RigMesh.java
+      (from BendableCuboid's corner and face tables and Quad)
+  dev/movingcastle/castlelib/client/rig/RigCube.java
+      (from BendableCuboid.compile and Quad.render)
+  dev/movingcastle/castlelib/client/rig/RigQuadNormals.java
+      (from Quad.getDirection)
+
+
+Gadomancy port files, LGPL-3.0-or-later
+=======================================
+
+Three source files in this mod are licensed under the GNU Lesser General Public
+License, version 3 or (at your option) any later version, not under MIT. They
+come from the Gadomancy port for Thaumaturge (original Gadomancy by Makeo and
+the Gadomancy team), as their headers state:
+  dev/movingcastle/castlelib/shared/claw/ClawTarget.java
+      (moved unchanged, package only)
+  dev/movingcastle/castlelib/shared/claw/ClawTargets.java
+      (moved; one change: the claw owner comes from a registered lookup)
+  dev/movingcastle/castlelib/shared/aspect/AddonAspectPacks.java
+      (adapted: takes the calling mod's id; adds an any-of-several-mods check)
+
+The LGPL-3.0 text is in META-INF/licenses/castlelib/LGPL-3.0.txt and the
+GPL-3.0 text it builds on is in META-INF/licenses/castlelib/GPL-3.0.txt in the
+jar (licenses/ in the source). The source of these files is published with
+this mod's source code. Everything else in this mod is MIT (see LICENSE),
+except where CREDITS.md or this file says otherwise.

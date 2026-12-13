@@ -32,10 +32,20 @@ public final class AnimMix {
      */
     public static double value(AnimStack stack, double now, String joint, String axis, int side, int groupBit, double base) {
         double cur = base;
+        // PROVISIONAL(idle-is-the-base): the base playbacks first, each an add of w * (v - rest), rest 0 here (the twin has no vanilla arm bob), as AnimPlayer.onBase
+        int locos = stack.count(AnimClipDef.Layer.LOCOMOTION);
+        for (int i = 0; i < locos; i++) {
+            AnimStack.Playback p = stack.get(AnimClipDef.Layer.LOCOMOTION, i);
+            if (!p.def.base()) continue;
+            double w = p.weight(groupBit, now);
+            int c = w > 0 ? channelOf(p.def, joint, axis, side) : -1;
+            if (c >= 0) cur += RigPoseTimeline.blendAdd(w, p.def.sampleChannel(c, p.clipTime(now)) - 0.0);
+        }
         for (AnimClipDef.Layer layer : ORDER) {
             int count = stack.count(layer);
             for (int i = 0; i < count; i++) {
                 AnimStack.Playback p = stack.get(layer, i);
+                if (p.def.base()) continue;
                 double w = p.weight(groupBit, now);
                 if (w <= 0) continue;
                 AnimClipDef def = p.def;
@@ -54,6 +64,13 @@ public final class AnimMix {
             }
         }
         return cur;
+    }
+
+    private static int channelOf(AnimClipDef def, String joint, String axis, int side) {
+        for (int k = 0; k < def.channelCount(); k++) {
+            if (def.side(k) == side && def.joint(k).equals(joint) && def.axis(k).equals(axis)) return k;
+        }
+        return -1;
     }
 
     /**

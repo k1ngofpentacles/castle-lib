@@ -114,6 +114,7 @@ public final class RigPose {
         arm.xRot = (float) Math.toRadians(RigHold.BLOCK_ARM_DEG[0]);
         arm.yRot = (float) Math.toRadians(RigHold.BLOCK_ARM_DEG[1]) * s;
         arm.zRot = (float) Math.toRadians(RigHold.BLOCK_ARM_DEG[2]) * s;
+        RigBaseState.bobGone(right);
         rp.castlelib$setHinge(0, (float) Math.toRadians(RigHold.BLOCK_ARM_DEG[3]), 0F, 0F);
         if (hm instanceof PlayerModel<?> p) {
             ModelPart sleeve = right ? p.rightSleeve : p.leftSleeve;
@@ -194,6 +195,7 @@ public final class RigPose {
             dev.movingcastle.castlelib.rig.math.RigChain.setBendXOverride(null);
             spineOverridden = false;
         }
+        RigBaseState.begin(entity.tickCount + partialTick); // PROVISIONAL(idle-is-the-base): the bob vanilla added is read by the base pass, less an arm poseBlockingForearm overwrites
         if (model instanceof HumanoidModel<?> blocker) {
             poseBlockingForearm(blocker, entity);
             poseCarriedItem(blocker, entity, partialTick); // PROVISIONAL(trident-carry-pose)
@@ -236,7 +238,8 @@ public final class RigPose {
             if (posed && RigLook.stanceGated(entity)) yaw = passToBack(hm, yaw, RigLook.noTrunkTurn(entity)); // twist chain A2 (4.3)
         }
         // twist chain A2: a Castle Lib trunk turn replaces vanilla's attack swing turn (the trunk must not turn twice)
-        if (posed && hm.attackTime > 0F && trunk(hm, yaw)) undoSwing(hm, guard);
+        // PROVISIONAL(idle-is-the-base): only a non-base waist write (or the stance yaw) takes vanilla's swing turn back; the base's waist rows keep it
+        if (posed && hm.attackTime > 0F && (yaw != 0F || postWaistNonBase) && trunk(hm, yaw)) undoSwing(hm, guard);
         if (dbg) posed |= RigDebug.onRender(hm, entity, player, slim);
         lookActive = false;
         // twist chain A2 (4.2), widened (PROVISIONAL(head-follows-look)): the head is the look plus the clips' neck offset whenever the body's turn (stance, waist,
@@ -283,6 +286,7 @@ public final class RigPose {
         }
         if (RigLayers.active()) RigSeats.apply(hm, entity, posed, saved > 0 && SAVED_MODEL[saved - 1] == hm);
         if (posed && (dev.movingcastle.castlelib.client.anim.SneakWalk.recordCount() != 0 || RigLookLean.leaningCount() != 0)) captureDrawn(hm, entity);
+        if (dbg) RigDebug.endPose(hm, entity); // the dump line's closing members (root, hand, swing): dump only, draws nothing
     }
 
     /**
@@ -384,6 +388,9 @@ public final class RigPose {
     /** Bits of the two leg parts (4, 5) in a {@link RigPoseLimits#bit} written mask. */
     private static final long LEG_BITS = ((1L << 18) - 1L) << 36;
     private static boolean postLegs;
+    /** PROVISIONAL(idle-is-the-base): the waist rows (body part, all nine channels) a non-base writer wrote this pass: the swing undo's trigger beside the stance yaw. */
+    private static final long WAIST_BITS = ((1L << 9) - 1L) << 9;
+    private static boolean postWaistNonBase;
     private static int lastGroundId = -1;
     private static float lastGroundPx = Float.NaN;
 
@@ -936,6 +943,7 @@ public final class RigPose {
     public static void afterFirstPersonSetupAnim(PlayerModel<?> model, LivingEntity player) {
         RigMeshCache.drawing(~player.getId()); // own cache key: the first-person pose differs from the third-person one
         fpShoulder = 0;
+        RigBaseState.begin(0F); // the hand pass runs setupAnim with age 0 (PlayerRenderer.renderHand)
         if (dev.movingcastle.castlelib.client.anim.AnimStateRows.ON) dev.movingcastle.castlelib.client.anim.AnimStateRows.watch(player, true, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)); // lq-214
         boolean fire = firing, dbg = RigDebug.firstPersonActive();
         if (!fire && !dbg) return;
@@ -1128,7 +1136,8 @@ public final class RigPose {
             return e.touched();
         } finally {
             postShoulder = e.shoulderMask();
-            postLegs = (e.written() & LEG_BITS) != 0L;
+            postLegs = ((e.written() | e.baseWritten()) & LEG_BITS) != 0L; // the legs' ground test sees the base's leg writes too
+            postWaistNonBase = (e.written() & WAIST_BITS) != 0L;
             postRootAny = e.copyRoot(POST_ROOT, POST_HIP);
             postHeadAny = e.copyHeadOffset(POST_HEAD);
             postHeadCarried = e.headCarried();

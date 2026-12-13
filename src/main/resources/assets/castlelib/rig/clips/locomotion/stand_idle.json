@@ -6,6 +6,7 @@
   "group": "castlelib:locomotion",
   "mask": "all",
   "mode": "set",
+  "base": true,
   "length": 80,
   "loop": "loop",
   "phase": "time",

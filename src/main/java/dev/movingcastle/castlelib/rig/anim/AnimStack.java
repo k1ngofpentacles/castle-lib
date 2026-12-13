@@ -35,6 +35,17 @@ public final class AnimStack {
 
     private static volatile Predicate<ResourceLocation> gate = id -> true;
 
+    /** True when the group gate lets {@code def} start (the master and group switches): tested before a start so a refused one leaves no record. */
+    public static boolean gateAllows(AnimClipDef def) {
+        ResourceLocation g = groupId(def.group());
+        return g == null || gate.test(g);
+    }
+
+    /** {@link #gateAllows(AnimClipDef)} for a group id the caller parsed once (null: no group, allowed). Allocates nothing itself. */
+    public static boolean gateAllowsGroup(ResourceLocation groupId) {
+        return groupId == null || gate.test(groupId);
+    }
+
     /** Part D sets this: a clip whose group id the predicate refuses does not start, and a playing one fades out. */
     public static void setGate(Predicate<ResourceLocation> g) {
         gate = g == null ? id -> true : g;
@@ -144,13 +155,13 @@ public final class AnimStack {
             this.phase = elapsedEquivalent;
         }
 
-        private double blendInLen(int g) {
+        public double blendInLen(int g) {
             // DECIDED(backstep-blend-in, USER 2026-12-12 "It passes"): a tell clip that says "tell_blend_in" keeps its own blend_in (the backstep's 4-tick lead-in) only for the blend from the stance (no older tell
             // playback held a group of it when it started); a tell cutting a tell (another dodge, the wall rule's restart) and every other tell snap in within 1 tick
             return layer == AnimClipDef.Layer.TELL ? (def.tellBlendIn() && !overTell ? Math.max(TELL_BLEND_IN, def.blendIn()) : TELL_BLEND_IN) : Math.max(def.blendIn(), floor(g));
         }
 
-        private double blendOutLen(int g) {
+        public double blendOutLen(int g) {
             return Math.max(def.blendOut(), floor(g));
         }
 

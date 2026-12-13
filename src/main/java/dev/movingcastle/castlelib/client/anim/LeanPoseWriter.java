@@ -20,7 +20,17 @@ import dev.movingcastle.castlelib.rig.anim.AnimMask;
 public final class LeanPoseWriter {
     private static final int BODY = AnimMask.G_ROOT | AnimMask.G_TRUNK | AnimMask.G_LEGS;
 
+    /** The weight the last {@link #write} gave the root pitch row (a set row: 1; 0 when nothing was written); read by RigLookLean for the head's add-back. */
+    private static double rootWeight;
+    /** The set weight of the lean's body rows. */
+    public static final double ROW_WEIGHT = 1.0;
+
     private LeanPoseWriter() {
+    }
+
+    /** The weight the last {@link #write} gave the root pitch row (client thread). */
+    public static double lastRootWeight() {
+        return rootWeight;
     }
 
     /**
@@ -28,6 +38,7 @@ public final class LeanPoseWriter {
      * {@link RigLean#START_DEG}. Returns the chest's total forward turn as written (root pitch plus waist flexion), degrees.
      */
     public static double write(RigChannels out, ResolvedClip.Entries en, float lookDeg, float scale) {
+        rootWeight = 0.0;
         if (!(lookDeg > RigLean.START_DEG) || scale <= 0F) return 0.0;
         double tilt = 0.0;
         float neckRow = RigLean.neck(lookDeg), waistRow = RigLean.waistFlexion(lookDeg), rootRow = RigLean.rootPitch(lookDeg);
@@ -39,7 +50,8 @@ public final class LeanPoseWriter {
             if ((group & BODY) != 0) {
                 double v = clip.value(c, lookDeg) * scale;
                 double cur = RigPoseMath.readResolved(out, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);
-                RigPoseMath.applyResolved(out, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i], RigPoseTimeline.blendSet(cur, 1.0, v), false);
+                RigPoseMath.applyResolved(out, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i], RigPoseTimeline.blendSet(cur, ROW_WEIGHT, v), false);
+                if (RigLean.isRootPitch(c)) rootWeight = ROW_WEIGHT; // only a written root pitch row is the lean's own (triage engine6-base row 4)
                 if (RigLean.isRootPitch(c) || RigLean.isWaistFlexion(c)) {
                     tilt += RigPoseMath.readResolved(out, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);
                 }

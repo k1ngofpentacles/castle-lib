@@ -3,6 +3,8 @@ package dev.movingcastle.castlelib.client.anim;
 import dev.movingcastle.castlelib.api.anim.AnimMarkerEvent;
 import dev.movingcastle.castlelib.client.rig.PoseStates;
 import dev.movingcastle.castlelib.client.rig.RigPose;
+import dev.movingcastle.castlelib.client.rig.RigBaseState;
+import dev.movingcastle.castlelib.client.rig.RigDebug;
 import dev.movingcastle.castlelib.client.rig.RigPoseEvent;
 import dev.movingcastle.castlelib.client.rig.RigPoseMath;
 import dev.movingcastle.castlelib.client.rig.RigPoses;
@@ -56,6 +58,10 @@ public final class AnimPlayer {
         AnimInertiaHook.State inertiaDrawn, inertiaFirst;
         /** PROVISIONAL(dodge-roll-v1): the root's rotation writer per view (the last triple it wrote), made when a clip first writes the root's rotation. */
         RigRootTurn turnDrawn, turnFirst;
+        /** PROVISIONAL(idle-is-the-base): the base pass's own root rotation writer (drawn pass only), made at its first use. */
+        RigRootTurn turnBase;
+        /** PROVISIONAL(idle-base-yields-aiming-arm): the base's arm yield per arm (0 the idle's rows in full, 1 vanilla's own pose), and the time it was last stepped (NaN: never). Shared by both views. */
+        double yieldRight, yieldLeft, yieldAt = Double.NaN;
 
         Held(LivingEntity entity) {
             this.entity = entity;
@@ -119,6 +125,7 @@ public final class AnimPlayer {
     public static synchronized void init() {
         if (initialised) return;
         initialised = true;
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, RigPoseEvent.class, AnimPlayer::onBase); // PROVISIONAL(idle-is-the-base): before the lean, the sneak walk, the data poses and the layers
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, RigPoseEvent.class, AnimPlayer::onPose);
         NeoForge.EVENT_BUS.addListener(EntityLeaveLevelEvent.class, AnimPlayer::onLeave);
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> clear());
@@ -342,9 +349,34 @@ public final class AnimPlayer {
     public static int reclaimable(LivingEntity entity, ResourceLocation id) {
         AnimClipDef def = AnimClips.get(id);
         if (def == null) return 0;
-        int claimed = dev.movingcastle.castlelib.rig.anim.AnimGroups.claimed(def, entity.getMainArm() == HumanoidArm.LEFT);
+        return reclaimable(entity, id, dev.movingcastle.castlelib.rig.anim.AnimGroups.claimed(def, entity.getMainArm() == HumanoidArm.LEFT));
+    }
+
+    /** {@link #reclaimable(LivingEntity, ResourceLocation)} with the clip's claimed mask given (a caller that cached it: the idle's per-tick watch). */
+    public static int reclaimable(LivingEntity entity, ResourceLocation id, int claimed) {
+        AnimClipDef def = AnimClips.get(id);
+        if (def == null) return 0;
         Held h = PLAYING.get(entity.getId());
         return h == null ? claimed : h.stack.reclaimable(id, def.layer(), claimed, entity.tickCount);
+    }
+
+    /**
+     * PROVISIONAL(idle-covered): true while the entity's stack has a playback other than the idle that is live (not expired), not stopped, in set mode and claims every
+     * group of {@code idleClaimed} ({@link IdleDraw#covers}). One scan of the stack, no allocation.
+     */
+    static boolean covered(LivingEntity entity, int idleClaimed) {
+        Held h = PLAYING.get(entity.getId());
+        if (h == null) return false;
+        double now = entity.tickCount;
+        for (AnimClipDef.Layer layer : ORDER) {
+            int count = h.stack.count(layer);
+            for (int i = 0; i < count; i++) {
+                AnimStack.Playback p = h.stack.get(layer, i);
+                if (p.id.equals(IdleDraw.CLIP) || p.def.base() || p.expired(now)) continue;
+                if (IdleDraw.covers(p.claimed, p.def.mode() == dev.movingcastle.castlelib.rig.RigPoseDef.Mode.SET, p.stopped(), idleClaimed)) return true;
+            }
+        }
+        return false;
     }
 
     /** PROVISIONAL(posture-swap-arm-rows), until the user sees a walking start on film: the key-row curve a swap's successor continues from clip {@code id} on {@code entity} now ({@link AnimStack#keyCurve}), or null. */
@@ -466,7 +498,7 @@ public final class AnimPlayer {
             for (int i = 0; i < count; i++) {
                 AnimStack.Playback p = h.stack.get(layer, i);
                 AnimClipDef def = p.def;
-                if (!def.view().shows(fp)) continue;
+                if (!def.view().shows(fp) || def.base()) continue; // a base clip is played by onBase
                 try {
                     if (layer == AnimClipDef.Layer.OFFSET && tell < 0) tell = h.stack.tellHeld(now);
                     double best = play(e, entity, p, now, fp, tell);
@@ -488,6 +520,120 @@ public final class AnimPlayer {
             e.headAsOffset(false);
         }
         if (rootBest > 0) e.rootPivotHip(rootHip);
+    }
+
+    // ---- PROVISIONAL(idle-is-the-base): the base pass ----
+
+    private static final int[] ARM_BIT = {AnimMask.G_MAIN_ARM, AnimMask.G_OFF_ARM};
+
+    /**
+     * The base pass, before every other writer ({@link EventPriority#HIGHEST}): plays only the base playbacks of the entity's stack. Each row is an ADD of
+     * {@code w * (v - rest)}: rest 0 on every channel except the shoulder's flexion and abduction, whose rest is the bob vanilla added to that arm this frame
+     * ({@link RigBaseState}). An arm that vanilla poses absolutely (a bow, a crossbow, a spyglass, a block, any non-rest arm pose, or the use of an item with that arm's
+     * hand) fades out of the idle ({@link BaseYield}); a punch swing does not. The channels are recorded in the event's base mask, not as a writer. No inertia, no key
+     * rows, no swap chains. First person writes only the arm groups. Idle cost: one map lookup per drawn body; with the idle playing: one sample, up to 41 adds and 16
+     * bob/yield reads per frame, no allocation (the dump allocates only while it is on).
+     */
+    private static void onBase(RigPoseEvent e) {
+        if (PLAYING.isEmpty()) return;
+        LivingEntity entity = e.entity();
+        Held h = PLAYING.get(entity.getId());
+        if (h == null) return;
+        int count = h.stack.count(AnimClipDef.Layer.LOCOMOTION);
+        boolean fp = e.firstPerson(), begun = false;
+        double now = entity.tickCount + e.partialTick();
+        for (int i = 0; i < count; i++) {
+            AnimStack.Playback p = h.stack.get(AnimClipDef.Layer.LOCOMOTION, i);
+            if (!p.def.base() || !p.def.view().shows(fp)) continue;
+            if (!begun) {
+                begun = true;
+                e.baseWriting(true);
+                stepYield(e, entity, h, p, now);
+            }
+            try {
+                playBase(e, entity, h, p, now, fp);
+            } catch (RuntimeException ex) {
+                if (WARNED_FAIL.add(p.id)) LOGGER.warn("[castlelib] anim base clip {} failed ({}); skipped", p.id, ex.toString());
+            }
+        }
+        if (begun) e.baseWriting(false);
+    }
+
+    /** True when {@code arm} (right or left) is posed by vanilla absolutely: not a rest arm pose, or the entity uses an item with that arm's hand. Reads the model's arm pose. */
+    private static boolean yielding(RigPoseEvent e, LivingEntity entity, boolean right) {
+        net.minecraft.client.model.HumanoidModel<?> hm = e.model();
+        boolean rest = dev.movingcastle.castlelib.client.rig.RigOwnCarryPose.restArmPose(right ? hm.rightArmPose : hm.leftArmPose);
+        boolean using = false;
+        if (entity.isUsingItem()) {
+            HumanoidArm arm = entity.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? entity.getMainArm() : entity.getMainArm().getOpposite();
+            using = (arm == HumanoidArm.RIGHT) == right;
+        }
+        return dev.movingcastle.castlelib.rig.anim.BaseYield.yields(rest, using);
+    }
+
+    /** Steps the entity's per-arm yield to {@code now} (once per frame: the second view of a frame has dt 0). The first step goes straight to the target. */
+    private static void stepYield(RigPoseEvent e, LivingEntity entity, Held h, AnimStack.Playback p, double now) {
+        boolean yr = yielding(e, entity, true), yl = yielding(e, entity, false);
+        if (Double.isNaN(h.yieldAt) || now < h.yieldAt - 5.0) {
+            h.yieldRight = yr ? 1.0 : 0.0;
+            h.yieldLeft = yl ? 1.0 : 0.0;
+            h.yieldAt = now;
+            return;
+        }
+        double dt = now - h.yieldAt;
+        if (dt <= 0) return;
+        double rise = p.blendOutLen(AnimMask.G_MAIN_ARM), fall = p.blendInLen(AnimMask.G_MAIN_ARM); // the idle's own arm blend out (leaving) and in (returning)
+        h.yieldRight = dev.movingcastle.castlelib.rig.anim.BaseYield.fade(h.yieldRight, yr, dt, rise, fall);
+        h.yieldLeft = dev.movingcastle.castlelib.rig.anim.BaseYield.fade(h.yieldLeft, yl, dt, rise, fall);
+        h.yieldAt = now;
+    }
+
+    private static void playBase(RigPoseEvent e, LivingEntity entity, Held h, AnimStack.Playback p, double now, boolean fp) {
+        Data data = (Data) p.client;
+        AnimClipDef def = p.def;
+        double ct = p.clipTime(now);
+        if (!fp) {
+            markerEntity = entity;
+            p.markers(ct, SINK);
+        }
+        for (int g = 0; g < 6; g++) WEIGHT[g] = p.weight(1 << g, now);
+        if (!fp && def.rootCarriesGround()) dev.movingcastle.castlelib.client.rig.RigGroundFlag.note(WEIGHT[Integer.numberOfTrailingZeros(AnimMask.G_ROOT)]);
+        def.sample(ct, SCRATCH);
+        ResolvedClip.Entries en = data.resolved.forHand(p.leftHanded);
+        net.minecraft.client.model.HumanoidModel<?> hm = e.model();
+        RigBaseState.computeBob(hm);
+        final boolean dump = RigDebug.dumping() && entity == Minecraft.getInstance().player;
+        if (dump) RigBaseState.noteBase(WEIGHT, h.yieldRight, h.yieldLeft);
+        final boolean rootPre = !fp && (def.mask().groups() & AnimMask.G_ROOT) != 0;
+        if (rootPre) {
+            // its own remembered triple: sharing the clips' writer would make a roll's Euler choice follow the idle's triple every frame (and the key turn's replay copies it)
+            if (h.turnBase == null) h.turnBase = new RigRootTurn();
+            AnimRootWrite.write(e, en, SCRATCH, WEIGHT, false, false, true, false, 0, h.turnBase);
+        }
+        for (int i = 0; i < en.n; i++) {
+            int group = en.group[i];
+            boolean arm = (group & ARMS) != 0;
+            if (fp && !arm) continue;
+            double w = WEIGHT[Integer.numberOfTrailingZeros(group)];
+            if (rootPre && AnimRootWrite.rootTurn(en.channel[i])) continue; // written above, as one rotation
+            double rest = 0;
+            if (arm) {
+                boolean right = en.part[i] == 2;
+                w *= 1.0 - RigPoseTimeline.smoothstep(right ? h.yieldRight : h.yieldLeft); // the yield's linear clock eased as the engine eases a blend (no velocity kink at either end)
+                RigJoints.Channel ch = en.channel[i];
+                if (ch == RigJoints.Channel.X_ROT || ch == RigJoints.Channel.Z_ROT) {
+                    float bob = RigBaseState.bob(right, ch == RigJoints.Channel.Z_ROT);
+                    if (bob != 0F) rest = en.axis[i].fromChannel(en.side[i], bob); // the shoulder's rest is vanilla's bob of this frame
+                }
+            }
+            if (w <= 0) continue;
+            double v = en.flip[i] ? -SCRATCH[en.chan[i]] : SCRATCH[en.chan[i]];
+            double delta = RigPoseTimeline.blendAdd(w, v - rest);
+            double before = dump ? RigPoseMath.readResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]) : 0;
+            RigPoseMath.applyResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i], delta, true);
+            if (dump) RigBaseState.noteRow(def.joint(en.chan[i]), def.axis(en.chan[i]), String.valueOf(en.side[i]),
+                    RigPoseMath.readResolved(e, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]) - before);
+        }
     }
 
     /** The inertia state of the frame being posed (client thread, set around the playback loop only). */

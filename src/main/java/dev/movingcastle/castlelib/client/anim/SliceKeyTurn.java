@@ -142,7 +142,7 @@ public final class SliceKeyTurn {
             int count = stack.count(layer);
             for (int i = 0; i < count; i++) {
                 AnimStack.Playback p = stack.get(layer, i);
-                if (!p.def.view().shows(false)) continue;
+                if (!p.def.view().shows(false) || p.def.base()) continue; // a base clip is played by its own pass (AnimPlayer.onBase)
                 if (src.own(p)) {
                     anyOwn = true;
                 } else if (!anyOther) {
@@ -164,7 +164,7 @@ public final class SliceKeyTurn {
             for (int i = 0; i < count; i++) {
                 AnimStack.Playback p = stack.get(layer, i);
                 AnimClipDef def = p.def;
-                if (!def.view().shows(false)) continue;
+                if (!def.view().shows(false) || def.base()) continue;
                 ResolvedClip.Entries en = src.entries(p);
                 if (en == null || !en.turns()) continue;
                 boolean isOwn = src.own(p);

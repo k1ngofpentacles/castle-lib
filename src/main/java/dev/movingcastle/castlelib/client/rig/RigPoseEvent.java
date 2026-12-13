@@ -51,6 +51,9 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
     private boolean touched;
     private int shoulderMask;
     private long written; // rig P4d: channels a setter wrote this frame (RigPoseLimits.bit)
+    /** PROVISIONAL(idle-is-the-base): the channels the BASE pass wrote (kept apart from {@link #written}: the base is not "a writer" for the limits, the glide and the swing undo). */
+    private long baseWritten;
+    private boolean baseMode;
     private boolean writeHinges;
     private final float[] shift = new float[RigHingeTable.PARTS.length];
     private final float[] roll = new float[RigHingeTable.PARTS.length]; // twist chain A1: roll channel values (radians)
@@ -72,6 +75,8 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
         this.touched = false;
         this.shoulderMask = 0;
         this.written = 0L;
+        this.baseWritten = 0L;
+        this.baseMode = false;
         this.writeHinges = RigLayers.active();
         java.util.Arrays.fill(shift, 0F);
         java.util.Arrays.fill(shiftZ, 0F);
@@ -249,9 +254,19 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
         return touched;
     }
 
-    /** Rig P4d: the channels written this frame, for {@link RigPoseLimits#apply}. */
+    /** Rig P4d: the channels written this frame by a non-base writer, for {@link RigPoseLimits#apply}. */
     long written() {
         return written;
+    }
+
+    /** PROVISIONAL(idle-is-the-base): the channels the base pass wrote this frame. */
+    long baseWritten() {
+        return baseWritten;
+    }
+
+    /** Castle Lib's own base pass (not for listeners): while on, channel writes are recorded in {@link #baseWritten}, not {@link #written}. */
+    public void baseWriting(boolean on) {
+        this.baseMode = on;
     }
 
     /** Rig lq-47: the arm angle channels written ({@link RigPose#firstPersonShoulder()} bit layout). */
@@ -305,7 +320,8 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
         }
         ModelPart part = part(p);
         touched = true;
-        written |= RigPoseLimits.bit(p, channel);
+        if (baseMode) baseWritten |= RigPoseLimits.bit(p, channel);
+        else written |= RigPoseLimits.bit(p, channel);
         if ((p == 2 || p == 3) && channel.ordinal() <= RigJoints.Channel.Z_ROT.ordinal()) {
             shoulderMask |= 1 << ((p - 2) * 3 + channel.ordinal()); // lq-47: right/left arm xRot, yRot, zRot
         }

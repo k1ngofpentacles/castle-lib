@@ -296,6 +296,12 @@ public final class AnimClipDef {
      */
     public boolean rootCarriesGround() { return rootCarriesGround; }
     /**
+     * PROVISIONAL(idle-is-the-base): {@code "base": true}. A base clip is the BASE of a standing body: it is played by its own pass before every other pose writer (AnimPlayer.onBase),
+     * every row an ADD of its difference from rest, and the layer pass skips it. Refused unless the layer is locomotion, the mode set, no {@code add_joints}, no neck rows. Default false.
+     */
+    public boolean base() { return base; }
+    private boolean base; // set once by the parser
+    /**
      * DECIDED(backstep-blend-in, USER 2026-12-12 "It passes"): a TELL clip that keeps its own {@code blend_in} (the backstep: 4 ticks, the lead-in) instead of the tell layer's 1-tick snap ({@code "tell_blend_in": true}).
      * Every other tell clip snaps in within 1 tick whatever its blend_in says (CastleLibAnimTests.castlelib_anim_stack_tell_rules).
      */
@@ -794,6 +800,17 @@ public final class AnimClipDef {
                     adds.add(jid);
                 }
                 def.addJoints = java.util.Set.copyOf(adds);
+            }
+            if (o.has("base")) { // PROVISIONAL(idle-is-the-base): only a JSON boolean; a base clip must be a plain locomotion set clip without head rows (refused in lenient mode too)
+                JsonElement bs = o.get("base");
+                if (!bs.isJsonPrimitive() || !bs.getAsJsonPrimitive().isBoolean()) throw new IllegalArgumentException("field base: not a boolean " + bs);
+                if (bs.getAsBoolean()) {
+                    if (layer != Layer.LOCOMOTION) throw new IllegalArgumentException("field base: a base clip is on the locomotion layer (this one is " + layer.id + ")");
+                    if (mode != RigPoseDef.Mode.SET) throw new IllegalArgumentException("field base: a base clip is in set mode");
+                    if (!def.addJoints.isEmpty()) throw new IllegalArgumentException("field base: a base clip has no add_joints");
+                    if ((def.groups & AnimMask.G_HEAD) != 0) throw new IllegalArgumentException("field base: a base clip has no neck or head rows");
+                    def.base = true;
+                }
             }
             def.entry = entry(o, length, loop, markers);
             def.planted = planted(o, length, loop);

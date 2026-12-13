@@ -100,7 +100,9 @@ public final class RigLookLean {
         } finally {
             e.headAsOffset(false);
         }
-        e.addHeadOffset(e.root(pitch) - pitchBefore, 0F, 0F);
+        // PROVISIONAL(idle-is-the-base): a set row at weight s keeps (1 - s) of what was below (the idle's root pitch): add back what the lean itself put on the root,
+        // after - (1 - s) * before; with nothing below (before 0) that is today's after - before
+        e.addHeadOffset((float) (e.root(pitch) - (1.0 - LeanPoseWriter.lastRootWeight()) * pitchBefore), 0F, 0F);
         e.rootPivotHip(true);
         lastLook = look;
         lastId = entity.getId();

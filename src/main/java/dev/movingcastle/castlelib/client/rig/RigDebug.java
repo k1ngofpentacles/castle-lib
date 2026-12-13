@@ -72,6 +72,11 @@ public final class RigDebug {
     }
 
     /** True while an override is set or the dump is on: the mixins' only check. */
+    /** True while the pose dump is on (the base pass records its rows for the dump only then). */
+    public static boolean dumping() {
+        return dumpOn;
+    }
+
     public static boolean isActive() {
         return active;
     }
@@ -315,6 +320,11 @@ public final class RigDebug {
     private static void write(HumanoidModel<?> m, LivingEntity e, boolean player, boolean slim, boolean posed) {
         if (writeFailed) return;
         try {
+            if (pending) { // an earlier line never reached endPose: close it as it is
+                pending = false;
+                LINE.append("}\n");
+                writer.append(LINE);
+            }
             if (writer == null) {
                 File dir = new File(Minecraft.getInstance().gameDirectory, "logs");
                 Files.createDirectories(dir.toPath());
@@ -354,12 +364,14 @@ public final class RigDebug {
                 if (!first) b.append(", ");
                 first = false;
                 b.append('"').append(PARTS[p]).append("\": [");
-                for (int h = 0; h < Math.min(chain.size(), MAX_HINGES); h++) {
+                float[] drawn = ((RigPart) (Object) part(m, p)).castlelib$hinges(); // the values the rig draws (as RigCube reads them), not the override table
+                int count = Math.max(Math.min(chain.size(), MAX_HINGES), drawn == null ? 0 : drawn.length / 3); // the body draws more hinges than its one chain entry (the waist's spread)
+                for (int h = 0; h < count; h++) {
                     if (h > 0) b.append(", ");
                     b.append('[');
                     for (int s = 0; s < 3; s++) {
                         if (s > 0) b.append(", ");
-                        b.append(posed ? HINGES.value(p, h, s) : 0F);
+                        b.append(drawn != null && h * 3 + s < drawn.length ? drawn[h * 3 + s] : 0F);
                     }
                     b.append(']');
                 }
@@ -391,7 +403,62 @@ public final class RigDebug {
                 if (p > 0) b.append(", ");
                 b.append('"').append(PARTS[p]).append("\": \"").append(posed && partSet[p] ? "castlelib" : "vanilla").append('"');
             }
-            b.append("}}\n");
+            b.append('}');
+            if (e == Minecraft.getInstance().player) RigBaseState.appendDump(b, m); // PROVISIONAL(idle-is-the-base): the base pass's weights, rows, the bob vanilla added, the age, the arm yield
+            pending = true; // closed by endPose (after the root and the waist follow), or by the next write
+            pendingSlim = player && slim;
+        } catch (IOException | RuntimeException ex) {
+            fail(ex);
+        }
+    }
+
+    private static boolean pending, pendingSlim;
+    private static final org.joml.Matrix4f HAND_M = new org.joml.Matrix4f();
+    private static final org.joml.Matrix4f ARM_M = new org.joml.Matrix4f();
+    private static final org.joml.Vector3f PT = new org.joml.Vector3f();
+
+    /** After the root and the waist follow of this entity's pass (RigPose, dump on): adds root, hand, attack_time, swing, closes the dump line. */
+    public static void endPose(HumanoidModel<?> m, LivingEntity e) {
+        if (!pending) return;
+        pending = false;
+        if (writer == null) return;
+        try {
+            StringBuilder b = LINE;
+            if (e == Minecraft.getInstance().player) {
+                // root: the six channels of the last pass as applied (RigPose.lastRoot: shift px, yaw/pitch/roll deg); the hip-pivot flag (POST_HIP) is not readable here
+                float[] r = RigPose.lastRoot(e);
+                b.append(", \"root\": {\"applied\": ").append(r != null);
+                if (r != null) {
+                    b.append(", \"shift_px\": [").append(r[0]).append(", ").append(r[1]).append(", ").append(r[2]).append(']');
+                    b.append(", \"rot_deg\": [").append(r[3]).append(", ").append(r[4]).append(", ").append(r[5]).append(']');
+                }
+                b.append('}');
+                // hand: per arm, "frame" = origin of RigPose.handFrame (px, relative to the frame translateToHand leaves; "bent" false = frame not available, origin 0),
+                // "model" = the point 10 px along the arm in that hand frame, in model space (px, before the root; the arms as moved by the waist follow)
+                b.append(", \"hand\": {");
+                for (int side = 0; side < 2; side++) {
+                    net.minecraft.world.entity.HumanoidArm arm = side == 0 ? net.minecraft.world.entity.HumanoidArm.RIGHT : net.minecraft.world.entity.HumanoidArm.LEFT;
+                    ModelPart part = side == 0 ? m.rightArm : m.leftArm;
+                    HAND_M.identity();
+                    boolean bent = RigPose.handFrame(m, arm, HAND_M);
+                    if (!bent) HAND_M.identity();
+                    HAND_M.getTranslation(PT);
+                    if (side > 0) b.append(", ");
+                    b.append('"').append(side == 0 ? "right" : "left").append("\": {\"bent\": ").append(bent)
+                            .append(", \"frame\": [").append(PT.x * 16F).append(", ").append(PT.y * 16F).append(", ").append(PT.z * 16F).append(']');
+                    float slimShift = pendingSlim ? (side == 0 ? 0.5F : -0.5F) : 0F;
+                    ARM_M.identity().translate((part.x + slimShift) / 16F, part.y / 16F, part.z / 16F);
+                    if (part.xRot != 0F || part.yRot != 0F || part.zRot != 0F) ARM_M.rotateZYX(part.zRot, part.yRot, part.xRot);
+                    ARM_M.mul(HAND_M);
+                    PT.set(0F, 10F / 16F, 0F);
+                    ARM_M.transformPosition(PT);
+                    b.append(", \"model\": [").append(PT.x * 16F).append(", ").append(PT.y * 16F).append(", ").append(PT.z * 16F).append("]}");
+                }
+                b.append('}');
+                b.append(", \"attack_time\": ").append(m.attackTime);
+                b.append(", \"swing\": {\"time\": ").append(e.swingTime).append(", \"swinging\": ").append(e.swinging).append('}');
+            }
+            b.append("}\n");
             writer.append(b);
         } catch (IOException | RuntimeException ex) {
             fail(ex);

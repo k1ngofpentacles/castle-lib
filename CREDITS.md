@@ -35,7 +35,7 @@
   - CMU Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu/). "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." Its notice allows use in commercially sold products and forbids reselling the data, even converted; the data may be copied, modified, or redistributed without permission. Only derived joint rows ship (retargeted to the Castle Lib rig); no AMC/ASF files. Subjects and trials used:
     - subject 9, trials 09_01, 09_02, 09_05, 09_06 and 09_11: the sprint cycle's shape (`rig/clips/locomotion/sprint_*.json`);
     - subject 17, trials 17_03 and 17_04: the sneak walk (17_03 strides) and its base crouch (17_04) (`rig/canon/sneak_walk.json`, `sneak_base.json`);
-    - subject 76, trial 76_11: the backstep and the backward dodge travel (`rig/clips/combat/dodge/backstep.json`, `rig/travel/dodge_roll.json`);
+    - subject 118, trial 118_01: the backstep, a quick jump backwards, and its landing, and the backward dodge travel (`rig/clips/combat/dodge/backstep.json`, `rig/travel/dodge_roll.json`);
     - subject 115, trials 115_01 to 115_05 and 115_10: the look-down lean, the joint shares of the lean (pelvis, lumbar, thoracic, thigh and shin tilt, knee) (`rig/canon/lean_standing.json`);
     - subject 127, trial 127_24: the dodge rolls (bare and armed body rows) and the roll travel (`rig/clips/combat/dodge/roll_front*.json`, `roll_left*.json`, `roll_right*.json`, `rig/travel/dodge_roll.json`).
   - Fukuchi, Fukuchi & Duarte (2017), PeerJ (https://pmc.ncbi.nlm.nih.gov/articles/PMC5426356): the sprint clips' leg peak values (published summary values of its running dataset, carried on to the game's sprint speed).

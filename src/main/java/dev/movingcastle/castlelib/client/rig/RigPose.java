@@ -150,6 +150,7 @@ public final class RigPose {
             if (!RigOwnCarryPose.restArmPose(right ? hm.rightArmPose : hm.leftArmPose)) continue;
             RigOwnCarryTable.Solved solved = carry.forArm(!right);
             if (solved == null) continue;
+            RigBaseState.carried(right); // round 2, R4: an absolute pose, the base's arm rows yield on it (as on an arm vanilla poses)
             RigPoseEvent e = CARRY_EVENT;
             e.reset(hm, entity, partialTick, false, RigJointsReloader.current());
             try {
@@ -223,7 +224,9 @@ public final class RigPose {
         LOOK_VANILLA[1] = hm.head.yRot;
         LOOK_VANILLA[2] = hm.head.zRot;
         postLegs = false;
+        guardLive = guard; // PROVISIONAL(idle-is-the-base) round 2 R5: the base pass re-takes the guard's reference (rebaseGuard)
         boolean posed = fire && post(hm, entity, partialTick, false);
+        guardLive = false;
         // DECIDED(roll-look-solve-aside, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW)): the head's bow (the pivot the look drives) is worth the look solve's share, the way the solve is: a recorded head
         // does not ride a bowed pivot mid-roll. Idle: one field read (the weight is 1 when no flagged clip plays).
         if (posed && player) {
@@ -355,6 +358,9 @@ public final class RigPose {
     private static boolean postRootAny;
     private static final float[] POST_ROOT = new float[6];
     private static final boolean[] POST_HIP = new boolean[1];
+    /** Part F: the base pass's root rotation (yaw, pitch, roll, radians) and a scratch for its hip-to-feet shift. */
+    private static final float[] POST_BASE_ROOT = new float[3];
+    private static final float[] BASE_SHIFT = new float[3];
     private static final org.joml.Matrix4f ROOT_M = new org.joml.Matrix4f();
     private static final org.joml.Matrix3f ROOT_N = new org.joml.Matrix3f();
     private static int lastRootId = -1;
@@ -366,7 +372,7 @@ public final class RigPose {
             if (lastRootId == entity.getId()) lastRootId = -1;
             return;
         }
-        dev.movingcastle.castlelib.rig.math.RigRootMath.fromChannels(POST_ROOT, POST_HIP[0], ROOT_M);
+        dev.movingcastle.castlelib.rig.math.RigRootMath.fromChannels(POST_ROOT, POST_HIP[0], POST_BASE_ROOT, BASE_SHIFT, ROOT_M);
         com.mojang.blaze3d.vertex.PoseStack.Pose top = stack.last();
         top.pose().mul(ROOT_M);
         top.normal().mul(dev.movingcastle.castlelib.rig.math.RigRootMath.normal(ROOT_M, ROOT_N));
@@ -419,6 +425,74 @@ public final class RigPose {
     private static float lowest(RigChain chain, ModelPart leg) {
         return dev.movingcastle.castlelib.rig.math.RigGroundMath.lowest(chain, leg.y, leg.xRot, leg.yRot, leg.zRot,
                 ((RigPart) (Object) leg).castlelib$hinges(), 0);
+    }
+
+    // ---- round 2 part C (dump only): the soles ----
+
+    /** Dump only: {@code "head_offset"} (the clips' neck offset of this pass, degrees x y z, as the probe line prints it) and {@code "stance"} (the stance yaw, degrees). */
+    static void appendHeadOffset(StringBuilder b) {
+        b.append(", \"head_offset\": [").append(Math.toDegrees(POST_HEAD[0])).append(", ").append(Math.toDegrees(POST_HEAD[1])).append(", ")
+                .append(Math.toDegrees(POST_HEAD[2])).append("], \"stance\": ").append(faceYaw);
+    }
+
+    private static final float[] SOLE_WORK = new float[dev.movingcastle.castlelib.rig.math.RigMath.WORK_SIZE];
+    private static final float[] SOLE_M16 = new float[16];
+    private static final float[] SOLE_HINGES = new float[6];
+    private static final org.joml.Matrix4f SOLE_PART = new org.joml.Matrix4f();
+    private static final org.joml.Matrix4f SOLE_ROOT = new org.joml.Matrix4f();
+    private static final org.joml.Vector3f SOLE_P = new org.joml.Vector3f();
+
+    /**
+     * The dump member {@code "soles"}: per foot ({@code right}, {@code left}) the lowest corner of the drawn foot box (the leg chain's last segment: ankle plane to the
+     * cube's end, x and z grown by {@code FOOT_GROW}; the taper's inset is not counted) after the whole pose: knee and ankle hinges through {@code RigMath.farFrame}, the
+     * leg part's angles and pivot, then the root matrix of this pass (when one was applied) and the ground offset the figure was lowered by. {@code px_above_ground}:
+     * the ground plane is model y 24.016 (the renderer's translate of -1.501 blocks), y up; {@code corner}: heel (the back, +z side of the box) or toe (front), left or
+     * right of the foot's own box, with x min or max side. Only while the dump is on; allocates only the text. Called from {@code RigDebug.endPose}.
+     */
+    static void appendSoles(StringBuilder b, HumanoidModel<?> hm, LivingEntity entity) {
+        b.append(", \"soles\": {");
+        boolean rootOn = lastRootId == entity.getId() && !dev.movingcastle.castlelib.rig.math.RigRootMath.isZero(POST_ROOT);
+        if (rootOn) dev.movingcastle.castlelib.rig.math.RigRootMath.fromChannels(POST_ROOT, POST_HIP[0], POST_BASE_ROOT, BASE_SHIFT, SOLE_ROOT);
+        float ground = lastGroundId == entity.getId() && !Float.isNaN(lastGroundPx) ? lastGroundPx : 0F;
+        for (int side = 0; side < 2; side++) {
+            ModelPart leg = side == 0 ? hm.rightLeg : hm.leftLeg;
+            if (side > 0) b.append(", ");
+            b.append(side == 0 ? "\"right\": " : "\"left\": ");
+            RigChain chain = chainOf(leg);
+            if (chain == null || chain.hingeCount() < 2) {
+                b.append("null");
+                continue;
+            }
+            float[] hinges = ((RigPart) (Object) leg).castlelib$hinges();
+            for (int i = 0; i < 6; i++) SOLE_HINGES[i] = hinges == null || i >= hinges.length ? 0F : hinges[i];
+            dev.movingcastle.castlelib.rig.math.RigMath.farFrame(chain, 2, SOLE_HINGES, SOLE_M16, SOLE_WORK);
+            float[] m = SOLE_M16;
+            SOLE_PART.identity().rotateZYX(leg.zRot, leg.yRot, leg.xRot);
+            float y0 = chain.hingeY(1), y1 = chain.maxY, g = dev.movingcastle.castlelib.rig.math.RigGroundMath.FOOT_GROW;
+            float best = Float.NEGATIVE_INFINITY;
+            int bestI = 0;
+            for (int i = 0; i < 8; i++) {
+                float x = (i & 4) == 0 ? chain.minX - g : chain.maxX + g;
+                float y = (i & 2) == 0 ? y0 : y1;
+                float z = (i & 1) == 0 ? chain.minZ - g : chain.maxZ + g;
+                SOLE_P.set(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
+                SOLE_PART.transformPosition(SOLE_P);
+                SOLE_P.add(leg.x, leg.y, leg.z);
+                if (rootOn) {
+                    SOLE_P.div(16F);
+                    SOLE_ROOT.transformPosition(SOLE_P);
+                    SOLE_P.mul(16F);
+                }
+                float ty = SOLE_P.y + ground;
+                if (ty > best) {
+                    best = ty;
+                    bestI = i;
+                }
+            }
+            b.append("{\"px_above_ground\": ").append(Math.round((24.016F - best) * 10000F) / 10000F).append(", \"corner\": \"")
+                    .append((bestI & 1) != 0 ? "heel" : "toe").append((bestI & 4) != 0 ? "_xmax" : "_xmin").append("\"}");
+        }
+        b.append('}');
     }
 
     // ---- rig lq-49: self-collision clamp ----
@@ -513,6 +587,17 @@ public final class RigPose {
      */
     public static float[][] lastItemBoxes(net.minecraft.world.entity.Entity entity) {
         return entity.getId() == ITEM_BOXES_ID ? ITEM_BOXES : NO_ITEM_BOXES;
+    }
+
+    private static boolean guardLive;
+
+    /**
+     * PROVISIONAL(idle-is-the-base) round 2, R5: called by {@link RigPoseEvent#baseWriting} when the base pass ends. The base's writes are on the model parts at once
+     * ({@code RigPoseEvent.channel}), so the guard's reference (what is under every other writer) is taken again here and includes the base. Only while this pass's
+     * guard is live (set around {@code post} in the render hook); no base, no call, no extra snapshot. The head's {@code LOOK_VANILLA} stays (the base has no head rows).
+     */
+    static void rebaseGuard(HumanoidModel<?> m) {
+        if (guardLive) snapshot(m, VANILLA);
     }
 
     private static void snapshot(HumanoidModel<?> m, float[] out) {
@@ -1139,6 +1224,7 @@ public final class RigPose {
             postLegs = ((e.written() | e.baseWritten()) & LEG_BITS) != 0L; // the legs' ground test sees the base's leg writes too
             postWaistNonBase = (e.written() & WAIST_BITS) != 0L;
             postRootAny = e.copyRoot(POST_ROOT, POST_HIP);
+            e.copyBaseRoot(POST_BASE_ROOT);
             postHeadAny = e.copyHeadOffset(POST_HEAD);
             postHeadCarried = e.headCarried();
             e.release();

@@ -34,6 +34,9 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
     private final float[] root = new float[6];
     private boolean rootAny;
     private boolean rootHip;
+    /** Part F: the root rotation (yaw, pitch, roll, radians) the base pass wrote this frame (0 when no base played). */
+    private final float[] baseRoot = new float[3];
+    private boolean baseRootAny;
     /**
      * PROVISIONAL(head-follows-look): the head's offset on the look (xRot, yRot, zRot channel values, radians), the part of the neck that Castle Lib's clips
      * and canon writers write while {@link #headAsOffset} is on. The head part itself keeps vanilla's look; {@code RigPose} lays this on the look after
@@ -86,6 +89,8 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
         if (rootAny) java.util.Arrays.fill(root, 0F);
         this.rootAny = false;
         this.rootHip = false;
+        if (baseRootAny) java.util.Arrays.fill(baseRoot, 0F);
+        this.baseRootAny = false;
         if (headOffAny) java.util.Arrays.fill(headOff, 0F);
         this.headOffAny = false;
         this.headAsOffset = false;
@@ -157,6 +162,12 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
         System.arraycopy(root, 0, dest, 0, 6);
         hipOut[0] = rootHip;
         return true;
+    }
+
+    /** Part F: copies the base pass's root rotation (yaw, pitch, roll, radians) into {@code dest} (3); zeros when none. */
+    void copyBaseRoot(float[] dest) {
+        if (baseRootAny) System.arraycopy(baseRoot, 0, dest, 0, 3);
+        else dest[0] = dest[1] = dest[2] = 0F;
     }
 
     /**
@@ -266,6 +277,11 @@ public class RigPoseEvent extends Event implements RigChannels, RigPoseMath.Root
 
     /** Castle Lib's own base pass (not for listeners): while on, channel writes are recorded in {@link #baseWritten}, not {@link #written}. */
     public void baseWriting(boolean on) {
+        if (!on && baseMode && model != null) RigPose.rebaseGuard(model); // R5: the guard's reference includes the base
+        if (!on && baseMode && rootAny && (root[3] != 0F || root[4] != 0F || root[5] != 0F)) { // part F: what the base's root turned by
+            System.arraycopy(root, 3, baseRoot, 0, 3);
+            baseRootAny = true;
+        }
         this.baseMode = on;
     }
 

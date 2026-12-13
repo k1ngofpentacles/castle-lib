@@ -217,7 +217,9 @@ public final class SneakWalk {
         } finally {
             e.headAsOffset(false);
         }
-        e.addHeadOffset(e.root(pitch) - pitchBefore, 0F, 0F);
+        // PROVISIONAL(idle-is-the-base): a set row at weight s keeps (1 - s) of what was below (the idle's root pitch): add back what the sneak itself put on the root,
+        // after - (1 - s) * before; with nothing below (before 0) that is today's after - before (as RigLookLean.onPose)
+        e.addHeadOffset((float) SneakPoseWriter.addBack(e.root(pitch), pitchBefore, SneakPoseWriter.lastRootWeight()), 0F, 0F);
         e.rootPivotHip(true);
         if (tilt != 0) { // the arms keep their angles to the world under the tilt, as under the look-down lean
             double back = -Math.toRadians(tilt);

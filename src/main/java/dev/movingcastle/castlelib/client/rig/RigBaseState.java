@@ -24,6 +24,8 @@ public final class RigBaseState {
     }
 
     private static boolean goneRight, goneLeft;
+    /** Round 2, R4: our third-person carry writer ({@code RigPose.poseCarriedItem}) posed this arm this frame (reset in {@link #begin}). */
+    private static boolean carriedRight, carriedLeft;
     private static float frameAge;
 
     /** Called by RigPose after vanilla's setupAnim, before any Castle Lib arm pose: the frame's age (tickCount + partial; 0 in the hand pass). Two stores; the bob itself is computed only when asked. */
@@ -31,6 +33,8 @@ public final class RigBaseState {
         frameAge = age;
         goneRight = false;
         goneLeft = false;
+        carriedRight = false;
+        carriedLeft = false;
         baseSeen = false;
         if (ROWS.length() > 0) ROWS.setLength(0);
     }
@@ -39,6 +43,21 @@ public final class RigBaseState {
     static void bobGone(boolean right) {
         if (right) goneRight = true;
         else goneLeft = true;
+    }
+
+    /** {@code poseCarriedItem} posed this arm (third person): an absolute pose, so the base's arm rows yield on it. */
+    static void carried(boolean right) {
+        if (right) carriedRight = true;
+        else carriedLeft = true;
+    }
+
+    /**
+     * True when our carry writer poses this arm in the frame being drawn: third person, what {@code poseCarriedItem} recorded this frame; first person, what
+     * {@link RigOwnCarryPose#carryingArm(boolean)} decided in {@code begin} before the hand pass.
+     */
+    public static boolean carriedArm(boolean right, boolean firstPerson) {
+        if (firstPerson) return RigOwnCarryPose.carryingArm(right);
+        return right ? carriedRight : carriedLeft;
     }
 
     /**

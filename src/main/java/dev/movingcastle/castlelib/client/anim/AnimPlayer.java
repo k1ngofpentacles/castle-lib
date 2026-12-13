@@ -337,6 +337,31 @@ public final class AnimPlayer {
         return false;
     }
 
+    /**
+     * Round 2 part C (dump only, called by {@code RigDebug} while the pose dump is on): the entity's playing clips as the JSON member {@code "clips"}: per playback id,
+     * layer, clip time in ticks at {@code now} (tickCount + partial) and the weight of each of the six groups (the idle's included, base or not). Allocates only the text.
+     */
+    public static void appendDumpClips(StringBuilder b, LivingEntity entity, double now) {
+        b.append(", \"clips\": [");
+        Held h = PLAYING.get(entity.getId());
+        boolean first = true;
+        if (h != null) {
+            for (AnimClipDef.Layer layer : AnimClipDef.Layer.values()) {
+                int count = h.stack.count(layer);
+                for (int i = 0; i < count; i++) {
+                    AnimStack.Playback p = h.stack.get(layer, i);
+                    if (!first) b.append(", ");
+                    first = false;
+                    b.append("{\"id\": \"").append(p.id).append("\", \"layer\": \"").append(layer.name()).append("\", \"base\": ").append(p.def.base())
+                            .append(", \"stopped\": ").append(p.stopped()).append(", \"time\": ").append(Math.round(p.clipTime(now) * 10000.0) / 10000.0).append(", \"w\": [");
+                    for (int g = 0; g < 6; g++) b.append(g > 0 ? ", " : "").append(Math.round(p.weight(1 << g, now) * 10000.0) / 10000.0);
+                    b.append("]}");
+                }
+            }
+        }
+        b.append(']');
+    }
+
     public static boolean isPlaying(LivingEntity entity, ResourceLocation id) {
         Held h = PLAYING.get(entity.getId());
         return h != null && h.stack.isPlaying(id, entity.tickCount);
@@ -568,7 +593,10 @@ public final class AnimPlayer {
             HumanoidArm arm = entity.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? entity.getMainArm() : entity.getMainArm().getOpposite();
             using = (arm == HumanoidArm.RIGHT) == right;
         }
-        return dev.movingcastle.castlelib.rig.anim.BaseYield.yields(rest, using);
+        // round 2, R1: vanilla poses both arms from one two-handed pose (bow, crossbow), so the bracing arm yields too; R4: so does an arm our carry writer posed this frame
+        boolean otherTwoHanded = (right ? hm.leftArmPose : hm.rightArmPose).isTwoHanded();
+        boolean carried = dev.movingcastle.castlelib.client.rig.RigBaseState.carriedArm(right, e.firstPerson());
+        return dev.movingcastle.castlelib.rig.anim.BaseYield.yields(rest, using, otherTwoHanded, carried);
     }
 
     /** Steps the entity's per-arm yield to {@code now} (once per frame: the second view of a frame has dt 0). The first step goes straight to the target. */

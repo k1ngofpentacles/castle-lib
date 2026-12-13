@@ -18,7 +18,24 @@ import dev.movingcastle.castlelib.rig.anim.AnimMask;
 public final class SneakPoseWriter {
     private static final int BODY = AnimMask.G_ROOT | AnimMask.G_TRUNK | AnimMask.G_LEGS;
 
+    /** The weight the last {@link #write} gave the root pitch row (0 when it wrote none); read by SneakWalk for the head's add-back. Client thread. */
+    private static double rootWeight;
+
     private SneakPoseWriter() {
+    }
+
+    /** The weight the last {@link #write} gave the root pitch row (0 when none was written). */
+    public static double lastRootWeight() {
+        return rootWeight;
+    }
+
+    /**
+     * PROVISIONAL(idle-is-the-base): the pitch the sneak itself put on the root, to add back to the head's offset. A set row at weight {@code s} keeps {@code 1 - s}
+     * of what was below it (the idle's root pitch), so the sneak's own share is {@code after - (1 - s) * before}; with nothing below ({@code before} 0) that is
+     * today's {@code after - before}. Pure.
+     */
+    public static double addBack(double after, double before, double s) {
+        return after - (1.0 - s) * before;
     }
 
     /**
@@ -29,10 +46,12 @@ public final class SneakPoseWriter {
      */
     public static double write(RigChannels out, ResolvedClip.Entries en, SneakGait gait, double ticks, double amount, double w) {
         double tilt = 0;
+        rootWeight = 0.0;
         for (int i = 0; i < en.n; i++) {
             int group = en.group[i];
             int c = en.chan[i];
             if ((group & BODY) != 0) {
+                if (c == gait.rootPitchChannel()) rootWeight = w; // only a written root pitch row is the sneak's own
                 double v = gait.value(c, ticks, amount);
                 double cur = RigPoseMath.readResolved(out, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i]);
                 RigPoseMath.applyResolved(out, en.axis[i], en.side[i], en.part[i], en.channel[i], en.hinge[i], RigPoseTimeline.blendSet(cur, w, v), false);

@@ -67,6 +67,14 @@ public final class RigOwnCarryPose {
         return n.equals("EMPTY") || n.equals("ITEM");
     }
 
+    /**
+     * Round 2, R4: true while {@link #begin} has set a carry pose for this arm (right or left) and {@link #end} has not yet cleared it: the own-view decision, made
+     * before the hand pass's {@code setupAnim} posts the pose event, so the base pass (HIGHEST) reads the same decision the set writer below (HIGH) acts on.
+     */
+    public static boolean carryingArm(boolean right) {
+        return current != null && groundLeft == !right;
+    }
+
     /** lq-440 part D: true when {@link #begin} would write a carry pose for this hand's stack (no side effect). */
     public static boolean posed(AbstractClientPlayer player, InteractionHand hand, ItemStack stack) {
         if (stack.isEmpty()) return false;

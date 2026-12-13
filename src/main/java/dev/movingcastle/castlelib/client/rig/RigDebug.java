@@ -379,6 +379,7 @@ public final class RigDebug {
             }
             b.append("}, \"collision_scale\": ").append(RigPose.lastCollisionScale(e));
             b.append(", \"collision_pair\": \"").append(RigPose.lastCollisionPair(e)).append('"');
+            b.append(", \"collision_stage\": \"").append(RigPose.lastCollisionStage(e)).append('"'); // round 2 part C: which stage of the staged clamp ran
             // fix 2: the held items' boxes as drawn (root frame px; 12 floats each: centre, three half-edge vectors)
             float[][] boxes = RigPose.lastItemBoxes(e);
             b.append(", \"item_boxes\": {");
@@ -404,7 +405,14 @@ public final class RigDebug {
                 b.append('"').append(PARTS[p]).append("\": \"").append(posed && partSet[p] ? "castlelib" : "vanilla").append('"');
             }
             b.append('}');
-            if (e == Minecraft.getInstance().player) RigBaseState.appendDump(b, m); // PROVISIONAL(idle-is-the-base): the base pass's weights, rows, the bob vanilla added, the age, the arm yield
+            if (e == Minecraft.getInstance().player) {
+                RigBaseState.appendDump(b, m); // PROVISIONAL(idle-is-the-base): the base pass's weights, rows, the bob vanilla added, the age, the arm yield
+                // round 2 part C: the frame's partial tick and the entity's tickCount (the pass's clock is tick + partial), and every playing clip with its time and weights
+                float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
+                b.append(", \"partial\": ").append(partial).append(", \"tick\": ").append(e.tickCount)
+                        .append(", \"look_pitch\": ").append(e.getViewXRot(partial));
+                dev.movingcastle.castlelib.client.anim.AnimPlayer.appendDumpClips(b, e, e.tickCount + (double) partial);
+            }
             pending = true; // closed by endPose (after the root and the waist follow), or by the next write
             pendingSlim = player && slim;
         } catch (IOException | RuntimeException ex) {
@@ -455,6 +463,12 @@ public final class RigDebug {
                     b.append(", \"model\": [").append(PT.x * 16F).append(", ").append(PT.y * 16F).append(", ").append(PT.z * 16F).append("]}");
                 }
                 b.append('}');
+                // round 2 part C: the head's error from the world look (degrees pitch yaw roll; RigPose.faceError), then the soles after the whole pose
+                double[] fe = RigPose.faceError();
+                if (fe == null) b.append(", \"face_err\": null");
+                else b.append(", \"face_err\": [").append(fe[0]).append(", ").append(fe[1]).append(", ").append(fe[2]).append(']');
+                RigPose.appendHeadOffset(b);
+                RigPose.appendSoles(b, m, e);
                 b.append(", \"attack_time\": ").append(m.attackTime);
                 b.append(", \"swing\": {\"time\": ").append(e.swingTime).append(", \"swinging\": ").append(e.swinging).append('}');
             }

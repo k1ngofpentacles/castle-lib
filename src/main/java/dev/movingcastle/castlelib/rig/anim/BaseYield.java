@@ -27,4 +27,21 @@ public final class BaseYield {
     public static boolean yields(boolean restPose, boolean usingWithThisArm) {
         return !restPose || usingWithThisArm;
     }
+
+    /**
+     * As {@link #yields(boolean, boolean)}, and also when the OTHER arm's pose is two-handed ({@code otherTwoHanded}: vanilla's
+     * {@code HumanoidModel.ArmPose.isTwoHanded()}, a bow, a crossbow charge or hold, any modded two-handed pose): vanilla poses both arms from the one pose, the
+     * bracing arm included (round 2, R1). Pure.
+     */
+    public static boolean yields(boolean restPose, boolean usingWithThisArm, boolean otherTwoHanded) {
+        return yields(restPose, usingWithThisArm) || otherTwoHanded;
+    }
+
+    /**
+     * As the three-argument form, and also when our own carry writer posed this arm this frame ({@code carried}): a carry pose is an absolute pose, so the idle's arm
+     * rows fade out of it exactly as out of an arm vanilla poses, in both views (round 2, R4). Pure.
+     */
+    public static boolean yields(boolean restPose, boolean usingWithThisArm, boolean otherTwoHanded, boolean carried) {
+        return yields(restPose, usingWithThisArm, otherTwoHanded) || carried;
+    }
 }

@@ -112,6 +112,37 @@ public final class RigRootMath {
         return matrix(c[0], c[1], c[2], (float) Math.toDegrees(c[3]), (float) Math.toDegrees(c[4]), (float) Math.toDegrees(c[5]), hip, out);
     }
 
+    /**
+     * Part F: the shift (blocks, model frame, y down) that turns a rotation about the hip into the same rotation about the feet:
+     * {@code (I - R) * (feet - hip)}, with {@code R} = Ry(yaw) Rx(pitch) Rz(-roll) of the angles (radians, as the channels hold them).
+     * Adding it outermost to {@code T(hip) R T(-hip)} gives {@code T(feet) R T(-feet)} exactly. Writes 3 floats into {@code out}; no allocation.
+     */
+    public static void hipToFeetShift(float yawRad, float pitchRad, float rollRad, float[] out) {
+        float v = (FEET_Y_PX - HIP_Y_PX) / 16F;
+        float tc = (float) Math.cos(-rollRad), ts = (float) Math.sin(-rollRad);
+        float pc = (float) Math.cos(pitchRad), ps = (float) Math.sin(pitchRad);
+        float yc = (float) Math.cos(yawRad), ys = (float) Math.sin(yawRad);
+        // R * (0, 1, 0): Rz, then Rx, then Ry
+        float x = -ts, y = tc, z = 0F;
+        float y2 = y * pc - z * ps, z2 = y * ps + z * pc;
+        float x3 = x * yc + z2 * ys, z3 = -x * ys + z2 * yc;
+        out[0] = -x3 * v;
+        out[1] = v - y2 * v;
+        out[2] = -z3 * v;
+    }
+
+    /** Part F: {@link #fromChannels} plus the base's hip-to-feet correction (pre-multiplied translation) when {@code hip} and {@code base} (yaw, pitch, roll radians) is not zero. */
+    public static Matrix4f fromChannels(float[] c, boolean hip, float[] base, float[] scratch, Matrix4f out) {
+        fromChannels(c, hip, out);
+        if (hip && base != null && (base[0] != 0F || base[1] != 0F || base[2] != 0F)) {
+            hipToFeetShift(base[0], base[1], base[2], scratch);
+            out.m30(out.m30() + scratch[0]);
+            out.m31(out.m31() + scratch[1]);
+            out.m32(out.m32() + scratch[2]);
+        }
+        return out;
+    }
+
     /** The rotation part of {@code m} for the stack's normal matrix. */
     public static Matrix3f normal(Matrix4f m, Matrix3f out) {
         return out.set(m);

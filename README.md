@@ -2,7 +2,10 @@
 
 A shared library for [Thaumaturge](https://www.curseforge.com/minecraft/mc-mods/thaumaturge) add-ons on NeoForge 1.21.1:
 host bug fixes, research-book hooks, helpers and APIs for mod authors. It is a library, not a port of an older mod.
-Version 0.8.5, Minecraft 1.21.1, NeoForge. MIT licence.
+Version 0.9.7.4-prov, Minecraft 1.21.1, NeoForge. Licence: MIT AND LGPL-3.0-or-later (see `NOTICE`).
+0.9.7.4-prov is a provisional test build of the combat slice (this branch), not a release.
+Known open faults: the weapon arm can snap when a dodge is refused or stopped by a wall; the air attacks are the old ones;
+the low guard draws a fraction of a pixel high; the head bows after many dodges in a row (tiredness).
 
 Castle Lib mixes into Thaumaturge at runtime. It contains none of Thaumaturge's code or assets. Players normally install
 it only because another mod asks for it.
@@ -136,5 +139,5 @@ The automated tests (headless GameTests) and the render harness that screenshots
 
 ## Credits and licence
 
-MIT (`LICENSE`). Credits in `CREDITS.md` (Bendable Cuboids, AeroPortals, and the helpers moved in from the ports);
+MIT AND LGPL-3.0-or-later (`LICENSE`, `NOTICE`). Credits in `CREDITS.md` (Bendable Cuboids, AeroPortals, and the helpers moved in from the ports);
 Thaumaturge's asset permission in `PERMISSIONS.md`.

@@ -45,10 +45,11 @@ public final class Dodge {
      */
     public static final int IFRAME_DELAY_TICKS = 5;
     /**
-     * PROVISIONAL(backstep-v1) (USER 2026-12-12 "A third of it, like the roll", the dodge's 24 ticks divided by three, rounded): the backward dodge's own window, the FALLBACK of
-     * dodge.json's {@code back} object: open on accept+3 .. accept+10 (docs/design/backstep-v1.json timing.iframes_delay 3, iframes 8). No perfect-dodge reward.
+     * PROVISIONAL(backstep-v2-window) (the user's rule for the old step, "A third of it, like the roll", applied to the quick jump's 12 ticks by the combat design
+     * session, not the user's number): the backward dodge's own window, the FALLBACK of dodge.json's {@code back} object: iframes 4 after a delay of 2, open on
+     * accept+2 .. accept+5 (docs/design/backstep-v2-quick-jump.json window). The old step's 8 after 3 (backstep-v1) is retired with it. No perfect-dodge reward.
      */
-    public static final int BACKSTEP_IFRAME_TICKS = 8, BACKSTEP_IFRAME_DELAY_TICKS = 3;
+    public static final int BACKSTEP_IFRAME_TICKS = 4, BACKSTEP_IFRAME_DELAY_TICKS = 2;
     /**
      * PROVISIONAL(roll-water-depth): the water depth above the feet past which a dodge is refused (USER "No roll in water (Recommended)", 2026-12-11).
      * 0.75 blocks = the model's leg (12 px), "leg-deep": a roll in a puddle or a wade stands, one in water above the leg does not.
@@ -84,7 +85,7 @@ public final class Dodge {
         return Math.max(1, (int) Math.round(DodgeData.forSide(entity.level().isClientSide).iframes() * CombatHooks.iframeScale(entity)));
     }
 
-    /** PROVISIONAL(backstep-v1): as {@link #iframeTicks(LivingEntity)} for the dodge of direction code {@code dirCode} (the backward dodge has its own base length). */
+    /** PROVISIONAL(backstep-v2-window): as {@link #iframeTicks(LivingEntity)} for the dodge of direction code {@code dirCode} (the backward dodge has its own base length). */
     public static int iframeTicks(LivingEntity entity, int dirCode) {
         return Math.max(1, (int) Math.round(DodgeData.forSide(entity.level().isClientSide).iframesFor(dirCode) * CombatHooks.iframeScale(entity)));
     }
@@ -105,7 +106,7 @@ public final class Dodge {
         return DodgeData.forSide(entity.level().isClientSide).iframesDelay();
     }
 
-    /** PROVISIONAL(backstep-v1): the i-frame delay of the dodge of direction code {@code dirCode} (this side's copy), never scaled. */
+    /** PROVISIONAL(backstep-v2-window): the i-frame delay of the dodge of direction code {@code dirCode} (this side's copy), never scaled. */
     public static int iframeDelayTicks(LivingEntity entity, int dirCode) {
         return DodgeData.forSide(entity.level().isClientSide).delayFor(dirCode);
     }
@@ -155,7 +156,7 @@ public final class Dodge {
         // stopUsingItem, never releaseUsingItem: no arrow, no cast, no food eaten (StaggerGates.dropUse). A refusal above leaves the use running.
         dev.movingcastle.castlelib.combat.stagger.StaggerGates.dropUse(player);
         Vec3 dir = direction(player, dx, dz);
-        // PROVISIONAL(backstep-v1): the direction is known before the window opens: the backward dodge (the backstep) has its own length and delay
+        // PROVISIONAL(backstep-v2-window): the direction is known before the window opens: the backward dodge (the backstep) has its own length and delay
         int dirCode = signalArg(player, dx, dz) & 3;
         int ticks = iframeTicks(player, dirCode);
         int cooldown = cooldownFor(player, dirCode);
@@ -177,7 +178,7 @@ public final class Dodge {
     }
 
     /**
-     * PROVISIONAL(backstep-v1): the server half of the backstep's yield. The owner's client yielded (movement or a blow after the feet-down marker) and stopped its own clip; when
+     * PROVISIONAL(backstep-v2-window): the server half of the backstep's yield. The owner's client yielded (movement or a blow after the feet-down marker) and stopped its own clip; when
      * the player's backstep is running and past the marker ({@link RollGate#takeYield}) the trackers get a release of the {@code dodge} signal with the backstep's argument, which
      * stops the clip on their clients. Returns true when sent. Anything else is ignored.
      */

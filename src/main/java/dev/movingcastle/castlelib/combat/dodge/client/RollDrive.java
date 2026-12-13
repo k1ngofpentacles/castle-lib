@@ -62,12 +62,12 @@ public final class RollDrive {
     private static int k;
     private static int ticks;
     /**
-     * PROVISIONAL(backstep-v1): the first driven tick from which movement input or a blow ends the drive and stops the clip: the backstep's feet-down marker rounded up (the gate's T),
+     * PROVISIONAL(backstep-v2-window): the first driven tick from which movement input or a blow ends the drive and stops the clip: the backstep's feet-down marker rounded up (the gate's T),
      * {@link Integer#MAX_VALUE} for a roll (it never yields).
      */
     private static int yieldFrom = Integer.MAX_VALUE;
     /**
-     * PROVISIONAL(backstep-v1): the yield WATCH. A backstep whose drive ended early (a wall, a ledge) keeps playing its clip; the watch then still counts ticks ({@code k}) and asks
+     * PROVISIONAL(backstep-v2-window): the yield WATCH. A backstep whose drive ended early (a wall, a ledge) keeps playing its clip; the watch then still counts ticks ({@code k}) and asks
      * {@link BackstepYield} each tick, so movement or a blow at or after the marker stops the clip as if the drive ran on, with no travel applied. Set by {@link #endKeepingWatch}.
      */
     private static boolean watching;
@@ -140,7 +140,7 @@ public final class RollDrive {
     }
 
     /**
-     * PROVISIONAL(backstep-v1): the drive ends (a wall, a ledge) but a backstep's clip plays on, so the yield rule keeps watching the clip: the drive stops, the watch starts. A roll,
+     * PROVISIONAL(backstep-v2-window): the drive ends (a wall, a ledge) but a backstep's clip plays on, so the yield rule keeps watching the clip: the drive stops, the watch starts. A roll,
      * or a drive with no clip, has nothing to watch.
      */
     private static void endKeepingWatch() {
@@ -153,7 +153,7 @@ public final class RollDrive {
     }
 
     /**
-     * PROVISIONAL(backstep-v1): the backstep yields: the drive (or the watch) ends and the clip stops (the engine's 4-tick blend on the legs and the root), and the server is told so
+     * PROVISIONAL(backstep-v2-window): the backstep (the quick jump) yields: the drive (or the watch) ends and the clip stops (the engine's 4-tick blend on the legs and the root), and the server is told so
      * it stops the clip on the trackers' clients ({@link DodgeYieldRequest}). Called on the first tick at or after the feet-down marker that {@link BackstepYield} lets through, and
      * by {@code RollHandsClient} for a blow after the gate has opened.
      */
@@ -163,11 +163,11 @@ public final class RollDrive {
         if (id != null) {
             AnimPlayer.stop(p, id);
         }
-        // whatever the local clip: with animations off or a failed local start the trackers would still play all 24 ticks
+        // whatever the local clip: with animations off or a failed local start the trackers would still play all 12 ticks
         PacketDistributor.sendToServer(DodgeYieldRequest.INSTANCE);
     }
 
-    /** PROVISIONAL(backstep-v1): the local player clicked an attack while a backstep is driven or watched (the gate is open): the blow stops the clip. A roll never yields. */
+    /** PROVISIONAL(backstep-v2-window): the local player clicked an attack while a backstep is driven or watched (the gate is open): the blow stops the clip. A roll never yields. */
     public static void yieldToBlow(LocalPlayer p) {
         if (BackstepYield.blowYields(active || watching, k, yieldFrom)) {
             yieldNow(p);
@@ -203,7 +203,7 @@ public final class RollDrive {
                 end();
                 return;
             }
-            // PROVISIONAL(backstep-v1): the raw input of this tick (read before the drive zeroes it), as the yield rule's bits
+            // PROVISIONAL(backstep-v2-window): the raw input of this tick (read before the drive zeroes it), as the yield rule's bits
             int input = BackstepYield.mask(event.getInput().forwardImpulse, event.getInput().leftImpulse, event.getInput().jumping);
             if (watching) {
                 // the drive ended (wall, ledge) and the backstep's clip plays on: no travel, no zeroing; the same yield rule as the drive's. Without a local clip the watch
@@ -222,7 +222,7 @@ public final class RollDrive {
                 end();
                 return;
             }
-            // PROVISIONAL(backstep-v1): from the feet-down marker the backstep yields to the player: BackstepYield decides (DECIDED(backstep-yield-fresh-input): a jump, or a key not held since the press; PROVISIONAL(backstep-yield-controller): how this reads with a controller stick is not tested) and then the drive ends
+            // PROVISIONAL(backstep-v2-window): from the feet-down marker (the quick jump's touch-down) the backstep yields to the player: BackstepYield decides (DECIDED(backstep-yield-fresh-input): a jump, or a key not held since the press; PROVISIONAL(backstep-yield-controller): how this reads with a controller stick is not tested) and then the drive ends
             // and the clip stops (the input is then vanilla's); with none the drive's small tail runs on. Until the marker the input is zeroed below, as the roll's.
             if (tracker.step(k, input)) {
                 yieldNow(p);

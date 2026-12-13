@@ -266,7 +266,7 @@ public final class DodgeClient {
         float cos = Mth.cos(yaw);
         float dx = left * cos - forward * sin;
         float dz = forward * cos + left * sin;
-        // PROVISIONAL(backstep-v1): the backward dodge (code 1, the backstep) goes straight back against the facing at the press, even for a back-left or back-right press
+        // The backstep (the quick jump, DECIDED(backstep-quick-jump-basis)): the backward dodge (code 1) goes straight back against the facing at the press, even for a back-left or back-right press
         // (the direction code is the nearer of the four, AnimSignalMath.direction): the drive and the request carry the straight-back vector
         if ((Dodge.signalArg(player, dx, dz) & 3) == 1) {
             dx = sin;
@@ -291,7 +291,7 @@ public final class DodgeClient {
         // a pack that sets it shows a clip of the unscaled length until the server's entry (which does not restart it) arrives.
         int arg = backstep ? Dodge.signalArg(player, 0, 0) : Dodge.signalArg(player, dx, dz);
         ResourceLocation clip = dev.movingcastle.castlelib.client.anim.AnimSignalClient.deliverLocal(player,
-                dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, Dodge.iframeTicks(player, arg & 3), arg);   // PROVISIONAL(backstep-v1): the backstep's own length
+                dev.movingcastle.castlelib.anim.AnimSignalWiring.DODGE, Dodge.iframeTicks(player, arg & 3), arg);   // PROVISIONAL(backstep-v2-window): the backstep's own window length
         if (clip != null) {
             predicted(clip, now);
         }

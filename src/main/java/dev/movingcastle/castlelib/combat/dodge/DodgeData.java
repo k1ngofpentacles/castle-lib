@@ -45,7 +45,7 @@ public final class DodgeData {
         }
 
         /**
-         * PROVISIONAL(backstep-v1): the i-frame length of the dodge of direction code {@code dirCode} ({@code AnimSignalMath}: 0 front, 1 back, 2 left, 3 right): the file's
+         * PROVISIONAL(backstep-v2-window): the i-frame length of the dodge of direction code {@code dirCode} ({@code AnimSignalMath}: 0 front, 1 back, 2 left, 3 right): the file's
          * {@code back.iframes} for the backward dodge (the backstep), {@code iframes} for the others.
          */
         public int iframesFor(int dirCode) {
@@ -129,8 +129,8 @@ public final class DodgeData {
         int iframes = o.has("iframes") ? o.get("iframes").getAsInt() : DEFAULT.iframes();
         int delay = o.has("iframes_delay") ? o.get("iframes_delay").getAsInt() : DEFAULT.iframesDelay();
         double push = o.has("push_scale") ? o.get("push_scale").getAsDouble() : DEFAULT.pushScale();
-        // PROVISIONAL(backstep-v1): "back": {"iframes": 8, "iframes_delay": 3}, the backward dodge's own window. A missing "back" block, or a missing key in it, takes DEFAULT's
-        // backward window (8 / 3), NOT this file's global iframes / iframes_delay, as every other key here keeps the default's value. (Ask the executive if the global value is wanted instead.)
+        // PROVISIONAL(backstep-v2-window): "back": {"iframes": 4, "iframes_delay": 2}, the backward dodge's own window. A missing "back" block, or a missing key in it, takes DEFAULT's
+        // backward window (4 / 2), NOT this file's global iframes / iframes_delay, as every other key here keeps the default's value. (Ask the executive if the global value is wanted instead.)
         int backIframes = DEFAULT.backIframes(), backDelay = DEFAULT.backIframesDelay();
         if (o.has("back")) {
             JsonObject b = o.getAsJsonObject("back");

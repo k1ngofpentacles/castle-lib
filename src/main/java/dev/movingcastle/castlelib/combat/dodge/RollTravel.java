@@ -40,7 +40,7 @@ public final class RollTravel {
     }
 
     /**
-     * PROVISIONAL(backstep-v1): as {@link #step(Table, int, double, double, double, boolean, int, double[])} for the dodge of direction code {@code code}: the backward dodge (code 1)
+     * The backstep (the quick jump, DECIDED(backstep-quick-jump-basis)), its travel: as {@link #step(Table, int, double, double, double, boolean, int, double[])} for the dodge of direction code {@code code}: the backward dodge (code 1)
      * reads the table's own {@code back_forward_per_tick} / {@code back_sideways_per_tick} when it has them (the backstep: straight back along ({@code dx}, {@code dz}), sideways zero),
      * every other direction the shared arrays.
      */

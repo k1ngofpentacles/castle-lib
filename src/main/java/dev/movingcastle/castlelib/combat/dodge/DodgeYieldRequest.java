@@ -10,7 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
- * PROVISIONAL(backstep-v1) serverbound, empty: the local player's backstep yielded (movement or a blow after its feet-down marker stopped its clip on the owner's client).
+ * PROVISIONAL(backstep-v2-window) serverbound, empty: the local player's backstep yielded (movement or a blow after its feet-down marker stopped its clip on the owner's client).
  * {@link Dodge#backstepYield} checks the player's backstep is running and past the marker, then sends the trackers a release of the {@code castlelib:dodge} signal
  * ({@code AnimSignalNet.cancelToTrackers}, duration 0, the backstep's argument), which stops the same clip on their clients. Anything else is ignored and nothing is sent back.
  */

@@ -4,7 +4,10 @@
   "cooldown": 20,
   "iframes": 7,
   "iframes_delay": 5,
-  "_note_back": "PROVISIONAL(backstep-v1) (USER 2026-12-12 'A third of it, like the roll'): the backward dodge, the backstep, has its own window: the dodge's 24 ticks divided by three, rounded, so iframes 8 after a delay of 3, open on accept+3 .. accept+10, counted from the server's accept. The other three directions keep the numbers above. A dodge.json without a back block gives the backstep this designed window (8 after 3, DodgeData DEFAULT), not the global numbers: the window belongs to the motion (combat executive 2026-12-12).",
-  "back": {"iframes": 8, "iframes_delay": 3},
+  "_note_back": "PROVISIONAL(backstep-v2-window): the backstep is now a quick jump of 12 ticks; the user's rule for the old one (\"A third of it, like the roll\") applied to the new length: iframes 4 after a delay of 2, open on accept+2 .. accept+5. My application of the rule, not the user's number. A dodge.json without a back block gives the backstep this designed window (4 after 2, DodgeData DEFAULT), not the global numbers: the window belongs to the motion (combat executive 2026-12-12).",
+  "back": {
+    "iframes": 4,
+    "iframes_delay": 2
+  },
   "push_scale": 1.0
 }

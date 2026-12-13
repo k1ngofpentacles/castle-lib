@@ -54,10 +54,10 @@ public final class RollGate {
     /** The clip names by direction code ({@code AnimSignalMath}: 0 front, 1 back, 2 left, 3 right) the shipped binding resolves the dodge signal to. */
     // PROVISIONAL(dodge-roll-armed-v1.1): the armed rolls (roll_{front,left,right}_armed_{sword,mace}) have the same length and the same castlelib:roll_recovery marker as
     // the bare roll of their direction (gen_dodge_roll.py raises if they differ; CastleLibCombatRollArmedTests pins it), so the gate, the cooldown rule and the drive read the bare clip of the direction for both.
-    // PROVISIONAL(backstep-v1): the backward dodge is the backstep clip (NOT roll_back, and not named roll_*: RollHeadSwitch would carry the head); its feet-down marker is its own id
+    // The backward dodge is the backstep clip, the quick jump, DECIDED(backstep-quick-jump-basis) (NOT roll_back, and not named roll_*: RollHeadSwitch would carry the head); its feet-down marker is its own id
     private static final String[] CLIP = {"roll_front", "backstep", "roll_left", "roll_right"};
     private static final String MARKER = "castlelib:roll_recovery";
-    /** PROVISIONAL(backstep-v1): the backstep's feet-down marker: it ends the gate like {@link #MARKER}, and from it movement or a blow ends the drive and stops the clip ({@code RollDrive}). */
+    /** PROVISIONAL(backstep-v2-window): the backstep's feet-down marker (the quick jump's touch-down, 6.6667): it ends the gate like {@link #MARKER}, and from it movement or a blow ends the drive and stops the clip ({@code RollDrive}). */
     public static final String FEET_DOWN = "castlelib:dodge_feet_down";
 
     /** The clip file name (no folder, no extension) the gate, the cooldown rule and the drive read for direction code {@code dirCode}: {@code roll_front}, {@code backstep}, ... (tests). */
@@ -165,7 +165,7 @@ public final class RollGate {
     }
 
     /**
-     * PROVISIONAL(backstep-v1): whether the dodge of direction {@code dirCode} YIELDS after its feet-down marker: from the marker's whole tick ({@link #recoveryTicks}) movement
+     * PROVISIONAL(backstep-v2-window): whether the dodge of direction {@code dirCode} YIELDS after its feet-down marker: from the marker's whole tick ({@link #recoveryTicks}) movement
      * input or a blow ends the drive and stops the clip ({@code RollDrive}). True for a clip that carries {@link #FEET_DOWN} (the backstep), false for the rolls.
      * Read once from the shipped clip and cached.
      */
@@ -187,7 +187,7 @@ public final class RollGate {
         if (!entity.level().isClientSide) {
             UNTIL.put(entity.getUUID(), until);
             if (yields(dirCode)) {
-                BACKSTEP.put(entity.getUUID(), now); // PROVISIONAL(backstep-v1): this player's backstep began at this tick (the yield request is checked against it)
+                BACKSTEP.put(entity.getUUID(), now); // PROVISIONAL(backstep-v2-window): this player's backstep began at this tick (the yield request is checked against it)
             } else {
                 BACKSTEP.remove(entity.getUUID());
             }
@@ -197,7 +197,7 @@ public final class RollGate {
 
     /** Server: player UUID -> the accept tick of the backstep that may still be yielded (removed by the yield, a later dodge, logout). */
     private static final Map<UUID, Long> BACKSTEP = new HashMap<>();
-    /** PROVISIONAL(backstep-v1): the server takes a yield request this many ticks before the marker's tick (the owner's press precedes the accept by the latency, jitter is a tick). */
+    /** PROVISIONAL(backstep-v2-window): the server takes a yield request this many ticks before the marker's tick (the owner's press precedes the accept by the latency, jitter is a tick). */
     public static final int YIELD_SLACK = 2;
     private static final Map<Integer, Integer> LENGTHS = new ConcurrentHashMap<>();
 

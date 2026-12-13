@@ -302,6 +302,33 @@ public final class AnimClipDef {
     private boolean tellBlendIn; // set once by the parser
     private boolean rootCarriesGround; // set once by the parser
 
+    // ---- engine step 5: parse-only fields (nothing reads them yet) ----
+
+    /** Marker ids that make a clip a blow: such a clip is never entered at a later pose, so an {@code entry} field on one is refused. */
+    public static final java.util.Set<String> BLOW_MARKER_IDS = java.util.Set.of("castlelib:contact", "castlelib:commit");
+
+    /** {@code "entry"}: the window (clip ticks) a clip may be entered at; {@code cycle} when written {@code "entry": "cycle"} (the whole clip). */
+    public record Entry(double from, double to, boolean cycle) {
+    }
+
+    /** A foot's corner that stays on its spot. */
+    public enum Corner { HEEL, TOES, FLAT }
+
+    /** One planted span: clip ticks {@code from} to {@code to} (from above to wraps the loop end), the spot in engine px (x right, z forward, body frame at the first tick). */
+    public record PlantedSpan(double from, double to, float spotX, float spotZ, Corner corner) {
+    }
+
+    /** {@code "planted"}: the spans per foot, in file order (empty list when that foot has none). */
+    public record Planted(List<PlantedSpan> left, List<PlantedSpan> right) {
+    }
+
+    /** The clip's {@code entry} field, or null when absent. */
+    public Entry entry() { return entry; }
+    /** The clip's {@code planted} field, or null when absent. */
+    public Planted planted() { return planted; }
+    private Entry entry; // set once by the parser
+    private Planted planted; // set once by the parser
+
     /**
      * DECIDED(backstep-look, USER 2026-12-12 "It passes"): the joints whose rows are ADDED onto the pose in a clip that is otherwise in {@code set} mode ({@code "add_joints": ["waist"]}): the backstep's three waist
      * rows are deltas from standing and must sit on the posture's own waist rows, while its leg and root rows replace the posture's. Empty for every other clip.
@@ -761,8 +788,100 @@ public final class AnimClipDef {
                 }
                 def.addJoints = java.util.Set.copyOf(adds);
             }
+            def.entry = entry(o, length, loop, markers);
+            def.planted = planted(o, length, loop);
             def.compileChest();
             return def;
+        }
+
+        /** {@code entry} (engine step 5): "cycle" or {from, to}; refused on a blow clip. Null when absent. */
+        Entry entry(JsonObject o, double length, Loop loop, List<Marker> markers) {
+            if (!o.has("entry")) return null;
+            for (Marker m : markers) {
+                if (BLOW_MARKER_IDS.contains(m.id())) throw new IllegalArgumentException("field entry: a blow clip (marker " + m.id() + ") is never entered at a later pose");
+            }
+            JsonElement e = o.get("entry");
+            if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() && "cycle".equals(e.getAsString())) {
+                if (loop == Loop.NONE) throw new IllegalArgumentException("field entry: \"cycle\" needs a looping clip (loop is none)");
+                return new Entry(0, length, true);
+            }
+            if (!e.isJsonObject()) throw new IllegalArgumentException("field entry: must be \"cycle\" or {\"from\", \"to\"}: " + e);
+            JsonObject w = e.getAsJsonObject();
+            if (!w.has("from") || !w.has("to")) throw new IllegalArgumentException("field entry: needs from and to");
+            double a, b;
+            try {
+                a = num(w, "from");
+                b = num(w, "to");
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("field entry: " + ex.getMessage());
+            }
+            if (!(0 <= a && a < b && b <= length)) throw new IllegalArgumentException("field entry: needs 0 <= from < to <= length (" + length + "), got " + a + " to " + b);
+            return new Entry(a, b, false);
+        }
+
+        /** {@code planted} (engine step 5): spans per foot. Unknown keys inside a span are ignored. Null when absent. */
+        Planted planted(JsonObject o, double length, Loop loop) {
+            if (!o.has("planted")) return null;
+            if (!o.get("planted").isJsonObject()) throw new IllegalArgumentException("field planted: not an object");
+            JsonObject po = o.getAsJsonObject("planted");
+            for (String k : po.keySet()) {
+                if (!"left".equals(k) && !"right".equals(k)) throw new IllegalArgumentException("field planted: unknown key " + k + " (only left and right)");
+            }
+            return new Planted(plantedSide(po, "left", length, loop), plantedSide(po, "right", length, loop));
+        }
+
+        private List<PlantedSpan> plantedSide(JsonObject po, String foot, double length, Loop loop) {
+            if (!po.has(foot)) return List.of();
+            if (!po.get(foot).isJsonArray()) throw new IllegalArgumentException("field planted: " + foot + " is not a list");
+            List<PlantedSpan> out = new ArrayList<>();
+            for (JsonElement se : po.getAsJsonArray(foot)) {
+                String where = "field planted: " + foot;
+                if (!se.isJsonObject()) throw new IllegalArgumentException(where + ": a span is not an object");
+                JsonObject s = se.getAsJsonObject();
+                double a, b;
+                try {
+                    a = num(s, "from");
+                    b = num(s, "to");
+                } catch (IllegalArgumentException ex) {
+                    throw new IllegalArgumentException("field planted: " + foot + " " + ex.getMessage());
+                }
+                if (a < 0 || a > length || b < 0 || b > length) throw new IllegalArgumentException(where + ": from / to must lie within 0 and " + length);
+                if (a == b) throw new IllegalArgumentException(where + ": from equals to");
+                if (a > b && loop == Loop.NONE) throw new IllegalArgumentException(where + ": a span that wraps needs a looping clip (loop is none)");
+                if (!s.has("spot_px") || !s.get("spot_px").isJsonArray() || s.getAsJsonArray("spot_px").size() != 2) throw new IllegalArgumentException(where + ": spot_px must be a list of two numbers");
+                float[] sp = new float[2];
+                for (int i = 0; i < 2; i++) {
+                    JsonElement n = s.getAsJsonArray("spot_px").get(i);
+                    if (!n.isJsonPrimitive() || !n.getAsJsonPrimitive().isNumber()) throw new IllegalArgumentException(where + ": spot_px must be a list of two numbers");
+                    double d = n.getAsDouble();
+                    if (Double.isNaN(d) || Double.isInfinite(d)) throw new IllegalArgumentException(where + ": spot_px not finite");
+                    sp[i] = (float) d;
+                }
+                if (!s.has("corner") || !s.get("corner").isJsonPrimitive() || !s.get("corner").getAsJsonPrimitive().isString()) throw new IllegalArgumentException(where + ": corner is required (heel, toes or flat)");
+                Corner corner = switch (s.get("corner").getAsString()) {
+                    case "heel" -> Corner.HEEL;
+                    case "toes" -> Corner.TOES;
+                    case "flat" -> Corner.FLAT;
+                    default -> throw new IllegalArgumentException(where + ": unknown corner " + s.get("corner") + " (heel, toes or flat)");
+                };
+                PlantedSpan span = new PlantedSpan(a, b, sp[0], sp[1], corner);
+                for (PlantedSpan prev : out) {
+                    if (overlaps(prev, span, length)) throw new IllegalArgumentException(where + ": two spans overlap (" + prev.from() + " to " + prev.to() + " and " + a + " to " + b + ")");
+                }
+                out.add(span);
+            }
+            return List.copyOf(out);
+        }
+
+        /** Whether two spans share more than an end point; a wrapping span covers from..length and 0..to. */
+        private static boolean overlaps(PlantedSpan x, PlantedSpan y, double length) {
+            double[][] px = pieces(x, length), py = pieces(y, length);
+            for (double[] a : px) for (double[] b : py) if (a[0] < b[1] && b[0] < a[1]) return true;
+            return false;
+        }
+
+        private static double[][] pieces(PlantedSpan s, double length) {
+            return s.from() < s.to() ? new double[][] {{s.from(), s.to()}} : new double[][] {{s.from(), length}, {0, s.to()}};
         }
 
         /** Why a row cannot be used with this table, or null. Sides: {@code RigPoseDef}'s rules plus lead / trail (legs). */

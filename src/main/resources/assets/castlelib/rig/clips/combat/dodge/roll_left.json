@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "_provisional": "PROVISIONAL(dodge-roll-v2.1) (dodge-roll-v2 is DECIDED, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW))",
-  "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-v2.1.json",
+  "_provisional": "PROVISIONAL(dodge-roll-v2.2) (dodge-roll-v2 is DECIDED, USER 2026-12-12, It passes (ROLL_FROM_THE_SIDE, ROLL_YOUR_OWN_VIEW))",
+  "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-v2.2.json",
   "_note": "PROVISIONAL(roll-arms-with-weapon): every row of the recording is written, both arms included (with a weapon in the hand the arm rows still play: the weapon rides in the hand); the head offset is the recorded one (neck rows, chest-relative); left and right turn the root yaw -90 degrees (ramped with the lead-in and recovery); backward (roll_back) is NOT rebuilt in this draft. PROVISIONAL(roll-blend-in-from-stance) (USER card 'Roll start' 2026-12-12, 'Blend in like the backstep'): tell_blend_in, blend_in = the lead-in (the take-off marker's tick): from a stance the legs, root and every other row blend in over the lead-in; a dodge cutting a running dodge still cuts in 1 tick.",
   "layer": "tell",
   "mask": "all",
@@ -223,7 +223,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 7.961},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -20.0},
-      {"joint": "root", "axis": "shift_y", "px": 3.281},
+      {"joint": "root", "axis": "shift_y", "px": 3.399},
       {"joint": "root", "axis": "yaw", "deg": -216.1},
       {"joint": "root", "axis": "pitch", "deg": 65.557},
       {"joint": "root", "axis": "roll", "deg": 116.672}
@@ -265,7 +265,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 7.879},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -20.0},
-      {"joint": "root", "axis": "shift_y", "px": 4.805},
+      {"joint": "root", "axis": "shift_y", "px": 4.946},
       {"joint": "root", "axis": "yaw", "deg": -232.628},
       {"joint": "root", "axis": "pitch", "deg": 54.831},
       {"joint": "root", "axis": "roll", "deg": 131.41}
@@ -307,7 +307,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 7.404},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -20.0},
-      {"joint": "root", "axis": "shift_y", "px": 5.326},
+      {"joint": "root", "axis": "shift_y", "px": 5.488},
       {"joint": "root", "axis": "yaw", "deg": -236.804},
       {"joint": "root", "axis": "pitch", "deg": 41.886},
       {"joint": "root", "axis": "roll", "deg": 137.21}
@@ -349,7 +349,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 7.46},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -19.807},
-      {"joint": "root", "axis": "shift_y", "px": 6.018},
+      {"joint": "root", "axis": "shift_y", "px": 6.179},
       {"joint": "root", "axis": "yaw", "deg": -235.577},
       {"joint": "root", "axis": "pitch", "deg": 28.001},
       {"joint": "root", "axis": "roll", "deg": 139.431}
@@ -391,7 +391,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 9.829},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -17.53},
-      {"joint": "root", "axis": "shift_y", "px": 3.53},
+      {"joint": "root", "axis": "shift_y", "px": 3.654},
       {"joint": "root", "axis": "yaw", "deg": -231.351},
       {"joint": "root", "axis": "pitch", "deg": 12.093},
       {"joint": "root", "axis": "roll", "deg": 141.367}
@@ -433,7 +433,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 12.976},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -9.774},
-      {"joint": "root", "axis": "shift_y", "px": 4.176},
+      {"joint": "root", "axis": "shift_y", "px": 4.304},
       {"joint": "root", "axis": "yaw", "deg": -225.797},
       {"joint": "root", "axis": "pitch", "deg": -6.693},
       {"joint": "root", "axis": "roll", "deg": 147.081}
@@ -475,7 +475,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 29.352},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 15.38},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": 10.639},
-      {"joint": "root", "axis": "shift_y", "px": 0.945},
+      {"joint": "root", "axis": "shift_y", "px": 1.039},
       {"joint": "root", "axis": "yaw", "deg": -216.876},
       {"joint": "root", "axis": "pitch", "deg": -30.898},
       {"joint": "root", "axis": "roll", "deg": 157.726}
@@ -517,7 +517,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 21.398},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 14.565},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": 2.127},
-      {"joint": "root", "axis": "shift_y", "px": -4.299},
+      {"joint": "root", "axis": "shift_y", "px": -4.187},
       {"joint": "root", "axis": "yaw", "deg": -196.061},
       {"joint": "root", "axis": "pitch", "deg": -52.605},
       {"joint": "root", "axis": "roll", "deg": 184.369}
@@ -559,7 +559,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 15.842},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 4.905},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -12.24},
-      {"joint": "root", "axis": "shift_y", "px": -5.697},
+      {"joint": "root", "axis": "shift_y", "px": -5.597},
       {"joint": "root", "axis": "yaw", "deg": -146.127},
       {"joint": "root", "axis": "pitch", "deg": -49.469},
       {"joint": "root", "axis": "roll", "deg": 250.784}
@@ -601,7 +601,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 6.384},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -19.138},
-      {"joint": "root", "axis": "shift_y", "px": -5.776},
+      {"joint": "root", "axis": "shift_y", "px": -5.676},
       {"joint": "root", "axis": "yaw", "deg": -131.14},
       {"joint": "root", "axis": "pitch", "deg": -29.734},
       {"joint": "root", "axis": "roll", "deg": 272.78}
@@ -643,7 +643,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 7.565},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -16.072},
-      {"joint": "root", "axis": "shift_y", "px": -5.156},
+      {"joint": "root", "axis": "shift_y", "px": -5.056},
       {"joint": "root", "axis": "yaw", "deg": -130.297},
       {"joint": "root", "axis": "pitch", "deg": -14.706},
       {"joint": "root", "axis": "roll", "deg": 279.322}
@@ -685,7 +685,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 7.397},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -12.782},
-      {"joint": "root", "axis": "shift_y", "px": -4.55},
+      {"joint": "root", "axis": "shift_y", "px": -4.45},
       {"joint": "root", "axis": "yaw", "deg": -130.594},
       {"joint": "root", "axis": "pitch", "deg": -6.011},
       {"joint": "root", "axis": "roll", "deg": 289.711}
@@ -727,7 +727,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 7.366},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -8.012},
-      {"joint": "root", "axis": "shift_y", "px": -3.177},
+      {"joint": "root", "axis": "shift_y", "px": -3.077},
       {"joint": "root", "axis": "yaw", "deg": -131.61},
       {"joint": "root", "axis": "pitch", "deg": 1.314},
       {"joint": "root", "axis": "roll", "deg": 300.087}
@@ -769,7 +769,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "left", "deg": 30.0},
       {"joint": "ankle", "axis": "inversion", "side": "right", "deg": 6.92},
       {"joint": "ankle", "axis": "inversion", "side": "left", "deg": -1.231},
-      {"joint": "root", "axis": "shift_y", "px": -3.331},
+      {"joint": "root", "axis": "shift_y", "px": -3.231},
       {"joint": "root", "axis": "yaw", "deg": -133.445},
       {"joint": "root", "axis": "pitch", "deg": 5.834},
       {"joint": "root", "axis": "roll", "deg": 313.644}

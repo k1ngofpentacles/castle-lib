@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "_provisional": "PROVISIONAL(dodge-roll-armed-v1.1) (the card 'Over the free shoulder', USER 2026-12-11; the arm rows are constructed, see the file's status)",
-  "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-armed-v1.1.json",
-  "_note": "The right roll with a mace of the slice in the main hand: the roll mirrored over the free shoulder (the body rows shared with the bare roll's mirror), the main arm's rows and the height solved for this weapon (docs/design/dodge-roll-armed-v1.1.json weapons.mace); timing, markers, neck rows and head law as roll_front; the root yaw is turned +90 degrees exactly as roll_right turns roll_front (the only difference from the forward armed clip). mirror_centre: a left-hander plays the mirror of it (main and off rows swap, the lateral centre rows are negated). The backward dodge has no armed clip. PROVISIONAL(roll-blend-in-from-stance) (USER card 'Roll start' 2026-12-12, 'Blend in like the backstep'): tell_blend_in, blend_in = the lead-in (the take-off marker's tick): from a stance the legs, root and every other row blend in over the lead-in; a dodge cutting a running dodge still cuts in 1 tick.",
+  "_provisional": "PROVISIONAL(dodge-roll-armed-v1.2) (the card 'Over the free shoulder', USER 2026-12-11; the arm rows are constructed, see the file's status)",
+  "generated_from": "tools/rig/gen_dodge_roll.py from docs/design/dodge-roll-armed-v1.2.json",
+  "_note": "The right roll with a mace of the slice in the main hand: the roll mirrored over the free shoulder (the body rows shared with the bare roll's mirror), the main arm's rows and the height solved for this weapon (docs/design/dodge-roll-armed-v1.2.json weapons.mace); timing, markers, neck rows and head law as roll_front; the root yaw is turned +90 degrees exactly as roll_right turns roll_front (the only difference from the forward armed clip). mirror_centre: a left-hander plays the mirror of it (main and off rows swap, the lateral centre rows are negated). The backward dodge has no armed clip. PROVISIONAL(roll-blend-in-from-stance) (USER card 'Roll start' 2026-12-12, 'Blend in like the backstep'): tell_blend_in, blend_in = the lead-in (the take-off marker's tick): from a stance the legs, root and every other row blend in over the lead-in; a dodge cutting a running dodge still cuts in 1 tick.",
   "layer": "tell",
   "mask": "all",
   "loop": "none",
@@ -229,7 +229,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": 5.467},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -20.0},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 7.961},
-      {"joint": "root", "axis": "shift_y", "px": 3.281},
+      {"joint": "root", "axis": "shift_y", "px": 3.399},
       {"joint": "root", "axis": "yaw", "deg": 216.1},
       {"joint": "root", "axis": "pitch", "deg": 65.557},
       {"joint": "root", "axis": "roll", "deg": -116.672}
@@ -272,7 +272,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": 3.388},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -20.0},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 7.879},
-      {"joint": "root", "axis": "shift_y", "px": 4.805},
+      {"joint": "root", "axis": "shift_y", "px": 4.946},
       {"joint": "root", "axis": "yaw", "deg": 232.628},
       {"joint": "root", "axis": "pitch", "deg": 54.831},
       {"joint": "root", "axis": "roll", "deg": -131.41}
@@ -315,7 +315,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -0.995},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -20.0},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 7.404},
-      {"joint": "root", "axis": "shift_y", "px": 5.308},
+      {"joint": "root", "axis": "shift_y", "px": 5.473},
       {"joint": "root", "axis": "yaw", "deg": 236.804},
       {"joint": "root", "axis": "pitch", "deg": 41.886},
       {"joint": "root", "axis": "roll", "deg": -137.21}
@@ -358,7 +358,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -6.185},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -19.807},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 7.46},
-      {"joint": "root", "axis": "shift_y", "px": 6.036},
+      {"joint": "root", "axis": "shift_y", "px": 6.194},
       {"joint": "root", "axis": "yaw", "deg": 235.577},
       {"joint": "root", "axis": "pitch", "deg": 28.001},
       {"joint": "root", "axis": "roll", "deg": -139.431}
@@ -401,7 +401,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -7.157},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -17.53},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 9.829},
-      {"joint": "root", "axis": "shift_y", "px": 3.505},
+      {"joint": "root", "axis": "shift_y", "px": 3.633},
       {"joint": "root", "axis": "yaw", "deg": 231.351},
       {"joint": "root", "axis": "pitch", "deg": 12.093},
       {"joint": "root", "axis": "roll", "deg": -141.367}
@@ -444,7 +444,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -5.664},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -9.774},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 12.976},
-      {"joint": "root", "axis": "shift_y", "px": 4.211},
+      {"joint": "root", "axis": "shift_y", "px": 4.333},
       {"joint": "root", "axis": "yaw", "deg": 225.797},
       {"joint": "root", "axis": "pitch", "deg": -6.693},
       {"joint": "root", "axis": "roll", "deg": -147.081}
@@ -487,7 +487,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -3.488},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": 10.639},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 15.38},
-      {"joint": "root", "axis": "shift_y", "px": 0.91},
+      {"joint": "root", "axis": "shift_y", "px": 1.01},
       {"joint": "root", "axis": "yaw", "deg": 216.876},
       {"joint": "root", "axis": "pitch", "deg": -30.898},
       {"joint": "root", "axis": "roll", "deg": -157.726}
@@ -530,7 +530,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -5.616},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": 2.127},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 14.565},
-      {"joint": "root", "axis": "shift_y", "px": -4.229},
+      {"joint": "root", "axis": "shift_y", "px": -4.128},
       {"joint": "root", "axis": "yaw", "deg": 196.061},
       {"joint": "root", "axis": "pitch", "deg": -52.605},
       {"joint": "root", "axis": "roll", "deg": -184.369}
@@ -573,7 +573,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -17.606},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -12.24},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 4.905},
-      {"joint": "root", "axis": "shift_y", "px": -7.488},
+      {"joint": "root", "axis": "shift_y", "px": -7.388},
       {"joint": "root", "axis": "yaw", "deg": 146.127},
       {"joint": "root", "axis": "pitch", "deg": -49.469},
       {"joint": "root", "axis": "roll", "deg": -250.784}
@@ -616,7 +616,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -6.922},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -19.138},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 6.384},
-      {"joint": "root", "axis": "shift_y", "px": -6.75},
+      {"joint": "root", "axis": "shift_y", "px": -6.65},
       {"joint": "root", "axis": "yaw", "deg": 131.14},
       {"joint": "root", "axis": "pitch", "deg": -29.734},
       {"joint": "root", "axis": "roll", "deg": -272.78}
@@ -659,7 +659,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -5.764},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -16.072},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 7.565},
-      {"joint": "root", "axis": "shift_y", "px": -5.798},
+      {"joint": "root", "axis": "shift_y", "px": -5.698},
       {"joint": "root", "axis": "yaw", "deg": 130.297},
       {"joint": "root", "axis": "pitch", "deg": -14.706},
       {"joint": "root", "axis": "roll", "deg": -279.322}
@@ -702,7 +702,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -5.36},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -12.782},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 7.397},
-      {"joint": "root", "axis": "shift_y", "px": -4.55},
+      {"joint": "root", "axis": "shift_y", "px": -4.45},
       {"joint": "root", "axis": "yaw", "deg": 130.594},
       {"joint": "root", "axis": "pitch", "deg": -6.011},
       {"joint": "root", "axis": "roll", "deg": -289.711}
@@ -745,7 +745,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -8.308},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -8.012},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 7.366},
-      {"joint": "root", "axis": "shift_y", "px": -3.177},
+      {"joint": "root", "axis": "shift_y", "px": -3.077},
       {"joint": "root", "axis": "yaw", "deg": 131.61},
       {"joint": "root", "axis": "pitch", "deg": 1.314},
       {"joint": "root", "axis": "roll", "deg": -300.087}
@@ -788,7 +788,7 @@
       {"joint": "ankle", "axis": "dorsiflexion", "side": "off", "deg": -8.337},
       {"joint": "ankle", "axis": "inversion", "side": "main", "deg": -1.231},
       {"joint": "ankle", "axis": "inversion", "side": "off", "deg": 6.92},
-      {"joint": "root", "axis": "shift_y", "px": -3.331},
+      {"joint": "root", "axis": "shift_y", "px": -3.231},
       {"joint": "root", "axis": "yaw", "deg": 133.445},
       {"joint": "root", "axis": "pitch", "deg": 5.834},
       {"joint": "root", "axis": "roll", "deg": -313.644}

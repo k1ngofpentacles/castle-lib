@@ -43,6 +43,11 @@ public final class SliceSet {
     private final Map<String, String> ends;
     /** The file's "mirror_centre" (castle-lib 0.9.6.8-prov): written into every clip header, so a left-hander's centre rows (root yaw, roll, shift_x, waist) are mirrored. */
     private final boolean mirrorCentre;
+    /**
+     * The file's "root_carries_ground" (PROVISIONAL(poses-carry-ground), combat executive 2026-12-12): the poses' root.shift_y was solved with no leg
+     * ground contact, so every posture and blow clip built here carries the flag ({@link AnimClipDef#rootCarriesGround()}, RigGroundFlag).
+     */
+    private final boolean rootCarriesGround;
 
     /** The ease per joint group (0 arm, 1 body, 2 legs), each [to_contact, to_end]; the active set (the file's "ease"). */
     private final String[][] easeGroups;
@@ -51,9 +56,10 @@ public final class SliceSet {
     private final String[][] easeProposed;
 
     private SliceSet(String kind, int[] lag, String[][] ease, @Nullable String[][] proposed, String[] masks, Map<String, Pose> poses, Map<String, String> postures,
-                     Map<String, String> contacts, Map<String, String> ends, boolean mirrorCentre) {
+                     Map<String, String> contacts, Map<String, String> ends, boolean mirrorCentre, boolean rootCarriesGround) {
         this.ends = ends;
         this.mirrorCentre = mirrorCentre;
+        this.rootCarriesGround = rootCarriesGround;
         this.easeGroups = ease;
         this.easeProposed = proposed;
         this.maskPostureIdle = masks[2];
@@ -93,7 +99,8 @@ public final class SliceSet {
                 new String[]{masks.get("posture").getAsString(), masks.get("blow").getAsString(),
                         masks.has("posture_idle") ? masks.get("posture_idle").getAsString() : masks.get("posture").getAsString()},
                 poses, postures, contacts, o.has("ends") ? strings(o.getAsJsonObject("ends")) : Map.of(),
-                o.has("mirror_centre") && o.get("mirror_centre").getAsBoolean());
+                o.has("mirror_centre") && o.get("mirror_centre").getAsBoolean(),
+                o.has("root_carries_ground") && o.get("root_carries_ground").getAsBoolean());
     }
 
     private static final String[] GROUP_NAMES = {"arm", "body", "legs"};
@@ -338,6 +345,7 @@ public final class SliceSet {
         // the head now follows the look, so the loader ignores them (the face stays on the look) until the chief's pose files drop them
         o.addProperty("neck_rows", "ignore");
         if (mirrorCentre) o.addProperty("mirror_centre", true);
+        if (rootCarriesGround) o.addProperty("root_carries_ground", true); // PROVISIONAL(poses-carry-ground)
         return o;
     }
 
